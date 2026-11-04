@@ -1,0 +1,39 @@
+{
+  "provenance": "NEGATIVE: no gpqueue record exists for this bead's GPU measurement",
+  "jobs": [
+    {
+      "job_id": null,
+      "command": "python3 experiments/gpu-sim-8zqr/measure.py --build-dir experiments/gpu-sim-u5r4/build_div_sizescale --out experiments/gpu-sim-qaiu/measured_power_r1.jsonl",
+      "started_at": "2026-11-03T18:01:00+00:00",
+      "finished_at": "2026-11-03T18:01:22+00:00",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-qaiu/replicate1.log",
+      "wall_s": 22,
+      "note": "direct run, NOT via gpqueue; no queue record"
+    },
+    {
+      "job_id": null,
+      "command": "python3 experiments/gpu-sim-8zqr/measure.py --build-dir experiments/gpu-sim-u5r4/build_div_sizescale --out experiments/gpu-sim-qaiu/measured_power_r2.jsonl",
+      "started_at": "2026-11-03T18:01:00+00:00",
+      "finished_at": "2026-11-03T18:01:25+00:00",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-qaiu/replicate2.log",
+      "wall_s": 25,
+      "note": "direct run, NOT via gpqueue; no queue record"
+    },
+    {
+      "job_id": null,
+      "command": "python3 experiments/gpu-sim-8zqr/measure.py --build-dir experiments/gpu-sim-u5r4/build_div_sizescale --out experiments/gpu-sim-qaiu/measured_power_r3.jsonl",
+      "started_at": "2026-11-03T18:01:00+00:00",
+      "finished_at": "2026-11-03T18:01:25+00:00",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-qaiu/replicate3.log",
+      "wall_s": 25,
+      "note": "direct run, NOT via gpqueue; no queue record"
+    }
+  ],
+  "total_wall_s": 72,
+  "gpqueue_search": "searched all 20909 gpqueue records for 'qaiu': ZERO matches",
+  "re_run_recipe": "run.sh now uses scripts/gpu_run.sh (queued) per standing rule gpu-sim-u6j5",
+  "foreign_jobs_same_minute": "three torch-oxide jobs (not this bead's)"
+}
