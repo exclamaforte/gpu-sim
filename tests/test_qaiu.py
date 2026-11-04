@@ -31,10 +31,10 @@ class TestQaiu(unittest.TestCase):
         out_path = scratch / "metrics.json"
         r = subprocess.run([sys.executable, str(ANALYZE), "--out", str(out_path)],
                            cwd=str(ROOT), capture_output=True, text=True, timeout=300)
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        assert r.returncode == 0, r.stdout + r.stderr
         regenerated = json.loads(out_path.read_text())
-        self.assertEqual(_normalize(committed), _normalize(regenerated),
-                         "analyze_power.py output differs from committed metrics.json")
+        assert _normalize(committed) == _normalize(regenerated), (
+            "analyze_power.py output differs from committed metrics.json")
 
 
 if __name__ == "__main__":
