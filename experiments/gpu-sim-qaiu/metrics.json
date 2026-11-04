@@ -161,6 +161,12 @@
     "mde_exceeds_effect": true,
     "label": "NULL_BOUNDED"
   },
+  "label_triple": {
+    "u5r4_committed_rule": "UNRESOLVED",
+    "qaiu_as_landed_rule": "NULL_BOUNDED",
+    "corrected_unit": "INSUFFICIENT"
+  },
+  "label_rule": "u5r4/analyze.py:238-247 has no NULL_BOUNDED branch (4-way: INSUFFICIENT/BETTER/WORSE/TIE/UNRESOLVED); qaiu/analyze_power.py stats() adds mde>|delta|->NULL_BOUNDED; corrected unit applies n_units<3->INSUFFICIENT on top",
   "ci_width_ratio_rows_over_configs": null,
   "within_config_noise_log10": {
     "median_stdev": 0.00943794728774711,
@@ -171,5 +177,13 @@
     "experiments/gpu-sim-qaiu/measured_power_r1.jsonl",
     "experiments/gpu-sim-qaiu/measured_power_r2.jsonl",
     "experiments/gpu-sim-qaiu/measured_power_r3.jsonl"
-  ]
+  ],
+  "environment": {
+    "loadavg_1_5_15": [
+      19.09,
+      18.62,
+      18.49
+    ],
+    "foreign_gpu_job": true
+  }
 }

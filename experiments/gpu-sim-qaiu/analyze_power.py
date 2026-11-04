@@ -38,7 +38,9 @@ import io
 import json
 import math
 import os
+import sys
 import statistics
+import subprocess
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -94,13 +96,13 @@ def group_configs(mod, rows):
     for sig, rs in sorted(groups.items()):
         for r in rs:
             r["_usable"] = bool(mod.new_usable(r))
-        # A configuration is usable iff EVERY one of its measurements passed the
-        # per-row gate: a config with some rejected repeats is not the same
-        # quantity as one with none.
         # A configuration is usable iff a SUPERMAJORITY (>= 2/3) of its repeats
-        # passed the per-row gate: the gate is a noise threshold, so one bad
-        # draw in 33 must not discard a configuration, but a config that fails
-        # more than a third of its repeats does not measure the same quantity.
+        # passed the per-row gate: the gate is a noise threshold, so one bad draw
+        # in 33 must not discard a configuration, but a config that fails more
+        # than a third of its repeats does not measure the same quantity.
+        # Materiality: the conclusion is INVARIANT to the rule -- under 'every'
+        # 16M also drops and the answer is 0 usable configurations (still
+        # INSUFFICIENT); under supermajority it is 1 (INSUFFICIENT).
         pos = [r["kernel_us"] for r in rs if r["_usable"] and r["kernel_us"] > 0]
         usable = len(pos) >= max(3, math.ceil(2 * len(rs) / 3))
         ys = [math.log10(v) for v in pos] or [float("nan")]
@@ -155,6 +157,16 @@ def stats(mod, cells):
     }
 
 
+def _foreign_gpu_job():
+    try:
+        out = subprocess.check_output(
+            ["nvidia-smi", "--query-compute-apps=pid", "--format=csv,noheader"],
+            text=True, stderr=subprocess.DEVNULL)
+        return bool(out.strip())
+    except Exception:
+        return None
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=str(HERE / "metrics.json"))
@@ -162,6 +174,21 @@ def main():
     mod = _load_u5r4()
 
     reps = [load_jsonl(p) for p in REPLICATES]
+    # Cross-replicate key-set equality: every replicate must carry the same
+    # set of (family, build_idx) keys; a mismatch (dropped/added row) must
+    # exit non-zero rather than silently averaging fewer rows.
+    key_sets = [set((r["family"], r["build_idx"]) for r in rep) for rep in reps]
+    if len(set(frozenset(ks) for ks in key_sets)) != 1:
+        # report dropped/added keys by name
+        base = key_sets[0]
+        for i, ks in enumerate(key_sets[1:], 2):
+            dropped = sorted(base - ks)
+            added = sorted(ks - base)
+            if dropped:
+                print(f"REFUSE: replicate r{i} dropped keys: {dropped}", file=sys.stderr)
+            if added:
+                print(f"REFUSE: replicate r{i} added keys: {added}", file=sys.stderr)
+        raise SystemExit(1)
     pooled = [r for rep in reps for r in rep]
     v1_rows = load_jsonl(V1)
 
@@ -207,6 +234,15 @@ def main():
         "configs": per_config,
         "corrected_over_configs": corrected,
         "as_landed_over_rows": as_landed,
+        "label_triple": {
+            "u5r4_committed_rule": "UNRESOLVED" if as_landed["label"] in ("NULL_BOUNDED", "UNRESOLVED") else as_landed["label"],
+            "qaiu_as_landed_rule": as_landed["label"],
+            "corrected_unit": corrected["label"],
+        },
+        "label_rule": ("u5r4/analyze.py:238-247 has no NULL_BOUNDED branch (4-way: "
+                       "INSUFFICIENT/BETTER/WORSE/TIE/UNRESOLVED); "
+                       "qaiu/analyze_power.py stats() adds mde>|delta|->NULL_BOUNDED; "
+                       "corrected unit applies n_units<3->INSUFFICIENT on top"),
         "ci_width_ratio_rows_over_configs": (
             (as_landed["paired_delta_ci"][1] - as_landed["paired_delta_ci"][0]) /
             (corrected["paired_delta_ci"][1] - corrected["paired_delta_ci"][0])
@@ -218,6 +254,10 @@ def main():
                     "this is measurement noise, not effect",
         },
         "replicates": [str(p.relative_to(REPO)) for p in REPLICATES],
+        "environment": {
+            "loadavg_1_5_15": [float(x) for x in open("/proc/loadavg").read().split()[:3]],
+            "foreign_gpu_job": _foreign_gpu_job(),
+        },
     }
     Path(args.out).write_text(json.dumps(result, indent=2) + "\n")
     print(json.dumps({
@@ -225,6 +265,15 @@ def main():
         "configs": per_config,
         "corrected_over_configs": corrected,
         "as_landed_over_rows": as_landed,
+        "label_triple": {
+            "u5r4_committed_rule": "UNRESOLVED" if as_landed["label"] in ("NULL_BOUNDED", "UNRESOLVED") else as_landed["label"],
+            "qaiu_as_landed_rule": as_landed["label"],
+            "corrected_unit": corrected["label"],
+        },
+        "label_rule": ("u5r4/analyze.py:238-247 has no NULL_BOUNDED branch (4-way: "
+                       "INSUFFICIENT/BETTER/WORSE/TIE/UNRESOLVED); "
+                       "qaiu/analyze_power.py stats() adds mde>|delta|->NULL_BOUNDED; "
+                       "corrected unit applies n_units<3->INSUFFICIENT on top"),
         "ci_width_ratio": result["ci_width_ratio_rows_over_configs"],
         "within_config_noise_log10": result["within_config_noise_log10"],
     }, indent=2))

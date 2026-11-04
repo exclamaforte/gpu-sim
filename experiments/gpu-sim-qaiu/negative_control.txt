@@ -1,0 +1,14 @@
+NEGATIVE CONTROL (qaiu rework):
+
+1. Key-set fail-closed (item 3):
+   cp -r .lab/wt/gpu-sim-qaiu .lab/tmp/qaiu-scratch
+   cd .lab/tmp/qaiu-scratch
+   python3 -c "import json; p='experiments/gpu-sim-qaiu/measured_power_r2.jsonl'; rows=[json.loads(l) for l in open(p).read().splitlines() if l.strip()]; rows.pop(); open(p,'w').write(''.join(json.dumps(r)+chr(10) for r in rows))"
+   python3 experiments/gpu-sim-qaiu/analyze_power.py
+   -> REFUSE: replicate r2 dropped keys: [('divergent_branch', 55)] (exit 1)
+
+2. Rule contradiction resolved (item 1): stale EVERY comment deleted; supermajority rule stated once with reason + materiality sentence (conclusion invariant: under 'every' -> 0 usable, still INSUFFICIENT).
+
+3. Label triple (item 2): metrics.json now emits label_triple with u5r4_committed_rule=UNRESOLVED, qaiu_as_landed_rule=NULL_BOUNDED, corrected_unit=INSUFFICIENT, plus label_rule field.
+
+4. Environment field (item 4): metrics.json now has environment.loadavg_1_5_15 and environment.foreign_gpu_job.
