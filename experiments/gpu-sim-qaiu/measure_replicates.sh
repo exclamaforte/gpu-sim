@@ -12,6 +12,9 @@ ROOT="$(cd "$HERE/../.." && pwd)"
 BUILD="$ROOT/experiments/gpu-sim-u5r4/build_div_sizescale"
 for rep in 1 2 3; do
   echo "=== replicate $rep start $(date -u +%FT%TZ) ==="
+  # Fresh file per rep: measure.py only measures specs it has not already recorded
+  # (it appends "new rows"), so leaving the old rows in place would measure nothing.
+  rm -f "$HERE/measured_power_r${rep}.jsonl"
   python3 "$ROOT/experiments/gpu-sim-8zqr/measure.py" --build-dir "$BUILD" \
       --out "$HERE/measured_power_r${rep}.jsonl"
   echo "=== replicate $rep done $(date -u +%FT%TZ) ==="
