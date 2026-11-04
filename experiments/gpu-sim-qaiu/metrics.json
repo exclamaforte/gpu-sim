@@ -96,11 +96,11 @@
         256
       ],
       "repeats": 33,
-      "repeats_usable": 3,
-      "pass_fraction": 0.091,
-      "median_us": 3.856,
-      "spread_log10": 0.1173,
-      "stdev_log10": 0.0482,
+      "repeats_usable": 6,
+      "pass_fraction": 0.182,
+      "median_us": 3.552,
+      "spread_log10": 0.0817,
+      "stdev_log10": 0.026,
       "config_usable": false,
       "rejection_reason": "below_threshold"
     },
@@ -115,11 +115,11 @@
         256
       ],
       "repeats": 33,
-      "repeats_usable": 5,
-      "pass_fraction": 0.152,
-      "median_us": 5.12,
-      "spread_log10": 0.1686,
-      "stdev_log10": 0.0574,
+      "repeats_usable": 2,
+      "pass_fraction": 0.061,
+      "median_us": 4.9365,
+      "spread_log10": 0.0689,
+      "stdev_log10": 0.0345,
       "config_usable": false,
       "rejection_reason": "below_threshold"
     },
@@ -134,11 +134,11 @@
         256
       ],
       "repeats": 33,
-      "repeats_usable": 31,
-      "pass_fraction": 0.939,
-      "median_us": 47.376,
-      "spread_log10": 0.0416,
-      "stdev_log10": 0.0094,
+      "repeats_usable": 33,
+      "pass_fraction": 1.0,
+      "median_us": 47.68,
+      "spread_log10": 0.0456,
+      "stdev_log10": 0.0117,
       "config_usable": true,
       "rejection_reason": null
     }
@@ -169,8 +169,8 @@
   "label_rule": "u5r4/analyze.py:238-247 has no NULL_BOUNDED branch (4-way: INSUFFICIENT/BETTER/WORSE/TIE/UNRESOLVED); qaiu/analyze_power.py stats() adds mde>|delta|->NULL_BOUNDED; corrected unit applies n_units<3->INSUFFICIENT on top",
   "ci_width_ratio_rows_over_configs": null,
   "within_config_noise_log10": {
-    "median_stdev": 0.00943794728774711,
-    "max_stdev": 0.05742331223872668,
+    "median_stdev": 0.011742544181748079,
+    "max_stdev": 0.03445080340152712,
     "note": "spread of log10(kernel_us) across ~33 repeats of one config; this is measurement noise, not effect"
   },
   "replicates": [
@@ -180,9 +180,9 @@
   ],
   "environment": {
     "loadavg_1_5_15": [
-      19.09,
-      18.62,
-      18.49
+      19.22,
+      17.44,
+      17.74
     ],
     "foreign_gpu_job": true
   }

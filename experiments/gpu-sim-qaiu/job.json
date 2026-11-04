@@ -1,39 +1,41 @@
 {
-  "provenance": "NEGATIVE: no gpqueue record exists for this bead's GPU measurement",
+  "provenance": "REPLACES the concurrent 2026-11-03T18:01Z direct runs (which all three started at 18:01:00 on one GPU and were NOT independent). These three replicates were re-run SEQUENTIALLY via scripts/gpu_run.sh on 2026-11-04, one at a time, so they are independent measurements. Still no gpqueue record: direct runs.",
+  "replaces": "concurrent 2026-11-03T18:01:00Z runs recorded in the prior job.json (replicate{1,2,3}.log concurrent logs archived as replicate_concurrent{1,2,3}.log and measured_power_concurrent_r{1,2,3}.jsonl)",
   "jobs": [
     {
       "job_id": null,
       "command": "python3 experiments/gpu-sim-8zqr/measure.py --build-dir experiments/gpu-sim-u5r4/build_div_sizescale --out experiments/gpu-sim-qaiu/measured_power_r1.jsonl",
-      "started_at": "2026-11-03T18:01:00+00:00",
-      "finished_at": "2026-11-03T18:01:22+00:00",
+      "started_at": "2026-11-04T06:59:43+00:00",
+      "finished_at": "2026-11-04T07:00:33+00:00",
       "exit_code": 0,
       "log": "experiments/gpu-sim-qaiu/replicate1.log",
-      "wall_s": 22,
-      "note": "direct run, NOT via gpqueue; no queue record"
+      "wall_s": 50,
+      "note": "sequential run 1/3 via scripts/gpu_run.sh; direct run, NOT via gpqueue; no queue record; log shows 25 rows @22s, 50 rows @44s, 56 rows done"
     },
     {
       "job_id": null,
       "command": "python3 experiments/gpu-sim-8zqr/measure.py --build-dir experiments/gpu-sim-u5r4/build_div_sizescale --out experiments/gpu-sim-qaiu/measured_power_r2.jsonl",
-      "started_at": "2026-11-03T18:01:00+00:00",
-      "finished_at": "2026-11-03T18:01:25+00:00",
+      "started_at": "2026-11-04T07:00:33+00:00",
+      "finished_at": "2026-11-04T07:01:06+00:00",
       "exit_code": 0,
       "log": "experiments/gpu-sim-qaiu/replicate2.log",
-      "wall_s": 25,
-      "note": "direct run, NOT via gpqueue; no queue record"
+      "wall_s": 33,
+      "note": "sequential run 2/3 via scripts/gpu_run.sh; direct run, NOT via gpqueue; no queue record; log shows 25 rows @16s, 50 rows @28s, 56 rows done"
     },
     {
       "job_id": null,
       "command": "python3 experiments/gpu-sim-8zqr/measure.py --build-dir experiments/gpu-sim-u5r4/build_div_sizescale --out experiments/gpu-sim-qaiu/measured_power_r3.jsonl",
-      "started_at": "2026-11-03T18:01:00+00:00",
-      "finished_at": "2026-11-03T18:01:25+00:00",
+      "started_at": "2026-11-04T07:01:06+00:00",
+      "finished_at": "2026-11-04T07:01:32+00:00",
       "exit_code": 0,
       "log": "experiments/gpu-sim-qaiu/replicate3.log",
-      "wall_s": 25,
-      "note": "direct run, NOT via gpqueue; no queue record"
+      "wall_s": 26,
+      "note": "sequential run 3/3 via scripts/gpu_run.sh; direct run, NOT via gpqueue; no queue record; log shows 25 rows @11s, 50 rows @21s, 56 rows done"
     }
   ],
-  "total_wall_s": 72,
-  "gpqueue_search": "searched all 20909 gpqueue records for 'qaiu': ZERO matches",
-  "re_run_recipe": "run.sh now uses scripts/gpu_run.sh (queued) per standing rule gpu-sim-u6j5",
-  "foreign_jobs_same_minute": "three torch-oxide jobs (not this bead's)"
+  "total_wall_s": 109,
+  "concurrency": "sequential (one job at a time), NOT concurrent",
+  "gpqueue_search": "searched all 20909 gpqueue records for 'qaiu': ZERO matches (these are direct runs)",
+  "foreign_jobs_same_minute": "n/a for sequential re-run; prior concurrent run had three torch-oxide jobs",
+  "census_note": "n_eff=5 comes from u5r4's 168-row corpus, not from these replicates; the INSUFFICIENT conclusion is unchanged."
 }

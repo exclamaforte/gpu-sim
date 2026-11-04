@@ -12,3 +12,12 @@ NEGATIVE CONTROL (qaiu rework):
 3. Label triple (item 2): metrics.json now emits label_triple with u5r4_committed_rule=UNRESOLVED, qaiu_as_landed_rule=NULL_BOUNDED, corrected_unit=INSUFFICIENT, plus label_rule field.
 
 4. Environment field (item 4): metrics.json now has environment.loadavg_1_5_15 and environment.foreign_gpu_job.
+
+5. Provenance re-run (PI 2026-11-04): the three replicates in the prior job.json
+   all started at 2026-11-03T18:01:00Z on one GPU (concurrent, not independent);
+   replicate1.log held 'measured 25 rows, elapsed 22s' AND 'measured 50 rows,
+   elapsed 40s' while job.json r1 recorded 22s. They are archived as
+   replicate_concurrent{1,2,3}.log / measured_power_concurrent_r{1,2,3}.jsonl.
+   Replaced by sequential runs via scripts/gpu_run.sh (see job.json), one at a
+   time, with logs replicate{1,2,3}.log. Census (n_eff=5) is unaffected: it
+   comes from u5r4's 168-row corpus, not from these replicates.
