@@ -100,9 +100,12 @@ def group_configs(mod, rows):
         # passed the per-row gate: the gate is a noise threshold, so one bad draw
         # in 33 must not discard a configuration, but a config that fails more
         # than a third of its repeats does not measure the same quantity.
-        # Materiality: the conclusion is INVARIANT to the rule -- under 'every'
-        # 16M also drops and the answer is 0 usable configurations (still
-        # INSUFFICIENT); under supermajority it is 1 (INSUFFICIENT).
+        # Materiality: 16M is 33/33 (every repeat passes), so under EITHER an
+        # 'every' rule or the supermajority rule exactly ONE configuration is
+        # usable and the answer stays INSUFFICIENT. The usable window starts at
+        # 16M on BOTH corpora; inside that window the model beats the floor; the
+        # in-range GBT loss exists only in the row-level analysis of a single
+        # configuration (16M).
         pos = [r["kernel_us"] for r in rs if r["_usable"] and r["kernel_us"] > 0]
         usable = len(pos) >= max(3, math.ceil(2 * len(rs) / 3))
         ys = [math.log10(v) for v in pos] or [float("nan")]

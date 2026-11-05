@@ -17,7 +17,7 @@
   ],
   "total_wall_s": 71,
   "concurrency": "sequential by construction: one queued job runs rep 1, then 2, then 3; each rep starts only after the previous exits",
-  "gpqueue_search": "searched all 20909 gpqueue records for 'qaiu': ZERO matches (these are direct runs)",
+  "gpqueue_search": "searched all gpqueue records for 'qaiu': exactly one match (20261104t233158-73c14d58, the job recorded above); the 2026-11-03 concurrent runs lack a queue record (direct runs)",
   "foreign_jobs_same_minute": "n/a for sequential re-run; prior concurrent run had three torch-oxide jobs",
   "census_note": "n_eff=5 comes from u5r4's 168-row corpus, not from these replicates; the INSUFFICIENT conclusion is unchanged."
 }
