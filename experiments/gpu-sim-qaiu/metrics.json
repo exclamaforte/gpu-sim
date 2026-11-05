@@ -98,11 +98,11 @@
       "repeats": 33,
       "repeats_usable": 6,
       "pass_fraction": 0.182,
-      "median_us": 3.552,
-      "spread_log10": 0.0817,
-      "stdev_log10": 0.026,
+      "median_us": 3.749,
+      "spread_log10": 0.1229,
+      "stdev_log10": 0.0472,
       "config_usable": false,
-      "rejection_reason": "below_threshold"
+      "rejection_reason": null
     },
     {
       "n": 8388608,
@@ -115,11 +115,11 @@
         256
       ],
       "repeats": 33,
-      "repeats_usable": 2,
-      "pass_fraction": 0.061,
-      "median_us": 4.9365,
-      "spread_log10": 0.0689,
-      "stdev_log10": 0.0345,
+      "repeats_usable": 9,
+      "pass_fraction": 0.273,
+      "median_us": 5.744,
+      "spread_log10": 0.0664,
+      "stdev_log10": 0.0205,
       "config_usable": false,
       "rejection_reason": "below_threshold"
     },
@@ -136,8 +136,8 @@
       "repeats": 33,
       "repeats_usable": 33,
       "pass_fraction": 1.0,
-      "median_us": 47.68,
-      "spread_log10": 0.0456,
+      "median_us": 47.136,
+      "spread_log10": 0.04,
       "stdev_log10": 0.0117,
       "config_usable": true,
       "rejection_reason": null
@@ -169,8 +169,8 @@
   "label_rule": "u5r4/analyze.py:238-247 has no NULL_BOUNDED branch (4-way: INSUFFICIENT/BETTER/WORSE/TIE/UNRESOLVED); qaiu/analyze_power.py stats() adds mde>|delta|->NULL_BOUNDED; corrected unit applies n_units<3->INSUFFICIENT on top",
   "ci_width_ratio_rows_over_configs": null,
   "within_config_noise_log10": {
-    "median_stdev": 0.011742544181748079,
-    "max_stdev": 0.03445080340152712,
+    "median_stdev": 0.011675513816282297,
+    "max_stdev": 0.047212304019477284,
     "note": "spread of log10(kernel_us) across ~33 repeats of one config; this is measurement noise, not effect"
   },
   "replicates": [
@@ -180,9 +180,9 @@
   ],
   "environment": {
     "loadavg_1_5_15": [
-      19.22,
-      17.44,
-      17.74
+      20.65,
+      18.34,
+      18.57
     ],
     "foreign_gpu_job": true
   }
