@@ -38,7 +38,7 @@ The pre-submit gate runs the full unit suite and takes ~465s on this box. Invoke
 5. On `needs-rework`, repeat from 3 in the same worktree. Validated work is the reviewer's to merge and close.
 6. Blocked on scope/acceptance/compute? Don't stop or lone-`human`-label: `lab send --from implementer pi "<id>: <blocker>"` + record in `bd comment`, so the PI triages.
 
-No prose-only results. Missing artifacts = work did not happen. Every `metrics.json` number is computed by committed code from committed/named artifacts; `run.sh` recomputes it and fails on mismatch. Never hand-type a metric. `run.sh` never writes a tracked file: it recomputes into a scratch path (e.g. /tmp or a gitignored out/ dir) and diffs against the committed artifacts, so running it leaves `git status` clean.
+No prose-only results. Missing artifacts = work did not happen. A `job.json` whose `cpu_runs` entry runs `true`/`:`/`sleep 0`, or whose log is 0 bytes, is a FABRICATED artifact and fails the gate (gpu-sim-9mk9) -- only record a run you actually executed, with its real command, exit code, and non-empty log. If a bead carries `no-experiment`, do not create `experiments/<id>/` at all; the gate will not ask for it. Every `metrics.json` number is computed by committed code from committed/named artifacts; `run.sh` recomputes it and fails on mismatch. Never hand-type a metric. `run.sh` never writes a tracked file: it recomputes into a scratch path (e.g. /tmp or a gitignored out/ dir) and diffs against the committed artifacts, so running it leaves `git status` clean.
 
 ## GPU: the shared queue only
 
