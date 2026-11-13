@@ -2,7 +2,8 @@
 import subprocess, tempfile
 from pathlib import Path
 
-SCRIPT = Path("/home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-qf7c/scripts/check_deletes_landed.py")
+ROOT = Path(__file__).resolve().parents[1]
+SCRIPT = ROOT / "scripts" / "check_deletes_landed.py"
 
 
 def _setup_repo(td):

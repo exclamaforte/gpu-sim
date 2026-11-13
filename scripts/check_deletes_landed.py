@@ -19,7 +19,7 @@ import re
 import subprocess
 import sys
 
-REPO = os.getcwd()
+REPO = subprocess.run(["git","rev-parse","--show-toplevel"], capture_output=True, text=True).stdout.strip() or os.getcwd()
 N_COMMITS = 50
 TOKEN_RE = re.compile(r"DELETES-LANDED:(\S+):(.+)")
 

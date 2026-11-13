@@ -258,7 +258,7 @@ run_hard "blob size" python3 scripts/check_blob_size.py
 # gpu-sim-qf7c: a branch must not silently delete lines a RECENT land added -- the
 # ASSERT-LOSS-OK token only covers assertions in tests/, and a wholesale "resolve ours" on
 # a file another bead just changed passed every other guard (measured on gpu-sim-wknt).
-run_hard "deletes landed" python3 scripts/check_deletes_landed.py
+run_hard "deletes landed" python3 scripts/check_deletes_landed.py --strict
 run_advisory "worktree hygiene" python3 scripts/check_worktree_hygiene.py
 run_advisory "byte reconciliation" python3 scripts/reconcile_bytes.py --trace experiments/gpu-sim-wrvw/trace_fixture.jsonl --tp 2 --pp 1 --cp 1 --dp 2 --zero 3 --steps 2 --batch 8
 run_advisory "byte reconciliation cp" python3 scripts/reconcile_bytes.py --trace experiments/gpu-sim-juzb/trace_fixture.jsonl --tp 1 --pp 1 --cp 2 --dp 1 --zero 0 --steps 2 --batch 8 --cp-grad-mode production
