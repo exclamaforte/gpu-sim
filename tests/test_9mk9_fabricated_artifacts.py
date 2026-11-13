@@ -7,5 +7,5 @@ SKILL = ROOT / ".pi" / "skills" / "lab-implementer" / "SKILL.md"
 
 def test_skill_forbids_fabricated_artifacts():
     text = SKILL.read_text()
-    assert "FABRICATED artifact" in text
+    assert "fabricated job.json" in text
     assert "no-experiment" in text
