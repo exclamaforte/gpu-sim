@@ -162,3 +162,24 @@ class TestEntryPointChecksTheCallersTree(Fixture):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+class TestMainTrunk(Fixture):
+    """Regression for gpu-sim-mzs5: trunk resolution must use 'main' when
+    'master' is absent, not silently treat the tree as empty/safe."""
+
+    def setUp(self):
+        # Reuse Fixture setup but rename the trunk branch to 'main'.
+        super().setUp()
+        # Rename master -> main in the fixture repo.
+        subprocess.run(["git", "-C", str(self.repo), "branch", "-m", "master", "main"],
+                       check=True, capture_output=True)
+
+    def test_it_refuses_on_main_trunk(self):
+        hits = dict(sga.collisions(self.repo))
+        self.assertIn("owned_by_master.py", hits)
+        self.assertEqual(sga.check(self.repo), 2)
+
+    def test_cli_refuses_on_main_trunk(self):
+        r = subprocess.run([sys.executable, str(REPO / "scripts" / "safe_git_add.py")],
+                           capture_output=True, text=True, cwd=str(self.repo))
+        self.assertEqual(r.returncode, 2)

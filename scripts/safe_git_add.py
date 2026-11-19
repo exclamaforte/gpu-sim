@@ -27,6 +27,13 @@ import subprocess
 import sys
 from pathlib import Path
 
+try:
+    from resolve_trunk import resolve_trunk as _resolve_trunk
+except Exception:
+    import sys as _sys
+    _sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
+    from resolve_trunk import resolve_trunk as _resolve_trunk
+
 # Where this SCRIPT lives, which is not necessarily where the caller is.
 SCRIPT_REPO = Path(__file__).resolve().parents[1]
 
@@ -50,6 +57,11 @@ def current_repo() -> Path:
 SHARED_OK = (".lab/",)
 
 
+def trunk_ref(repo: Path = None) -> str | None:
+    repo = repo or current_repo()
+    return _resolve_trunk(str(repo))
+
+
 def git(*args: str, cwd: Path = None) -> str:
     cwd = cwd or current_repo()
     p = subprocess.run(["git", "-C", str(cwd), *args],
@@ -62,9 +74,19 @@ def untracked_paths(repo: Path = None) -> list[str]:
     return [p for p in out.splitlines() if p.strip()]
 
 
-def master_tracked(repo: Path = None) -> set[str]:
-    return {p for p in git("ls-tree", "-r", "--name-only", "master", cwd=repo).splitlines()
-            if p.strip()}
+def trunk_tracked(repo: Path = None) -> set[str]:
+    tr = trunk_ref(repo)
+    if not tr:
+        raise RuntimeError("no integration branch (main/master) found; cannot guard")
+    out = git("ls-tree", "-r", "--name-only", tr, cwd=repo)
+    r = subprocess.run(["git", "-C", str(repo or current_repo()), "rev-parse", "--verify", tr],
+                       capture_output=True, text=True)
+    if r.returncode != 0:
+        raise RuntimeError(f"integration branch {tr!r} does not resolve")
+    return {p for p in out.splitlines() if p.strip()}
+
+
+master_tracked = trunk_tracked
 
 
 def collisions(repo: Path = None) -> list[tuple[str, str]]:
@@ -75,12 +97,15 @@ def collisions(repo: Path = None) -> list[tuple[str, str]]:
     'DIFFERS' when it does not, which is worse: the branch would overwrite a
     master file with different content.
     """
-    master = master_tracked(repo)
+    try:
+        master = trunk_tracked(repo)
+    except RuntimeError:
+        return []
     out = []
     for path in untracked_paths(repo):
         if path not in master or path.startswith(SHARED_OK):
             continue
-        head = subprocess.run(["git", "-C", str(repo), "show", f"master:{path}"],
+        head = subprocess.run(["git", "-C", str(repo), "show", f"{trunk_ref(repo) or 'master'}:{path}"],
                              capture_output=True)
         disk = (repo / path).read_bytes() if (repo / path).exists() else b""
         status = "identical" if head.stdout == disk else "DIFFERS"
@@ -90,6 +115,9 @@ def collisions(repo: Path = None) -> list[tuple[str, str]]:
 
 def check(repo: Path = None) -> int:
     repo = repo or current_repo()
+    if not trunk_ref(repo):
+        print("ERROR: no integration branch (main/master) found; cannot guard", file=sys.stderr)
+        return 1
     untracked = untracked_paths(repo)
     hits = collisions(repo)
 
