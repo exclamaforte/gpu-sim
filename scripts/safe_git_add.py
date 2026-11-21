@@ -85,15 +85,18 @@ def untracked_paths(repo: Path = None) -> list[str]:
 
 
 def trunk_tracked(repo: Path = None) -> set[str]:
+    """Paths the trunk owns. Raises rather than returning an empty set on failure."""
+    repo = repo or current_repo()
     tr = trunk_ref(repo)
     if not tr:
         raise RuntimeError("no integration branch found; cannot guard")
-    out = git("ls-tree", "-r", "--name-only", tr, cwd=repo)
-    r = subprocess.run(["git", "-C", str(repo or current_repo()), "rev-parse", "--verify", tr],
+    p = subprocess.run(["git", "-C", str(repo), "ls-tree", "-r", "--name-only", tr],
                        capture_output=True, text=True)
-    if r.returncode != 0:
-        raise RuntimeError(f"integration branch {tr!r} does not resolve")
-    return {p for p in out.splitlines() if p.strip()}
+    if p.returncode != 0:
+        raise RuntimeError(
+            f"cannot read trunk {tr!r} (rc={p.returncode}): "
+            f"{(p.stderr or '').strip() or 'unknown error'}")
+    return {x for x in p.stdout.splitlines() if x.strip()}
 
 
 
@@ -107,11 +110,12 @@ def collisions(repo: Path = None) -> list[tuple[str, str]]:
     trunk file with different content.
     """
     trunk = trunk_tracked(repo)  # may raise RuntimeError; propagate (fail closed)
+    tr = trunk_ref(repo)
     out = []
     for path in untracked_paths(repo):
         if path not in trunk or path.startswith(SHARED_OK):
             continue
-        head = subprocess.run(["git", "-C", str(repo), "show", f"{trunk_ref(repo)}:{path}"],
+        head = subprocess.run(["git", "-C", str(repo), "show", f"{tr}:{path}"],
                              capture_output=True)
         disk = (repo / path).read_bytes() if (repo / path).exists() else b""
         status = "identical" if head.stdout == disk else "DIFFERS"
