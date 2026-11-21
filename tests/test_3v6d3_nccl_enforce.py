@@ -227,3 +227,14 @@ def test_multi_link_collective_uses_the_transfers_own_link():
     assert delta <= 5.0, (
         f"multi-link delta {delta:.2f}% > 5% with bottleneck link {bl} "
         f"(pred={rec['predicted_s']:.6f}s enf={rec['enforced_s']:.6f}s)")
+
+
+def test_single_collective_regime_boundary():
+    """Regime gate (gpu-sim-43hn): the NCCL path records ONE collective per
+    ncclAllReduce, so contention is not exercised here. Predictions are
+    single-collective and contention-free; cross-rank contention is proven only
+    by tests/test_3v6d2_contention.py on the fabric substrate.
+    """
+    delta, rec = _run_once(1 << 20, 2, return_rec=True)
+    assert rec.get("grank") == 0, f"expected single collective (grank 0), got {rec.get('grank')}"
+    assert delta <= 5.0, f"single-collective delta {delta:.2f}% > 5%"
