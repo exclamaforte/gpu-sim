@@ -4,5 +4,5 @@
   "rows": 72,
   "max_delta_pct": 0.0,
   "decision": "documented regime boundary: fg_nccl_predict prices a single collective; cross-rank contention is unexercised by the ncclAllReduce path (one collective records one trace line), so no contention term is fitted. Fabric-level serialization is proven separately by tests/test_3v6d2_contention.py.",
-  "gate": "scripts/gate.sh --fast PASS (tip b5a69953c48e6724be1beb458ba021721d51363d); tests 5 passed"
+  "gate": "scripts/gate.sh --fast PASS (tip b5a69953c48e6724be1beb458ba021721d51363d); handle none, tests 5 passed; delta unavailable: predates gate tip output"
 }
