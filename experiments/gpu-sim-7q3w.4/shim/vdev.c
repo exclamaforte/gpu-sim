@@ -130,8 +130,11 @@ CUresult cuDeviceGetUuid(CUuuid *uuid, CUdevice dev) {
 
 CUresult cuDeviceGetPCIBusId(char *bus, int len, CUdevice dev) {
     if (!bus || len <= 0) return CUDA_ERROR_INVALID_VALUE;
+    /* s2vc: node stride + local index, matching nvml's fill_pci exactly. */
     snprintf(bus, (size_t)len, "0000:%02x:00.0",
-             (unsigned)(VDEV_BUS_BASE + (unsigned)dev));
+             (unsigned)(B300_PCI_BUS_BASE
+                        + VDEV_NODE_OF((unsigned)dev) * B300_PCI_BUS_NODE_STRIDE
+                        + VDEV_LOCAL_OF((unsigned)dev)));
     return CUDA_SUCCESS;
 }
 
@@ -238,6 +241,11 @@ static void *override_for(const char *name) {
         {"cuDeviceGetCount", (void *)cuDeviceGetCount}, {"cuDeviceGet", (void *)cuDeviceGet},
         {"cuDeviceGetName", (void *)cuDeviceGetName}, {"cuDeviceGetUuid", (void *)cuDeviceGetUuid},
         {"cuDeviceGetPCIBusId", (void *)cuDeviceGetPCIBusId},
+        /* s2vc: the _v2 spelling is what NCCL/torch actually call; leaving it to the
+         * forwarder returned the REAL gpu bus id, which NVML then could not resolve. */
+        {"cuDeviceGetPCIBusId_v2", (void *)cuDeviceGetPCIBusId},
+        /* gpu-sim-qtd8: the reverse lookup must accept exactly what the forward
+         * spelling publishes, or the shim contradicts its own identity. */
         {"cuDeviceGetByPCIBusId", (void *)cuDeviceGetByPCIBusId},
         {"cuDeviceGetAttribute", (void *)cuDeviceGetAttribute},
         {"cuDeviceTotalMem_v2", (void *)cuDeviceTotalMem_v2},

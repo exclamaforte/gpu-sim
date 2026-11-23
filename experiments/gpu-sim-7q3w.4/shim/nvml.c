@@ -135,6 +135,10 @@ nvmlReturn_t nvmlDeviceGetHandleByPciBusId_v2(const char *pciBusId, nvmlDevice_t
             return NVML_SUCCESS;
         }
     }
+    if (getenv("VDEV_DEBUG_PCI"))
+        fprintf(stderr, "VDEV_PCI_MISS '%s' (want %02x..%02x per node, stride %d)\n",
+                pciBusId, B300_PCI_BUS_BASE,
+                B300_PCI_BUS_BASE + B300_PCI_BUS_NODE_STRIDE - 1, B300_PCI_BUS_NODE_STRIDE);
     return NVML_ERROR_NOT_FOUND;
 }
 nvmlReturn_t nvmlDeviceGetHandleByPciBusId(const char *pciBusId, nvmlDevice_t *device) {
@@ -186,7 +190,11 @@ static void fill_pci(nvmlDevice_t device, unsigned int *domain, unsigned int *bu
                      unsigned int *dev, char *bus_id, size_t bus_id_len,
                      char *legacy, size_t legacy_len) {
     int idx = fake_index(device);
-    unsigned b = VDEV_BUS_BASE + (idx < 0 ? 0 : (unsigned)idx);
+    /* s2vc: same formula as cuDeviceGetPCIBusId -- node stride + local index. */
+    unsigned b = (idx < 0) ? B300_PCI_BUS_BASE
+                           : B300_PCI_BUS_BASE
+                             + VDEV_NODE_OF((unsigned)idx) * B300_PCI_BUS_NODE_STRIDE
+                             + VDEV_LOCAL_OF((unsigned)idx);
     *domain = 0;
     *bus = b;
     *dev = 0;

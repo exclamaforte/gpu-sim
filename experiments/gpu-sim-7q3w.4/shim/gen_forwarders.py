@@ -26,8 +26,10 @@ REAL = "/usr/lib/libcuda.so.1"
 # Functions vdev.c implements itself; the generator must not also emit them.
 OVERRIDES = {
     "cuInit", "cuDeviceGetCount", "cuDeviceGet", "cuDeviceGetName",
-    "cuDeviceGetUuid", "cuDeviceGetPCIBusId", "cuDeviceGetByPCIBusId",
-    "cuDeviceGetAttribute",
+    # union after the s2vc/qtd8 rebase: the _v2 spellings and the reverse lookup are
+    # BOTH implemented by vdev.c, so the generator must emit neither of them.
+    "cuDeviceGetUuid", "cuDeviceGetUuid_v2", "cuDeviceGetPCIBusId",
+    "cuDeviceGetPCIBusId_v2", "cuDeviceGetByPCIBusId", "cuDeviceGetAttribute",
     "cuDeviceTotalMem_v2", "cuDeviceTotalMem", "cuMemGetInfo_v2", "cuMemGetInfo",
     "cuDevicePrimaryCtxRetain", "cuDevicePrimaryCtxRelease_v2",
     "cuDevicePrimaryCtxRelease", "cuDevicePrimaryCtxGetState",

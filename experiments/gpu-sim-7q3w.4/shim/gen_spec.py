@@ -14,14 +14,27 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
-SPEC = os.path.join(REPO, "specs", "b300_8x8.json")
+# s2vc: the SHAPE is a knob. Any spec in specs/ can be presented; the B300 8x8
+# instance is the default, not a constant. A missing field in the chosen spec
+# must fail in here, not be defaulted (D1).
+SPEC = os.path.join(REPO, "specs", os.environ.get("LAB_SPEC", "b300_8x8.json"))
 
 
 def main():
     out = sys.argv[1] if len(sys.argv) > 1 else "."
     with open(SPEC) as f:
         s = json.load(f)
-    m = s["models"]["b300_sxm"]
+    # s2vc: the MODEL is chosen by the spec, never by a name written here.
+    models = s.get("models") or {}
+    key = s.get("default_model")
+    if not key:
+        if len(models) != 1:
+            raise SystemExit(f"spec names no default_model and has {len(models)} models: "
+                             f"{sorted(models)} -- refusing to guess (D1)")
+        key = next(iter(models))
+    if key not in models:
+        raise SystemExit(f"spec default_model {key!r} is not in models {sorted(models)}")
+    m = models[key]
     n_nodes = len(s["nodes"])
     n_dev = max(len(n["devices"]) for n in s["nodes"]) if n_nodes else 0
     cc = m["compute_capability"]
