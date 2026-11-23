@@ -79,13 +79,33 @@ if b.count(old):
 PY
 mount --bind "$B/libcuda.so.1" "$REAL_CUDA"
 
+# libnvidia-ml: the SAME trap a third time, and the one that actually held the
+# physical bus id.  Our NVML forwarders dlopen the real library to forward the
+# calls we do not model; its soname is libnvidia-ml.so.1, so any later
+# dlopen("libnvidia-ml.so.1") -- NCCL does exactly that -- returns the REAL NVML,
+# which enumerates the physical card.  Measured: /proc/self/maps in the rank
+# process contained BOTH our shim and /usr/lib/libnvidia-ml.so.615.78.08.
+REAL_NVML=$(readlink -f /usr/lib/libnvidia-ml.so.1)
+cp -f "$REAL_NVML" "$B/libnvidia-ml-real.so.1"
+python3 - "$B/libnvidia-ml-real.so.1" <<PY
+import sys
+p = sys.argv[1]; b = open(p, "rb").read()
+old, new = b"libnvidia-ml.so.1\x00", b"libnvidia-ml-real\x00"
+assert len(old) == len(new)
+if b.count(old):
+    open(p, "wb").write(b.replace(old, new, 1))
+PY
+mount --bind "$B/libnvidia-ml.so.1" "$REAL_NVML"
+export NVML_REAL_LIB="$B/libnvidia-ml-real.so.1"
+echo "nvml: $REAL_NVML -> our shim"
+
 export CUDA_REAL_LIB="$B/libcudart-real.so.13"
 export VDEV_REAL_CUDA="$B/libcuda-real.so.1"
 export LD_LIBRARY_PATH="$B"
 export LD_PRELOAD="$B/libnvidia-ml.so.1:$B/libcudart-vdev.so.1"
 # identity disagreements must be VISIBLE: the shims print every PCI lookup
 # they are asked about, with the value, when this is set.
-export VDEV_DEBUG_PCI=${VDEV_DEBUG_PCI:-1}
+export VDEV_DEBUG_PCI=${VDEV_DEBUG_PCI:-1} VDEV_DEBUG_OPEN=${VDEV_DEBUG_OPEN:-1}
 echo "namespace: $(ls /sys/bus/pci/devices | wc -l) pci devices, $(ls /proc/driver/nvidia/gpus | wc -l) proc gpus"
 
 exec python3 "$HERE/present.py" "$RANKS" "$DEVS"

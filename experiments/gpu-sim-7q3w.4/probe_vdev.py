@@ -126,7 +126,8 @@ def build():
                     "-DNVML_NO_UNVERSIONED_FUNC_DEFS", "-I" + str(inc),
                     "-I" + str(BUILD), "-Wl,-soname,libnvidia-ml.so.1",
                     "-o", str(BUILD / "libnvidia-ml.so.1"),
-                    str(SHIM / "nvml.c"), str(BUILD / "nvml_forwarders.c"),
+                    str(SHIM / "nvml.c"), str(SHIM / "audit.c"),
+                    str(BUILD / "nvml_forwarders.c"),
                     str(BUILD / "nvml_forwarders.S"), "-ldl"], check=True)
     # The driver shim's soname deliberately differs from libcuda.so.1 (it is
     # reached through a symlink; a matching soname made cuInit recurse).  The

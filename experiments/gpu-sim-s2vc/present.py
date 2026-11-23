@@ -48,6 +48,14 @@ def probe():
     rc = nl.nvmlInit_v2()
     nl.nvmlDeviceGetCount_v2(ctypes.byref(m))
     out["nvml"] = {"init_rc": rc, "count": m.value}
+    # which copies are actually mapped: a MIXED set (real for one call, ours for
+    # another) would explain an identity that disagrees with every API we trace.
+    mapped = set()
+    for line in open("/proc/self/maps"):
+        path = line.split()[-1]
+        if any(k in path for k in ("libnvidia-ml", "libcuda.so", "libcudart")):
+            mapped.add(path)
+    out["mapped"] = sorted(mapped)
     return out
 
 

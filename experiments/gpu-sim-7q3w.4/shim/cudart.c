@@ -118,6 +118,9 @@ cudaError_t cudaGetDeviceProperties(struct cudaDeviceProp *prop, int device) {
     memset(&prop->uuid, 0, sizeof prop->uuid);
     snprintf((char *)prop->uuid.bytes, sizeof prop->uuid.bytes,
              "%s-N%u-D%02u", B300_UUID_PREFIX, vdev_node(), (unsigned)device);
+    if (getenv("VDEV_DEBUG_PCI"))
+        fprintf(stderr, "VDEV_PROPS dev=%d pciBusID=%d name=%s\n",
+                device, prop->pciBusID, prop->name);
     return cudaSuccess;
 }
 

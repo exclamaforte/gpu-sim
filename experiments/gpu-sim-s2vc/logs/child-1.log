@@ -1,28 +1,49 @@
+VDEV_OPEN open64 /proc/self/maps
+VDEV_OPEN open /sys/devices/system/memory/block_size_bytes
+VDEV_OPEN open /sys/devices/system/memory/block_size_bytes
+VDEV_OPEN open64 /sys/fs/cgroup
+VDEV_OPEN open64 /sys/fs/cgroup
+VDEV_OPEN open64 /sys/fs/cgroup
+VDEV_OPEN open64 /sys/fs/cgroup
+VDEV_OPEN open64 /sys/fs/cgroup
+VDEV_OPEN open64 /sys/fs/cgroup
+VDEV_OPEN open64 /sys/fs/cgroup
+VDEV_OPEN open64 /sys/fs/cgroup
+VDEV_OPEN open64 /sys/fs/cgroup
+VDEV_OPEN open64 /sys/fs/cgroup
+VDEV_OPEN open64 /sys/fs/cgroup
+VDEV_OPEN open64 /sys/fs/cgroup
+VDEV_OPEN open64 /sys/fs/cgroup
+VDEV_OPEN open64 /sys/fs/cgroup
+VDEV_OPEN open64 /sys/fs/cgroup
+VDEV_OPEN open64 /sys/fs/cgroup
+VDEV_OPEN open /sys/class/net/enp14s0/speed
+VDEV_OPEN open /sys/devices/system/memory/block_size_bytes
 VDEV_PCI_MISS '0000:01:00.0' (want 0b..2a per node, stride 32)
-/home/gabe/Documents/gpu-sim/.lab/wt/gpu-s2vc/.lab/tmp/vdev-build/libnvidia-ml.so.1(nvmlDeviceGetHandleByPciBusId_v2+0x23c) [0x7ffb397185ff]
-/home/gabe/Documents/gpu-sim/.lab/wt/gpu-s2vc/.lab/tmp/vdev-build/libnvidia-ml.so.1(nvmlDeviceGetHandleByPciBusId+0x9) [0x7ffb3971864e]
-/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/../../nvidia/nccl/lib/libnccl.so.2(+0x177c54) [0x7ffaf5977c54]
-/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/../../nvidia/nccl/lib/libnccl.so.2(+0xcb8dc) [0x7ffaf58cb8dc]
-/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/../../nvidia/nccl/lib/libnccl.so.2(+0xd5891) [0x7ffaf58d5891]
-/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/../../nvidia/nccl/lib/libnccl.so.2(+0xc3717) [0x7ffaf58c3717]
-/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/../../nvidia/nccl/lib/libnccl.so.2(+0xc39eb) [0x7ffaf58c39eb]
-/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/../../nvidia/nccl/lib/libnccl.so.2(+0xc6d0d) [0x7ffaf58c6d0d]
-/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/../../nvidia/nccl/lib/libnccl.so.2(+0xc8872) [0x7ffaf58c8872]
-/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/../../nvidia/nccl/lib/libnccl.so.2(pncclCommInitRankConfig+0x20d) [0x7ffaf58dad69]
-/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cuda.so(+0x11db819) [0x7ffb079db819]
-/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cuda.so(_ZN4c10d16ProcessGroupNCCL12initNCCLCommERKNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEERN3c106DeviceENS_6OpTypeEib+0x980) [0x7ffb07a18b90]
-/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cuda.so(+0x121f18c) [0x7ffb07a1f18c]
-/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cuda.so(_ZN4c10d16ProcessGroupNCCL14allreduce_implERN2at6TensorEPKcRKNS_16AllreduceOptionsE+0xf2) [0x7ffb07a1f922]
-/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cuda.so(_ZN4c10d16ProcessGroupNCCL9allreduceERSt6vectorIN2at6TensorESaIS3_EERKNS_16AllreduceOptionsE+0x64d) [0x7ffb07a2007d]
-/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cpu.so(+0x6627df1) [0x7ffb26027df1]
-/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cpu.so(+0x662eaae) [0x7ffb2602eaae]
-/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cpu.so(+0x5b88da4) [0x7ffb25588da4]
-/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cpu.so(+0x6649975) [0x7ffb26049975]
-/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cpu.so(+0x6656ecc) [0x7ffb26056ecc]
-/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_python.so(+0xfd2408) [0x7ffb359d2408]
-/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_python.so(+0x3f41c2) [0x7ffb34df41c2]
-/usr/lib/libpython3.14.so.1.0(+0x5e38d) [0x7ffb3905e38d]
-/usr/lib/libpython3.14.so.1.0(+0x1b7872) [0x7ffb391b7872]
+/home/gabe/Documents/gpu-sim/.lab/wt/gpu-s2vc/.lab/tmp/vdev-build/libnvidia-ml.so.1(nvmlDeviceGetHandleByPciBusId_v2+0x23c) [0x7fe8cf67d61f]
+/home/gabe/Documents/gpu-sim/.lab/wt/gpu-s2vc/.lab/tmp/vdev-build/libnvidia-ml.so.1(nvmlDeviceGetHandleByPciBusId+0x9) [0x7fe8cf67d66e]
+/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/../../nvidia/nccl/lib/libnccl.so.2(+0x177c54) [0x7fe88b777c54]
+/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/../../nvidia/nccl/lib/libnccl.so.2(+0xcb8dc) [0x7fe88b6cb8dc]
+/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/../../nvidia/nccl/lib/libnccl.so.2(+0xd5891) [0x7fe88b6d5891]
+/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/../../nvidia/nccl/lib/libnccl.so.2(+0xc3717) [0x7fe88b6c3717]
+/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/../../nvidia/nccl/lib/libnccl.so.2(+0xc39eb) [0x7fe88b6c39eb]
+/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/../../nvidia/nccl/lib/libnccl.so.2(+0xc6d0d) [0x7fe88b6c6d0d]
+/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/../../nvidia/nccl/lib/libnccl.so.2(+0xc8872) [0x7fe88b6c8872]
+/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/../../nvidia/nccl/lib/libnccl.so.2(pncclCommInitRankConfig+0x20d) [0x7fe88b6dad69]
+/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cuda.so(+0x11db819) [0x7fe89d7db819]
+/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cuda.so(_ZN4c10d16ProcessGroupNCCL12initNCCLCommERKNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEERN3c106DeviceENS_6OpTypeEib+0x980) [0x7fe89d818b90]
+/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cuda.so(+0x121f18c) [0x7fe89d81f18c]
+/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cuda.so(_ZN4c10d16ProcessGroupNCCL14allreduce_implERN2at6TensorEPKcRKNS_16AllreduceOptionsE+0xf2) [0x7fe89d81f922]
+/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cuda.so(_ZN4c10d16ProcessGroupNCCL9allreduceERSt6vectorIN2at6TensorESaIS3_EERKNS_16AllreduceOptionsE+0x64d) [0x7fe89d82007d]
+/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cpu.so(+0x6627df1) [0x7fe8bbe27df1]
+/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cpu.so(+0x662eaae) [0x7fe8bbe2eaae]
+/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cpu.so(+0x5b88da4) [0x7fe8bb388da4]
+/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cpu.so(+0x6649975) [0x7fe8bbe49975]
+/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cpu.so(+0x6656ecc) [0x7fe8bbe56ecc]
+/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_python.so(+0xfd2408) [0x7fe8cb7d2408]
+/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_python.so(+0x3f41c2) [0x7fe8cabf41c2]
+/usr/lib/libpython3.14.so.1.0(+0x5e38d) [0x7fe8cee5e38d]
+/usr/lib/libpython3.14.so.1.0(+0x1b7872) [0x7fe8cefb7872]
 [rank1]: Traceback (most recent call last):
 [rank1]:   File "<string>", line 8, in <module>
 [rank1]:     dist.all_reduce(t)
