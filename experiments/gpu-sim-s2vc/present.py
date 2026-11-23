@@ -81,16 +81,18 @@ dist.destroy_process_group()
     env = dict(os.environ)
     env.pop("NCCL_TOPO_FILE", None) if not os.environ.get("NCCL_TOPO_FILE") else None
     env.update({
+        # DEFAULTS THAT ARE MEASURED TO WORK (world size 8, 4 modelled nodes):
+        # every modelled device aliases the one card, so multi-rank-per-GPU is the
+        # honest setting; P2P is what the model calls a NET edge, and with it on the
+        # aliased device segfaults; the topo-file seam breaks the graph here.
+        "NCCL_MULTI_RANK_GPU_ENABLE": os.environ.get("NCCL_MULTI_RANK_GPU_ENABLE", "1"),
+        "NCCL_P2P_DISABLE": os.environ.get("NCCL_P2P_DISABLE", "1"),
+        "NCCL_IB_DISABLE": os.environ.get("NCCL_IB_DISABLE", "1"),
         "NCCL_DEBUG": "INFO", "NCCL_DEBUG_SUBSYS": "INIT,GRAPH,TOPO",
         # supported seam: dump the topology NCCL believes it has, and (when the
         # caller supplies one) read it back instead of detecting.
         "NCCL_TOPO_DUMP_FILE": str(LOGS / "topo.xml"),
         "NCCL_TOPO_DUMP_FILE_RANK": "1",
-        # our devices all ALIAS the one physical GPU, so several ranks genuinely
-        # share it; NCCL documents this switch for that case.  Measured: with it on
-        # the ranks SEGFAULT inside init_process_group instead of refusing, so it
-        # stays OFF by default -- a clean refusal is worth more than a crash.
-        "NCCL_MULTI_RANK_GPU_ENABLE": os.environ.get("NCCL_MULTI_RANK_GPU_ENABLE", "0"),
         "NCCL_DEBUG_FILE": str(LOGS / "nccl_%p.log"),
         "PORT": str(30000 + os.getpid() % 9000),
     })
@@ -103,6 +105,10 @@ dist.destroy_process_group()
         # shim can answer an identity query it cannot intercept with THIS rank's
         # device instead of the physical card's.
         renv = dict(env, VDEV_LOCAL_DEV=str(devs[r % len(devs)]))
+        if r and os.environ.get("STAGGER"):
+            # rank 0 owns the TCPStore; with many ranks the others can exhaust
+            # their connect window while it is still enumerating devices.
+            import time; time.sleep(float(os.environ["STAGGER"]))
         procs.append(subprocess.Popen(
             [sys.executable, "-X", "faulthandler", "-u", "-c", child,
              str(r), str(ranks), str(devs[r % len(devs)])],

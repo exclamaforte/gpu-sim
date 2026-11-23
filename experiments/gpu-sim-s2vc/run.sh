@@ -110,7 +110,7 @@ echo "nvml: $REAL_NVML -> our shim"
 python3 "$HERE/gen_topo_xml.py" "$B" "$HERE/logs/topo_ours.xml"
 # opt out with USE_TOPO_FILE=0: needed to separate "the XML is wrong" from
 # "the shims break the graph", which look identical from the error text.
-if [ "${USE_TOPO_FILE:-1}" = "1" ]; then
+if [ "${USE_TOPO_FILE:-0}" = "1" ]; then
     export NCCL_TOPO_FILE="$HERE/logs/topo_ours.xml"
 fi
 export CUDA_REAL_LIB="$B/libcudart-real.so.13"

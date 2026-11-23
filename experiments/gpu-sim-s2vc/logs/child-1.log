@@ -62,80 +62,18 @@ VDEV_PROPS dev=28 pciBusID=39 name=NVIDIA B300
 VDEV_PROPS dev=29 pciBusID=40 name=NVIDIA B300
 VDEV_PROPS dev=30 pciBusID=41 name=NVIDIA B300
 VDEV_PROPS dev=31 pciBusID=42 name=NVIDIA B300
-[rank1]:[W1123 04:55:55.031536429 TCPStore.cpp:138] [c10d] recvValueWithTimeout failed on SocketImpl(fd=38, addr=[localhost]:60030, remote=[localhost]:37936): Failed to recv, got 0 bytes. Connection was likely closed. Did the remote server shutdown or crash?
-Exception raised from recvBytes at /__w/pytorch/pytorch/torch/csrc/distributed/c10d/Utils.hpp:787 (most recent call first):
-frame #0: c10::Error::Error(c10::SourceLocation, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >) + 0x9d (0x7f8387363bfd in /home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libc10.so)
-frame #1: c10::DistError::DistError(c10::SourceLocation, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >) + 0x72 (0x7f8387364bd2 in /home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libc10.so)
-frame #2: c10::DistNetworkError::DistNetworkError(c10::SourceLocation, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >) + 0x72 (0x7f8387365092 in /home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libc10.so)
-frame #3: <unknown function> + 0x66ad16d (0x7f8378aad16d in /home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cpu.so)
-frame #4: <unknown function> + 0x66ae15b (0x7f8378aae15b in /home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cpu.so)
-frame #5: c10d::TCPStore::doWait(c10::ArrayRef<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > >, std::chrono::duration<long, std::ratio<1l, 1000l> >) + 0xc5 (0x7f8378aa7625 in /home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cpu.so)
-frame #6: c10d::TCPStore::doGet(std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&) + 0x2a (0x7f8378aa81fa in /home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cpu.so)
-frame #7: c10d::TCPStore::get(std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&) + 0x8e (0x7f8378aa830e in /home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cpu.so)
-frame #8: c10d::PrefixStore::get(std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&) + 0x36e (0x7f8378a354ae in /home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cpu.so)
-frame #9: c10d::ProcessGroupNCCL::broadcastUniqueNCCLID(ncclUniqueId*, bool, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&, int) + 0x684 (0x7f835a416d04 in /home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cuda.so)
-frame #10: c10d::ProcessGroupNCCL::initNCCLComm(std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&, c10::Device&, c10d::OpType, int, bool) + 0x828 (0x7f835a418a38 in /home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cuda.so)
-frame #11: <unknown function> + 0x121f18c (0x7f835a41f18c in /home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cuda.so)
-frame #12: c10d::ProcessGroupNCCL::allreduce_impl(at::Tensor&, char const*, c10d::AllreduceOptions const&) + 0xf2 (0x7f835a41f922 in /home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cuda.so)
-frame #13: c10d::ProcessGroupNCCL::allreduce(std::vector<at::Tensor, std::allocator<at::Tensor> >&, c10d::AllreduceOptions const&) + 0x64d (0x7f835a42007d in /home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cuda.so)
-frame #14: <unknown function> + 0x6627df1 (0x7f8378a27df1 in /home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cpu.so)
-frame #15: <unknown function> + 0x662eaae (0x7f8378a2eaae in /home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cpu.so)
-frame #16: <unknown function> + 0x5b88da4 (0x7f8377f88da4 in /home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cpu.so)
-frame #17: <unknown function> + 0x6649975 (0x7f8378a49975 in /home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cpu.so)
-frame #18: <unknown function> + 0x6656ecc (0x7f8378a56ecc in /home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cpu.so)
-frame #19: <unknown function> + 0xfd2408 (0x7f83883d2408 in /home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_python.so)
-frame #20: <unknown function> + 0x3f41c2 (0x7f83877f41c2 in /home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_python.so)
-<omitting python frames>
-frame #29: <unknown function> + 0x27781 (0x7f838b627781 in /usr/lib/libc.so.6)
-frame #30: __libc_start_main + 0x89 (0x7f838b6278b9 in /usr/lib/libc.so.6)
-frame #31: _start + 0x25 (0x5578555d3045 in /home/gabe/pi-research-lab/bin/python3)
-
-[rank1]:[W1123 04:55:55.066674483 TCPStore.cpp:125] [c10d] recvValue failed on SocketImpl(fd=38, addr=[localhost]:60030, remote=[localhost]:37936): Failed to recv, got 0 bytes. Connection was likely closed. Did the remote server shutdown or crash?
-Exception raised from recvBytes at /__w/pytorch/pytorch/torch/csrc/distributed/c10d/Utils.hpp:787 (most recent call first):
-frame #0: c10::Error::Error(c10::SourceLocation, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >) + 0x9d (0x7f8387363bfd in /home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libc10.so)
-frame #1: c10::DistError::DistError(c10::SourceLocation, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >) + 0x72 (0x7f8387364bd2 in /home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libc10.so)
-frame #2: c10::DistNetworkError::DistNetworkError(c10::SourceLocation, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >) + 0x72 (0x7f8387365092 in /home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libc10.so)
-frame #3: <unknown function> + 0x66acf0d (0x7f8378aacf0d in /home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cpu.so)
-frame #4: c10d::TCPStore::check(std::vector<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, std::allocator<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > > > const&) + 0x383 (0x7f8378aa63e3 in /home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cpu.so)
-frame #5: c10d::ProcessGroupNCCL::HeartbeatMonitor::runLoop() + 0x43d (0x7f835a4059ed in /home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cuda.so)
-frame #6: <unknown function> + 0xea859 (0x7f838aeea859 in /usr/lib/libstdc++.so.6)
-frame #7: <unknown function> + 0x98042 (0x7f838b698042 in /usr/lib/libc.so.6)
-frame #8: <unknown function> + 0x12072c (0x7f838b72072c in /usr/lib/libc.so.6)
-
-[rank1]:[W1123 04:55:55.070539798 ProcessGroupNCCL.cpp:1876] [PG ID 0 PG GUID 0(default_pg) Rank 1] Failed to check the "should dump" flag on TCPStore, (maybe TCPStore server has shut down too early), with error: Failed to recv, got 0 bytes. Connection was likely closed. Did the remote server shutdown or crash?
-[rank1]: Traceback (most recent call last):
-[rank1]:   File "<string>", line 8, in <module>
-[rank1]:     dist.all_reduce(t)
-[rank1]:     ~~~~~~~~~~~~~~~^^^
-[rank1]:   File "/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/distributed/c10d_logger.py", line 83, in wrapper
-[rank1]:     return func(*args, **kwargs)
-[rank1]:   File "/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/distributed/distributed_c10d.py", line 3245, in all_reduce
-[rank1]:     work = group.allreduce([tensor], opts)
-[rank1]: torch.distributed.DistBackendError: [1] is setting up NCCL communicator and retrieving ncclUniqueId from [0] via c10d key-value store by key '0', but store->get('0') got error: Failed to recv, got 0 bytes. Connection was likely closed. Did the remote server shutdown or crash?
-[rank1]: Exception raised from recvBytes at /__w/pytorch/pytorch/torch/csrc/distributed/c10d/Utils.hpp:787 (most recent call first):
-[rank1]: frame #0: c10::Error::Error(c10::SourceLocation, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >) + 0x9d (0x7f8387363bfd in /home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libc10.so)
-[rank1]: frame #1: c10::DistError::DistError(c10::SourceLocation, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >) + 0x72 (0x7f8387364bd2 in /home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libc10.so)
-[rank1]: frame #2: c10::DistNetworkError::DistNetworkError(c10::SourceLocation, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >) + 0x72 (0x7f8387365092 in /home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libc10.so)
-[rank1]: frame #3: <unknown function> + 0x66ad16d (0x7f8378aad16d in /home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cpu.so)
-[rank1]: frame #4: <unknown function> + 0x66ae15b (0x7f8378aae15b in /home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cpu.so)
-[rank1]: frame #5: c10d::TCPStore::doWait(c10::ArrayRef<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > >, std::chrono::duration<long, std::ratio<1l, 1000l> >) + 0xc5 (0x7f8378aa7625 in /home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cpu.so)
-[rank1]: frame #6: c10d::TCPStore::doGet(std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&) + 0x2a (0x7f8378aa81fa in /home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cpu.so)
-[rank1]: frame #7: c10d::TCPStore::get(std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&) + 0x8e (0x7f8378aa830e in /home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cpu.so)
-[rank1]: frame #8: c10d::PrefixStore::get(std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&) + 0x36e (0x7f8378a354ae in /home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cpu.so)
-[rank1]: frame #9: c10d::ProcessGroupNCCL::broadcastUniqueNCCLID(ncclUniqueId*, bool, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&, int) + 0x684 (0x7f835a416d04 in /home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cuda.so)
-[rank1]: frame #10: c10d::ProcessGroupNCCL::initNCCLComm(std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&, c10::Device&, c10d::OpType, int, bool) + 0x828 (0x7f835a418a38 in /home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cuda.so)
-[rank1]: frame #11: <unknown function> + 0x121f18c (0x7f835a41f18c in /home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cuda.so)
-[rank1]: frame #12: c10d::ProcessGroupNCCL::allreduce_impl(at::Tensor&, char const*, c10d::AllreduceOptions const&) + 0xf2 (0x7f835a41f922 in /home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cuda.so)
-[rank1]: frame #13: c10d::ProcessGroupNCCL::allreduce(std::vector<at::Tensor, std::allocator<at::Tensor> >&, c10d::AllreduceOptions const&) + 0x64d (0x7f835a42007d in /home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cuda.so)
-[rank1]: frame #14: <unknown function> + 0x6627df1 (0x7f8378a27df1 in /home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cpu.so)
-[rank1]: frame #15: <unknown function> + 0x662eaae (0x7f8378a2eaae in /home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cpu.so)
-[rank1]: frame #16: <unknown function> + 0x5b88da4 (0x7f8377f88da4 in /home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cpu.so)
-[rank1]: frame #17: <unknown function> + 0x6649975 (0x7f8378a49975 in /home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cpu.so)
-[rank1]: frame #18: <unknown function> + 0x6656ecc (0x7f8378a56ecc in /home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cpu.so)
-[rank1]: frame #19: <unknown function> + 0xfd2408 (0x7f83883d2408 in /home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_python.so)
-[rank1]: frame #20: <unknown function> + 0x3f41c2 (0x7f83877f41c2 in /home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_python.so)
-[rank1]: <omitting python frames>
-[rank1]: frame #29: <unknown function> + 0x27781 (0x7f838b627781 in /usr/lib/libc.so.6)
-[rank1]: frame #30: __libc_start_main + 0x89 (0x7f838b6278b9 in /usr/lib/libc.so.6)
-[rank1]: frame #31: _start + 0x25 (0x5578555d3045 in /home/gabe/pi-research-lab/bin/python3)
-[rank1]: . This may indicate a possible application crash on rank 0 or a network set up issue.
+VDEV_PCI_SUBSTITUTE '0000:01:00.0' -> device 8 (this process's modelled device)
+VDEV_PCI_SUBSTITUTE '0000:01:00.0' -> device 8 (this process's modelled device)
+VDEV_PCI_SUBSTITUTE '0000:01:00.0' -> device 8 (this process's modelled device)
+VDEV_NVML_PCIINFO idx=8 -> '00000000:2B:00.0'
+VDEV_NVML_PCIINFO idx=8 -> '00000000:2B:00.0'
+VDEV_NVML_PCIINFO idx=8 -> '00000000:2B:00.0'
+VDEV_NVML_PCIINFO idx=8 -> '00000000:2B:00.0'
+VDEV_PCI_SUBSTITUTE '0000:01:00.0' -> device 8 (this process's modelled device)
+VDEV_PCI_SUBSTITUTE '0000:01:00.0' -> device 8 (this process's modelled device)
+VDEV_NVML_PCIINFO idx=8 -> '00000000:2B:00.0'
+VDEV_NVML_PCIINFO idx=8 -> '00000000:2B:00.0'
+VDEV_NVML_PCIINFO idx=8 -> '00000000:2B:00.0'
+VDEV_NVML_PCIINFO idx=8 -> '00000000:2B:00.0'
+VDEV_PCI_SUBSTITUTE '0000:01:00.0' -> device 8 (this process's modelled device)
+RESULT rank 1 dev 8 name=NVIDIA B300 value=2.0

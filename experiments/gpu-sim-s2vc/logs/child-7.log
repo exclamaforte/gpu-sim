@@ -62,14 +62,18 @@ VDEV_PROPS dev=28 pciBusID=39 name=NVIDIA B300
 VDEV_PROPS dev=29 pciBusID=40 name=NVIDIA B300
 VDEV_PROPS dev=30 pciBusID=41 name=NVIDIA B300
 VDEV_PROPS dev=31 pciBusID=42 name=NVIDIA B300
-Traceback (most recent call last):
-  File "<string>", line 4, in <module>
-    torch.cuda.set_device(dev)
-    ~~~~~~~~~~~~~~~~~~~~~^^^^^
-  File "/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/cuda/__init__.py", line 689, in set_device
-    torch._C._cuda_setDevice(device)
-    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^
-torch.AcceleratorError: CUDA error: invalid device ordinal
-GPU device may be out of range, do you have enough GPUs?
-For more detailed error information, run with CUDA_LOG_FILE=stderr
-
+VDEV_PCI_SUBSTITUTE '0000:01:00.0' -> device 25 (this process's modelled device)
+VDEV_PCI_SUBSTITUTE '0000:01:00.0' -> device 25 (this process's modelled device)
+VDEV_PCI_SUBSTITUTE '0000:01:00.0' -> device 25 (this process's modelled device)
+VDEV_NVML_PCIINFO idx=25 -> '00000000:6C:00.0'
+VDEV_NVML_PCIINFO idx=25 -> '00000000:6C:00.0'
+VDEV_NVML_PCIINFO idx=25 -> '00000000:6C:00.0'
+VDEV_NVML_PCIINFO idx=25 -> '00000000:6C:00.0'
+VDEV_PCI_SUBSTITUTE '0000:01:00.0' -> device 25 (this process's modelled device)
+VDEV_PCI_SUBSTITUTE '0000:01:00.0' -> device 25 (this process's modelled device)
+VDEV_NVML_PCIINFO idx=25 -> '00000000:6C:00.0'
+VDEV_NVML_PCIINFO idx=25 -> '00000000:6C:00.0'
+VDEV_NVML_PCIINFO idx=25 -> '00000000:6C:00.0'
+VDEV_NVML_PCIINFO idx=25 -> '00000000:6C:00.0'
+VDEV_PCI_SUBSTITUTE '0000:01:00.0' -> device 25 (this process's modelled device)
+RESULT rank 7 dev 25 name=NVIDIA B300 value=8.0
