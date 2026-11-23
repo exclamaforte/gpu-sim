@@ -22,7 +22,7 @@ LOGS = HERE / "logs"
 LOGS.mkdir(exist_ok=True)
 
 
-def probe():
+def probe(per_node, n_nodes):
     """Ask each of the three surfaces the same question, and print rc + value."""
     out = {}
     rt = ctypes.CDLL("libcudart.so.13")
@@ -30,15 +30,17 @@ def probe():
     n = ctypes.c_int(-1)
     rc = rt.cudaGetDeviceCount(ctypes.byref(n))
     out["runtime_count"] = {"rc": rc, "value": n.value}
+    total = per_node * n_nodes
+    sample = sorted({0, min(per_node, total - 1), total - 1})  # spec-derived, no literals
     busids = {}
-    for d in (0, 8):
+    for d in sample:
         b = ctypes.create_string_buffer(64)
         rc = rt.cudaDeviceGetPCIBusId(b, 64, d)
         busids[d] = {"rc": rc, "value": b.value.decode()}
     out["runtime_busid"] = busids
     drv = ctypes.CDLL("libcuda.so.1")
     dbus = {}
-    for d in (0, 8):
+    for d in sample:
         b = ctypes.create_string_buffer(64)
         rc = drv.cuDeviceGetPCIBusId(b, 64, ctypes.c_int(d))
         dbus[d] = {"rc": rc, "value": b.value.decode()}
@@ -61,8 +63,24 @@ def probe():
 
 def main():
     ranks = int(sys.argv[1]) if len(sys.argv) > 1 else 2
-    devs = [int(x) for x in (sys.argv[2] if len(sys.argv) > 2 else "0,8").split(",")]
-    facts = probe()
+    # The spec is the ONLY source of shape: device indices below are derived from
+    # it, never written as literals (reviewer, 6d01b647: the probe hardcoded (0, 8),
+    # which is out of range for a 2x4 shape).
+    import json as _json
+    spec = _json.loads((HERE.parent.parent / "specs" / os.environ["LAB_SPEC"]).read_text())
+    per_node = len(spec["nodes"][0]["devices"])
+    n_nodes = len(spec["nodes"])
+    if len(sys.argv) > 2 and sys.argv[2].strip():
+        devs = [int(x) for x in sys.argv[2].split(",")]
+    else:
+        # one device per node, taken from the spec's own arithmetic
+        devs = [n * per_node for n in range(min(n_nodes, ranks))]
+        while len(devs) < ranks:            # more ranks than nodes: add node 0's next
+            devs.append(devs[len(devs) - n_nodes])
+        devs = devs[:ranks]
+    started = __import__("datetime").datetime.now(
+        __import__("datetime").timezone.utc)
+    facts = probe(per_node, n_nodes)
     print("identity:", json.dumps(facts, sort_keys=True))
     # The project's metrics schema carries a GATE CITATION; a metrics.json without
     # one is INVALID to scripts/check_gate_citations.py (that lint is what caught
@@ -115,14 +133,6 @@ dist.destroy_process_group()
         "NCCL_DEBUG_FILE": str(LOGS / "nccl_%p.log"),
         "PORT": str(30000 + os.getpid() % 9000),
     })
-    # spec-driven per-node view: the shape comes from the same spec the shims use,
-    # so a process is shown ITS OWN node's devices (8), not the whole cluster --
-    # which is both what a real node looks like and what NCCL's 32-device cap allows.
-    import json as _json
-    spec = _json.loads((HERE.parent.parent / "specs" / os.environ["LAB_SPEC"]).read_text())
-    # the spec's own structure is the source: nodes[] each carrying devices[]
-    per_node = len(spec["nodes"][0]["devices"])
-    n_nodes = len(spec["nodes"])
     for d in devs:
         if d >= per_node * n_nodes:
             sys.exit(f"present: device {d} is outside the spec shape "
@@ -159,6 +169,27 @@ dist.destroy_process_group()
         rcs.append(p.returncode)
         print(f"--- rank {r} rc={p.returncode}")
     print("rcs:", json.dumps(rcs))
+    finished = __import__("datetime").datetime.now(
+        __import__("datetime").timezone.utc)
+    # ALL FOUR ARTIFACTS COME FROM THIS ONE INVOCATION (reviewer, 6d01b647): the
+    # transcript this process printed, the job record that describes it, and the
+    # metrics written above.  Nothing is assembled by hand afterwards.
+    job_id = f"s2vc-{ranks}ranks-{os.environ.get('LAB_SPEC', 'spec')}-" \
+             f"{started.strftime('%Y%m%dt%H%M%S')}"
+    job = {
+        "bead": "gpu-sim-s2vc",
+        "gpu_used": True,
+        "job_id": job_id,
+        "description": f"s2vc: torch+NCCL {ranks} ranks, shape {os.environ.get('LAB_SPEC')}",
+        "command": ["bash", "experiments/gpu-sim-s2vc/run.sh"],
+        "ranks": ranks, "devices": devs, "shape": os.environ.get("LAB_SPEC"),
+        "started_at_utc": started.isoformat(),
+        "finished_at_utc": finished.isoformat(),
+        "wall_s": round((finished - started).total_seconds(), 1),
+        "rcs": rcs,
+        "state": "finished" if all(rc == 0 for rc in rcs) else "failed",
+    }
+    (HERE / "job.json").write_text(json.dumps(job, indent=2) + "\n")
     return 0 if all(rc == 0 for rc in rcs) else 1
 
 

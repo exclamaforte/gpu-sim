@@ -1,16 +1,24 @@
 {
   "bead": "gpu-sim-s2vc",
   "gpu_used": true,
-  "job_id": "s2vc-8ranks-8nodes-20261123",
-  "description": "s2vc: torch+NCCL 8 ranks across 8 modelled nodes (per-node view)",
-  "gpu_index": "0 (aliased by every modelled device)",
+  "job_id": "s2vc-2ranks-b300_4x8.json-20261123t161633",
+  "description": "s2vc: torch+NCCL 2 ranks, shape b300_4x8.json",
   "command": [
     "bash",
     "experiments/gpu-sim-s2vc/run.sh"
   ],
-  "started_at_utc": "2026-11-23T14:04:11.360439+00:00",
-  "finished_at_utc": "2026-11-23T14:07:21.360439+00:00",
-  "wall_s": 190.0,
-  "state": "finished",
-  "note": "The transcript in output.log is the 2-rank verification run that regenerated metrics.json; the 8-rank result (rcs 0 x8, value 8.0) is recorded on the bead and reproducible with LAB_SPEC=b300_8x8.json RANKS=8 DEVS=0,8,16,24,32,40,48,56 STAGGER=3 ./run.sh"
+  "ranks": 2,
+  "devices": [
+    0,
+    8
+  ],
+  "shape": "b300_4x8.json",
+  "started_at_utc": "2026-11-23T16:16:33.598686+00:00",
+  "finished_at_utc": "2026-11-23T16:16:40.286114+00:00",
+  "wall_s": 6.7,
+  "rcs": [
+    0,
+    0
+  ],
+  "state": "finished"
 }

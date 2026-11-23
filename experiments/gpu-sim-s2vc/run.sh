@@ -8,7 +8,8 @@
 #
 #   ./run.sh                      # default shape from $LAB_SPEC (b300_4x8.json)
 #   LAB_SPEC=b300_8x8.json ./run.sh
-#   RANKS=2 DEVS=0,8 ./run.sh
+#   RANKS=2 ./run.sh              # devices derived from the spec
+#   RANKS=8 DEVS=0,8,16,24,32,40,48,56 ./run.sh   # explicit
 #
 # Every path is derived from this file's location: running it from another
 # checkout must not silently import that checkout's shims (measured once: a
@@ -23,7 +24,8 @@ export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
        VECLIB_MAXIMUM_THREADS=1 NUMEXPR_NUM_THREADS=1
 export LAB_SPEC=${LAB_SPEC:-b300_4x8.json}
 RANKS=${RANKS:-2}
-DEVS=${DEVS:-0,8}
+# DEVS is derived from the spec when unset (present.py), so no shape literal lives here.
+DEVS=${DEVS:-}
 B=${B:-$W/.lab/tmp/vdev-build}
 VIEWS=${VIEWS:-$W/.lab/tmp/ov}
 
@@ -43,7 +45,10 @@ python3 "$HERE/gen_views.py" "$B" "$VIEWS"
 # host: every change disappears when the process exits.
 exec unshare -m -r bash -c '
 set -euo pipefail
-W="$1"; B="$2"; VIEWS="$3"; HERE="$4"; RANKS="$5"; DEVS="$6"
+# defaults, so an unset/empty argument can never abort the namespace before a
+# single rank starts (it did once, with set -u: "line 3: $1: unbound variable").
+W="${1:?}"; B="${2:?}"; VIEWS="${3:?}"; HERE="${4:?}"
+RANKS="${5:-2}"; DEVS="${6:-}"
 mount --bind "$VIEWS/devices" /sys/bus/pci/devices
 # the real card must not be reachable through its own sysfs path either
 mkdir -p "$VIEWS/empty"
@@ -129,5 +134,7 @@ echo "namespace: $(ls /sys/bus/pci/devices | wc -l) pci devices, $(ls /proc/driv
 # the metrics schema requires a gate citation; the caller supplies it, run.sh never invents one
 export S2VC_GATE_CITATION="${S2VC_GATE_CITATION:-UNVERIFIABLE FOR THIS TIP: no gate run declared for this invocation}"
 
-exec python3 "$HERE/present.py" "$RANKS" "$DEVS"
+# output.log is the transcript of THIS invocation: blocker 1 was that the
+# committed transcript came from a different run.
+exec python3 "$HERE/present.py" "$RANKS" "$DEVS" 2>&1 | tee "$HERE/output.log"
 ' bash "$W" "$B" "$VIEWS" "$HERE" "$RANKS" "$DEVS"

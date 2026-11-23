@@ -96,7 +96,14 @@ static unsigned vdev_node(void) {
     if (n < 0 || n >= B300_NODES) n = 0;
     return (unsigned)n;
 }
-#define VDEV_BUS_BASE (B300_PCI_BUS_BASE + vdev_node() * B300_PCI_BUS_NODE_STRIDE)
+/* One formula for every runtime surface.  It used to be flat (VDEV_BUS_BASE +
+ * device, with VDEV_BUS_BASE reading VDEV_NODE -- which the harness never sets),
+ * so cudaGetDeviceProperties and cudaDeviceGetAttribute reported NODE 0's bus for
+ * every device while cudaDeviceGetPCIBusId was view-aware: the runtime surface
+ * disagreed with itself inside one rank (reviewer, 6d01b647). */
+#define VDEV_BUS_OF(i) (B300_PCI_BUS_BASE + \
+                        VDEV_NODE_OF(vdev_global((unsigned)(i))) * B300_PCI_BUS_NODE_STRIDE + \
+                        VDEV_LOCAL_OF(vdev_global((unsigned)(i))))
 
 cudaError_t cudaGetDeviceCount(int *count) {
     if (!count) return cudaErrorInvalidValue;
@@ -132,13 +139,15 @@ cudaError_t cudaGetDeviceProperties(struct cudaDeviceProp *prop, int device) {
     prop->totalGlobalMem = (size_t)B300_TOTAL_MEM_BYTES;
     prop->multiProcessorCount = B300_SM_COUNT;
     prop->pciDomainID = 0;
-    prop->pciBusID = (int)(VDEV_BUS_BASE + (unsigned)device);
+    prop->pciBusID = (int)VDEV_BUS_OF(device);
     prop->pciDeviceID = 0;
     /* distinct UUID per virtual device, as the driver shim does, so consumers
      * that dedupe by UUID do not collapse the eight devices into one. */
     memset(&prop->uuid, 0, sizeof prop->uuid);
     snprintf((char *)prop->uuid.bytes, sizeof prop->uuid.bytes,
-             "%s-N%u-D%02u", B300_UUID_PREFIX, vdev_node(), (unsigned)device);
+             "%s-N%u-D%02u", B300_UUID_PREFIX,
+             VDEV_NODE_OF(vdev_global((unsigned)device)),
+             VDEV_LOCAL_OF(vdev_global((unsigned)device)));
     if (getenv("VDEV_DEBUG_PCI"))
         fprintf(stderr, "VDEV_PROPS dev=%d pciBusID=%d name=%s\n",
                 device, prop->pciBusID, prop->name);
@@ -151,7 +160,7 @@ cudaError_t cudaDeviceGetAttribute(int *value, enum cudaDeviceAttr attr, int dev
     switch (attr) {
         case cudaDevAttrMultiProcessorCount: *value = B300_SM_COUNT; return cudaSuccess;
         case cudaDevAttrPciDomainId: *value = 0; return cudaSuccess;
-        case cudaDevAttrPciBusId: *value = (int)(VDEV_BUS_BASE + (unsigned)device); return cudaSuccess;
+        case cudaDevAttrPciBusId: *value = (int)VDEV_BUS_OF(device); return cudaSuccess;
         case cudaDevAttrPciDeviceId: *value = 0; return cudaSuccess;
         default: break;
     }
@@ -170,10 +179,7 @@ cudaError_t cudaDeviceGetPCIBusId(char *pciBusId, int len, int device) {
     /* s2vc: node stride + local index, exactly like nvml's fill_pci and the
      * driver API -- a flat BASE+device disagreed with NVML and made NCCL's
      * nvmlDeviceGetHandleByPciBusId miss. */
-    snprintf(pciBusId, (size_t)len, "%04X:%02X:%02X.%X", 0u,
-             (unsigned)(B300_PCI_BUS_BASE
-                        + VDEV_NODE_OF(vdev_global((unsigned)device)) * B300_PCI_BUS_NODE_STRIDE
-                        + VDEV_LOCAL_OF(vdev_global((unsigned)device))), 0u, 0u);
+    snprintf(pciBusId, (size_t)len, "0000:%02x:00.0", (unsigned)VDEV_BUS_OF(device));
     if (getenv("VDEV_DEBUG_PCI"))
         fprintf(stderr, "VDEV_RUNTIME_BUSID dev=%d -> %s\n", device, pciBusId);
     return cudaSuccess;

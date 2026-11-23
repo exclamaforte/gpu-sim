@@ -1,10 +1,10 @@
 {
   "bead": "gpu-sim-s2vc",
-  "captured_at_utc": "2026-11-23T15:17:54Z",
+  "captured_at_utc": "2026-11-23T16:16:33Z",
   "evidence": {
     "devices": [
       0,
-      1
+      8
     ],
     "knobs": {
       "NCCL_IB_DISABLE": null,
@@ -15,7 +15,7 @@
     },
     "ranks": 2
   },
-  "gate": "UNVERIFIABLE FOR THIS TIP: no gate run declared for this invocation",
+  "gate": "UNVERIFIABLE FOR THIS TIP: no gate run at this tip",
   "identity": {
     "driver_busid": {
       "0": {
@@ -25,6 +25,10 @@
       "8": {
         "rc": 0,
         "value": "0000:2b:00.0"
+      },
+      "31": {
+        "rc": 0,
+        "value": "0000:72:00.0"
       }
     },
     "mapped": [
@@ -40,11 +44,15 @@
     "runtime_busid": {
       "0": {
         "rc": 0,
-        "value": "0000:0B:00.0"
+        "value": "0000:0b:00.0"
       },
       "8": {
         "rc": 0,
-        "value": "0000:2B:00.0"
+        "value": "0000:2b:00.0"
+      },
+      "31": {
+        "rc": 0,
+        "value": "0000:72:00.0"
       }
     },
     "runtime_count": {
