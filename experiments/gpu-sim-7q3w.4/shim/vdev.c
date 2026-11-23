@@ -101,11 +101,11 @@ CUresult cuInit(unsigned flags) { return real_cuInit ? real_cuInit(flags) : CUDA
 
 CUresult cuDriverGetVersion(int *v) { return real_cuDriverGetVersion(v); }
 
-CUresult cuDeviceGetCount(int *n) { if (!n) return CUDA_ERROR_INVALID_VALUE; *n = B300_NVDEV; return CUDA_SUCCESS; }
+CUresult cuDeviceGetCount(int *n) { if (!n) return CUDA_ERROR_INVALID_VALUE; *n = B300_NVDEV_TOTAL; return CUDA_SUCCESS; }
 
 CUresult cuDeviceGet(CUdevice *d, int ordinal) {
     if (!d) return CUDA_ERROR_INVALID_VALUE;
-    if (ordinal < 0 || ordinal >= B300_NVDEV) return CUDA_ERROR_INVALID_DEVICE;
+    if (ordinal < 0 || ordinal >= B300_NVDEV_TOTAL) return CUDA_ERROR_INVALID_DEVICE;
     *d = ordinal;
     return CUDA_SUCCESS;
 }
@@ -124,7 +124,7 @@ CUresult cuDeviceGetUuid(CUuuid *uuid, CUdevice dev) {
     if (!uuid) return CUDA_ERROR_INVALID_VALUE;
     memset(uuid, 0, sizeof *uuid);
     snprintf((char *)uuid->bytes, sizeof uuid->bytes,
-             "%s-N%u-D%02u", B300_UUID_PREFIX, vdev_node(), (unsigned)dev);
+             "%s-N%u-D%02u", B300_UUID_PREFIX, VDEV_NODE_OF((unsigned)dev), VDEV_LOCAL_OF((unsigned)dev));
     return CUDA_SUCCESS;
 }
 
@@ -198,12 +198,12 @@ CUresult cuMemGetInfo_v2(size_t *free_b, size_t *total_b) {
 CUresult cuMemGetInfo(size_t *f, size_t *t) { return cuMemGetInfo_v2(f, t); }
 
 /* ---------- contexts: created on the REAL device, per virtual device ---------- */
-#define MAX_CTX B300_NVDEV
+#define MAX_CTX B300_NVDEV_TOTAL
 static CUcontext ctx_of[MAX_CTX];
 
 CUresult cuDevicePrimaryCtxRetain(CUcontext *pctx, CUdevice dev) {
     if (!pctx) return CUDA_ERROR_INVALID_VALUE;
-    if (dev < 0 || dev >= B300_NVDEV) return CUDA_ERROR_INVALID_DEVICE;
+    if (dev < 0 || dev >= B300_NVDEV_TOTAL) return CUDA_ERROR_INVALID_DEVICE;
     CUresult rc = real_cuDevicePrimaryCtxRetain(pctx, 0);
     if (rc == CUDA_SUCCESS) ctx_of[dev] = *pctx;
     return rc;
@@ -226,7 +226,7 @@ CUresult cuDevicePrimaryCtxSetFlags_v2(CUdevice dev, unsigned flags) {
 }
 
 CUresult cuCtxCreate_v2(CUcontext *pctx, unsigned flags, CUdevice dev) {
-    if (dev < 0 || dev >= B300_NVDEV) return CUDA_ERROR_INVALID_DEVICE;
+    if (dev < 0 || dev >= B300_NVDEV_TOTAL) return CUDA_ERROR_INVALID_DEVICE;
     return real_cuCtxCreate_v2(pctx, flags, 0);   /* alias to the real device */
 }
 CUresult cuCtxCreate(CUcontext *pctx, unsigned flags, CUdevice dev) { return cuCtxCreate_v2(pctx, flags, dev); }

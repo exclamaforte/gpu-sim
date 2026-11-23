@@ -33,6 +33,13 @@ def main():
         f'#define B300_UUID_PREFIX "{m["uuid_prefix"]}"',
         f"#define B300_NVDEV {n_dev}",
         f"#define B300_NODES {n_nodes}",
+        # s2vc: TOTAL is derived from the spec, never written by hand -- the shim
+        # presents nodes x per-node devices to NVML/CUDA/NCCL.
+        f"#define B300_NVDEV_TOTAL ({n_nodes} * {n_dev})",
+        # s2vc: node membership of a device index, in the ONE header every shim
+        # includes. Identity is per device, not per process.
+        "#define VDEV_NODE_OF(i)  ((unsigned)(i) / (B300_NVDEV))",
+        "#define VDEV_LOCAL_OF(i) ((unsigned)(i) % (B300_NVDEV))",
         f"#define B300_TOTAL_MEM_BYTES ({m['mem_bytes']}ull)",
         f"#define B300_SM_COUNT {m['sm_count']}",
         f"#define B300_CC_MAJOR {cc[0]}",

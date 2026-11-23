@@ -29,6 +29,9 @@ OVERRIDES = {
     "nvmlDeviceGetHandleByIndex", "nvmlDeviceGetHandleByIndex_v2",
     "nvmlDeviceGetHandleByPciBusId", "nvmlDeviceGetHandleByPciBusId_v2",
     "nvmlDeviceGetIndex", "nvmlDeviceGetName", "nvmlDeviceGetUUID",
+    # s2vc: answered for virtual handles; forwarding it to the real library for a
+    # handle it never issued is what segfaulted.
+    "nvmlDeviceGetP2PStatus",
     "nvmlDeviceGetPciInfo", "nvmlDeviceGetPciInfo_v2",
     "nvmlDeviceGetPciInfo_v3", "nvmlDeviceGetPciInfoExt",
     "nvmlDeviceGetMemoryInfo", "nvmlDeviceGetMemoryInfo_v2",

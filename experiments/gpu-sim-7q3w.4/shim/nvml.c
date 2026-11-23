@@ -51,7 +51,7 @@ static nvmlDevice_t fake_handle(unsigned idx) {
 }
 static int fake_index(nvmlDevice_t dev) {
     uintptr_t v = (uintptr_t)dev;
-    if (v == 0 || v > B300_NVDEV) return -1;
+    if (v == 0 || v > B300_NVDEV_TOTAL) return -1;
     return (int)(v - 1u);
 }
 static nvmlDevice_t real_dev0(void) {
@@ -107,13 +107,13 @@ nvmlReturn_t nvmlSystemGetConfComputeState(nvmlConfComputeSystemState_t *state) 
 /* ---------- count and handles: B300_NVDEV virtual devices ---------- */
 nvmlReturn_t nvmlDeviceGetCount_v2(unsigned int *count) {
     if (!count) return NVML_ERROR_INVALID_ARGUMENT;
-    *count = B300_NVDEV;
+    *count = B300_NVDEV_TOTAL;   /* s2vc: nodes x per-node, from the spec */
     return NVML_SUCCESS;
 }
 nvmlReturn_t nvmlDeviceGetCount(unsigned int *count) { return nvmlDeviceGetCount_v2(count); }
 
 nvmlReturn_t nvmlDeviceGetHandleByIndex_v2(unsigned int index, nvmlDevice_t *device) {
-    if (!device || index >= B300_NVDEV) return NVML_ERROR_INVALID_ARGUMENT;
+    if (!device || index >= B300_NVDEV_TOTAL) return NVML_ERROR_INVALID_ARGUMENT;
     *device = fake_handle(index);
     return NVML_SUCCESS;
 }
@@ -127,14 +127,37 @@ nvmlReturn_t nvmlDeviceGetHandleByPciBusId_v2(const char *pciBusId, nvmlDevice_t
     if (sscanf(pciBusId, "%x:%x:%x.%x", &domain, &bus, &dev, &fn) != 4)
         return NVML_ERROR_INVALID_ARGUMENT;
     (void)domain; (void)dev; (void)fn;
-    unsigned base = B300_PCI_BUS_BASE + vdev_node() * B300_PCI_BUS_NODE_STRIDE;
-    if (bus < base || bus >= base + B300_NVDEV)
-        return NVML_ERROR_NOT_FOUND;
-    *device = fake_handle(bus - base);
-    return NVML_SUCCESS;
+    /* s2vc: find which node's stride this bus falls in, then the local device. */
+    for (unsigned node = 0; node < B300_NODES; node++) {
+        unsigned base = B300_PCI_BUS_BASE + node * B300_PCI_BUS_NODE_STRIDE;
+        if (bus >= base && bus < base + B300_NVDEV) {
+            *device = fake_handle(node * B300_NVDEV + (bus - base));
+            return NVML_SUCCESS;
+        }
+    }
+    return NVML_ERROR_NOT_FOUND;
 }
 nvmlReturn_t nvmlDeviceGetHandleByPciBusId(const char *pciBusId, nvmlDevice_t *device) {
     return nvmlDeviceGetHandleByPciBusId_v2(pciBusId, device);
+}
+
+
+/* ---------- s2vc: peer-to-peer status for VIRTUAL devices ----------
+ * The real library is only ever asked about real device 0; asking it about a
+ * handle it never issued (our fake handles) is what segfaulted. So ANSWER here:
+ * same node -> OK (NVLink inside the node), different node -> NOT_SUPPORTED so
+ * NCCL classifies the edge as NET and routes it over our libibverbs shim.
+ * Both answers are derived from the spec, not from the hardware. */
+nvmlReturn_t nvmlDeviceGetP2PStatus(nvmlDevice_t device1, nvmlDevice_t device2,
+                                    nvmlGpuP2PCapsIndex_t index, nvmlGpuP2PStatus_t *status) {
+    int a = fake_index(device1), b = fake_index(device2);
+    if (a < 0 || b < 0 || !status) return NVML_ERROR_INVALID_ARGUMENT;
+    (void)index;
+    if (VDEV_NODE_OF((unsigned)a) == VDEV_NODE_OF((unsigned)b))
+        *status = NVML_P2P_STATUS_OK;
+    else
+        *status = NVML_P2P_STATUS_NOT_SUPPORTED;
+    return NVML_SUCCESS;
 }
 
 nvmlReturn_t nvmlDeviceGetIndex(nvmlDevice_t device, unsigned int *index) {

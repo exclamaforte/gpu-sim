@@ -68,12 +68,12 @@ static unsigned vdev_node(void) {
 
 cudaError_t cudaGetDeviceCount(int *count) {
     if (!count) return cudaErrorInvalidValue;
-    *count = B300_NVDEV;
+    *count = B300_NVDEV_TOTAL;
     return cudaSuccess;
 }
 
 cudaError_t cudaSetDevice(int device) {
-    if (device < 0 || device >= B300_NVDEV) return cudaErrorInvalidDevice;
+    if (device < 0 || device >= B300_NVDEV_TOTAL) return cudaErrorInvalidDevice;
     typedef cudaError_t (*F)(int);
     F f = (F)REAL("cudaSetDevice");
     if (!f) return cudaErrorUnknown;
@@ -90,7 +90,7 @@ cudaError_t cudaGetDevice(int *device) {
 
 cudaError_t cudaGetDeviceProperties(struct cudaDeviceProp *prop, int device) {
     if (!prop) return cudaErrorInvalidValue;
-    if (device < 0 || device >= B300_NVDEV) return cudaErrorInvalidDevice;
+    if (device < 0 || device >= B300_NVDEV_TOTAL) return cudaErrorInvalidDevice;
     typedef cudaError_t (*F)(struct cudaDeviceProp *, int);
     F f = (F)REAL("cudaGetDeviceProperties");
     if (!f) return cudaErrorUnknown;
@@ -112,7 +112,7 @@ cudaError_t cudaGetDeviceProperties(struct cudaDeviceProp *prop, int device) {
 
 cudaError_t cudaDeviceGetAttribute(int *value, enum cudaDeviceAttr attr, int device) {
     if (!value) return cudaErrorInvalidValue;
-    if (device < 0 || device >= B300_NVDEV) return cudaErrorInvalidDevice;
+    if (device < 0 || device >= B300_NVDEV_TOTAL) return cudaErrorInvalidDevice;
     switch (attr) {
         case cudaDevAttrMultiProcessorCount: *value = B300_SM_COUNT; return cudaSuccess;
         case cudaDevAttrPciDomainId: *value = 0; return cudaSuccess;
@@ -127,7 +127,7 @@ cudaError_t cudaDeviceGetAttribute(int *value, enum cudaDeviceAttr attr, int dev
 
 cudaError_t cudaDeviceGetPCIBusId(char *pciBusId, int len, int device) {
     if (!pciBusId || len <= 0) return cudaErrorInvalidValue;
-    if (device < 0 || device >= B300_NVDEV) return cudaErrorInvalidDevice;
+    if (device < 0 || device >= B300_NVDEV_TOTAL) return cudaErrorInvalidDevice;
     snprintf(pciBusId, (size_t)len, "%04X:%02X:%02X.%X",
              0u, (unsigned)(VDEV_BUS_BASE + (unsigned)device), 0u, 0u);
     return cudaSuccess;
