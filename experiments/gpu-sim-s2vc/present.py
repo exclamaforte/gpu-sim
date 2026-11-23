@@ -79,13 +79,18 @@ print(f"RESULT rank {rank} dev {dev} name={torch.cuda.get_device_name(dev)} "
 dist.destroy_process_group()
 '''
     env = dict(os.environ)
+    env.pop("NCCL_TOPO_FILE", None) if not os.environ.get("NCCL_TOPO_FILE") else None
     env.update({
         "NCCL_DEBUG": "INFO", "NCCL_DEBUG_SUBSYS": "INIT,GRAPH,TOPO",
         # supported seam: dump the topology NCCL believes it has, and (when the
         # caller supplies one) read it back instead of detecting.
         "NCCL_TOPO_DUMP_FILE": str(LOGS / "topo.xml"),
         "NCCL_TOPO_DUMP_FILE_RANK": "1",
-        "NCCL_TOPO_FILE": os.environ.get("NCCL_TOPO_FILE", ""),
+        # our devices all ALIAS the one physical GPU, so several ranks genuinely
+        # share it; NCCL documents this switch for that case.  Measured: with it on
+        # the ranks SEGFAULT inside init_process_group instead of refusing, so it
+        # stays OFF by default -- a clean refusal is worth more than a crash.
+        "NCCL_MULTI_RANK_GPU_ENABLE": os.environ.get("NCCL_MULTI_RANK_GPU_ENABLE", "0"),
         "NCCL_DEBUG_FILE": str(LOGS / "nccl_%p.log"),
         "PORT": str(30000 + os.getpid() % 9000),
     })

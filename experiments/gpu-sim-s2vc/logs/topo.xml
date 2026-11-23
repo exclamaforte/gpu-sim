@@ -1,0 +1,17 @@
+<system version="1">
+  <cpu host_hash="0xcde81229e939a4ee" numaid="-1" affinity="" arch="x86_64" vendor="AuthenticAMD" familyid="26" modelid="68">
+    <pci busid="0000:01:00.0" class="0x03" vendor="0x0" device="0x0" subsystem_vendor="0x0" subsystem_device="0x0" link_speed="64.0 GT/s PCIe" link_width="16">
+      <gpu dev="0" sm="120" rank="0" gdr="0" mlopart="-1"/>
+      <gpu dev="8" sm="120" rank="1" gdr="0" mlopart="-1"/>
+    </pci>
+    <pci busid="0000:0e:00.0" class="0x020000" vendor="0x10de" device="0x2b85" link_speed="64.0 GT/s PCIe" link_width="16" subsystem_vendor="0x1462" subsystem_device="0x7e70">
+      <gpu dev="3" sm="160" rank="-1" gdr="0" mlopart="-1" numa="0"/>
+      <nic>
+        <net name="enp14s0" dev="0" latency="0" speed="100" port="0" guid="0x0" rail="65536" plane="65536" maxconn="65536" gdr="0" net="1"/>
+      </nic>
+    </pci>
+    <nic>
+      <net name="tailscale0" dev="1" latency="0" speed="10000" port="0" guid="0x1" rail="65537" plane="65536" maxconn="65536" gdr="0" net="1"/>
+    </nic>
+  </cpu>
+</system>
