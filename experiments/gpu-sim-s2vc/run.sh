@@ -16,6 +16,11 @@
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 W=$(cd "$HERE/../.." && pwd)
+# Project invariant (tests/test_pin_coverage.py): every experiment run.sh pins
+# the BLAS/OpenMP thread pools, so a measurement is not contaminated by
+# whatever load the box happens to be under.
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
+       VECLIB_MAXIMUM_THREADS=1 NUMEXPR_NUM_THREADS=1
 export LAB_SPEC=${LAB_SPEC:-b300_4x8.json}
 RANKS=${RANKS:-2}
 DEVS=${DEVS:-0,8}
