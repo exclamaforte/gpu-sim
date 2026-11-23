@@ -80,7 +80,12 @@ dist.destroy_process_group()
 '''
     env = dict(os.environ)
     env.update({
-        "NCCL_DEBUG": "INFO", "NCCL_DEBUG_SUBSYS": "INIT,GRAPH",
+        "NCCL_DEBUG": "INFO", "NCCL_DEBUG_SUBSYS": "INIT,GRAPH,TOPO",
+        # supported seam: dump the topology NCCL believes it has, and (when the
+        # caller supplies one) read it back instead of detecting.
+        "NCCL_TOPO_DUMP_FILE": str(LOGS / "topo.xml"),
+        "NCCL_TOPO_DUMP_FILE_RANK": "1",
+        "NCCL_TOPO_FILE": os.environ.get("NCCL_TOPO_FILE", ""),
         "NCCL_DEBUG_FILE": str(LOGS / "nccl_%p.log"),
         "PORT": str(30000 + os.getpid() % 9000),
     })
