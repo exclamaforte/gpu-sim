@@ -139,14 +139,18 @@ def build():
     if link.is_symlink() or link.exists():
         link.unlink()
     link.symlink_to("libcuda-vdev.so.1")
+    # s2vc: libtorch_cuda.so has NEEDED libcudart.so.13, so the runtime interposer
+    # must be a library WHOSE SONAME IS libcudart.so.13.  A copy of the -vdev build
+    # keeps soname libcudart-vdev.so.1, and then NEEDED libcudart.so.13 still
+    # resolves to the real runtime -- measured twice: rc=101 for device 8, then an
+    # "invalid device ordinal" from cudaSetDevice because our aliasing never ran.
+    subprocess.run(["gcc", "-shared", "-fPIC", "-O1", "-I" + str(inc),
+                    "-I" + str(BUILD), "-Wl,-soname,libcudart.so.13",
+                    "-o", str(BUILD / "libcudart.so.13"),
+                    str(SHIM / "cudart.c"), "-ldl"], check=True)
     return BUILD
 
 
-    # s2vc: libtorch_cuda.so has NEEDED libcudart.so.13, so the interposer must be
-    # loadable under THAT name too -- LD_PRELOAD of libcudart-vdev.so.1 alone never
-    # bound and the real runtime answered with the physical bus id (rc=101 for
-    # device 8 on a one-GPU box, measured).
-    shutil.copyfile(BUILD / "libcudart-vdev.so.1", BUILD / "libcudart.so.13")
 
 def main():
     ap = argparse.ArgumentParser()
