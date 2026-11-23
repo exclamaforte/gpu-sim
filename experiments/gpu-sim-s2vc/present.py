@@ -1,0 +1,101 @@
+#!/usr/bin/env python3
+"""present.py -- run a real torch+NCCL job against the modelled cluster.
+
+Called by run.sh inside the mount namespace.  Writes, under the experiment dir:
+    logs/child-<rank>.log     the rank's stdout+stderr (unbuffered, faulthandler)
+    logs/nccl-%p.log          NCCL_DEBUG=INFO INIT,GRAPH, one per process
+    output.log                the transcript this process prints
+    metrics.json              identity facts measured before the collective
+
+The identity probe runs FIRST and prints the return code and the value of every
+call, because a claim about what a library sees is worth nothing without both.
+"""
+import ctypes
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+LOGS = HERE / "logs"
+LOGS.mkdir(exist_ok=True)
+
+
+def probe():
+    """Ask each of the three surfaces the same question, and print rc + value."""
+    out = {}
+    rt = ctypes.CDLL("libcudart.so.13")
+    rt.cudaGetDeviceCount.restype = ctypes.c_int
+    n = ctypes.c_int(-1)
+    rc = rt.cudaGetDeviceCount(ctypes.byref(n))
+    out["runtime_count"] = {"rc": rc, "value": n.value}
+    busids = {}
+    for d in (0, 8):
+        b = ctypes.create_string_buffer(64)
+        rc = rt.cudaDeviceGetPCIBusId(b, 64, d)
+        busids[d] = {"rc": rc, "value": b.value.decode()}
+    out["runtime_busid"] = busids
+    drv = ctypes.CDLL("libcuda.so.1")
+    dbus = {}
+    for d in (0, 8):
+        b = ctypes.create_string_buffer(64)
+        rc = drv.cuDeviceGetPCIBusId(b, 64, ctypes.c_int(d))
+        dbus[d] = {"rc": rc, "value": b.value.decode()}
+    out["driver_busid"] = dbus
+    nl = ctypes.CDLL("libnvidia-ml.so.1")
+    m = ctypes.c_uint(0)
+    rc = nl.nvmlInit_v2()
+    nl.nvmlDeviceGetCount_v2(ctypes.byref(m))
+    out["nvml"] = {"init_rc": rc, "count": m.value}
+    return out
+
+
+def main():
+    ranks = int(sys.argv[1]) if len(sys.argv) > 1 else 2
+    devs = [int(x) for x in (sys.argv[2] if len(sys.argv) > 2 else "0,8").split(",")]
+    facts = probe()
+    print("identity:", json.dumps(facts, sort_keys=True))
+    (HERE / "metrics.json").write_text(json.dumps(facts, indent=2, sort_keys=True) + "\n")
+
+    child = r'''
+import os, sys, torch, torch.distributed as dist
+rank, world, dev = int(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3])
+torch.cuda.set_device(dev)
+dist.init_process_group("nccl", rank=rank, world_size=world,
+                        init_method="tcp://127.0.0.1:%s" % os.environ["PORT"])
+t = torch.ones(4, dtype=torch.float32, device="cuda")
+dist.all_reduce(t)
+print(f"RESULT rank {rank} dev {dev} name={torch.cuda.get_device_name(dev)} "
+      f"value={t[0].item()}")
+dist.destroy_process_group()
+'''
+    env = dict(os.environ)
+    env.update({
+        "NCCL_DEBUG": "INFO", "NCCL_DEBUG_SUBSYS": "INIT,GRAPH",
+        "NCCL_DEBUG_FILE": str(LOGS / "nccl_%p.log"),
+        "PORT": str(30000 + os.getpid() % 9000),
+    })
+    procs, handles = [], []
+    for r in range(ranks):
+        fh = open(LOGS / f"child-{r}.log", "w")
+        handles.append(fh)
+        # -u and faulthandler: a crash must leave a traceback, not an empty file
+        procs.append(subprocess.Popen(
+            [sys.executable, "-X", "faulthandler", "-u", "-c", child,
+             str(r), str(ranks), str(devs[r % len(devs)])],
+            env=env, stdout=fh, stderr=subprocess.STDOUT, text=True))
+    rcs = []
+    for r, p in enumerate(procs):
+        try:
+            p.wait(timeout=180)
+        except subprocess.TimeoutExpired:
+            p.kill()
+        rcs.append(p.returncode)
+        print(f"--- rank {r} rc={p.returncode}")
+    print("rcs:", json.dumps(rcs))
+    return 0 if all(rc == 0 for rc in rcs) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

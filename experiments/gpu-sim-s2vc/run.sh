@@ -1,0 +1,89 @@
+#!/bin/bash
+# run.sh -- present the modelled cluster to a REAL torch+NCCL job.
+#
+# This is the experiment artifact for gpu-sim-s2vc.  It builds the shims from
+# specs/$LAB_SPEC, assembles a mount namespace whose visible identity is the
+# spec's (NVML, driver API, runtime API, /sys, /proc), and runs NCCL ranks whose
+# only GPU is the physical card aliased N times.
+#
+#   ./run.sh                      # default shape from $LAB_SPEC (b300_4x8.json)
+#   LAB_SPEC=b300_8x8.json ./run.sh
+#   RANKS=2 DEVS=0,8 ./run.sh
+#
+# Every path is derived from this file's location: running it from another
+# checkout must not silently import that checkout's shims (measured once: a
+# CWD-relative import built the MAIN tree's spec while LAB_SPEC said otherwise).
+set -euo pipefail
+HERE=$(cd "$(dirname "$0")" && pwd)
+W=$(cd "$HERE/../.." && pwd)
+export LAB_SPEC=${LAB_SPEC:-b300_4x8.json}
+RANKS=${RANKS:-2}
+DEVS=${DEVS:-0,8}
+B=${B:-$W/.lab/tmp/vdev-build}
+VIEWS=${VIEWS:-$W/.lab/tmp/ov}
+
+mkdir -p "$B" "$VIEWS" "$HERE/logs"
+
+echo "== building shims for $LAB_SPEC"
+python3 - "$HERE" "$W" "$B" <<'PY'
+import sys
+here, w, build = sys.argv[1], sys.argv[2], sys.argv[3]
+sys.path.insert(0, f"{w}/experiments/gpu-sim-7q3w.4")
+from probe_vdev import build as do_build
+do_build()
+PY
+python3 "$HERE/gen_views.py" "$B" "$VIEWS"
+
+# The namespace is where the illusion is assembled.  Nothing here writes to the
+# host: every change disappears when the process exits.
+exec unshare -m -r bash -c '
+set -euo pipefail
+W="$1"; B="$2"; VIEWS="$3"; HERE="$4"; RANKS="$5"; DEVS="$6"
+mount --bind "$VIEWS/devices" /sys/bus/pci/devices
+# the real card must not be reachable through its own sysfs path either
+for real in /sys/devices/pci*/*/0000:01:00.0; do
+    [ -e "$real" ] || continue
+    mkdir -p "$VIEWS/empty"
+    mount --bind "$VIEWS/empty" "$real" || true
+done
+mount --bind "$VIEWS/gpus" /proc/driver/nvidia/gpus
+
+# cudart: torch has NEEDED libcudart.so.13 and its RPATH outranks
+# LD_LIBRARY_PATH, so the shim must OCCUPY that file name.  The real library is
+# kept as a soname-rewritten copy: a copy that keeps the soname is what glibc
+# hands to a by-name dlopen, and that is how the real runtime answered after the
+# mount was already in place.
+WHEEL=$(python3 -c "import glob;print(sorted(glob.glob(\"/home/*/pi-research-lab/lib/python3*/site-packages/nvidia/cu*/lib/libcudart.so.13\"))[-1])")
+cp -f "$WHEEL" "$B/libcudart-real.so.13"
+python3 - "$B/libcudart-real.so.13" <<PY
+import sys
+p = sys.argv[1]; b = open(p, "rb").read()
+old, new = b"libcudart.so.13\x00", b"libcudart-real1\x00"
+assert len(old) == len(new)
+if b.count(old):
+    open(p, "wb").write(b.replace(old, new, 1))
+PY
+mount --bind "$B/libcudart.so.13" "$WHEEL"
+
+# libcuda: same trap.  Our own forwarders load the real driver, whose soname is
+# libcuda.so.1, so a later dlopen("libcuda.so.1") returns the REAL driver.
+REAL_CUDA=$(readlink -f /usr/lib/libcuda.so.1)
+cp -f "$REAL_CUDA" "$B/libcuda-real.so.1"
+python3 - "$B/libcuda-real.so.1" <<PY
+import sys
+p = sys.argv[1]; b = open(p, "rb").read()
+old, new = b"libcuda.so.1\x00", b"libcuda-real\x00"
+assert len(old) == len(new)
+if b.count(old):
+    open(p, "wb").write(b.replace(old, new, 1))
+PY
+mount --bind "$B/libcuda.so.1" "$REAL_CUDA"
+
+export CUDA_REAL_LIB="$B/libcudart-real.so.13"
+export VDEV_REAL_CUDA="$B/libcuda-real.so.1"
+export LD_LIBRARY_PATH="$B"
+export LD_PRELOAD="$B/libnvidia-ml.so.1:$B/libcudart-vdev.so.1"
+echo "namespace: $(ls /sys/bus/pci/devices | wc -l) pci devices, $(ls /proc/driver/nvidia/gpus | wc -l) proc gpus"
+
+exec python3 "$HERE/present.py" "$RANKS" "$DEVS"
+' bash "$W" "$B" "$VIEWS" "$HERE" "$RANKS" "$DEVS"

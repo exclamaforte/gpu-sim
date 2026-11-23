@@ -1,0 +1,12 @@
+[rank1]: Traceback (most recent call last):
+[rank1]:   File "<string>", line 8, in <module>
+[rank1]:     dist.all_reduce(t)
+[rank1]:     ~~~~~~~~~~~~~~~^^^
+[rank1]:   File "/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/distributed/c10d_logger.py", line 83, in wrapper
+[rank1]:     return func(*args, **kwargs)
+[rank1]:   File "/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/distributed/distributed_c10d.py", line 3245, in all_reduce
+[rank1]:     work = group.allreduce([tensor], opts)
+[rank1]: torch.distributed.DistBackendError: NCCL error in: /__w/pytorch/pytorch/torch/csrc/distributed/c10d/NCCLUtils.cpp:92, unhandled system error (run with NCCL_DEBUG=INFO for details), NCCL version 2.32.3
+[rank1]: ncclSystemError: System call (e.g. socket, malloc) or external library call failed or device error. 
+[rank1]: Last error:
+[rank1]: nvmlDeviceGetHandleByPciBusId() failed: Not Found
