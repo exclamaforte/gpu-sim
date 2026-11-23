@@ -1,0 +1,39 @@
+gabe:89370:89370 [0] NCCL INFO ENV/Plugin: Could not find: libnccl-env.so
+gabe:89370:89370 [0] NCCL INFO cudaDriverVersion 13040
+gabe:89370:89370 [0] NCCL INFO Bootstrap: Using enp14s0:192.168.0.180<0>
+gabe:89370:89370 [0] NCCL INFO NCCL version 2.32.3+cuda13.4
+gabe:89370:89370 [0] NCCL INFO NCCL git version unknown unknown
+gabe:89370:89370 [0] NCCL INFO Comm config Blocking set to 1
+gabe:89370:89370 [0] NCCL INFO NET/Plugin: Could not find: libnccl-net.so
+gabe:89370:89370 [0] NCCL INFO Could not open libibverbs.so
+gabe:89370:89370 [0] NCCL INFO Could not open libibverbs.so.1
+gabe:89370:89370 [0] NCCL INFO transport/net_ib/init.cc:681 (ncclIbInit) -> 3
+
+[2026-11-23 03:38:38] gabe:89370:89370 [0] plugin/net.cc:229 (ncclNetPluginInit) NCCL ATTN Failed to initialize NET plugin IB
+gabe:89370:89370 [0] NCCL INFO NET/Socket : Using [0]enp14s0:192.168.0.180<0> [1]tailscale0:100.76.99.22<0>
+gabe:89370:89370 [0] NCCL INFO Initialized NET plugin Socket
+gabe:89370:89370 [0] NCCL INFO Assigned NET plugin Socket to comm
+gabe:89370:89370 [0] NCCL INFO RMA/Plugin: Could not find: libnccl-rma.so
+
+[2026-11-23 03:38:38] gabe:89370:89370 [0] misc/ibvwrap.cc:190 (wrap_ibv_alloc_pd) NCCL WARN lib wrapper not initialized.
+gabe:89370:89370 [0] NCCL INFO transport/net_ib/gdr.cc:55 (ibDmaBufSupportInitOnce) -> 3
+gabe:89370:89370 [0] NCCL INFO RMA/Plugin: Failed to initialize plugin 
+
+[2026-11-23 03:38:38] gabe:89370:89370 [0] transport/rma_socket.cc:32 (ncclRmaSocketProxyInit) NCCL WARN RMA/Socket : rma_socket requires GDRCopy; and GDR Copy is not available
+gabe:89370:89370 [0] NCCL INFO RMA/Plugin: Failed to initialize plugin 
+gabe:89370:89370 [0] NCCL INFO RMA/Plugin: Failed to initialize any plugin
+gabe:89370:89370 [0] NCCL INFO GIN/Plugin: Could not find: libnccl-gin.so
+gabe:89370:89370 [0] NCCL INFO GIN/Plugin: Failed to initialize any GIN plugin
+gabe:89370:89370 [0] NCCL INFO Using network Socket
+gabe:89370:89370 [0] NCCL INFO Loaded NVML from libnvidia-ml.so.1
+gabe:89370:89370 [0] NCCL INFO [Rank 1] ncclCommInitRankConfig comm 0x5630363b6900 rank 1 nranks 2 cudaDev 0 nvmlDev 8 busId 1000 commId 0x57dc356822ee0004 - Init START
+gabe:89370:89370 [0] NCCL INFO Socket handshake magic 0x564ab9f2fc4b9d6c (built-in default)
+gabe:89370:89370 [0] NCCL INFO RAS client listening socket at ::1<28028>
+gabe:89370:89370 [0] NCCL INFO Bootstrap timings total 0.002843 (create 0.000040, send 0.000180, recv 0.000161, ring 0.000023, delay 0.000001)
+
+[2026-11-23 03:38:38] gabe:89370:89370 [0] init.cc:1294 (initTransportsRank) NCCL WARN Multiple Ranks are using the same GPU/Partition. Set NCCL_MULTI_RANK_GPU_ENABLE=1 to enable this configuration.
+gabe:89370:89370 [0] NCCL INFO init.cc:2196 (ncclCommInitRankFunc) -> 5
+gabe:89370:89370 [0] NCCL INFO group.cc:147 (ncclAsyncJobMain) -> 5 [Async thread]
+gabe:89370:89370 [0] NCCL INFO group.cc:776 (groupLaunchLegacy) -> 5
+gabe:89370:89370 [0] NCCL INFO group.cc:1139 (ncclGroupEndInternal) -> 5
+gabe:89370:89370 [0] NCCL INFO init.cc:3071 (ncclCommInitRankConfig) -> 5

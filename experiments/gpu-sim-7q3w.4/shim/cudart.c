@@ -136,7 +136,11 @@ cudaError_t cudaDeviceGetAttribute(int *value, enum cudaDeviceAttr attr, int dev
     }
     typedef cudaError_t (*F)(int *, enum cudaDeviceAttr, int);
     F f = (F)REAL("cudaDeviceGetAttribute");
-    return f ? f(value, attr, 0) : cudaErrorUnknown;
+    cudaError_t rc = f ? f(value, attr, 0) : cudaErrorUnknown;
+    if (getenv("VDEV_DEBUG_ATTR"))
+        fprintf(stderr, "VDEV_RT_ATTR dev=%d attr=%d rc=%d value=%d\n",
+                device, (int)attr, (int)rc, (int)*value);
+    return rc;
 }
 
 cudaError_t cudaDeviceGetPCIBusId(char *pciBusId, int len, int device) {

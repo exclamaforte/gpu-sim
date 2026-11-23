@@ -201,7 +201,13 @@ CUresult cuDeviceGetAttribute(int *value, CUdevice_attribute attr, CUdevice dev)
         default: break;   /* compute capability, memory clocks, everything measured: real */
     }
     CUdevice real_dev = 0;   /* aliasing: every virtual device IS device 0 */
-    if (real_cuDeviceGetAttribute) return real_cuDeviceGetAttribute(value, attr, real_dev);
+    if (real_cuDeviceGetAttribute) {
+        CUresult rc = real_cuDeviceGetAttribute(value, attr, real_dev);
+        if (getenv("VDEV_DEBUG_ATTR"))
+            fprintf(stderr, "VDEV_DRV_ATTR dev=%d attr=%d rc=%d value=%d\n",
+                    (int)dev, (int)attr, (int)rc, (int)*value);
+        return rc;
+    }
     return CUDA_ERROR_NOT_SUPPORTED;
 }
 

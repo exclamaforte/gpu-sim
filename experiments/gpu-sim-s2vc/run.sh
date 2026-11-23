@@ -41,10 +41,17 @@ set -euo pipefail
 W="$1"; B="$2"; VIEWS="$3"; HERE="$4"; RANKS="$5"; DEVS="$6"
 mount --bind "$VIEWS/devices" /sys/bus/pci/devices
 # the real card must not be reachable through its own sysfs path either
+mkdir -p "$VIEWS/empty"
+# Hiding the device directory is NOT enough: its PARENT still lists the name in
+# readdir, and NCCL derives the bus number from directory names without opening
+# any file (measured: every API traced at zero calls, 21 file opens, no PCI ones).
+# So the bridge directory is shadowed too.
 for real in /sys/devices/pci*/*/0000:01:00.0; do
     [ -e "$real" ] || continue
-    mkdir -p "$VIEWS/empty"
     mount --bind "$VIEWS/empty" "$real" || true
+    # present OUR devices where the parent used to list the physical one: the
+    # listing itself is the identity source, so it must be ours, not absent.
+    mount --bind "$VIEWS/devices" "$(dirname "$real")" || true
 done
 mount --bind "$VIEWS/gpus" /proc/driver/nvidia/gpus
 
@@ -99,13 +106,16 @@ mount --bind "$B/libnvidia-ml.so.1" "$REAL_NVML"
 export NVML_REAL_LIB="$B/libnvidia-ml-real.so.1"
 echo "nvml: $REAL_NVML -> our shim"
 
+# Tell NCCL the topology we claim (supported seam: NCCL_TOPO_FILE).
+python3 "$HERE/gen_topo_xml.py" "$B" "$HERE/logs/topo_ours.xml"
+export NCCL_TOPO_FILE="$HERE/logs/topo_ours.xml"
 export CUDA_REAL_LIB="$B/libcudart-real.so.13"
 export VDEV_REAL_CUDA="$B/libcuda-real.so.1"
 export LD_LIBRARY_PATH="$B"
 export LD_PRELOAD="$B/libnvidia-ml.so.1:$B/libcudart-vdev.so.1"
 # identity disagreements must be VISIBLE: the shims print every PCI lookup
 # they are asked about, with the value, when this is set.
-export VDEV_DEBUG_PCI=${VDEV_DEBUG_PCI:-1} VDEV_FALLBACK_BUSID=${VDEV_FALLBACK_BUSID:-0}
+export VDEV_DEBUG_PCI=${VDEV_DEBUG_PCI:-1} VDEV_FALLBACK_BUSID=${VDEV_FALLBACK_BUSID:-0} VDEV_DEBUG_ATTR=${VDEV_DEBUG_ATTR:-1}
 echo "namespace: $(ls /sys/bus/pci/devices | wc -l) pci devices, $(ls /proc/driver/nvidia/gpus | wc -l) proc gpus"
 
 exec python3 "$HERE/present.py" "$RANKS" "$DEVS"
