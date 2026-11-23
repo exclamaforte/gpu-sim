@@ -112,6 +112,7 @@ def build():
     subprocess.run([sys.executable, str(SHIM / "gen_spec.py"), str(BUILD)], check=True)
     subprocess.run([sys.executable, str(SHIM / "gen_forwarders.py"), str(BUILD)], check=True)
     subprocess.run([sys.executable, str(SHIM / "gen_nvml_forwarders.py"), str(BUILD)], check=True)
+    subprocess.run([sys.executable, str(SHIM / "gen_cudart_forwarders.py"), str(BUILD)], check=True)
     # DT_SONAME deliberately NOT libcuda.so.1: our file is reached through a
     # symlink of that name, and if its soname were the same, glibc's dlopen of the
     # real driver would match the already-loaded map by soname and hand back OURSELF
@@ -129,6 +130,7 @@ def build():
                     str(BUILD / "nvml_forwarders.S"), "-ldl"], check=True)
     subprocess.run(["gcc", "-shared", "-fPIC", "-O1", "-I" + str(inc),
                     "-I" + str(BUILD), "-Wl,-soname,libcudart-vdev.so.1",
+                    "-Wl,--version-script," + str(BUILD / "cudart.map"),
                     "-o", str(BUILD / "libcudart-vdev.so.1"),
                     str(SHIM / "cudart.c"), "-ldl"], check=True)
     # The driver shim's soname deliberately differs from libcuda.so.1 (it is
@@ -144,10 +146,21 @@ def build():
     # keeps soname libcudart-vdev.so.1, and then NEEDED libcudart.so.13 still
     # resolves to the real runtime -- measured twice: rc=101 for device 8, then an
     # "invalid device ordinal" from cudaSetDevice because our aliasing never ran.
+    # s2vc: same construction as libcuda above, for the same measured reason.  If
+    # our soname IS libcudart.so.13, the forwarders' dlopen(real) is matched by
+    # soname to the already-loaded map and hands back OURSELVES: dlsym returns our
+    # own cudaGetDeviceCount, which calls itself, and the process dies with a core
+    # dump (measured).  Distinct soname + a symlink named libcudart.so.13 keeps
+    # NEEDED resolution working while leaving dlopen(real) pointing at the wheel.
     subprocess.run(["gcc", "-shared", "-fPIC", "-O1", "-I" + str(inc),
-                    "-I" + str(BUILD), "-Wl,-soname,libcudart.so.13",
-                    "-o", str(BUILD / "libcudart.so.13"),
-                    str(SHIM / "cudart.c"), "-ldl"], check=True)
+                    "-I" + str(BUILD), "-Wl,-soname,libcudart-vdev.so.1",
+                    "-o", str(BUILD / "libcudart-vdev.so.1"),
+                    str(SHIM / "cudart.c"), str(BUILD / "cudart_forwarders.c"),
+                    str(BUILD / "cudart_forwarders.S"), "-ldl"], check=True)
+    cu13 = BUILD / "libcudart.so.13"
+    if cu13.is_symlink() or cu13.exists():
+        cu13.unlink()
+    cu13.symlink_to(BUILD / "libcudart-vdev.so.1")
     return BUILD
 
 
