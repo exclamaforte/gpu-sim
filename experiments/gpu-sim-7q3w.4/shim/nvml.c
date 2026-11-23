@@ -136,6 +136,23 @@ nvmlReturn_t nvmlDeviceGetHandleByPciBusId_v2(const char *pciBusId, nvmlDevice_t
             return NVML_SUCCESS;
         }
     }
+    /* DIAGNOSTIC ONLY (never the product): VDEV_PCI_ACCEPT_ANY answers any bus id
+     * with device 0, to learn whether this lookup is the ONLY thing standing
+     * between the modelled topology and a successful collective. */
+    if (getenv("VDEV_PCI_ACCEPT_ANY")) {
+        /* map the bus into the modelled grid rather than always device 0 --
+         * returning 0 for both ranks made NCCL refuse with "Multiple Ranks are
+         * using the same GPU", which is NCCL being correct, not the shim. */
+        unsigned node = bus >= B300_PCI_BUS_BASE
+                            ? (bus - B300_PCI_BUS_BASE) / B300_PCI_BUS_NODE_STRIDE : 0;
+        unsigned local = bus - (B300_PCI_BUS_BASE + node * B300_PCI_BUS_NODE_STRIDE);
+        if (node >= B300_NODES) node = B300_NODES - 1;
+        if (local >= B300_NVDEV) local = B300_NVDEV - 1;
+        unsigned idx = node * B300_NVDEV + local;
+        fprintf(stderr, "VDEV_PCI_ACCEPT_ANY '%s' -> device %u\n", pciBusId, idx);
+        *device = fake_handle(idx);
+        return NVML_SUCCESS;
+    }
     if (getenv("VDEV_DEBUG_PCI")) {
         fprintf(stderr, "VDEV_PCI_MISS '%s' (want %02x..%02x per node, stride %d)\n",
                 pciBusId, B300_PCI_BUS_BASE,
@@ -214,6 +231,8 @@ nvmlReturn_t nvmlDeviceGetPciInfo_v3(nvmlDevice_t device, nvmlPciInfo_t *pci) {
     fill_pci(device, &pci->domain, &pci->bus, &pci->device,
              pci->busId, sizeof pci->busId,
              pci->busIdLegacy, sizeof pci->busIdLegacy);
+    if (getenv("VDEV_DEBUG_PCI"))
+        fprintf(stderr, "VDEV_NVML_PCIINFO idx=%d -> '%s'\n", fake_index(device), pci->busId);
     return NVML_SUCCESS;
 }
 nvmlReturn_t nvmlDeviceGetPciInfo_v2(nvmlDevice_t device, nvmlPciInfo_t *pci) {
