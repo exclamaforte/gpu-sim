@@ -25,6 +25,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <execinfo.h>
 #include <string.h>
 
 extern void *nvml_fwd_real_handle;   /* set by generated nvml_forwarders.c */
@@ -135,10 +136,15 @@ nvmlReturn_t nvmlDeviceGetHandleByPciBusId_v2(const char *pciBusId, nvmlDevice_t
             return NVML_SUCCESS;
         }
     }
-    if (getenv("VDEV_DEBUG_PCI"))
+    if (getenv("VDEV_DEBUG_PCI")) {
         fprintf(stderr, "VDEV_PCI_MISS '%s' (want %02x..%02x per node, stride %d)\n",
                 pciBusId, B300_PCI_BUS_BASE,
                 B300_PCI_BUS_BASE + B300_PCI_BUS_NODE_STRIDE - 1, B300_PCI_BUS_NODE_STRIDE);
+        /* s2vc: name the caller instead of guessing where the id came from. */
+        void *bt[24];
+        int n = backtrace(bt, 24);
+        backtrace_symbols_fd(bt, n, 2);
+    }
     return NVML_ERROR_NOT_FOUND;
 }
 nvmlReturn_t nvmlDeviceGetHandleByPciBusId(const char *pciBusId, nvmlDevice_t *device) {

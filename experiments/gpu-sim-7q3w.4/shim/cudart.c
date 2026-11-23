@@ -146,6 +146,8 @@ cudaError_t cudaDeviceGetPCIBusId(char *pciBusId, int len, int device) {
              (unsigned)(B300_PCI_BUS_BASE
                         + VDEV_NODE_OF((unsigned)device) * B300_PCI_BUS_NODE_STRIDE
                         + VDEV_LOCAL_OF((unsigned)device)), 0u, 0u);
+    if (getenv("VDEV_DEBUG_PCI"))
+        fprintf(stderr, "VDEV_RUNTIME_BUSID dev=%d -> %s\n", device, pciBusId);
     return cudaSuccess;
 }
 

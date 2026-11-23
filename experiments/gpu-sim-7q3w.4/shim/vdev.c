@@ -135,6 +135,8 @@ CUresult cuDeviceGetPCIBusId(char *bus, int len, CUdevice dev) {
              (unsigned)(B300_PCI_BUS_BASE
                         + VDEV_NODE_OF((unsigned)dev) * B300_PCI_BUS_NODE_STRIDE
                         + VDEV_LOCAL_OF((unsigned)dev)));
+    if (getenv("VDEV_DEBUG_PCI"))
+        fprintf(stderr, "VDEV_DRIVER_BUSID dev=%d -> %s\n", (int)dev, bus);
     return CUDA_SUCCESS;
 }
 
