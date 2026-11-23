@@ -28,7 +28,7 @@ static int interesting(const char *p) {
      * ("0000:0b:00.0/uevent"), which no absolute-path filter can see.  That gap is
      * why an earlier audit found nothing while NCCL still knew the physical bus. */
     if (strstr(p, "/sys/") || strstr(p, "/proc/")) return 1;
-    return strstr(p, "0000:");
+    return strstr(p, "0000:") != NULL;
 }
 
 static void note(const char *how, const char *p) {

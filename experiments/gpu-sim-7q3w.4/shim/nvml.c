@@ -136,6 +136,23 @@ nvmlReturn_t nvmlDeviceGetHandleByPciBusId_v2(const char *pciBusId, nvmlDevice_t
             return NVML_SUCCESS;
         }
     }
+    /* FALLBACK, documented: some callers carry a bus id they obtained from a
+     * surface we cannot intercept (measured: NCCL asks about the PHYSICAL bus
+     * while our runtime, driver and NVML entry points are all traced at zero
+     * calls).  When the harness tells this process which modelled device it owns
+     * (VDEV_LOCAL_DEV), an unknown bus id resolves to THAT device -- still
+     * spec-derived, still distinct per rank, never to the physical card.  This is
+     * a substitution, not a model: it is printed, and it is off by default. */
+    if (getenv("VDEV_FALLBACK_BUSID")) {
+        const char *own = getenv("VDEV_LOCAL_DEV");
+        int idx = own ? atoi(own) : -1;
+        if (idx >= 0 && idx < B300_NVDEV_TOTAL) {
+            fprintf(stderr, "VDEV_PCI_SUBSTITUTE '%s' -> device %d (this process's "
+                            "modelled device)\n", pciBusId, idx);
+            *device = fake_handle((unsigned)idx);
+            return NVML_SUCCESS;
+        }
+    }
     /* DIAGNOSTIC ONLY (never the product): VDEV_PCI_ACCEPT_ANY answers any bus id
      * with device 0, to learn whether this lookup is the ONLY thing standing
      * between the modelled topology and a successful collective. */

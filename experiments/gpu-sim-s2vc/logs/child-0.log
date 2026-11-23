@@ -1,50 +1,69 @@
-VDEV_OPEN open64 /proc/self/maps
-VDEV_OPEN open /sys/devices/system/memory/block_size_bytes
-VDEV_OPEN open /sys/devices/system/memory/block_size_bytes
-VDEV_OPEN open64 /sys/fs/cgroup
-VDEV_OPEN open64 /sys/fs/cgroup
-VDEV_OPEN open64 /sys/fs/cgroup
-VDEV_OPEN open64 /sys/fs/cgroup
-VDEV_OPEN open64 /sys/fs/cgroup
-VDEV_OPEN open64 /sys/fs/cgroup
-VDEV_OPEN open64 /sys/fs/cgroup
-VDEV_OPEN open64 /sys/fs/cgroup
-VDEV_OPEN open64 /proc/version_signature
-VDEV_OPEN open64 /sys/fs/cgroup
-VDEV_OPEN open64 /sys/fs/cgroup
-VDEV_OPEN open64 /sys/fs/cgroup
-VDEV_OPEN open64 /sys/fs/cgroup
-VDEV_OPEN open64 /sys/fs/cgroup
-VDEV_OPEN open64 /sys/fs/cgroup
-VDEV_OPEN open64 /sys/fs/cgroup
-VDEV_OPEN open64 /sys/fs/cgroup
-VDEV_OPEN open /sys/class/net/enp14s0/speed
-VDEV_OPEN open /sys/devices/system/memory/block_size_bytes
-VDEV_PCI_MISS '0000:01:00.0' (want 0b..2a per node, stride 32)
-/home/gabe/Documents/gpu-sim/.lab/wt/gpu-s2vc/.lab/tmp/vdev-build/libnvidia-ml.so.1(nvmlDeviceGetHandleByPciBusId_v2+0x23c) [0x7fc44f5f961f]
-/home/gabe/Documents/gpu-sim/.lab/wt/gpu-s2vc/.lab/tmp/vdev-build/libnvidia-ml.so.1(nvmlDeviceGetHandleByPciBusId+0x9) [0x7fc44f5f966e]
-/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/../../nvidia/nccl/lib/libnccl.so.2(+0x177c54) [0x7fc40b777c54]
-/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/../../nvidia/nccl/lib/libnccl.so.2(+0xcb8dc) [0x7fc40b6cb8dc]
-/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/../../nvidia/nccl/lib/libnccl.so.2(+0xd5891) [0x7fc40b6d5891]
-/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/../../nvidia/nccl/lib/libnccl.so.2(+0xc3717) [0x7fc40b6c3717]
-/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/../../nvidia/nccl/lib/libnccl.so.2(+0xc39eb) [0x7fc40b6c39eb]
-/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/../../nvidia/nccl/lib/libnccl.so.2(+0xc6d0d) [0x7fc40b6c6d0d]
-/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/../../nvidia/nccl/lib/libnccl.so.2(+0xc8872) [0x7fc40b6c8872]
-/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/../../nvidia/nccl/lib/libnccl.so.2(pncclCommInitRankConfig+0x20d) [0x7fc40b6dad69]
-/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cuda.so(+0x11db819) [0x7fc41d7db819]
-/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cuda.so(_ZN4c10d16ProcessGroupNCCL12initNCCLCommERKNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEERN3c106DeviceENS_6OpTypeEib+0x980) [0x7fc41d818b90]
-/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cuda.so(+0x121f18c) [0x7fc41d81f18c]
-/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cuda.so(_ZN4c10d16ProcessGroupNCCL14allreduce_implERN2at6TensorEPKcRKNS_16AllreduceOptionsE+0xf2) [0x7fc41d81f922]
-/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cuda.so(_ZN4c10d16ProcessGroupNCCL9allreduceERSt6vectorIN2at6TensorESaIS3_EERKNS_16AllreduceOptionsE+0x64d) [0x7fc41d82007d]
-/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cpu.so(+0x6627df1) [0x7fc43be27df1]
-/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cpu.so(+0x662eaae) [0x7fc43be2eaae]
-/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cpu.so(+0x5b88da4) [0x7fc43b388da4]
-/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cpu.so(+0x6649975) [0x7fc43be49975]
-/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cpu.so(+0x6656ecc) [0x7fc43be56ecc]
-/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_python.so(+0xfd2408) [0x7fc44b7d2408]
-/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_python.so(+0x3f41c2) [0x7fc44abf41c2]
-/usr/lib/libpython3.14.so.1.0(+0x5e38d) [0x7fc44ee5e38d]
-/usr/lib/libpython3.14.so.1.0(+0x1b7872) [0x7fc44efb7872]
+VDEV_PROPS dev=0 pciBusID=11 name=NVIDIA B300
+VDEV_PROPS dev=1 pciBusID=12 name=NVIDIA B300
+VDEV_PROPS dev=2 pciBusID=13 name=NVIDIA B300
+VDEV_PROPS dev=3 pciBusID=14 name=NVIDIA B300
+VDEV_PROPS dev=4 pciBusID=15 name=NVIDIA B300
+VDEV_PROPS dev=5 pciBusID=16 name=NVIDIA B300
+VDEV_PROPS dev=6 pciBusID=17 name=NVIDIA B300
+VDEV_PROPS dev=7 pciBusID=18 name=NVIDIA B300
+VDEV_PROPS dev=8 pciBusID=19 name=NVIDIA B300
+VDEV_PROPS dev=9 pciBusID=20 name=NVIDIA B300
+VDEV_PROPS dev=10 pciBusID=21 name=NVIDIA B300
+VDEV_PROPS dev=11 pciBusID=22 name=NVIDIA B300
+VDEV_PROPS dev=12 pciBusID=23 name=NVIDIA B300
+VDEV_PROPS dev=13 pciBusID=24 name=NVIDIA B300
+VDEV_PROPS dev=14 pciBusID=25 name=NVIDIA B300
+VDEV_PROPS dev=15 pciBusID=26 name=NVIDIA B300
+VDEV_PROPS dev=16 pciBusID=27 name=NVIDIA B300
+VDEV_PROPS dev=17 pciBusID=28 name=NVIDIA B300
+VDEV_PROPS dev=18 pciBusID=29 name=NVIDIA B300
+VDEV_PROPS dev=19 pciBusID=30 name=NVIDIA B300
+VDEV_PROPS dev=20 pciBusID=31 name=NVIDIA B300
+VDEV_PROPS dev=21 pciBusID=32 name=NVIDIA B300
+VDEV_PROPS dev=22 pciBusID=33 name=NVIDIA B300
+VDEV_PROPS dev=23 pciBusID=34 name=NVIDIA B300
+VDEV_PROPS dev=24 pciBusID=35 name=NVIDIA B300
+VDEV_PROPS dev=25 pciBusID=36 name=NVIDIA B300
+VDEV_PROPS dev=26 pciBusID=37 name=NVIDIA B300
+VDEV_PROPS dev=27 pciBusID=38 name=NVIDIA B300
+VDEV_PROPS dev=28 pciBusID=39 name=NVIDIA B300
+VDEV_PROPS dev=29 pciBusID=40 name=NVIDIA B300
+VDEV_PROPS dev=30 pciBusID=41 name=NVIDIA B300
+VDEV_PROPS dev=31 pciBusID=42 name=NVIDIA B300
+VDEV_PROPS dev=0 pciBusID=11 name=NVIDIA B300
+VDEV_PROPS dev=1 pciBusID=12 name=NVIDIA B300
+VDEV_PROPS dev=2 pciBusID=13 name=NVIDIA B300
+VDEV_PROPS dev=3 pciBusID=14 name=NVIDIA B300
+VDEV_PROPS dev=4 pciBusID=15 name=NVIDIA B300
+VDEV_PROPS dev=5 pciBusID=16 name=NVIDIA B300
+VDEV_PROPS dev=6 pciBusID=17 name=NVIDIA B300
+VDEV_PROPS dev=7 pciBusID=18 name=NVIDIA B300
+VDEV_PROPS dev=8 pciBusID=19 name=NVIDIA B300
+VDEV_PROPS dev=9 pciBusID=20 name=NVIDIA B300
+VDEV_PROPS dev=10 pciBusID=21 name=NVIDIA B300
+VDEV_PROPS dev=11 pciBusID=22 name=NVIDIA B300
+VDEV_PROPS dev=12 pciBusID=23 name=NVIDIA B300
+VDEV_PROPS dev=13 pciBusID=24 name=NVIDIA B300
+VDEV_PROPS dev=14 pciBusID=25 name=NVIDIA B300
+VDEV_PROPS dev=15 pciBusID=26 name=NVIDIA B300
+VDEV_PROPS dev=16 pciBusID=27 name=NVIDIA B300
+VDEV_PROPS dev=17 pciBusID=28 name=NVIDIA B300
+VDEV_PROPS dev=18 pciBusID=29 name=NVIDIA B300
+VDEV_PROPS dev=19 pciBusID=30 name=NVIDIA B300
+VDEV_PROPS dev=20 pciBusID=31 name=NVIDIA B300
+VDEV_PROPS dev=21 pciBusID=32 name=NVIDIA B300
+VDEV_PROPS dev=22 pciBusID=33 name=NVIDIA B300
+VDEV_PROPS dev=23 pciBusID=34 name=NVIDIA B300
+VDEV_PROPS dev=24 pciBusID=35 name=NVIDIA B300
+VDEV_PROPS dev=25 pciBusID=36 name=NVIDIA B300
+VDEV_PROPS dev=26 pciBusID=37 name=NVIDIA B300
+VDEV_PROPS dev=27 pciBusID=38 name=NVIDIA B300
+VDEV_PROPS dev=28 pciBusID=39 name=NVIDIA B300
+VDEV_PROPS dev=29 pciBusID=40 name=NVIDIA B300
+VDEV_PROPS dev=30 pciBusID=41 name=NVIDIA B300
+VDEV_PROPS dev=31 pciBusID=42 name=NVIDIA B300
+VDEV_PCI_SUBSTITUTE '0000:01:00.0' -> device 0 (this process's modelled device)
+VDEV_PCI_SUBSTITUTE '0000:01:00.0' -> device 0 (this process's modelled device)
 [rank0]: Traceback (most recent call last):
 [rank0]:   File "<string>", line 8, in <module>
 [rank0]:     dist.all_reduce(t)
@@ -53,8 +72,8 @@ VDEV_PCI_MISS '0000:01:00.0' (want 0b..2a per node, stride 32)
 [rank0]:     return func(*args, **kwargs)
 [rank0]:   File "/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/distributed/distributed_c10d.py", line 3245, in all_reduce
 [rank0]:     work = group.allreduce([tensor], opts)
-[rank0]: torch.distributed.DistBackendError: NCCL error in: /__w/pytorch/pytorch/torch/csrc/distributed/c10d/NCCLUtils.cpp:92, unhandled system error (run with NCCL_DEBUG=INFO for details), NCCL version 2.32.3
-[rank0]: ncclSystemError: System call (e.g. socket, malloc) or external library call failed or device error. 
+[rank0]: torch.distributed.DistBackendError: NCCL error in: /__w/pytorch/pytorch/torch/csrc/distributed/c10d/NCCLUtils.cpp:92, invalid usage (run with NCCL_DEBUG=WARN for details), NCCL version 2.32.3
+[rank0]: ncclInvalidUsage: This usually reflects invalid usage of NCCL library.
 [rank0]: Last error:
-[rank0]: nvmlDeviceGetHandleByPciBusId() failed: Not Found
-[rank0]:[W1123 02:53:51.501028221 ProcessGroupNCCL.cpp:1624] Warning: WARNING: destroy_process_group() was not called before program exit, which can leak resources. For more info, please see https://pytorch.org/docs/stable/distributed.html#shutdown (function operator())
+[rank0]: Multiple Ranks are using the same GPU/Partition. Set NCCL_MULTI_RANK_GPU_ENABLE=1 to enable this configuration.
+[rank0]:[W1123 03:06:43.108885305 ProcessGroupNCCL.cpp:1624] Warning: WARNING: destroy_process_group() was not called before program exit, which can leak resources. For more info, please see https://pytorch.org/docs/stable/distributed.html#shutdown (function operator())

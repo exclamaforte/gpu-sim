@@ -89,10 +89,14 @@ dist.destroy_process_group()
         fh = open(LOGS / f"child-{r}.log", "w")
         handles.append(fh)
         # -u and faulthandler: a crash must leave a traceback, not an empty file
+        # each rank is TOLD which modelled device it owns (spec-derived), so the
+        # shim can answer an identity query it cannot intercept with THIS rank's
+        # device instead of the physical card's.
+        renv = dict(env, VDEV_LOCAL_DEV=str(devs[r % len(devs)]))
         procs.append(subprocess.Popen(
             [sys.executable, "-X", "faulthandler", "-u", "-c", child,
              str(r), str(ranks), str(devs[r % len(devs)])],
-            env=env, stdout=fh, stderr=subprocess.STDOUT, text=True))
+            env=renv, stdout=fh, stderr=subprocess.STDOUT, text=True))
     rcs = []
     for r, p in enumerate(procs):
         try:
