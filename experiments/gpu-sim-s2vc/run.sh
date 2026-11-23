@@ -108,7 +108,11 @@ echo "nvml: $REAL_NVML -> our shim"
 
 # Tell NCCL the topology we claim (supported seam: NCCL_TOPO_FILE).
 python3 "$HERE/gen_topo_xml.py" "$B" "$HERE/logs/topo_ours.xml"
-export NCCL_TOPO_FILE="$HERE/logs/topo_ours.xml"
+# opt out with USE_TOPO_FILE=0: needed to separate "the XML is wrong" from
+# "the shims break the graph", which look identical from the error text.
+if [ "${USE_TOPO_FILE:-1}" = "1" ]; then
+    export NCCL_TOPO_FILE="$HERE/logs/topo_ours.xml"
+fi
 export CUDA_REAL_LIB="$B/libcudart-real.so.13"
 export VDEV_REAL_CUDA="$B/libcuda-real.so.1"
 export LD_LIBRARY_PATH="$B"

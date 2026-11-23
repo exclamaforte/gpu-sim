@@ -64,58 +64,16 @@ VDEV_PROPS dev=30 pciBusID=41 name=NVIDIA B300
 VDEV_PROPS dev=31 pciBusID=42 name=NVIDIA B300
 VDEV_PCI_SUBSTITUTE '0000:01:00.0' -> device 0 (this process's modelled device)
 VDEV_PCI_SUBSTITUTE '0000:01:00.0' -> device 0 (this process's modelled device)
-VDEV_PCI_SUBSTITUTE '0000:01:00.0' -> device 0 (this process's modelled device)
-VDEV_NVML_PCIINFO idx=0 -> '00000000:0B:00.0'
-VDEV_NVML_PCIINFO idx=0 -> '00000000:0B:00.0'
-VDEV_NVML_PCIINFO idx=0 -> '00000000:0B:00.0'
-VDEV_NVML_PCIINFO idx=0 -> '00000000:0B:00.0'
-VDEV_PCI_SUBSTITUTE '0000:01:00.0' -> device 0 (this process's modelled device)
-VDEV_PCI_SUBSTITUTE '0000:01:00.0' -> device 0 (this process's modelled device)
-VDEV_NVML_PCIINFO idx=0 -> '00000000:0B:00.0'
-VDEV_NVML_PCIINFO idx=0 -> '00000000:0B:00.0'
-VDEV_NVML_PCIINFO idx=0 -> '00000000:0B:00.0'
-VDEV_NVML_PCIINFO idx=0 -> '00000000:0B:00.0'
-VDEV_PCI_SUBSTITUTE '0000:01:00.0' -> device 0 (this process's modelled device)
-Fatal Python error: Segmentation fault
-
-Current thread 0x00007f036c6b8780 [python3] (most recent call first):
-  File "/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/distributed/distributed_c10d.py", line 3245 in all_reduce
-  File "/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/distributed/c10d_logger.py", line 83 in wrapper
-  File "<string>", line 8 in <module>
-
-Current thread's C stack trace (most recent call first):
-  Binary file "/usr/lib/libpython3.14.so.1.0", at _Py_DumpStack+0x4d [0x7f036c1681e4]
-  Binary file "/usr/lib/libpython3.14.so.1.0", at +0x1689fd [0x7f036c1689fd]
-  Binary file "/usr/lib/libc.so.6", at +0x3e6f0 [0x7f036bc3e6f0]
-  Binary file "/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/../../nvidia/nccl/lib/libnccl.so.2", at +0x14d263 [0x7f032894d263]
-  Binary file "/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/../../nvidia/nccl/lib/libnccl.so.2", at +0x1aa0f8 [0x7f03289aa0f8]
-  Binary file "/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/../../nvidia/nccl/lib/libnccl.so.2", at +0x151d82 [0x7f0328951d82]
-  Binary file "/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/../../nvidia/nccl/lib/libnccl.so.2", at +0xd017a [0x7f03288d017a]
-  Binary file "/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/../../nvidia/nccl/lib/libnccl.so.2", at +0xd5b08 [0x7f03288d5b08]
-  Binary file "/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/../../nvidia/nccl/lib/libnccl.so.2", at +0xc3717 [0x7f03288c3717]
-  Binary file "/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/../../nvidia/nccl/lib/libnccl.so.2", at +0xc39eb [0x7f03288c39eb]
-  Binary file "/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/../../nvidia/nccl/lib/libnccl.so.2", at +0xc6d0d [0x7f03288c6d0d]
-  Binary file "/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/../../nvidia/nccl/lib/libnccl.so.2", at +0xc8872 [0x7f03288c8872]
-  Binary file "/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/../../nvidia/nccl/lib/libnccl.so.2", at pncclCommInitRankConfig+0x20d [0x7f03288dad69]
-  Binary file "/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cuda.so", at +0x11db819 [0x7f033a9db819]
-  Binary file "/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cuda.so", at _ZN4c10d16ProcessGroupNCCL12initNCCLCommERKNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEERN3c106DeviceENS_6OpTypeEib+0x980 [0x7f033aa18b90]
-  Binary file "/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cuda.so", at +0x121f18c [0x7f033aa1f18c]
-  Binary file "/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cuda.so", at _ZN4c10d16ProcessGroupNCCL14allreduce_implERN2at6TensorEPKcRKNS_16AllreduceOptionsE+0xf2 [0x7f033aa1f922]
-  Binary file "/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cuda.so", at _ZN4c10d16ProcessGroupNCCL9allreduceERSt6vectorIN2at6TensorESaIS3_EERKNS_16AllreduceOptionsE+0x64d [0x7f033aa2007d]
-  Binary file "/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cpu.so", at +0x6627df1 [0x7f0359027df1]
-  Binary file "/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cpu.so", at +0x662eaae [0x7f035902eaae]
-  Binary file "/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cpu.so", at +0x5b88da4 [0x7f0358588da4]
-  Binary file "/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cpu.so", at +0x6649975 [0x7f0359049975]
-  Binary file "/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_cpu.so", at +0x6656ecc [0x7f0359056ecc]
-  Binary file "/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_python.so", at +0xfd2408 [0x7f03689d2408]
-  Binary file "/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/lib/libtorch_python.so", at +0x3f41c2 [0x7f0367df41c2]
-  Binary file "/usr/lib/libpython3.14.so.1.0", at +0x5e38d [0x7f036c05e38d]
-  Binary file "/usr/lib/libpython3.14.so.1.0", at +0x1b7872 [0x7f036c1b7872]
-  Binary file "/usr/lib/libpython3.14.so.1.0", at PyEval_EvalCode+0xb4 [0x7f036c2b5294]
-  Binary file "/usr/lib/libpython3.14.so.1.0", at +0x2fecbf [0x7f036c2fecbf]
-  Binary file "/usr/lib/libpython3.14.so.1.0", at +0x2f7f54 [0x7f036c2f7f54]
-  Binary file "/usr/lib/libpython3.14.so.1.0", at +0x2f7aad [0x7f036c2f7aad]
-  Binary file "/usr/lib/libpython3.14.so.1.0", at Py_RunMain+0x572 [0x7f036c2a3572]
-  <truncated rest of calls>
-
-Extension modules: numpy._core._multiarray_umath, numpy.linalg._umath_linalg, torch._C, torch._C._dynamo.autograd_compiler, torch._C._dynamo.eval_frame, torch._C._dynamo.guards, torch._C._dynamo.utils, torch._C._fft, torch._C._linalg, torch._C._nested, torch._C._nn, torch._C._sparse, torch._C._special, cuda.bindings._internal.utils, cuda.bindings._internal.driver, cuda.bindings.cydriver, cuda.bindings.driver, cuda.bindings._internal.runtime_ptds, cuda.bindings._internal.runtime, cuda.bindings.cyruntime, cuda.bindings.runtime (total: 21)
+[rank0]: Traceback (most recent call last):
+[rank0]:   File "<string>", line 8, in <module>
+[rank0]:     dist.all_reduce(t)
+[rank0]:     ~~~~~~~~~~~~~~~^^^
+[rank0]:   File "/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/distributed/c10d_logger.py", line 83, in wrapper
+[rank0]:     return func(*args, **kwargs)
+[rank0]:   File "/home/gabe/pi-research-lab/lib/python3.14/site-packages/torch/distributed/distributed_c10d.py", line 3245, in all_reduce
+[rank0]:     work = group.allreduce([tensor], opts)
+[rank0]: torch.distributed.DistBackendError: NCCL error in: /__w/pytorch/pytorch/torch/csrc/distributed/c10d/NCCLUtils.cpp:92, invalid usage (run with NCCL_DEBUG=WARN for details), NCCL version 2.32.3
+[rank0]: ncclInvalidUsage: This usually reflects invalid usage of NCCL library.
+[rank0]: Last error:
+[rank0]: Multiple Ranks are using the same GPU/Partition. Set NCCL_MULTI_RANK_GPU_ENABLE=1 to enable this configuration.
+[rank0]:[W1123 04:21:19.174220006 ProcessGroupNCCL.cpp:1624] Warning: WARNING: destroy_process_group() was not called before program exit, which can leak resources. For more info, please see https://pytorch.org/docs/stable/distributed.html#shutdown (function operator())

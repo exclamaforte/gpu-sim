@@ -55,7 +55,7 @@ def main():
         name = f"0000:{bus:02x}:00.0"
         d = devices / name
         d.mkdir(exist_ok=True)
-        (d / "class").write_text("0x030200\n")
+        (d / "class").write_text("0x030000\n")  # VGA-compatible, as the real card reports (0x030200 is a 3D controller)
         (d / "vendor").write_text("0x10de\n")
         (d / "device").write_text("0x2b85\n")
         (d / "numa_node").write_text(f"{node}\n")
