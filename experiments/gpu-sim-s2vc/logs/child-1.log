@@ -14,18 +14,18 @@ VDEV_PROPS dev=4 pciBusID=15 name=NVIDIA B300
 VDEV_PROPS dev=5 pciBusID=16 name=NVIDIA B300
 VDEV_PROPS dev=6 pciBusID=17 name=NVIDIA B300
 VDEV_PROPS dev=7 pciBusID=18 name=NVIDIA B300
-VDEV_PCI_SUBSTITUTE '0000:01:00.0' -> device 0 (this process's modelled device)
-VDEV_PCI_SUBSTITUTE '0000:01:00.0' -> device 0 (this process's modelled device)
-VDEV_PCI_SUBSTITUTE '0000:01:00.0' -> device 0 (this process's modelled device)
-VDEV_NVML_PCIINFO idx=0 -> '00000000:2B:00.0'
-VDEV_NVML_PCIINFO idx=0 -> '00000000:2B:00.0'
-VDEV_NVML_PCIINFO idx=0 -> '00000000:2B:00.0'
-VDEV_NVML_PCIINFO idx=0 -> '00000000:2B:00.0'
-VDEV_PCI_SUBSTITUTE '0000:01:00.0' -> device 0 (this process's modelled device)
-VDEV_PCI_SUBSTITUTE '0000:01:00.0' -> device 0 (this process's modelled device)
-VDEV_NVML_PCIINFO idx=0 -> '00000000:2B:00.0'
-VDEV_NVML_PCIINFO idx=0 -> '00000000:2B:00.0'
-VDEV_NVML_PCIINFO idx=0 -> '00000000:2B:00.0'
-VDEV_NVML_PCIINFO idx=0 -> '00000000:2B:00.0'
-VDEV_PCI_SUBSTITUTE '0000:01:00.0' -> device 0 (this process's modelled device)
-RESULT rank 1 dev 0 name=NVIDIA B300 value=2.0
+VDEV_PCI_SUBSTITUTE '0000:01:00.0' -> device 1 (this process's modelled device)
+VDEV_PCI_SUBSTITUTE '0000:01:00.0' -> device 1 (this process's modelled device)
+VDEV_PCI_SUBSTITUTE '0000:01:00.0' -> device 1 (this process's modelled device)
+VDEV_NVML_PCIINFO idx=1 -> '00000000:0C:00.0'
+VDEV_NVML_PCIINFO idx=1 -> '00000000:0C:00.0'
+VDEV_NVML_PCIINFO idx=1 -> '00000000:0C:00.0'
+VDEV_NVML_PCIINFO idx=1 -> '00000000:0C:00.0'
+VDEV_PCI_SUBSTITUTE '0000:01:00.0' -> device 1 (this process's modelled device)
+VDEV_PCI_SUBSTITUTE '0000:01:00.0' -> device 1 (this process's modelled device)
+VDEV_NVML_PCIINFO idx=1 -> '00000000:0C:00.0'
+VDEV_NVML_PCIINFO idx=1 -> '00000000:0C:00.0'
+VDEV_NVML_PCIINFO idx=1 -> '00000000:0C:00.0'
+VDEV_NVML_PCIINFO idx=1 -> '00000000:0C:00.0'
+VDEV_PCI_SUBSTITUTE '0000:01:00.0' -> device 1 (this process's modelled device)
+RESULT rank 1 dev 1 name=NVIDIA B300 value=2.0

@@ -60,6 +60,20 @@ def main():
         (d / "device").write_text("0x2b85\n")
         (d / "numa_node").write_text(f"{node}\n")
         (d / "local_cpulist").write_text(f"{node}\n")
+        # The attributes a topology scanner actually reads. Missing ones make an
+        # entry skippable, which is how a presented device becomes invisible and
+        # the library falls back to a value of its own (measured: NCCL computed the
+        # same bus id for every rank while our NVML answered correctly).
+        (d / "revision").write_text("0xa1\n")
+        (d / "subsystem_vendor").write_text("0x10de\n")
+        (d / "subsystem_device").write_text("0x1990\n")
+        (d / "max_link_speed").write_text("64.0 GT/s PCIe\n")
+        (d / "max_link_width").write_text("16\n")
+        (d / "current_link_speed").write_text("64.0 GT/s PCIe\n")
+        (d / "current_link_width").write_text("16\n")
+        (d / "uevent").write_text(
+            f"DRIVER=nvidia\nPCI_CLASS=30000\nPCI_ID=10DE:2B85\n"
+            f"PCI_SUBSYS_ID=10DE:1990\nPCI_SLOT_NAME={name}\n")
         (gpus / name).mkdir(exist_ok=True)
         (gpus / name / "information").write_text(
             f"Model: \t\t {h.get('B300_NAME', 'NVIDIA B300')}\n"
