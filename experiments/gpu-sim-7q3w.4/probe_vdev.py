@@ -16,6 +16,7 @@ comes back wrong, and torch's own kernel launches are the ones executing.
 import argparse
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -140,6 +141,12 @@ def build():
     link.symlink_to("libcuda-vdev.so.1")
     return BUILD
 
+
+    # s2vc: libtorch_cuda.so has NEEDED libcudart.so.13, so the interposer must be
+    # loadable under THAT name too -- LD_PRELOAD of libcudart-vdev.so.1 alone never
+    # bound and the real runtime answered with the physical bus id (rc=101 for
+    # device 8 on a one-GPU box, measured).
+    shutil.copyfile(BUILD / "libcudart-vdev.so.1", BUILD / "libcudart.so.13")
 
 def main():
     ap = argparse.ArgumentParser()

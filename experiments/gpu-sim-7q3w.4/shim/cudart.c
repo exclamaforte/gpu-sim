@@ -128,8 +128,13 @@ cudaError_t cudaDeviceGetAttribute(int *value, enum cudaDeviceAttr attr, int dev
 cudaError_t cudaDeviceGetPCIBusId(char *pciBusId, int len, int device) {
     if (!pciBusId || len <= 0) return cudaErrorInvalidValue;
     if (device < 0 || device >= B300_NVDEV_TOTAL) return cudaErrorInvalidDevice;
-    snprintf(pciBusId, (size_t)len, "%04X:%02X:%02X.%X",
-             0u, (unsigned)(VDEV_BUS_BASE + (unsigned)device), 0u, 0u);
+    /* s2vc: node stride + local index, exactly like nvml's fill_pci and the
+     * driver API -- a flat BASE+device disagreed with NVML and made NCCL's
+     * nvmlDeviceGetHandleByPciBusId miss. */
+    snprintf(pciBusId, (size_t)len, "%04X:%02X:%02X.%X", 0u,
+             (unsigned)(B300_PCI_BUS_BASE
+                        + VDEV_NODE_OF((unsigned)device) * B300_PCI_BUS_NODE_STRIDE
+                        + VDEV_LOCAL_OF((unsigned)device)), 0u, 0u);
     return cudaSuccess;
 }
 
