@@ -36,6 +36,26 @@
 
 #include "b300_spec.h"    /* D1 is the only source of these values */
 
+/* s2vc PER-NODE VIEW: a process on one machine must see that machine's devices,
+ * not the whole cluster.  NCCL refuses more than 32 devices per process
+ * (ncclNvmlMaxDevices), so an 8x8 model can only be presented one node at a time;
+ * this is also what a real cluster looks like from inside a process.  Unset means
+ * the whole cluster (the earlier behaviour). */
+static unsigned vdev_view_node(void) {
+    const char *e = getenv("VDEV_VIEW_NODE");
+    if (!e) return 0;
+    int n = atoi(e);
+    return (n < 0 || n >= B300_NODES) ? 0u : (unsigned)n;
+}
+static int vdev_per_node_view(void) { return getenv("VDEV_VIEW_NODE") != NULL; }
+static unsigned vdev_view_count(void) {
+    return vdev_per_node_view() ? (unsigned)B300_NVDEV : (unsigned)B300_NVDEV_TOTAL;
+}
+/* a view index -> the global index the spec defines */
+static unsigned vdev_global(unsigned i) {
+    return vdev_per_node_view() ? vdev_view_node() * (unsigned)B300_NVDEV + i : i;
+}
+
 static unsigned vdev_node(void) {
     const char *e = getenv("VDEV_NODE");
     int n = e ? atoi(e) : 0;
@@ -101,11 +121,11 @@ CUresult cuInit(unsigned flags) { return real_cuInit ? real_cuInit(flags) : CUDA
 
 CUresult cuDriverGetVersion(int *v) { return real_cuDriverGetVersion(v); }
 
-CUresult cuDeviceGetCount(int *n) { if (!n) return CUDA_ERROR_INVALID_VALUE; *n = B300_NVDEV_TOTAL; return CUDA_SUCCESS; }
+CUresult cuDeviceGetCount(int *n) { if (!n) return CUDA_ERROR_INVALID_VALUE; *n = vdev_view_count(); return CUDA_SUCCESS; }
 
 CUresult cuDeviceGet(CUdevice *d, int ordinal) {
     if (!d) return CUDA_ERROR_INVALID_VALUE;
-    if (ordinal < 0 || ordinal >= B300_NVDEV_TOTAL) return CUDA_ERROR_INVALID_DEVICE;
+    if (ordinal < 0 || ordinal >= vdev_view_count()) return CUDA_ERROR_INVALID_DEVICE;
     *d = ordinal;
     return CUDA_SUCCESS;
 }
@@ -124,7 +144,7 @@ CUresult cuDeviceGetUuid(CUuuid *uuid, CUdevice dev) {
     if (!uuid) return CUDA_ERROR_INVALID_VALUE;
     memset(uuid, 0, sizeof *uuid);
     snprintf((char *)uuid->bytes, sizeof uuid->bytes,
-             "%s-N%u-D%02u", B300_UUID_PREFIX, VDEV_NODE_OF((unsigned)dev), VDEV_LOCAL_OF((unsigned)dev));
+             "%s-N%u-D%02u", B300_UUID_PREFIX, VDEV_NODE_OF(vdev_global((unsigned)dev)), VDEV_LOCAL_OF(vdev_global((unsigned)dev)));
     return CUDA_SUCCESS;
 }
 
@@ -133,8 +153,8 @@ CUresult cuDeviceGetPCIBusId(char *bus, int len, CUdevice dev) {
     /* s2vc: node stride + local index, matching nvml's fill_pci exactly. */
     snprintf(bus, (size_t)len, "0000:%02x:00.0",
              (unsigned)(B300_PCI_BUS_BASE
-                        + VDEV_NODE_OF((unsigned)dev) * B300_PCI_BUS_NODE_STRIDE
-                        + VDEV_LOCAL_OF((unsigned)dev)));
+                        + VDEV_NODE_OF(vdev_global((unsigned)dev)) * B300_PCI_BUS_NODE_STRIDE
+                        + VDEV_LOCAL_OF(vdev_global((unsigned)dev))));
     if (getenv("VDEV_DEBUG_PCI"))
         fprintf(stderr, "VDEV_DRIVER_BUSID dev=%d -> %s\n", (int)dev, bus);
     return CUDA_SUCCESS;
@@ -193,8 +213,8 @@ CUresult cuDeviceGetAttribute(int *value, CUdevice_attribute attr, CUdevice dev)
          * THIS attribute query, forwarded. */
         case CU_DEVICE_ATTRIBUTE_PCI_BUS_ID:
             *value = (int)(B300_PCI_BUS_BASE
-                           + VDEV_NODE_OF((unsigned)dev) * B300_PCI_BUS_NODE_STRIDE
-                           + VDEV_LOCAL_OF((unsigned)dev));
+                           + VDEV_NODE_OF(vdev_global((unsigned)dev)) * B300_PCI_BUS_NODE_STRIDE
+                           + VDEV_LOCAL_OF(vdev_global((unsigned)dev)));
             return CUDA_SUCCESS;
         case CU_DEVICE_ATTRIBUTE_PCI_DEVICE_ID: *value = 0; return CUDA_SUCCESS;
         case CU_DEVICE_ATTRIBUTE_PCI_DOMAIN_ID: *value = 0; return CUDA_SUCCESS;
@@ -223,12 +243,12 @@ CUresult cuMemGetInfo_v2(size_t *free_b, size_t *total_b) {
 CUresult cuMemGetInfo(size_t *f, size_t *t) { return cuMemGetInfo_v2(f, t); }
 
 /* ---------- contexts: created on the REAL device, per virtual device ---------- */
-#define MAX_CTX B300_NVDEV_TOTAL
+#define MAX_CTX (B300_NVDEV_TOTAL)   /* MAX, not the view: the table must hold any view */
 static CUcontext ctx_of[MAX_CTX];
 
 CUresult cuDevicePrimaryCtxRetain(CUcontext *pctx, CUdevice dev) {
     if (!pctx) return CUDA_ERROR_INVALID_VALUE;
-    if (dev < 0 || dev >= B300_NVDEV_TOTAL) return CUDA_ERROR_INVALID_DEVICE;
+    if (dev < 0 || dev >= vdev_view_count()) return CUDA_ERROR_INVALID_DEVICE;
     CUresult rc = real_cuDevicePrimaryCtxRetain(pctx, 0);
     if (rc == CUDA_SUCCESS) ctx_of[dev] = *pctx;
     return rc;
@@ -251,7 +271,7 @@ CUresult cuDevicePrimaryCtxSetFlags_v2(CUdevice dev, unsigned flags) {
 }
 
 CUresult cuCtxCreate_v2(CUcontext *pctx, unsigned flags, CUdevice dev) {
-    if (dev < 0 || dev >= B300_NVDEV_TOTAL) return CUDA_ERROR_INVALID_DEVICE;
+    if (dev < 0 || dev >= vdev_view_count()) return CUDA_ERROR_INVALID_DEVICE;
     return real_cuCtxCreate_v2(pctx, flags, 0);   /* alias to the real device */
 }
 CUresult cuCtxCreate(CUcontext *pctx, unsigned flags, CUdevice dev) { return cuCtxCreate_v2(pctx, flags, dev); }

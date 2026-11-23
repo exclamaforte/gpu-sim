@@ -23,6 +23,27 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+
+/* s2vc PER-NODE VIEW: a process on one machine must see that machine's devices,
+ * not the whole cluster.  NCCL refuses more than 32 devices per process
+ * (ncclNvmlMaxDevices), so an 8x8 model can only be presented one node at a time;
+ * this is also what a real cluster looks like from inside a process.  Unset means
+ * the whole cluster (the earlier behaviour). */
+static unsigned vdev_view_node(void) {
+    const char *e = getenv("VDEV_VIEW_NODE");
+    if (!e) return 0;
+    int n = atoi(e);
+    return (n < 0 || n >= B300_NODES) ? 0u : (unsigned)n;
+}
+static int vdev_per_node_view(void) { return getenv("VDEV_VIEW_NODE") != NULL; }
+static unsigned vdev_view_count(void) {
+    return vdev_per_node_view() ? (unsigned)B300_NVDEV : (unsigned)B300_NVDEV_TOTAL;
+}
+/* a view index -> the global index the spec defines */
+static unsigned vdev_global(unsigned i) {
+    return vdev_per_node_view() ? vdev_view_node() * (unsigned)B300_NVDEV + i : i;
+}
+
 #include <string.h>
 
 /* gpu-sim-qtd8: when this library stands in AS libcudart.so.13 -- torch's DT_NEEDED names
@@ -79,12 +100,12 @@ static unsigned vdev_node(void) {
 
 cudaError_t cudaGetDeviceCount(int *count) {
     if (!count) return cudaErrorInvalidValue;
-    *count = B300_NVDEV_TOTAL;
+    *count = vdev_view_count();
     return cudaSuccess;
 }
 
 cudaError_t cudaSetDevice(int device) {
-    if (device < 0 || device >= B300_NVDEV_TOTAL) return cudaErrorInvalidDevice;
+    if (device < 0 || device >= vdev_view_count()) return cudaErrorInvalidDevice;
     typedef cudaError_t (*F)(int);
     F f = (F)REAL("cudaSetDevice");
     if (!f) return cudaErrorUnknown;
@@ -101,7 +122,7 @@ cudaError_t cudaGetDevice(int *device) {
 
 cudaError_t cudaGetDeviceProperties(struct cudaDeviceProp *prop, int device) {
     if (!prop) return cudaErrorInvalidValue;
-    if (device < 0 || device >= B300_NVDEV_TOTAL) return cudaErrorInvalidDevice;
+    if (device < 0 || device >= vdev_view_count()) return cudaErrorInvalidDevice;
     typedef cudaError_t (*F)(struct cudaDeviceProp *, int);
     F f = (F)REAL("cudaGetDeviceProperties");
     if (!f) return cudaErrorUnknown;
@@ -126,7 +147,7 @@ cudaError_t cudaGetDeviceProperties(struct cudaDeviceProp *prop, int device) {
 
 cudaError_t cudaDeviceGetAttribute(int *value, enum cudaDeviceAttr attr, int device) {
     if (!value) return cudaErrorInvalidValue;
-    if (device < 0 || device >= B300_NVDEV_TOTAL) return cudaErrorInvalidDevice;
+    if (device < 0 || device >= vdev_view_count()) return cudaErrorInvalidDevice;
     switch (attr) {
         case cudaDevAttrMultiProcessorCount: *value = B300_SM_COUNT; return cudaSuccess;
         case cudaDevAttrPciDomainId: *value = 0; return cudaSuccess;
@@ -145,14 +166,14 @@ cudaError_t cudaDeviceGetAttribute(int *value, enum cudaDeviceAttr attr, int dev
 
 cudaError_t cudaDeviceGetPCIBusId(char *pciBusId, int len, int device) {
     if (!pciBusId || len <= 0) return cudaErrorInvalidValue;
-    if (device < 0 || device >= B300_NVDEV_TOTAL) return cudaErrorInvalidDevice;
+    if (device < 0 || device >= vdev_view_count()) return cudaErrorInvalidDevice;
     /* s2vc: node stride + local index, exactly like nvml's fill_pci and the
      * driver API -- a flat BASE+device disagreed with NVML and made NCCL's
      * nvmlDeviceGetHandleByPciBusId miss. */
     snprintf(pciBusId, (size_t)len, "%04X:%02X:%02X.%X", 0u,
              (unsigned)(B300_PCI_BUS_BASE
-                        + VDEV_NODE_OF((unsigned)device) * B300_PCI_BUS_NODE_STRIDE
-                        + VDEV_LOCAL_OF((unsigned)device)), 0u, 0u);
+                        + VDEV_NODE_OF(vdev_global((unsigned)device)) * B300_PCI_BUS_NODE_STRIDE
+                        + VDEV_LOCAL_OF(vdev_global((unsigned)device))), 0u, 0u);
     if (getenv("VDEV_DEBUG_PCI"))
         fprintf(stderr, "VDEV_RUNTIME_BUSID dev=%d -> %s\n", device, pciBusId);
     return cudaSuccess;

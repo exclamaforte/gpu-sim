@@ -1,0 +1,109 @@
+gabe:482192:482192 [0] NCCL INFO ENV/Plugin: Could not find: libnccl-env.so
+gabe:482192:482192 [0] NCCL INFO cudaDriverVersion 13040
+gabe:482192:482192 [0] NCCL INFO Bootstrap: Using enp14s0:192.168.0.180<0>
+gabe:482192:482192 [0] NCCL INFO NCCL version 2.32.3+cuda13.4
+gabe:482192:482192 [0] NCCL INFO NCCL git version unknown unknown
+gabe:482192:482192 [0] NCCL INFO Comm config Blocking set to 1
+gabe:482192:482192 [0] NCCL INFO NET/Plugin: Could not find: libnccl-net.so
+gabe:482192:482192 [0] NCCL INFO NCCL_IB_DISABLE set by environment to 1.
+gabe:482192:482192 [0] NCCL INFO transport/net_ib/init.cc:681 (ncclIbInit) -> 3
+
+[2026-11-23 05:38:19] gabe:482192:482192 [0] plugin/net.cc:229 (ncclNetPluginInit) NCCL ATTN Failed to initialize NET plugin IB
+gabe:482192:482192 [0] NCCL INFO NET/Socket : Using [0]enp14s0:192.168.0.180<0> [1]tailscale0:100.76.99.22<0>
+gabe:482192:482192 [0] NCCL INFO Initialized NET plugin Socket
+gabe:482192:482192 [0] NCCL INFO Assigned NET plugin Socket to comm
+gabe:482192:482192 [0] NCCL INFO RMA/Plugin: Could not find: libnccl-rma.so
+
+[2026-11-23 05:38:19] gabe:482192:482192 [0] misc/ibvwrap.cc:190 (wrap_ibv_alloc_pd) NCCL WARN lib wrapper not initialized.
+gabe:482192:482192 [0] NCCL INFO transport/net_ib/gdr.cc:55 (ibDmaBufSupportInitOnce) -> 3
+gabe:482192:482192 [0] NCCL INFO RMA/Plugin: Failed to initialize plugin 
+
+[2026-11-23 05:38:19] gabe:482192:482192 [0] transport/rma_socket.cc:32 (ncclRmaSocketProxyInit) NCCL WARN RMA/Socket : rma_socket requires GDRCopy; and GDR Copy is not available
+gabe:482192:482192 [0] NCCL INFO RMA/Plugin: Failed to initialize plugin 
+gabe:482192:482192 [0] NCCL INFO RMA/Plugin: Failed to initialize any plugin
+gabe:482192:482192 [0] NCCL INFO GIN/Plugin: Could not find: libnccl-gin.so
+gabe:482192:482192 [0] NCCL INFO GIN/Plugin: Failed to initialize any GIN plugin
+gabe:482192:482192 [0] NCCL INFO Using network Socket
+gabe:482192:482192 [0] NCCL INFO Loaded NVML from libnvidia-ml.so.1
+gabe:482192:482192 [0] NCCL INFO [Rank 4] ncclCommInitRankConfig comm 0x55f36e77bf10 rank 4 nranks 8 cudaDev 0 nvmlDev 0 busId 1000 commId 0x58b92b420caff17f - Init START
+gabe:482192:482192 [0] NCCL INFO Socket handshake magic 0x564ab9f2fc4b9d6c (built-in default)
+gabe:482192:482192 [0] NCCL INFO RAS client listening socket at ::1<28028>
+gabe:482192:482192 [0] NCCL INFO Bootstrap timings total 0.013809 (create 0.000041, send 0.000129, recv 0.003178, ring 0.008903, delay 0.000001)
+gabe:482192:482192 [0] NCCL INFO NCCL_MULTI_RANK_GPU_ENABLE set by environment to 1.
+gabe:482192:482192 [0] NCCL INFO NCCL_P2P_DISABLE set by environment to 1
+gabe:482192:482192 [0] NCCL INFO NCCL_TOPO_DUMP_FILE_RANK set by environment to 1.
+gabe:482192:482192 [0] NCCL INFO ncclTopoGetCpuAffinity: Affinity for GPU 0 is empty, ignoring. (GPU affinity =  ; CPU affinity = 0-31).
+gabe:482192:482192 [0] NCCL INFO Rank 4: 2 Net devices
+gabe:482192:482192 [0] NCCL INFO Rank 4: 0 CollNet devices
+gabe:482192:482192 [0] NCCL INFO comm 0x55f36e77bf10 rank 4 nRanks 8 nNodes 1 localRanks 8 localRank 4 MNNVL 0
+gabe:482192:482192 [0] NCCL INFO Trees [0] 5/-1/-1->4->3 [1] 5/-1/-1->4->3 [2] 5/-1/-1->4->3 [3] 5/-1/-1->4->3 [4] 5/-1/-1->4->3 [5] 5/-1/-1->4->3 [6] 5/-1/-1->4->3 [7] 5/-1/-1->4->3 [8] 5/-1/-1->4->3 [9] 5/-1/-1->4->3 [10] 5/-1/-1->4->3 [11] 5/-1/-1->4->3 [12] 5/-1/-1->4->3 [13] 5/-1/-1->4->3 [14] 5/-1/-1->4->3 [15] 5/-1/-1->4->3 [16] 5/-1/-1->4->3 [17] 5/-1/-1->4->3 [18] 5/-1/-1->4->3 [19] 5/-1/-1->4->3 [20] 5/-1/-1->4->3 [21] 5/-1/-1->4->3 [22] 5/-1/-1->4->3 [23] 5/-1/-1->4->3 [24] 5/-1/-1->4->3 [25] 5/-1/-1->4->3 [26] 5/-1/-1->4->3 [27] 5/-1/-1->4->3 [28] 5/-1/-1->4->3 [29] 5/-1/-1->4->3 [30] 5/-1/-1->4->3 [31] 5/-1/-1->4->3 [32] 5/-1/-1->4->3 [33] 5/-1/-1->4->3 [34] 5/-1/-1->4->3 [35] 5/-1/-1->4->3 [36] 5/-1/-1->4->3 [37] 5/-1/-1->4->3 [38] 5/-1/-1->4->3 [39] 5/-1/-1->4->3 [40] 5/-1/-1->4->3 [41] 5/-1/-1->4->3 [42] 5/-1/-1->4->3 [43] 5/-1/-1->4->3 [44] 5/-1/-1->4->3 [45] 5/-1/-1->4->3 [46] 5/-1/-1->4->3 [47] 5/-1/-1->4->3 [48] 5/-1/-1->4->3 [49] 5/-1/-1->4->3 [50] 5/-1/-1->4->3 [51] 5/-1/-1->4->3 [52] 5/-1/-1->4->3 [53] 5/-1/-1->4->3 [54] 
+gabe:482192:482192 [0] NCCL INFO P2P Chunksize set to 524288
+gabe:482192:482192 [0] NCCL INFO PROFILER/Plugin: Could not find: libnccl-profiler.so
+gabe:482192:482192 [0] NCCL INFO Check P2P Type isAllDirectP2p 1 directMode 0 isAllCudaP2p 1
+gabe:482192:490936 [0] NCCL INFO [Proxy Service] Device 0 CPU core 21
+gabe:482192:490937 [0] NCCL INFO [Proxy Service UDS] Device 0 CPU core 2
+gabe:482192:490936 [0] NCCL INFO proxy listening socket at 192.168.0.180<33497>
+gabe:482192:482192 [0] NCCL INFO TUNER/Plugin: Could not find: libnccl-tuner.so
+gabe:482192:482192 [0] NCCL INFO threadThresholds 8/8/64 | 64/8/64 | 512 | 512
+gabe:482192:482192 [0] NCCL INFO 56 coll channels, 56 collnet channels, 0 nvls channels, 64 p2p channels, 2 p2p channels per peer
+gabe:482192:482192 [0] NCCL INFO symmetricSupport 1, cuMemEnable 1, globalGinSupport 0, cuMemGdrSupport 0, contiguousRanksPerHost 8, crossNicSupport 1
+gabe:482192:482192 [0] NCCL INFO ncclCommInitRankConfig comm 0x55f36e77bf10 rank 4 nranks 8 cudaDev 0 nvmlDev 0 busId 1000 commId 0x58b92b420caff17f - Init COMPLETE
+gabe:482192:482192 [0] NCCL INFO Init timings - ncclCommInitRankConfig: rank 4 nranks 8 total 5.98 (kernels 4.10, alloc 1.39, bootstrap 0.02, allgathers 0.00, topo 0.27, graphs 0.00, connections 0.05, rest 0.17)
+gabe:482192:482192 [0] NCCL INFO Symmetric VA size=32GB
+gabe:482192:482192 [0] NCCL INFO Channel 00/0 : 4[0] -> 5[0] via P2P/CUMEM
+gabe:482192:482192 [0] NCCL INFO Channel 01/0 : 4[0] -> 5[0] via P2P/CUMEM
+gabe:482192:482192 [0] NCCL INFO Channel 02/0 : 4[0] -> 5[0] via P2P/CUMEM
+gabe:482192:482192 [0] NCCL INFO Channel 03/0 : 4[0] -> 5[0] via P2P/CUMEM
+gabe:482192:482192 [0] NCCL INFO Channel 04/0 : 4[0] -> 5[0] via P2P/CUMEM
+gabe:482192:482192 [0] NCCL INFO Channel 05/0 : 4[0] -> 5[0] via P2P/CUMEM
+gabe:482192:482192 [0] NCCL INFO Channel 06/0 : 4[0] -> 5[0] via P2P/CUMEM
+gabe:482192:482192 [0] NCCL INFO Channel 07/0 : 4[0] -> 5[0] via P2P/CUMEM
+gabe:482192:482192 [0] NCCL INFO Channel 08/0 : 4[0] -> 5[0] via P2P/CUMEM
+gabe:482192:482192 [0] NCCL INFO Channel 09/0 : 4[0] -> 5[0] via P2P/CUMEM
+gabe:482192:482192 [0] NCCL INFO Channel 10/0 : 4[0] -> 5[0] via P2P/CUMEM
+gabe:482192:482192 [0] NCCL INFO Channel 11/0 : 4[0] -> 5[0] via P2P/CUMEM
+gabe:482192:482192 [0] NCCL INFO Channel 12/0 : 4[0] -> 5[0] via P2P/CUMEM
+gabe:482192:482192 [0] NCCL INFO Channel 13/0 : 4[0] -> 5[0] via P2P/CUMEM
+gabe:482192:482192 [0] NCCL INFO Channel 14/0 : 4[0] -> 5[0] via P2P/CUMEM
+gabe:482192:482192 [0] NCCL INFO Channel 15/0 : 4[0] -> 5[0] via P2P/CUMEM
+gabe:482192:482192 [0] NCCL INFO Channel 16/0 : 4[0] -> 5[0] via P2P/CUMEM
+gabe:482192:482192 [0] NCCL INFO Channel 17/0 : 4[0] -> 5[0] via P2P/CUMEM
+gabe:482192:482192 [0] NCCL INFO Channel 18/0 : 4[0] -> 5[0] via P2P/CUMEM
+gabe:482192:482192 [0] NCCL INFO Channel 19/0 : 4[0] -> 5[0] via P2P/CUMEM
+gabe:482192:482192 [0] NCCL INFO Channel 20/0 : 4[0] -> 5[0] via P2P/CUMEM
+gabe:482192:482192 [0] NCCL INFO Channel 21/0 : 4[0] -> 5[0] via P2P/CUMEM
+gabe:482192:482192 [0] NCCL INFO Channel 22/0 : 4[0] -> 5[0] via P2P/CUMEM
+gabe:482192:482192 [0] NCCL INFO Channel 23/0 : 4[0] -> 5[0] via P2P/CUMEM
+gabe:482192:482192 [0] NCCL INFO Channel 24/0 : 4[0] -> 5[0] via P2P/CUMEM
+gabe:482192:482192 [0] NCCL INFO Channel 25/0 : 4[0] -> 5[0] via P2P/CUMEM
+gabe:482192:482192 [0] NCCL INFO Channel 26/0 : 4[0] -> 5[0] via P2P/CUMEM
+gabe:482192:482192 [0] NCCL INFO Channel 27/0 : 4[0] -> 5[0] via P2P/CUMEM
+gabe:482192:482192 [0] NCCL INFO Channel 28/0 : 4[0] -> 5[0] via P2P/CUMEM
+gabe:482192:482192 [0] NCCL INFO Channel 29/0 : 4[0] -> 5[0] via P2P/CUMEM
+gabe:482192:482192 [0] NCCL INFO Channel 30/0 : 4[0] -> 5[0] via P2P/CUMEM
+gabe:482192:482192 [0] NCCL INFO Channel 31/0 : 4[0] -> 5[0] via P2P/CUMEM
+gabe:482192:482192 [0] NCCL INFO Channel 32/0 : 4[0] -> 5[0] via P2P/CUMEM
+gabe:482192:482192 [0] NCCL INFO Channel 33/0 : 4[0] -> 5[0] via P2P/CUMEM
+gabe:482192:482192 [0] NCCL INFO Channel 34/0 : 4[0] -> 5[0] via P2P/CUMEM
+gabe:482192:482192 [0] NCCL INFO Channel 35/0 : 4[0] -> 5[0] via P2P/CUMEM
+gabe:482192:482192 [0] NCCL INFO Channel 36/0 : 4[0] -> 5[0] via P2P/CUMEM
+gabe:482192:482192 [0] NCCL INFO Channel 37/0 : 4[0] -> 5[0] via P2P/CUMEM
+gabe:482192:482192 [0] NCCL INFO Channel 38/0 : 4[0] -> 5[0] via P2P/CUMEM
+gabe:482192:482192 [0] NCCL INFO Channel 39/0 : 4[0] -> 5[0] via P2P/CUMEM
+gabe:482192:482192 [0] NCCL INFO Channel 40/0 : 4[0] -> 5[0] via P2P/CUMEM
+gabe:482192:482192 [0] NCCL INFO Channel 41/0 : 4[0] -> 5[0] via P2P/CUMEM
+gabe:482192:482192 [0] NCCL INFO Channel 42/0 : 4[0] -> 5[0] via P2P/CUMEM
+gabe:482192:482192 [0] NCCL INFO Channel 43/0 : 4[0] -> 5[0] via P2P/CUMEM
+gabe:482192:482192 [0] NCCL INFO Channel 44/0 : 4[0] -> 5[0] via P2P/CUMEM
+gabe:482192:482192 [0] NCCL INFO Channel 45/0 : 4[0] -> 5[0] via P2P/CUMEM
+gabe:482192:482192 [0] NCCL INFO Channel 46/0 : 4[0] -> 5[0] via P2P/CUMEM
+gabe:482192:482192 [0] NCCL INFO Channel 47/0 : 4[0] -> 5[0] via P2P/CUMEM
+gabe:482192:482192 [0] NCCL INFO Channel 48/0 : 4[0] -> 5[0] via P2P/CUMEM
+gabe:482192:482192 [0] NCCL INFO Channel 49/0 : 4[0] -> 5[0] via P2P/CUMEM
+gabe:482192:482192 [0] NCCL INFO Channel 50/0 : 4[0] -> 5[0] via P2P/CUMEM
+gabe:482192:482192 [0] NCCL INFO Channel 51/0 : 4[0] -> 5[0] via P2P/CUMEM
+gabe:482192:482192 [0] NCCL INFO Channel 52/0 : 4[0] -> 5[0] via P2P/CUMEM
+gabe:482192:482192 [0] NCCL INFO Channel 53/0 : 4[0] -> 5[0] via P2P/CUMEM
+gabe:482192:482192 [0] NCCL INFO Channel 54/0 : 4[0] -> 5[0] via P2P/CUMEM
+gabe:482192:482192 [0] NCCL INFO Channel 55/0 : 4[0] -> 5[0] via P2P/CUMEM
+gabe:482192:482192 [0] NCCL INFO Connected all rings, use ring PXN 0 GDR 1

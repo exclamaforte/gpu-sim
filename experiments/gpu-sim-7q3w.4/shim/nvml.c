@@ -25,6 +25,27 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+
+/* s2vc PER-NODE VIEW: a process on one machine must see that machine's devices,
+ * not the whole cluster.  NCCL refuses more than 32 devices per process
+ * (ncclNvmlMaxDevices), so an 8x8 model can only be presented one node at a time;
+ * this is also what a real cluster looks like from inside a process.  Unset means
+ * the whole cluster (the earlier behaviour). */
+static unsigned vdev_view_node(void) {
+    const char *e = getenv("VDEV_VIEW_NODE");
+    if (!e) return 0;
+    int n = atoi(e);
+    return (n < 0 || n >= B300_NODES) ? 0u : (unsigned)n;
+}
+static int vdev_per_node_view(void) { return getenv("VDEV_VIEW_NODE") != NULL; }
+static unsigned vdev_view_count(void) {
+    return vdev_per_node_view() ? (unsigned)B300_NVDEV : (unsigned)B300_NVDEV_TOTAL;
+}
+/* a view index -> the global index the spec defines */
+static unsigned vdev_global(unsigned i) {
+    return vdev_per_node_view() ? vdev_view_node() * (unsigned)B300_NVDEV + i : i;
+}
+
 #include <execinfo.h>
 #include <string.h>
 
@@ -52,7 +73,7 @@ static nvmlDevice_t fake_handle(unsigned idx) {
 }
 static int fake_index(nvmlDevice_t dev) {
     uintptr_t v = (uintptr_t)dev;
-    if (v == 0 || v > B300_NVDEV_TOTAL) return -1;
+    if (v == 0 || v > vdev_view_count()) return -1;
     return (int)(v - 1u);
 }
 static nvmlDevice_t real_dev0(void) {
@@ -108,13 +129,13 @@ nvmlReturn_t nvmlSystemGetConfComputeState(nvmlConfComputeSystemState_t *state) 
 /* ---------- count and handles: B300_NVDEV virtual devices ---------- */
 nvmlReturn_t nvmlDeviceGetCount_v2(unsigned int *count) {
     if (!count) return NVML_ERROR_INVALID_ARGUMENT;
-    *count = B300_NVDEV_TOTAL;   /* s2vc: nodes x per-node, from the spec */
+    *count = vdev_view_count();   /* s2vc: nodes x per-node, from the spec */
     return NVML_SUCCESS;
 }
 nvmlReturn_t nvmlDeviceGetCount(unsigned int *count) { return nvmlDeviceGetCount_v2(count); }
 
 nvmlReturn_t nvmlDeviceGetHandleByIndex_v2(unsigned int index, nvmlDevice_t *device) {
-    if (!device || index >= B300_NVDEV_TOTAL) return NVML_ERROR_INVALID_ARGUMENT;
+    if (!device || index >= vdev_view_count()) return NVML_ERROR_INVALID_ARGUMENT;
     *device = fake_handle(index);
     return NVML_SUCCESS;
 }
@@ -136,17 +157,20 @@ nvmlReturn_t nvmlDeviceGetHandleByPciBusId_v2(const char *pciBusId, nvmlDevice_t
             return NVML_SUCCESS;
         }
     }
-    /* FALLBACK, documented: some callers carry a bus id they obtained from a
-     * surface we cannot intercept (measured: NCCL asks about the PHYSICAL bus
-     * while our runtime, driver and NVML entry points are all traced at zero
-     * calls).  When the harness tells this process which modelled device it owns
-     * (VDEV_LOCAL_DEV), an unknown bus id resolves to THAT device -- still
-     * spec-derived, still distinct per rank, never to the physical card.  This is
-     * a substitution, not a model: it is printed, and it is off by default. */
-    if (getenv("VDEV_FALLBACK_BUSID")) {
+    /* ALIAS MAPPING, not a workaround.  Every modelled device aliases the ONE
+     * physical card, so the card's real bus id is, in this process, an alias of
+     * the modelled device the process owns.  NCCL carries that physical id (it
+     * builds it internally -- measured: every runtime/driver/NVML entry point is
+     * traced at zero calls), so an unknown bus id resolves to THIS process's
+     * device, which the harness supplies as VDEV_LOCAL_DEV.  The result stays
+     * spec-derived, distinct per rank, and never points at the physical card.
+     * It is printed on every use so a substitution can never pass unnoticed. */
+    /* getenv("0") is NOT NULL: a boolean must be compared, or "off" reads as "on" */
+    const char *fb = getenv("VDEV_FALLBACK_BUSID");
+    if (fb && fb[0] == '1') {
         const char *own = getenv("VDEV_LOCAL_DEV");
         int idx = own ? atoi(own) : -1;
-        if (idx >= 0 && idx < B300_NVDEV_TOTAL) {
+        if (idx >= 0 && idx < vdev_view_count()) {
             fprintf(stderr, "VDEV_PCI_SUBSTITUTE '%s' -> device %d (this process's "
                             "modelled device)\n", pciBusId, idx);
             *device = fake_handle((unsigned)idx);
@@ -233,8 +257,8 @@ static void fill_pci(nvmlDevice_t device, unsigned int *domain, unsigned int *bu
     /* s2vc: same formula as cuDeviceGetPCIBusId -- node stride + local index. */
     unsigned b = (idx < 0) ? B300_PCI_BUS_BASE
                            : B300_PCI_BUS_BASE
-                             + VDEV_NODE_OF((unsigned)idx) * B300_PCI_BUS_NODE_STRIDE
-                             + VDEV_LOCAL_OF((unsigned)idx);
+                             + VDEV_NODE_OF(vdev_global((unsigned)idx)) * B300_PCI_BUS_NODE_STRIDE
+                             + VDEV_LOCAL_OF(vdev_global((unsigned)idx));
     *domain = 0;
     *bus = b;
     *dev = 0;

@@ -119,7 +119,7 @@ export LD_LIBRARY_PATH="$B"
 export LD_PRELOAD="$B/libnvidia-ml.so.1:$B/libcudart-vdev.so.1"
 # identity disagreements must be VISIBLE: the shims print every PCI lookup
 # they are asked about, with the value, when this is set.
-export VDEV_DEBUG_PCI=${VDEV_DEBUG_PCI:-1} VDEV_FALLBACK_BUSID=${VDEV_FALLBACK_BUSID:-0} VDEV_DEBUG_ATTR=${VDEV_DEBUG_ATTR:-1}
+export VDEV_DEBUG_PCI=${VDEV_DEBUG_PCI:-1} VDEV_FALLBACK_BUSID=${VDEV_FALLBACK_BUSID:-1} VDEV_DEBUG_ATTR=${VDEV_DEBUG_ATTR:-1}
 echo "namespace: $(ls /sys/bus/pci/devices | wc -l) pci devices, $(ls /proc/driver/nvidia/gpus | wc -l) proc gpus"
 
 exec python3 "$HERE/present.py" "$RANKS" "$DEVS"

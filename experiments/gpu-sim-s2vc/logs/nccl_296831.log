@@ -1,0 +1,35 @@
+gabe:296831:296831 [0] NCCL INFO ENV/Plugin: Could not find: libnccl-env.so
+gabe:296831:296831 [0] NCCL INFO cudaDriverVersion 13040
+gabe:296831:296831 [0] NCCL INFO Bootstrap: Using enp14s0:192.168.0.180<0>
+gabe:296831:296831 [0] NCCL INFO NCCL version 2.32.3+cuda13.4
+gabe:296831:296831 [0] NCCL INFO NCCL git version unknown unknown
+gabe:296831:296831 [0] NCCL INFO Comm config Blocking set to 1
+gabe:296831:296831 [0] NCCL INFO NET/Plugin: Could not find: libnccl-net.so
+gabe:296831:296831 [0] NCCL INFO NCCL_IB_DISABLE set by environment to 1.
+gabe:296831:296831 [0] NCCL INFO transport/net_ib/init.cc:681 (ncclIbInit) -> 3
+
+[2026-11-23 05:33:20] gabe:296831:296831 [0] plugin/net.cc:229 (ncclNetPluginInit) NCCL ATTN Failed to initialize NET plugin IB
+gabe:296831:296831 [0] NCCL INFO NET/Socket : Using [0]enp14s0:192.168.0.180<0> [1]tailscale0:100.76.99.22<0>
+gabe:296831:296831 [0] NCCL INFO Initialized NET plugin Socket
+gabe:296831:296831 [0] NCCL INFO Assigned NET plugin Socket to comm
+gabe:296831:296831 [0] NCCL INFO RMA/Plugin: Could not find: libnccl-rma.so
+
+[2026-11-23 05:33:20] gabe:296831:296831 [0] misc/ibvwrap.cc:190 (wrap_ibv_alloc_pd) NCCL WARN lib wrapper not initialized.
+gabe:296831:296831 [0] NCCL INFO transport/net_ib/gdr.cc:55 (ibDmaBufSupportInitOnce) -> 3
+gabe:296831:296831 [0] NCCL INFO RMA/Plugin: Failed to initialize plugin 
+
+[2026-11-23 05:33:20] gabe:296831:296831 [0] transport/rma_socket.cc:32 (ncclRmaSocketProxyInit) NCCL WARN RMA/Socket : rma_socket requires GDRCopy; and GDR Copy is not available
+gabe:296831:296831 [0] NCCL INFO RMA/Plugin: Failed to initialize plugin 
+gabe:296831:296831 [0] NCCL INFO RMA/Plugin: Failed to initialize any plugin
+gabe:296831:296831 [0] NCCL INFO GIN/Plugin: Could not find: libnccl-gin.so
+gabe:296831:296831 [0] NCCL INFO GIN/Plugin: Failed to initialize any GIN plugin
+gabe:296831:296831 [0] NCCL INFO Using network Socket
+gabe:296831:296831 [0] NCCL INFO Loaded NVML from libnvidia-ml.so.1
+
+[2026-11-23 05:33:20] gabe:296831:296831 [0] misc/nvmlwrap.cc:303 (ncclNvmlDeviceGetHandleByPciBusId) NCCL WARN nvmlDeviceGetHandleByPciBusId() failed: Not Found
+gabe:296831:296831 [0] NCCL INFO init.cc:584 (commAlloc) -> 2
+gabe:296831:296831 [0] NCCL INFO init.cc:2182 (ncclCommInitRankFunc) -> 2
+gabe:296831:296831 [0] NCCL INFO group.cc:147 (ncclAsyncJobMain) -> 2 [Async thread]
+gabe:296831:296831 [0] NCCL INFO group.cc:776 (groupLaunchLegacy) -> 2
+gabe:296831:296831 [0] NCCL INFO group.cc:1139 (ncclGroupEndInternal) -> 2
+gabe:296831:296831 [0] NCCL INFO init.cc:3071 (ncclCommInitRankConfig) -> 2

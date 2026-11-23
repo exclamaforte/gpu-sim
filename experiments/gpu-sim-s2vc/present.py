@@ -96,6 +96,19 @@ dist.destroy_process_group()
         "NCCL_DEBUG_FILE": str(LOGS / "nccl_%p.log"),
         "PORT": str(30000 + os.getpid() % 9000),
     })
+    # spec-driven per-node view: the shape comes from the same spec the shims use,
+    # so a process is shown ITS OWN node's devices (8), not the whole cluster --
+    # which is both what a real node looks like and what NCCL's 32-device cap allows.
+    import json as _json
+    spec = _json.loads((HERE.parent.parent / "specs" / os.environ["LAB_SPEC"]).read_text())
+    # the spec's own structure is the source: nodes[] each carrying devices[]
+    per_node = len(spec["nodes"][0]["devices"])
+    n_nodes = len(spec["nodes"])
+    for d in devs:
+        if d >= per_node * n_nodes:
+            sys.exit(f"present: device {d} is outside the spec shape "
+                     f"({n_nodes} nodes x {per_node} devices); refusing")
+    view = os.environ.get("VIEW_PER_NODE", "1") == "1"
     procs, handles = [], []
     for r in range(ranks):
         fh = open(LOGS / f"child-{r}.log", "w")
@@ -104,14 +117,19 @@ dist.destroy_process_group()
         # each rank is TOLD which modelled device it owns (spec-derived), so the
         # shim can answer an identity query it cannot intercept with THIS rank's
         # device instead of the physical card's.
-        renv = dict(env, VDEV_LOCAL_DEV=str(devs[r % len(devs)]))
+        gdev = devs[r % len(devs)]
+        local = gdev % per_node
+        node = gdev // per_node
+        renv = dict(env, VDEV_LOCAL_DEV=str(local if view else gdev))
+        if view:
+            renv["VDEV_VIEW_NODE"] = str(node)
         if r and os.environ.get("STAGGER"):
             # rank 0 owns the TCPStore; with many ranks the others can exhaust
             # their connect window while it is still enumerating devices.
             import time; time.sleep(float(os.environ["STAGGER"]))
         procs.append(subprocess.Popen(
             [sys.executable, "-X", "faulthandler", "-u", "-c", child,
-             str(r), str(ranks), str(devs[r % len(devs)])],
+             str(r), str(ranks), str(local if view else gdev)],
             env=renv, stdout=fh, stderr=subprocess.STDOUT, text=True))
     rcs = []
     for r, p in enumerate(procs):
