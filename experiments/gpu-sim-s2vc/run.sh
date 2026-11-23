@@ -126,6 +126,8 @@ export LD_PRELOAD="$B/libnvidia-ml.so.1:$B/libcudart-vdev.so.1"
 # they are asked about, with the value, when this is set.
 export VDEV_DEBUG_PCI=${VDEV_DEBUG_PCI:-1} VDEV_FALLBACK_BUSID=${VDEV_FALLBACK_BUSID:-1} VDEV_DEBUG_ATTR=${VDEV_DEBUG_ATTR:-1}
 echo "namespace: $(ls /sys/bus/pci/devices | wc -l) pci devices, $(ls /proc/driver/nvidia/gpus | wc -l) proc gpus"
+# the metrics schema requires a gate citation; the caller supplies it, run.sh never invents one
+export S2VC_GATE_CITATION="${S2VC_GATE_CITATION:-UNVERIFIABLE FOR THIS TIP: no gate run declared for this invocation}"
 
 exec python3 "$HERE/present.py" "$RANKS" "$DEVS"
 ' bash "$W" "$B" "$VIEWS" "$HERE" "$RANKS" "$DEVS"

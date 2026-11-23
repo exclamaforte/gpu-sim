@@ -64,7 +64,26 @@ def main():
     devs = [int(x) for x in (sys.argv[2] if len(sys.argv) > 2 else "0,8").split(",")]
     facts = probe()
     print("identity:", json.dumps(facts, sort_keys=True))
-    (HERE / "metrics.json").write_text(json.dumps(facts, indent=2, sort_keys=True) + "\n")
+    # The project's metrics schema carries a GATE CITATION; a metrics.json without
+    # one is INVALID to scripts/check_gate_citations.py (that lint is what caught
+    # this file on its first appearance).  The citation is supplied by the caller
+    # that ran the gate, so it is never invented here.
+    doc = {
+        "bead": "gpu-sim-s2vc",
+        "captured_at_utc": __import__("datetime").datetime.now(
+            __import__("datetime").timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "shape_chosen": os.environ.get("LAB_SPEC", "b300_4x8.json"),
+        "identity": facts,
+        "gate": os.environ.get("S2VC_GATE_CITATION", ""),
+        "evidence": {
+            "ranks": ranks,
+            "devices": devs,
+            "knobs": {k: os.environ.get(k) for k in (
+                "NCCL_MULTI_RANK_GPU_ENABLE", "NCCL_P2P_DISABLE", "NCCL_IB_DISABLE",
+                "USE_TOPO_FILE", "VIEW_PER_NODE")},
+        },
+    }
+    (HERE / "metrics.json").write_text(json.dumps(doc, indent=2, sort_keys=True) + "\n")
 
     child = r'''
 import os, sys, torch, torch.distributed as dist
