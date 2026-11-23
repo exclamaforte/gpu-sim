@@ -184,6 +184,20 @@ CUresult cuDeviceGetAttribute(int *value, CUdevice_attribute attr, CUdevice dev)
     if (!value) return CUDA_ERROR_INVALID_VALUE;
     switch (attr) {
         case CU_DEVICE_ATTRIBUTE_MULTIPROCESSOR_COUNT: *value = B300_SM_COUNT; return CUDA_SUCCESS;
+        /* s2vc: the PCI identity attributes are PART OF THE MODEL, not a measured
+         * property of the card.  Forwarding them returned the real GPU's bus, which
+         * is the value NCCL put into '0000:01:00.0' in every run: the frames were
+         * ncclCommInitRankFunc -> commAlloc -> ncclNvmlDeviceGetHandleByPciBusId,
+         * so the id was never obtained from the runtime, the driver's PCI-bus-id
+         * call, or NVML's PciInfo (all three traced at ZERO calls) -- it came from
+         * THIS attribute query, forwarded. */
+        case CU_DEVICE_ATTRIBUTE_PCI_BUS_ID:
+            *value = (int)(B300_PCI_BUS_BASE
+                           + VDEV_NODE_OF((unsigned)dev) * B300_PCI_BUS_NODE_STRIDE
+                           + VDEV_LOCAL_OF((unsigned)dev));
+            return CUDA_SUCCESS;
+        case CU_DEVICE_ATTRIBUTE_PCI_DEVICE_ID: *value = 0; return CUDA_SUCCESS;
+        case CU_DEVICE_ATTRIBUTE_PCI_DOMAIN_ID: *value = 0; return CUDA_SUCCESS;
         default: break;   /* compute capability, memory clocks, everything measured: real */
     }
     CUdevice real_dev = 0;   /* aliasing: every virtual device IS device 0 */
