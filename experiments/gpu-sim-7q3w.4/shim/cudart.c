@@ -49,8 +49,19 @@ static void *real_cudart(void) {
     if (ns) return ns;
     static void *h = NULL;
     if (!h) {
-        h = dlopen("libcudart.so.13", RTLD_NOW | RTLD_LOCAL | RTLD_NOLOAD);
-        if (!h) h = dlopen("libcudart.so.13", RTLD_NOW | RTLD_LOCAL);
+        /* s2vc: NEVER resolve the real runtime by name once this shim occupies
+         * that name -- dlopen("libcudart.so.13") then returns OURSELVES, so every
+         * override called itself and died of stack exhaustion inside dlsym.
+         * CUDA_REAL_LIB is an absolute path to an untouched (soname-rewritten)
+         * copy of the wheel's library.  RTLD_DEEPBIND keeps the real runtime's
+         * own internal calls bound to itself. */
+        const char *p = getenv("CUDA_REAL_LIB");
+        h = dlopen(p ? p : "libcudart.so.13",
+                   RTLD_NOW | RTLD_LOCAL | RTLD_DEEPBIND);
+        if (!h) {
+            fprintf(stderr, "cudart shim: cannot load the real runtime (%s): %s\n",
+                    p ? p : "libcudart.so.13", dlerror());
+        }
     }
     return h;
 }

@@ -22,6 +22,14 @@ SPEC = os.path.join(REPO, "specs", os.environ.get("LAB_SPEC", "b300_8x8.json"))
 
 def main():
     out = sys.argv[1] if len(sys.argv) > 1 else "."
+    # D1 inverted is the dangerous direction: a spec that cannot be resolved must
+    # FAIL, naming the path it tried and the repo it believed it was in, rather
+    # than let a wrong shape be presented. Measured: a CWD-relative import made
+    # this resolve to another tree's specs/ and build 8x8 while LAB_SPEC said 4x8.
+    if not os.path.exists(SPEC):
+        sys.exit(f"gen_spec: no spec at {SPEC} (REPO={REPO}, LAB_SPEC="
+                 f"{os.environ.get('LAB_SPEC', '(unset -> default)')}); refusing to guess")
+    print(f"gen_spec: REPO={REPO} SPEC={SPEC}")
     with open(SPEC) as f:
         s = json.load(f)
     # s2vc: the MODEL is chosen by the spec, never by a name written here.

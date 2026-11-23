@@ -89,7 +89,10 @@ def main():
             f.write(f"void *cudart_fwd_{n};\n")
         f.write("\n__attribute__((constructor)) static void cudart_fwd_init(void) {\n"
                 "    const char *p = getenv(\"CUDA_REAL_LIB\");\n"
-                f"    cudart_fwd_real_handle = dlopen(p ? p : \"{REAL}\", RTLD_NOW | RTLD_LOCAL);\n"
+                f"    /* RTLD_DEEPBIND: the real runtime's OWN internal calls must bind to\n"
+                "     * itself.  Without it they resolve back into our exported forwards,\n"
+                "     * which jump to it again -- measured as SIGSEGV before any output. */\n"
+                f"    cudart_fwd_real_handle = dlopen(p ? p : \"{REAL}\", RTLD_NOW | RTLD_LOCAL | RTLD_DEEPBIND);\n"
                 "    if (!cudart_fwd_real_handle) { fprintf(stderr, \"cudart: cannot load real "
                 "runtime: %s\\n\", dlerror()); return; }\n")
         for n in names:
@@ -100,11 +103,20 @@ def main():
     # and an unversioned preload can never satisfy a versioned reference.  Export
     # our overrides under that version node and hide everything else: the real
     # library keeps serving the rest through the same loaded map.
+    # EVERY symbol, not just our overrides: once the shim occupies the wheel's
+    # file name it is the library that torch's NEEDED entry resolves against, so
+    # anything not exported is simply missing.  Measured: exporting only the 7
+    # overrides gave 'libtorch_cpu.so: undefined symbol' at import.
+    # Two nodes on purpose: the OVERRIDES carry the real version node (so they
+    # interpose versioned references), while the forwards are exported plain --
+    # an unversioned definition satisfies a versioned reference, and putting all
+    # 452 under the node corrupted the linker's view (measured: SIGSEGV inside
+    # dlsym during lazy init, after the import itself had succeeded).
     with open(f"{out}/cudart.map", "w") as f:
         f.write("libcudart.so.13 {\n  global:\n")
         for n in sorted(OVERRIDES):
             f.write(f"    {n};\n")
-        f.write("  local: *;\n};\n")
+        f.write("};\n{ global: *; };\n")
     print(f"{len(names)} cudart forwards + {len(OVERRIDES)} overrides (real: {REAL})")
 
 
