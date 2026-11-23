@@ -128,11 +128,6 @@ def build():
                     "-o", str(BUILD / "libnvidia-ml.so.1"),
                     str(SHIM / "nvml.c"), str(BUILD / "nvml_forwarders.c"),
                     str(BUILD / "nvml_forwarders.S"), "-ldl"], check=True)
-    subprocess.run(["gcc", "-shared", "-fPIC", "-O1", "-I" + str(inc),
-                    "-I" + str(BUILD), "-Wl,-soname,libcudart-vdev.so.1",
-                    "-Wl,--version-script," + str(BUILD / "cudart.map"),
-                    "-o", str(BUILD / "libcudart-vdev.so.1"),
-                    str(SHIM / "cudart.c"), "-ldl"], check=True)
     # The driver shim's soname deliberately differs from libcuda.so.1 (it is
     # reached through a symlink; a matching soname made cuInit recurse).  The
     # NVML shim is the opposite: torch opens "libnvidia-ml.so.1" itself, so
@@ -141,11 +136,6 @@ def build():
     if link.is_symlink() or link.exists():
         link.unlink()
     link.symlink_to("libcuda-vdev.so.1")
-    # s2vc: libtorch_cuda.so has NEEDED libcudart.so.13, so the runtime interposer
-    # must be a library WHOSE SONAME IS libcudart.so.13.  A copy of the -vdev build
-    # keeps soname libcudart-vdev.so.1, and then NEEDED libcudart.so.13 still
-    # resolves to the real runtime -- measured twice: rc=101 for device 8, then an
-    # "invalid device ordinal" from cudaSetDevice because our aliasing never ran.
     # s2vc: same construction as libcuda above, for the same measured reason.  If
     # our soname IS libcudart.so.13, the forwarders' dlopen(real) is matched by
     # soname to the already-loaded map and hands back OURSELVES: dlsym returns our
@@ -154,6 +144,7 @@ def build():
     # NEEDED resolution working while leaving dlopen(real) pointing at the wheel.
     subprocess.run(["gcc", "-shared", "-fPIC", "-O1", "-I" + str(inc),
                     "-I" + str(BUILD), "-Wl,-soname,libcudart-vdev.so.1",
+                    "-Wl,--version-script," + str(BUILD / "cudart.map"),
                     "-o", str(BUILD / "libcudart-vdev.so.1"),
                     str(SHIM / "cudart.c"), str(BUILD / "cudart_forwarders.c"),
                     str(BUILD / "cudart_forwarders.S"), "-ldl"], check=True)
