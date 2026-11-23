@@ -1,0 +1,23 @@
+FAIL: /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-8kjd/docs/model_facts.json differs from the facts this run produces in 27 key path(s):
+  fabric_band_robustness
+  legacy_path_steps.16384
+  legacy_path_steps.32768
+  legacy_path_steps.8192
+  pp1_act.tightest.act_gb
+  pp1_act.tightest.config
+  pp1_act.tightest.fabric
+  pp1_act.tightest.headroom_gb
+  recompute_sensitivity_405b.winner_8000_full.default all_gather.margin_pct
+  recompute_sensitivity_405b.winner_8000_full.default all_gather.step_s
+  recompute_sensitivity_405b.winner_8000_full.ring all_to_all.config
+  recompute_sensitivity_405b.winner_8000_full.ring all_to_all.margin_pct
+  recompute_sensitivity_405b.winner_8000_full.ring all_to_all.mem_gb
+  recompute_sensitivity_405b.winner_8000_full.ring all_to_all.step_s
+  recompute_sensitivity_405b.winner_800_full.default all_gather.margin_pct
+  recompute_sensitivity_405b.winner_800_full.default all_gather.step_s
+  recompute_sensitivity_405b.winner_800_full.ring all_to_all.margin_pct
+  recompute_sensitivity_405b.winner_800_full.ring all_to_all.step_s
+  scaleout.best_margin_8000
+  scaleout.n405b_800gpus_ag_margin
+  ... and 7 more
+Regenerate on main with --write and COMMIT the result; a run that regenerates is not a verified run.
