@@ -1,36 +1,56 @@
 {
-  "driver_busid": {
-    "0": {
-      "rc": 0,
-      "value": "0000:0b:00.0"
+  "bead": "gpu-sim-s2vc",
+  "captured_at_utc": "2026-11-23T14:07:16Z",
+  "evidence": {
+    "devices": [
+      0,
+      8
+    ],
+    "knobs": {
+      "NCCL_IB_DISABLE": null,
+      "NCCL_MULTI_RANK_GPU_ENABLE": null,
+      "NCCL_P2P_DISABLE": null,
+      "USE_TOPO_FILE": null,
+      "VIEW_PER_NODE": null
     },
-    "8": {
+    "ranks": 2
+  },
+  "gate": "UNVERIFIABLE FOR THIS TIP f8d96e1d: declared unverifiable; handle none; delta: no gate has run at this tip and nothing was committed after the measured run, so there is no gate log to cite -- the citation is replaced when the gate runs at the final tip",
+  "identity": {
+    "driver_busid": {
+      "0": {
+        "rc": 0,
+        "value": "0000:0b:00.0"
+      },
+      "8": {
+        "rc": 0,
+        "value": "0000:2b:00.0"
+      }
+    },
+    "mapped": [
+      "/home/gabe/Documents/gpu-sim/.lab/wt/gpu-s2vc/.lab/tmp/vdev-build/libcudart-real.so.13",
+      "/home/gabe/Documents/gpu-sim/.lab/wt/gpu-s2vc/.lab/tmp/vdev-build/libcudart-vdev.so.1",
+      "/home/gabe/Documents/gpu-sim/.lab/wt/gpu-s2vc/.lab/tmp/vdev-build/libnvidia-ml-real.so.1",
+      "/home/gabe/Documents/gpu-sim/.lab/wt/gpu-s2vc/.lab/tmp/vdev-build/libnvidia-ml.so.1"
+    ],
+    "nvml": {
+      "count": 32,
+      "init_rc": 0
+    },
+    "runtime_busid": {
+      "0": {
+        "rc": 0,
+        "value": "0000:0B:00.0"
+      },
+      "8": {
+        "rc": 0,
+        "value": "0000:2B:00.0"
+      }
+    },
+    "runtime_count": {
       "rc": 0,
-      "value": "0000:2b:00.0"
+      "value": 32
     }
   },
-  "mapped": [
-    "/home/gabe/Documents/gpu-sim/.lab/wt/gpu-s2vc/.lab/tmp/vdev-build/libcudart-real.so.13",
-    "/home/gabe/Documents/gpu-sim/.lab/wt/gpu-s2vc/.lab/tmp/vdev-build/libcudart-vdev.so.1",
-    "/home/gabe/Documents/gpu-sim/.lab/wt/gpu-s2vc/.lab/tmp/vdev-build/libnvidia-ml-real.so.1",
-    "/home/gabe/Documents/gpu-sim/.lab/wt/gpu-s2vc/.lab/tmp/vdev-build/libnvidia-ml.so.1"
-  ],
-  "nvml": {
-    "count": 64,
-    "init_rc": 0
-  },
-  "runtime_busid": {
-    "0": {
-      "rc": 0,
-      "value": "0000:0B:00.0"
-    },
-    "8": {
-      "rc": 0,
-      "value": "0000:2B:00.0"
-    }
-  },
-  "runtime_count": {
-    "rc": 0,
-    "value": 64
-  }
+  "shape_chosen": "b300_4x8.json"
 }
