@@ -1,0 +1,18 @@
+== building shims for b300_4x8.json
+gen_spec: REPO=/home/gabe/Documents/gpu-sim/.lab/wt/gpu-s2vc SPEC=/home/gabe/Documents/gpu-sim/.lab/wt/gpu-s2vc/specs/b300_4x8.json
+wrote b300_spec.h from /home/gabe/Documents/gpu-sim/.lab/wt/gpu-s2vc/specs/b300_4x8.json: name=NVIDIA B300 devs=8 nodes=4
+713 forwarded + 25 overridden
+395 NVML forwards + 36 overrides
+445 cudart forwards + 7 overrides (real: /home/gabe/pi-research-lab/lib/python3.14/site-packages/nvidia/cu13/lib/libcudart.so.13)
+gen_views: 32 devices, buses 0000:0b:00.0..0000:72:00.0
+nvml: /usr/lib/libnvidia-ml.so.615.78.08 -> our shim
+gen_topo_xml: 32 gpus, buses 0b..72
+namespace: 64 pci devices, 64 proc gpus
+VDEV_RUNTIME_BUSID dev=0 -> 0000:0B:00.0
+VDEV_RUNTIME_BUSID dev=8 -> 0000:2B:00.0
+VDEV_DRIVER_BUSID dev=0 -> 0000:0b:00.0
+VDEV_DRIVER_BUSID dev=8 -> 0000:2b:00.0
+identity: {"driver_busid": {"0": {"rc": 0, "value": "0000:0b:00.0"}, "8": {"rc": 0, "value": "0000:2b:00.0"}}, "mapped": ["/home/gabe/Documents/gpu-sim/.lab/wt/gpu-s2vc/.lab/tmp/vdev-build/libcudart-real.so.13", "/home/gabe/Documents/gpu-sim/.lab/wt/gpu-s2vc/.lab/tmp/vdev-build/libcudart-vdev.so.1", "/home/gabe/Documents/gpu-sim/.lab/wt/gpu-s2vc/.lab/tmp/vdev-build/libnvidia-ml-real.so.1", "/home/gabe/Documents/gpu-sim/.lab/wt/gpu-s2vc/.lab/tmp/vdev-build/libnvidia-ml.so.1"], "nvml": {"count": 32, "init_rc": 0}, "runtime_busid": {"0": {"rc": 0, "value": "0000:0B:00.0"}, "8": {"rc": 0, "value": "0000:2B:00.0"}}, "runtime_count": {"rc": 0, "value": 32}}
+--- rank 0 rc=0
+--- rank 1 rc=0
+rcs: [0, 0]
