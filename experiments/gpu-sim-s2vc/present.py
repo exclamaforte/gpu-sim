@@ -110,7 +110,7 @@ dist.destroy_process_group()
     rcs = []
     for r, p in enumerate(procs):
         try:
-            p.wait(timeout=180)
+            p.wait(timeout=int(os.environ.get("RANK_TIMEOUT", "600")))
         except subprocess.TimeoutExpired:
             p.kill()
         rcs.append(p.returncode)
