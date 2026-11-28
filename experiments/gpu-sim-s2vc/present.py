@@ -173,7 +173,11 @@ def clean_previous_run():
     names THIS file writes are removed, and every removal is printed.
     """
     owned = ("child-*.log", "child_program.py", "counters-rank*.json",
-             "topo-rank*.xml", "topo_ours.xml", "topo.xml", "nccl_*.log",
+             # topo_ours.xml is NOT here: run.sh regenerates it before this file
+             # starts (gen_topo_xml), so cleaning it would delete the artifact this
+             # very invocation just wrote -- measured on job 20261128t225506-4eaf5bb7,
+             # which came out one file short.
+             "topo-rank*.xml", "topo.xml", "nccl_*.log",
              "gdb-rank*.cmd", "strace-rank*.log")
     for pat in owned:
         for p in sorted(LOGS.glob(pat)):
