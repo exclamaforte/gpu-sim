@@ -1,0 +1,93 @@
+{
+  "assertions": {
+    "ok": true,
+    "problems": []
+  },
+  "bead": "gpu-sim-s2vc",
+  "captured_at_utc": "2026-11-28T08:08:10Z",
+  "evidence": {
+    "cross_node": false,
+    "devices": [
+      0
+    ],
+    "hostnames": [
+      "s2vc-node0"
+    ],
+    "knobs": {
+      "NCCL_IB_DISABLE": null,
+      "NCCL_IB_HCA": null,
+      "NCCL_MULTI_RANK_GPU_ENABLE": null,
+      "NCCL_P2P_DISABLE": null,
+      "USE_TOPO_FILE": null,
+      "VIEW_PER_NODE": null
+    },
+    "rank_identity": [
+      {
+        "local": 0,
+        "node": 0,
+        "nvml_bus": "00000000:0B:00.0",
+        "nvml_idx": 0,
+        "props_bus": 11,
+        "props_dev": 0,
+        "rank": 0
+      }
+    ],
+    "ranks": 1,
+    "transport": {},
+    "transport_net": {},
+    "values": [
+      {
+        "dev": 0,
+        "hostname": "s2vc-node0",
+        "name": "NVIDIA B300",
+        "peak_rss_kib": 1246840,
+        "rank": 0,
+        "value": 1.0,
+        "world": 1
+      }
+    ]
+  },
+  "gate": "UNVERIFIABLE FOR THIS TIP: no gate run declared for this invocation",
+  "identity": {
+    "driver_busid": {
+      "0": {
+        "rc": 0,
+        "value": "0000:0b:00.0"
+      },
+      "7": {
+        "rc": 0,
+        "value": "0000:12:00.0"
+      }
+    },
+    "mapped": [
+      "/home/gabe/Documents/gpu-sim/.lab/wt/gpu-s2vc/.lab/tmp/vdev-build/libcudart-real.so.13",
+      "/home/gabe/Documents/gpu-sim/.lab/wt/gpu-s2vc/.lab/tmp/vdev-build/libcudart-vdev.so.1",
+      "/home/gabe/Documents/gpu-sim/.lab/wt/gpu-s2vc/.lab/tmp/vdev-build/libnvidia-ml-real.so.1",
+      "/home/gabe/Documents/gpu-sim/.lab/wt/gpu-s2vc/.lab/tmp/vdev-build/libnvidia-ml.so.1"
+    ],
+    "nvml": {
+      "count": 8,
+      "init_rc": 0
+    },
+    "runtime_busid": {
+      "0": {
+        "rc": 0,
+        "value": "0000:0b:00.0"
+      },
+      "7": {
+        "rc": 0,
+        "value": "0000:12:00.0"
+      }
+    },
+    "runtime_count": {
+      "rc": 0,
+      "value": 8
+    }
+  },
+  "shape_chosen": "b300_1x8.json",
+  "spec": {
+    "devices": 8,
+    "devices_per_node": 8,
+    "nodes": 1
+  }
+}

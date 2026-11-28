@@ -168,15 +168,16 @@ export VDEV_REAL_CUDA="$B/libcuda-real.so.1"
 export LD_LIBRARY_PATH="$B${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 # sysfs_spoof.c must come first: it is what turns the per-rank fake IB tree into
 # the /sys/class/infiniband path NCCL reads.
-# libcuda-vdev MUST be preloaded: gdb (job 20261128t054325-77370e58) shows the
-# real cudart answering cuDeviceGetAttribute from libcuda-real (a copy our own
-# forwarders loaded), so every CUDA call -- including the statically linked
-# runtime inside NCCL -- bypassed the modelled driver and reported the physical
-# bus.  A preloaded copy sits ahead of libcuda-real in the global scope, so the
-# real cudart dynamic lookup resolves to the model, which forwards to the
-# private real handle it opened itself.  (No apostrophes here: this text lives
-# inside the single quoted namespace script.)
-export LD_PRELOAD="$B/libcuda-vdev.so.1:$B/sysfs_spoof.so:$B/libnvidia-ml.so.1:$B/libcudart-vdev.so.1"
+# libcuda-vdev is deliberately NOT preloaded.  Measured (jobs 20261128t063612,
+# 20261128t070637, 20261128t071710, 20261128t072553): putting the modelled
+# driver in the global scope does put our attribute answers on the CUDA path, but
+# the runtime then rejects the modelled PCI bus with
+# cudaErrorSoftwareValidityNotEstablished, and torch init fails.  With the real
+# bus forwarded by BOTH surfaces the same binary initialises and NCCL reports
+# the physical bus id.  The modelled bus is a runtime-refused value, so the
+# driver surface stays out of the preload and identity is carried by the node
+# layer (UTS hostname, sysfs/NVML views, IB tree) instead.
+export LD_PRELOAD="$B/sysfs_spoof.so:$B/libnvidia-ml.so.1:$B/libcudart-vdev.so.1"
 # identity disagreements must be VISIBLE: the shims print every PCI lookup
 # they are asked about, with the value, when this is set.
 export VDEV_DEBUG_PCI=${VDEV_DEBUG_PCI:-1} VDEV_FALLBACK_BUSID=${VDEV_FALLBACK_BUSID:-1} VDEV_DEBUG_ATTR=${VDEV_DEBUG_ATTR:-1}

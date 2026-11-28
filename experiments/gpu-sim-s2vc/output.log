@@ -1,19 +1,13 @@
 VDEV_RUNTIME_BUSID dev=0 -> 0000:0b:00.0
-VDEV_RUNTIME_BUSID dev=8 -> 0000:2b:00.0
-VDEV_RUNTIME_BUSID dev=63 -> 0000:f2:00.0
+VDEV_RUNTIME_BUSID dev=4 -> 0000:2b:00.0
+VDEV_RUNTIME_BUSID dev=7 -> 0000:2e:00.0
 VDEV_DRIVER_BUSID dev=0 -> 0000:0b:00.0
-VDEV_DRIVER_BUSID dev=8 -> 0000:2b:00.0
-VDEV_DRIVER_BUSID dev=63 -> 0000:f2:00.0
-identity: {"driver_busid": {"0": {"rc": 0, "value": "0000:0b:00.0"}, "8": {"rc": 0, "value": "0000:2b:00.0"}, "63": {"rc": 0, "value": "0000:f2:00.0"}}, "mapped": ["/home/gabe/Documents/gpu-sim/.lab/wt/gpu-s2vc/.lab/tmp/vdev-build/libcudart-real.so.13", "/home/gabe/Documents/gpu-sim/.lab/wt/gpu-s2vc/.lab/tmp/vdev-build/libcudart-vdev.so.1", "/home/gabe/Documents/gpu-sim/.lab/wt/gpu-s2vc/.lab/tmp/vdev-build/libnvidia-ml-real.so.1", "/home/gabe/Documents/gpu-sim/.lab/wt/gpu-s2vc/.lab/tmp/vdev-build/libnvidia-ml.so.1"], "nvml": {"count": 64, "init_rc": 0}, "runtime_busid": {"0": {"rc": 0, "value": "0000:0b:00.0"}, "8": {"rc": 0, "value": "0000:2b:00.0"}, "63": {"rc": 0, "value": "0000:f2:00.0"}}, "runtime_count": {"rc": 0, "value": 64}}
-shape: b300_8x8.json -> 8 node(s) x 8 devices (64 total), ranks=8, devices=[0, 8, 16, 24, 32, 40, 48, 56], ib=True
+VDEV_DRIVER_BUSID dev=4 -> 0000:2b:00.0
+VDEV_DRIVER_BUSID dev=7 -> 0000:2e:00.0
+identity: {"driver_busid": {"0": {"rc": 0, "value": "0000:0b:00.0"}, "4": {"rc": 0, "value": "0000:2b:00.0"}, "7": {"rc": 0, "value": "0000:2e:00.0"}}, "mapped": ["/home/gabe/Documents/gpu-sim/.lab/wt/gpu-s2vc/.lab/tmp/vdev-build/libcudart-real.so.13", "/home/gabe/Documents/gpu-sim/.lab/wt/gpu-s2vc/.lab/tmp/vdev-build/libcudart-vdev.so.1", "/home/gabe/Documents/gpu-sim/.lab/wt/gpu-s2vc/.lab/tmp/vdev-build/libnvidia-ml-real.so.1", "/home/gabe/Documents/gpu-sim/.lab/wt/gpu-s2vc/.lab/tmp/vdev-build/libnvidia-ml.so.1"], "nvml": {"count": 8, "init_rc": 0}, "runtime_busid": {"0": {"rc": 0, "value": "0000:0b:00.0"}, "4": {"rc": 0, "value": "0000:2b:00.0"}, "7": {"rc": 0, "value": "0000:2e:00.0"}}, "runtime_count": {"rc": 0, "value": 8}}
+shape: b300_2x4.json -> 2 node(s) x 4 devices (8 total), ranks=2, devices=[0, 4], ib=True
 --- rank 0 rc=0
 --- rank 1 rc=0
---- rank 2 rc=0
---- rank 3 rc=0
---- rank 4 rc=0
---- rank 5 rc=0
---- rank 6 rc=0
---- rank 7 rc=0
-rcs: [0, 0, 0, 0, 0, 0, 0, 0]
-ASSERT transport: {"NET/IB/0": 112}
-ASSERT identity: buses [11, 43, 75, 107, 139, 171, 203, 235] across 8 ranks
+rcs: [0, 0]
+ASSERT transport: {"NET/IB/0": 16}
+ASSERT identity: buses [11, 43] across 2 ranks

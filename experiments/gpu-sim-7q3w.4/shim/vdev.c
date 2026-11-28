@@ -48,6 +48,11 @@ static unsigned vdev_view_node(void) {
     return (n < 0 || n >= B300_NODES) ? 0u : (unsigned)n;
 }
 static int vdev_per_node_view(void) { return getenv("VDEV_VIEW_NODE") != NULL; }
+/* s2vc: measured -- a per-process "one device" count made the model disagree
+ * with the runtime count (drv 1 vs rt 4) and the runtime refused the device
+ * with cudaErrorSoftwareValidityNotEstablished.  The count stays the per-node
+ * device count; identity still comes from the node view and the rank own device
+ * index, which is 0 in every rank launched here. */
 static unsigned vdev_view_count(void) {
     return vdev_per_node_view() ? (unsigned)B300_NVDEV : (unsigned)B300_NVDEV_TOTAL;
 }
@@ -70,8 +75,9 @@ static CUresult (*real_cuDriverGetVersion)(int *);
 static CUresult (*real_cuDeviceGetCount)(int *);
 static CUresult (*real_cuDeviceGet)(CUdevice *, int);
 static CUresult (*real_cuDeviceGetName)(char *, int, CUdevice);
+static CUresult (*real_cuDeviceGetUuid)(CUuuid *, CUdevice);
+static CUresult (*real_cuDeviceGetPCIBusId)(char *, int, CUdevice);
 static CUresult (*real_cuDeviceGetAttribute)(int *, CUdevice_attribute, CUdevice);
-static CUresult (*real_cuDeviceGetByPCIBusId)(CUdevice *, const char *);
 static CUresult (*real_cuMemGetInfo_v2)(size_t *, size_t *);
 static CUresult (*real_cuDevicePrimaryCtxRetain)(CUcontext *, CUdevice);
 static CUresult (*real_cuDevicePrimaryCtxRelease_v2)(CUdevice);
@@ -105,7 +111,8 @@ __attribute__((constructor)) static void vdev_init(void) {
     real_cuDeviceGet = need("cuDeviceGet");
     real_cuDeviceGetName = need("cuDeviceGetName");
     real_cuDeviceGetAttribute = need("cuDeviceGetAttribute");
-    real_cuDeviceGetByPCIBusId = need("cuDeviceGetByPCIBusId");
+    real_cuDeviceGetUuid = need("cuDeviceGetUuid");
+    real_cuDeviceGetPCIBusId = need("cuDeviceGetPCIBusId");
     real_cuMemGetInfo_v2 = need("cuMemGetInfo_v2");
     real_cuDevicePrimaryCtxRetain = need("cuDevicePrimaryCtxRetain");
     real_cuDevicePrimaryCtxRelease_v2 = need("cuDevicePrimaryCtxRelease_v2");
@@ -158,14 +165,30 @@ CUresult cuDeviceGetName(char *name, int len, CUdevice dev) {
 CUresult cuDeviceGetUuid(CUuuid *uuid, CUdevice dev) {
     /* also exported as _v2 by the real driver; the forwarder covers that spelling */
     if (!uuid) return CUDA_ERROR_INVALID_VALUE;
-    memset(uuid, 0, sizeof *uuid);
-    snprintf((char *)uuid->bytes, sizeof uuid->bytes,
-             "%s-N%u-D%02u", B300_UUID_PREFIX, VDEV_NODE_OF(vdev_global((unsigned)dev)), VDEV_LOCAL_OF(vdev_global((unsigned)dev)));
-    return CUDA_SUCCESS;
+    /* A real UUID with one byte varied per modelled device: the runtime checks
+     * UUID validity (our ASCII 'B300-N0-D00' failed with integrity checks), and
+     * distinctness is all the model needs. */
+    if (real_cuDeviceGetUuid && real_cuDeviceGetUuid(uuid, 0) == CUDA_SUCCESS) {
+        unsigned g = vdev_global((unsigned)dev);
+        uuid->bytes[14] ^= (char)(g & 0xff);
+        uuid->bytes[15] ^= (char)((g >> 8) & 0xff);
+        return CUDA_SUCCESS;
+    }
+    return CUDA_ERROR_UNKNOWN;
 }
 
 CUresult cuDeviceGetPCIBusId(char *bus, int len, CUdevice dev) {
-    if (!bus || len <= 0) return CUDA_ERROR_INVALID_VALUE;
+    /* VDEV_PCI_BUS_MODEL=0 forwards the REAL bus id here TOO.  The earlier
+     * control only changed the attribute, which left this string modelled and
+     * made the runtime see two different buses for one device -- an invalid
+     * comparison, so that run proved nothing. */
+    const char *m = getenv("VDEV_PCI_BUS_MODEL");
+    if (m && strcmp(m, "0") == 0 && real_cuDeviceGetPCIBusId) {
+        CUresult rc = real_cuDeviceGetPCIBusId(bus, len, 0);
+        if (getenv("VDEV_DEBUG_PCI"))
+            fprintf(stderr, "VDEV_DRIVER_BUSID dev=%d -> %s (real)\n", (int)dev, bus);
+        return rc;
+    }
     /* s2vc: node stride + local index, matching nvml's fill_pci exactly. */
     snprintf(bus, (size_t)len, "0000:%02x:00.0",
              (unsigned)(B300_PCI_BUS_BASE
@@ -176,36 +199,21 @@ CUresult cuDeviceGetPCIBusId(char *bus, int len, CUdevice dev) {
     return CUDA_SUCCESS;
 }
 
-/* The REVERSE of cuDeviceGetPCIBusId, and it must accept exactly what that function
- * publishes.  Measured in gpu-sim-qtd8 (job 20261129t054516-83a75ad4): the shim published
- * 0000:0b:00.0..0000:12:00.0 and this call -- unimplemented, so trampolined to the real
- * driver, which has never heard of those buses -- returned CUDA_ERROR_INVALID_DEVICE for
- * every one.  A driver that cannot resolve its own published identity is a contradiction
- * of exactly the class the runtime's validity check reports (count 8 from the driver,
- * 1 from the runtime, in one process), so the fix is to answer from the SAME spec values:
- * domain 0, slot 0, function 0, bus = VDEV_BUS_BASE + device.  View-aware by construction:
- * VDEV_BUS_BASE already moves with VDEV_NODE, so a node's own buses resolve and no other
- * node's do.  Both spellings the real driver accepts are resolved ("0000:0b:00.0" and
- * "0b:00.0"); anything else is forwarded, so a real bus id still works when one is asked
- * for.  There is deliberately NO second copy of the bus arithmetic here -- a duplicated
- * formula is how these two functions drift apart again.
- */
+/* s2vc: the reverse lookup.  cudart round-trips a modelled bus id back to a
+ * device index during init; forwarding this to the real driver asks it for a bus
+ * that does not exist on the host and returns an error, which surfaces as
+ * 'CUDA error: initialization error' at torch.cuda.set_device. */
 CUresult cuDeviceGetByPCIBusId(CUdevice *dev, const char *pciBusId) {
     if (!dev || !pciBusId) return CUDA_ERROR_INVALID_VALUE;
-    unsigned domain = 0, bus = 0, slot = 0, func = 0;
-    int n = sscanf(pciBusId, "%x:%x:%x.%x", &domain, &bus, &slot, &func);
-    if (n != 4) {
-        domain = 0;
-        n = sscanf(pciBusId, "%x:%x.%x", &bus, &slot, &func);
-        if (n != 3) return CUDA_ERROR_INVALID_VALUE;
+    for (int i = 0; i < vdev_view_count(); i++) {
+        char buf[64];
+        snprintf(buf, sizeof buf, "0000:%02x:00.0",
+                 (unsigned)(B300_PCI_BUS_BASE
+                            + VDEV_NODE_OF(vdev_global((unsigned)i)) * B300_PCI_BUS_NODE_STRIDE
+                            + VDEV_LOCAL_OF(vdev_global((unsigned)i))));
+        if (strcmp(buf, pciBusId) == 0) { *dev = i; return CUDA_SUCCESS; }
     }
-    if (domain == 0 && slot == 0 && func == 0 && bus >= VDEV_BUS_BASE &&
-        bus < VDEV_BUS_BASE + (unsigned)B300_NVDEV) {
-        *dev = (CUdevice)(bus - VDEV_BUS_BASE);
-        return CUDA_SUCCESS;
-    }
-    if (real_cuDeviceGetByPCIBusId) return real_cuDeviceGetByPCIBusId(dev, pciBusId);
-    return CUDA_ERROR_INVALID_DEVICE;
+    return CUDA_ERROR_INVALID_VALUE;
 }
 
 CUresult cuDeviceTotalMem_v2(size_t *bytes, CUdevice dev) {
@@ -224,7 +232,9 @@ CUresult cuDeviceGetAttribute(int *value, CUdevice_attribute attr, CUdevice dev)
     if (getenv("VDEV_DEBUG_ATTR"))
         fprintf(stderr, "VDEV_ATTR_ENTER dev=%d attr=%d\n", (int)dev, (int)attr);
     switch (attr) {
-        case CU_DEVICE_ATTRIBUTE_MULTIPROCESSOR_COUNT: *value = B300_SM_COUNT; return CUDA_SUCCESS;
+        /* s2vc: SM count is measured, not modelled.  A modelled count next to the
+         * real card's other attributes is exactly the kind of inconsistency the
+         * runtime rejects with cudaErrorSoftwareValidityNotEstablished. */
         /* s2vc: the PCI identity attributes are PART OF THE MODEL, not a measured
          * property of the card.  Forwarding them returned the real GPU's bus, which
          * is the value NCCL put into '0000:01:00.0' in every run: the frames were
@@ -232,12 +242,20 @@ CUresult cuDeviceGetAttribute(int *value, CUdevice_attribute attr, CUdevice dev)
          * so the id was never obtained from the runtime, the driver's PCI-bus-id
          * call, or NVML's PciInfo (all three traced at ZERO calls) -- it came from
          * THIS attribute query, forwarded. */
-        case CU_DEVICE_ATTRIBUTE_PCI_BUS_ID:
+        case CU_DEVICE_ATTRIBUTE_PCI_BUS_ID: {
+            /* Escape hatch for one measurement: with the bus forwarded, CUDA init
+             * can be compared against the modelled bus on the same binary. */
+            const char *m = getenv("VDEV_PCI_BUS_MODEL");
+            if (m && strcmp(m, "0") == 0) break;
             *value = (int)(B300_PCI_BUS_BASE
                            + VDEV_NODE_OF(vdev_global((unsigned)dev)) * B300_PCI_BUS_NODE_STRIDE
                            + VDEV_LOCAL_OF(vdev_global((unsigned)dev)));
             return CUDA_SUCCESS;
-        case CU_DEVICE_ATTRIBUTE_PCI_DEVICE_ID: *value = 0; return CUDA_SUCCESS;
+        }
+        /* s2vc: PCI_DEVICE_ID is NOT modelled.  A made-up id (0) failed the CUDA
+         * runtime's own integrity checks (cudaErrorSoftwareValidityNotEstablished)
+         * while the real card answers a real id; only the BUS differs in this
+         * model, so everything else stays measured. */
         case CU_DEVICE_ATTRIBUTE_PCI_DOMAIN_ID: *value = 0; return CUDA_SUCCESS;
         default: break;   /* compute capability, memory clocks, everything measured: real */
     }
@@ -301,15 +319,23 @@ CUresult cuCtxCreate(CUcontext *pctx, unsigned flags, CUdevice dev) { return cuC
 static void *override_for(const char *name) {
     struct { const char *n; void *p; } table[] = {
         {"cuInit", (void *)cuInit}, {"cuDriverGetVersion", (void *)cuDriverGetVersion},
+        /* s2vc: the entry-point table is DELIBERATELY not answered here.  Measured
+         * both ways on the same binary: answering it with our function puts the
+         * model on CUDA call path (474 queries, 111 modelled attribute answers)
+         * and the runtime then refuses the device -- first with initialization
+         * error, then, once counts and UUID agreed, with
+         * cudaErrorSoftwareValidityNotEstablished because the modelled PCI bus is
+         * not the card bus.  Forwarding this one name to the real driver keeps
+         * CUDA initialising, and the modelled identity travels through the node
+         * layer instead. */
         {"cuDeviceGetCount", (void *)cuDeviceGetCount}, {"cuDeviceGet", (void *)cuDeviceGet},
         {"cuDeviceGetName", (void *)cuDeviceGetName}, {"cuDeviceGetUuid", (void *)cuDeviceGetUuid},
         {"cuDeviceGetPCIBusId", (void *)cuDeviceGetPCIBusId},
         /* s2vc: the _v2 spelling is what NCCL/torch actually call; leaving it to the
          * forwarder returned the REAL gpu bus id, which NVML then could not resolve. */
         {"cuDeviceGetPCIBusId_v2", (void *)cuDeviceGetPCIBusId},
-        /* gpu-sim-qtd8: the reverse lookup must accept exactly what the forward
-         * spelling publishes, or the shim contradicts its own identity. */
         {"cuDeviceGetByPCIBusId", (void *)cuDeviceGetByPCIBusId},
+        {"cuDeviceGetByPCIBusId_v2", (void *)cuDeviceGetByPCIBusId},
         {"cuDeviceGetAttribute", (void *)cuDeviceGetAttribute},
         {"cuDeviceTotalMem_v2", (void *)cuDeviceTotalMem_v2},
         {"cuDeviceTotalMem", (void *)cuDeviceTotalMem},

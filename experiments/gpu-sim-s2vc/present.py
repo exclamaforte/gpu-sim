@@ -167,7 +167,12 @@ def _probe():
     out["mapped"] = sorted(set(maps))
     print("PROBE " + json.dumps(out, sort_keys=True))
 _probe()
-torch.cuda.set_device(dev)
+# A rank view owns exactly ONE modelled device: its driver handle is 0 (the
+# physical card) and the modelled identity is carried by VDEV_LOCAL_DEV.  Using
+# the modelled local index as a CUDA index would ask for device 1..N-1 of a
+# one-card host, which is exactly the 'initialization error' measured before.
+dev_idx = 0 if torch.cuda.device_count() == 1 else dev
+torch.cuda.set_device(dev_idx)
 dist.init_process_group("nccl", rank=rank, world_size=world,
                         init_method="tcp://127.0.0.1:%s" % os.environ["PORT"])
 # AFTER init: if NCCL's static runtime loaded a REAL driver copy, or the runtime

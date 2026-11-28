@@ -1,0 +1,30 @@
+{
+  "bead": "gpu-sim-s2vc",
+  "gpu_used": true,
+  "job_id": "s2vc-1ranks-b300_1x8.json-ib1-20261128t080810",
+  "description": "s2vc: torch+NCCL 1 ranks, shape b300_1x8.json, 1 nodes x 8 devices, ib=True",
+  "command": [
+    "bash",
+    "experiments/gpu-sim-s2vc/run.sh"
+  ],
+  "ranks": 1,
+  "devices": [
+    0
+  ],
+  "shape": "b300_1x8.json",
+  "spec": {
+    "nodes": 1,
+    "devices_per_node": 8
+  },
+  "hostnames": [
+    "s2vc-node0"
+  ],
+  "transport": {},
+  "started_at_utc": "2026-11-28T08:08:10.095553+00:00",
+  "finished_at_utc": "2026-11-28T08:08:12.952916+00:00",
+  "wall_s": 2.9,
+  "rcs": [
+    0
+  ],
+  "state": "finished"
+}
