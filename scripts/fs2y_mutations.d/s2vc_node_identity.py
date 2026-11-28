@@ -1,4 +1,4 @@
-MUTATIONS = {"s2vc_node_identity": "s2vc: PCI_BUS_ID answers the flat base+device again, so every rank reports node 0's bus (the measured blocker-3 defect)"}
+MUTATIONS = {'s2vc_node_identity': "s2vc: PCI_BUS_ID answers flat base+device again, so every rank reports node 0's bus"}
 
 import os
 

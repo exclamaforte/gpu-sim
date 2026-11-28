@@ -1,4 +1,4 @@
-MUTATIONS = {"s2vc_cuinit_view": "s2vc: cuInit returns the real driver's refusing rc again, so the modelled cluster is refused although the view has devices"}
+MUTATIONS = {'s2vc_cuinit_view': "s2vc: cuInit takes the real driver's refusing rc again, so the view's devices are refused"}
 
 import os
 
