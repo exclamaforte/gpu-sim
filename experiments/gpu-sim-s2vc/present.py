@@ -162,6 +162,32 @@ def snapshot_ib_view(src, dst):
                 shutil.copyfile(p, dst / rel / name)
 
 
+def clean_previous_run():
+    """ONE INVOCATION, ONE ARTIFACT SET -- remove what a previous run left here.
+
+    Every file under <out>/logs is read as THIS run's record, and the directory
+    was carrying a previous 8-rank invocation beside a 2-rank one: child-2..7.log,
+    topo-rank2..7.xml, counters-rank2..7.json, ib-rank2..7/ and ~90 nccl_<pid>.log
+    files (newest Nov 23, so not even this code).  The reviewer blocker-1 shape is
+    exactly that: a cited record a reader cannot say belongs to the run.  Only the
+    names THIS file writes are removed, and every removal is printed.
+    """
+    owned = ("child-*.log", "child_program.py", "counters-rank*.json",
+             "topo-rank*.xml", "topo_ours.xml", "topo.xml", "nccl_*.log",
+             "gdb-rank*.cmd", "strace-rank*.log")
+    for pat in owned:
+        for p in sorted(LOGS.glob(pat)):
+            if p.is_dir():
+                shutil.rmtree(p, ignore_errors=True)
+            else:
+                p.unlink(missing_ok=True)
+            print(f"cleared a previous invocation: logs/{p.name}")
+    for p in sorted(LOGS.glob("ib-rank*")):
+        if p.is_dir():
+            shutil.rmtree(p, ignore_errors=True)
+            print(f"cleared a previous invocation: logs/{p.name}/")
+
+
 CHILD = r'''
 import ctypes, json, os, resource, sys, torch, torch.distributed as dist
 rank, world, dev = int(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3])
@@ -309,6 +335,9 @@ def parse_children(ranks, devs, per_node):
 
 
 def main():
+    # A previous invocation's rank files must not sit beside this one's: every
+    # file under <out>/logs is read as this run's record (see clean_previous_run).
+    clean_previous_run()
     ranks = int(sys.argv[1]) if len(sys.argv) > 1 else 2
     # The rank interpreter must be the one that HAS torch and the wheel NCCL;
     # the queue PATH is not the lab venv (measured: a queued job python3 was
