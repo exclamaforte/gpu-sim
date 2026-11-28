@@ -415,7 +415,12 @@ def main():
             "FAKEIB_RANK": str(r),
             "FAKEIB_SYSFS": str(viewdir),
             "FAKEIB_COUNTERS_FILE": str(LOGS / f"counters-rank{r}.json"),
-            "NCCL_TOPO_DUMP_FILE": str(LOGS / f"topo-rank{r}.xml"),
+            # RELATIVE on purpose: NCCL prints this value into the rank transcript
+            # ("NCCL_TOPO_DUMP_FILE set by environment to <value>"), and the child
+            # log is committed -- an absolute value puts this checkout name in the
+            # record.  The child inherits present.py cwd, so the file still lands
+            # where the probe reads it.
+            "NCCL_TOPO_DUMP_FILE": os.path.relpath(LOGS / f"topo-rank{r}.xml"),
             "NCCL_TOPO_DUMP_FILE_RANK": str(r),
         })
         if r and os.environ.get("STAGGER"):
