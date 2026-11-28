@@ -171,3 +171,36 @@ def test_header_shape_is_the_generators_own():
                   "VDEV_LOCAL_OF", "B300_PCI_BUS_BASE", "B300_PCI_BUS_NODE_STRIDE",
                   "B300_TOTAL_MEM_BYTES"):
         assert f"#define {macro}" in src, f"gen_spec.py no longer emits {macro!r}"
+
+
+def test_run_sh_inner_script_has_no_apostrophe():
+    """run.sh builds its namespace body inside SINGLE quotes; one apostrophe ends it.
+
+    Measured twice (PI at 07:45, and again by this rework at 21:52): the whole
+    quoted blob is passed to `bash -c`, so a possessive in a COMMENT closes the
+    quote early, the remaining lines become outer-script text, and the run dies
+    within a second with `line 5: 1: parameter null or not set` -- after the
+    shims are built and before a single rank starts.  It cost a GPU job each
+    time and nothing in the gate could see it, so it is pinned here: the blob
+    must parse on its own and must contain no apostrophe at all.
+    """
+    import tempfile
+
+    text = (REPO / "experiments" / "gpu-sim-s2vc" / "run.sh").read_text()
+    head = "exec unshare -m -r bash -c '"
+    tail = "' bash \"$W\" \"$B\" \"$VIEWS\" \"$HERE\" \"$RANKS\" \"$DEVS\" \"$OUT\""
+    assert head in text, "run.sh no longer execs unshare with a bash -c blob; update this guard"
+    start = text.index(head) + len(head)
+    stop = text.index(tail, start)
+    blob = text[start:stop]
+    assert "'" not in blob, (
+        "apostrophe inside the single-quoted script: "
+        + repr([line for line in blob.splitlines() if "'" in line]))
+    with tempfile.NamedTemporaryFile("w", suffix=".sh", delete=False) as f:
+        f.write(blob)
+        path = f.name
+    try:
+        cp = subprocess.run(["bash", "-n", path], capture_output=True, text=True)
+    finally:
+        os.unlink(path)
+    assert cp.returncode == 0, f"the quoted body is not valid bash: {cp.stderr}"

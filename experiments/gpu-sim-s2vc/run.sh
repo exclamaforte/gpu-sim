@@ -184,12 +184,13 @@ export VDEV_DEBUG_PCI=${VDEV_DEBUG_PCI:-1} VDEV_FALLBACK_BUSID=${VDEV_FALLBACK_B
 echo "namespace: $(ls /sys/bus/pci/devices | wc -l) pci devices, $(ls /proc/driver/nvidia/gpus | wc -l) proc gpus"
 # The metrics schema requires a gate citation, and the generator cannot NAME the
 # gate it will be judged by: metrics.json is written by the run, the run precedes
-# the commit, and the commit precedes the gate.  So the default is the schema's
+# the commit, and the commit precedes the gate.  So the default is the schema
 # DECLARED-UNVERIFIABLE form (marker + handle token + delta listing), with the
 # reason measured rather than blank: scripts/check_gate_citations.py accepts it
 # as UNVERIFIABLE and would mark a missing token INVALID (this file used to ship
 # exactly that, and the stage went red for it on 2026-11-28).  A caller that has
-# the gate may pass the real citation in.
+# the gate may pass the real citation in.  NOTE: no apostrophes anywhere inside
+# this single-quoted script -- one closed the quote and cost two runs already.
 export S2VC_GATE_CITATION="${S2VC_GATE_CITATION:-UNVERIFIABLE FOR THIS TIP: handle none, this metrics.json is written by the run that measures and the gate for the submitted tip does not exist yet; delta none: run.sh cannot name the tip it will be committed under}"
 export S2VC_OUT="$OUT"
 # the live IB view must not be the committed artifact (see present.py:IB_VIEWS)
