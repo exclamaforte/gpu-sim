@@ -4,7 +4,7 @@
     "problems": []
   },
   "bead": "gpu-sim-s2vc",
-  "captured_at_utc": "2026-11-28T08:08:10Z",
+  "captured_at_utc": "2026-11-28T23:27:18Z",
   "evidence": {
     "cross_node": false,
     "devices": [
@@ -40,14 +40,14 @@
         "dev": 0,
         "hostname": "s2vc-node0",
         "name": "NVIDIA B300",
-        "peak_rss_kib": 1246840,
+        "peak_rss_kib": 1269940,
         "rank": 0,
         "value": 1.0,
         "world": 1
       }
     ]
   },
-  "gate": "UNVERIFIABLE FOR THIS TIP: no gate run declared for this invocation",
+  "gate": "UNVERIFIABLE FOR THIS TIP: handle none, this metrics.json is written by the run that measures and the gate for the submitted tip does not exist yet; delta none: run.sh cannot name the tip it will be committed under",
   "identity": {
     "driver_busid": {
       "0": {
@@ -60,10 +60,10 @@
       }
     },
     "mapped": [
-      "/home/gabe/Documents/gpu-sim/.lab/wt/gpu-s2vc/.lab/tmp/vdev-build/libcudart-real.so.13",
-      "/home/gabe/Documents/gpu-sim/.lab/wt/gpu-s2vc/.lab/tmp/vdev-build/libcudart-vdev.so.1",
-      "/home/gabe/Documents/gpu-sim/.lab/wt/gpu-s2vc/.lab/tmp/vdev-build/libnvidia-ml-real.so.1",
-      "/home/gabe/Documents/gpu-sim/.lab/wt/gpu-s2vc/.lab/tmp/vdev-build/libnvidia-ml.so.1"
+      "libcudart-real.so.13",
+      "libcudart-vdev.so.1",
+      "libnvidia-ml-real.so.1",
+      "libnvidia-ml.so.1"
     ],
     "nvml": {
       "count": 8,

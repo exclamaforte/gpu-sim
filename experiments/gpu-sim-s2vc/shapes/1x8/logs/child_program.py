@@ -22,7 +22,12 @@ def _dbg_counts():
                 m[tag]["init"] = {"init_rc": ri, "count_rc": rc2, "count": n2.value}
         except Exception as e:
             m[tag] = {"error": repr(e)}
-    m["env"] = {k: os.environ.get(k) for k in (
+    # LD_* answer ABSOLUTE paths into the checkout that ran this; the child log is
+    # committed, so it records the NAME of each entry (shim vs real copy), which is
+    # the fact the probe is about.  See _name() in the parent for the measurement.
+    _nm = lambda v: None if v is None else ":".join(
+        os.path.basename(x) for x in v.split(":") if x)
+    m["env"] = {k: _nm(os.environ.get(k)) for k in (
         "VDEV_VIEW_NODE", "VDEV_LOCAL_DEV", "CUDA_VISIBLE_DEVICES",
         "LD_PRELOAD", "LD_LIBRARY_PATH")}
     print("CHILD-DBG rank", rank, json.dumps(m, sort_keys=True), flush=True)
@@ -49,7 +54,7 @@ def _probe():
     for line in open("/proc/self/maps"):
         p = line.split()[-1]
         if any(k in p for k in ("libcuda", "libcudart", "libnvidia-ml", "libnccl")):
-            maps.append(p)
+            maps.append(os.path.basename(p))
     out["mapped"] = sorted(set(maps))
     print("PROBE " + json.dumps(out, sort_keys=True))
 _probe()
