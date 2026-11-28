@@ -34,11 +34,35 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+REPO = HERE.parent.parent
 OUT = Path(os.environ.get("S2VC_OUT", str(HERE))).resolve()
 LOGS = OUT / "logs"
 LOGS.mkdir(parents=True, exist_ok=True)
+# The IB view a rank's NCCL realpath()s is LIVE state (a symlink into /sys must
+# exist while the rank runs) and it must NOT be the committed artifact: an
+# absolute sysfs symlink inside experiments/ is a hole the host grows into any
+# tool that walks the tree (measured 2026-11-28: pytest --collect-only never
+# returned once conftest's collect_ignore_glob was removed, and the same collect
+# took 1.8s with this directory skipped).  So the run writes the live view under
+# gitignored .lab/tmp and COMMITS a snapshot of it whose `device` entry is the
+# link's TARGET AS TEXT.  Transient peer state (the modelled wire's rings) stays
+# out of the tree for the same reason: it is rewritten every invocation.
+IB_VIEWS = Path(os.environ.get("S2VC_IB_VIEWS", str(REPO / ".lab" / "tmp" / "s2vc-ib-views")))
+RING_DIR = Path(os.environ.get("S2VC_RING_DIR", str(REPO / ".lab" / "tmp" / "s2vc-rings")))
 
 IB_DEV = "mlx5_0"
+
+
+def _name(path):
+    """A COMMITTED record names a library, never the checkout it ran in.
+
+    /proc/self/maps answers absolute paths, and the artifact tree is the tree
+    that ran it: committed verbatim, `identity.mapped` is a function of WHERE
+    the run happened (measured: a worktree path under .lab/wt/ in a metrics.json
+    that a fresh clone can never reproduce).  The assertion this field serves is
+    real-copy vs modelled-copy, which the basename carries exactly.
+    """
+    return os.path.basename(path.rstrip("/"))
 
 
 def utcnow():
@@ -80,20 +104,22 @@ def probe(per_node, n_nodes):
         path = line.split()[-1]
         if any(k in path for k in ("libnvidia-ml", "libcuda.so", "libcudart",
                                    "libibverbs")):
-            mapped.add(path)
+            mapped.add(_name(path))
     out["mapped"] = sorted(mapped)
     return out
 
 
 def write_ib_sysfs(outdir, bus):
-    """The /sys/class/infiniband view ONE rank reads.
+    """The LIVE /sys/class/infiniband view ONE rank reads (scratch, never committed).
 
     NCCL's IB path reads exactly one sysfs fact (src/transport/net_ib/init.cc):
     /sys/class/infiniband/<dev>/device, realpath()s it, and truncates the last
     character to merge the ports of one PCI device.  Our sysfs_spoof.c rewrites
     that prefix to this directory.  The symlink target is the rank's OWN first
     modelled device, so the NIC and the GPU sit behind the same modelled bridge
-    -- which is what makes NCCL attach them to the same node.
+    -- which is what makes NCCL attach them to the same node.  It is a symlink
+    because NCCL realpath()s it inside the namespace, where /sys/bus/pci/devices
+    IS the modelled tree; the committed copy is snapshot_ib_view()'s text.
     """
     dev = Path(outdir) / "infiniband" / IB_DEV
     (dev / "ports" / "1" / "gids").mkdir(parents=True, exist_ok=True)
@@ -110,6 +136,30 @@ def write_ib_sysfs(outdir, bus):
     (dev / "ports" / "1" / "gids" / "0").write_text(
         f"fe80:0000:0000:0000:0000:0000:0000:{bus:04x}\n")
     (dev / "ports" / "1" / "gid_attrs" / "ndevs" / "0").write_text(f"eth{bus}\n")
+
+
+def snapshot_ib_view(src, dst):
+    """Commit the view as BYTES: every symlink becomes a file holding its target.
+
+    os.walk(followlinks=False) on purpose: a symlink is never descended, so a
+    snapshot of a view that pointed OUTSIDE the tree cannot walk outside it.
+    The evidence the record carries is which device the NIC sat behind; a text
+    target says that, and a symlink says that plus "this checkout has a live
+    hole into /sys" (see IB_VIEWS above for the measurement).
+    """
+    src, dst = Path(src), Path(dst)
+    if dst.exists():
+        shutil.rmtree(dst)
+    for root, dirs, files in os.walk(src, followlinks=False):
+        rootp = Path(root)
+        rel = rootp.relative_to(src)
+        (dst / rel).mkdir(parents=True, exist_ok=True)
+        for name in list(dirs) + files:
+            p = rootp / name
+            if p.is_symlink():
+                (dst / rel / name).write_text(os.readlink(p) + "\n")
+            elif p.is_file():
+                shutil.copyfile(p, dst / rel / name)
 
 
 CHILD = r'''
@@ -136,7 +186,12 @@ def _dbg_counts():
                 m[tag]["init"] = {"init_rc": ri, "count_rc": rc2, "count": n2.value}
         except Exception as e:
             m[tag] = {"error": repr(e)}
-    m["env"] = {k: os.environ.get(k) for k in (
+    # LD_* answer ABSOLUTE paths into the checkout that ran this; the child log is
+    # committed, so it records the NAME of each entry (shim vs real copy), which is
+    # the fact the probe is about.  See _name() in the parent for the measurement.
+    _nm = lambda v: None if v is None else ":".join(
+        os.path.basename(x) for x in v.split(":") if x)
+    m["env"] = {k: _nm(os.environ.get(k)) for k in (
         "VDEV_VIEW_NODE", "VDEV_LOCAL_DEV", "CUDA_VISIBLE_DEVICES",
         "LD_PRELOAD", "LD_LIBRARY_PATH")}
     print("CHILD-DBG rank", rank, json.dumps(m, sort_keys=True), flush=True)
@@ -163,7 +218,7 @@ def _probe():
     for line in open("/proc/self/maps"):
         p = line.split()[-1]
         if any(k in p for k in ("libcuda", "libcudart", "libnvidia-ml", "libnccl")):
-            maps.append(p)
+            maps.append(os.path.basename(p))
     out["mapped"] = sorted(set(maps))
     print("PROBE " + json.dumps(out, sort_keys=True))
 _probe()
@@ -322,8 +377,11 @@ def main():
         "NCCL_DEBUG_SUBSYS": "INIT,GRAPH,TOPO,NET,TRANSPORT",
         "PORT": str(30000 + os.getpid() % 9000),
     })
-    # Rings from a previous invocation would be read as this run's peer state.
-    ring = Path(os.environ.get("FAKEIB_RING_DIR", str(OUT / "rings")))
+    # Rings from a previous invocation would be read as this run's peer state, and
+    # they are PEER STATE, not evidence: every invocation rewrites them, nothing
+    # asserts on their bytes, and committed verbatim they are 2 x 64 MiB of
+    # nondeterministic wire in the tree.  Default lives under .lab/tmp (RING_DIR).
+    ring = Path(os.environ.get("FAKEIB_RING_DIR", str(RING_DIR)))
     shutil.rmtree(ring, ignore_errors=True)
     ring.mkdir(parents=True, exist_ok=True)
     env.update({
@@ -345,13 +403,17 @@ def main():
         node = gdev // per_node
         bus0 = int(spec["models"][spec.get("default_model") or next(iter(spec["models"]))]["pci_bus_base"]) \
             + node * int(spec["models"][spec.get("default_model") or next(iter(spec["models"]))]["pci_bus_node_stride"])
+        # live view: scratch (a symlink into /sys must exist at run time, and must
+        # not be committed); committed snapshot: text, see RING_DIR/IB_VIEWS note.
         ibdir = LOGS / f"ib-rank{r}"
-        shutil.rmtree(ibdir, ignore_errors=True)
-        write_ib_sysfs(ibdir, bus0)
+        viewdir = IB_VIEWS / f"ib-rank{r}"
+        shutil.rmtree(viewdir, ignore_errors=True)
+        write_ib_sysfs(viewdir, bus0)
+        snapshot_ib_view(viewdir, ibdir)
         renv = dict(env, VDEV_LOCAL_DEV=str(local), VDEV_VIEW_NODE=str(node))
         renv.update({
             "FAKEIB_RANK": str(r),
-            "FAKEIB_SYSFS": str(ibdir),
+            "FAKEIB_SYSFS": str(viewdir),
             "FAKEIB_COUNTERS_FILE": str(LOGS / f"counters-rank{r}.json"),
             "NCCL_TOPO_DUMP_FILE": str(LOGS / f"topo-rank{r}.xml"),
             "NCCL_TOPO_DUMP_FILE_RANK": str(r),

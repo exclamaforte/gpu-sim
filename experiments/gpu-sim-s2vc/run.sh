@@ -182,9 +182,19 @@ export LD_PRELOAD="$B/sysfs_spoof.so:$B/libnvidia-ml.so.1:$B/libcudart-vdev.so.1
 # they are asked about, with the value, when this is set.
 export VDEV_DEBUG_PCI=${VDEV_DEBUG_PCI:-1} VDEV_FALLBACK_BUSID=${VDEV_FALLBACK_BUSID:-1} VDEV_DEBUG_ATTR=${VDEV_DEBUG_ATTR:-1}
 echo "namespace: $(ls /sys/bus/pci/devices | wc -l) pci devices, $(ls /proc/driver/nvidia/gpus | wc -l) proc gpus"
-# the metrics schema requires a gate citation; the caller supplies it, run.sh never invents one
-export S2VC_GATE_CITATION="${S2VC_GATE_CITATION:-UNVERIFIABLE FOR THIS TIP: no gate run declared for this invocation}"
+# The metrics schema requires a gate citation, and the generator cannot NAME the
+# gate it will be judged by: metrics.json is written by the run, the run precedes
+# the commit, and the commit precedes the gate.  So the default is the schema's
+# DECLARED-UNVERIFIABLE form (marker + handle token + delta listing), with the
+# reason measured rather than blank: scripts/check_gate_citations.py accepts it
+# as UNVERIFIABLE and would mark a missing token INVALID (this file used to ship
+# exactly that, and the stage went red for it on 2026-11-28).  A caller that has
+# the gate may pass the real citation in.
+export S2VC_GATE_CITATION="${S2VC_GATE_CITATION:-UNVERIFIABLE FOR THIS TIP: handle none, this metrics.json is written by the run that measures and the gate for the submitted tip does not exist yet; delta none: run.sh cannot name the tip it will be committed under}"
 export S2VC_OUT="$OUT"
+# the live IB view must not be the committed artifact (see present.py:IB_VIEWS)
+export S2VC_IB_VIEWS="${S2VC_IB_VIEWS:-$VIEWS/ib}"
+mkdir -p "$S2VC_IB_VIEWS"
 
 # output.log is the transcript of THIS invocation: blocker 1 was that the
 # committed transcript came from a different run.
