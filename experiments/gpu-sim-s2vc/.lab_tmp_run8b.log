@@ -1,0 +1,58 @@
+== building shims for b300_8x8.json
+gen_spec: REPO=/home/gabe/Documents/gpu-sim/.lab/wt/gpu-s2vc SPEC=/home/gabe/Documents/gpu-sim/.lab/wt/gpu-s2vc/specs/b300_8x8.json
+wrote b300_spec.h from /home/gabe/Documents/gpu-sim/.lab/wt/gpu-s2vc/specs/b300_8x8.json: name=NVIDIA B300 devs=8 nodes=8
+713 forwarded + 25 overridden
+395 NVML forwards + 36 overrides
+445 cudart forwards + 7 overrides (real: /home/gabe/pi-research-lab/lib/python3.14/site-packages/nvidia/cu13/lib/libcudart.so.13)
+gen_views: 64 devices, buses 0000:0b:00.0..0000:f2:00.0
+== building the modelled fabric (libibverbs + sysfs spoof)
+In file included from /home/gabe/Documents/gpu-sim/.lab/wt/gpu-s2vc/experiments/gpu-sim-7q3w.3/ibverbs_shim.c:53:
+/home/gabe/Documents/gpu-sim/.lab/wt/gpu-s2vc/experiments/gpu-sim-7q3w.3/vendor/nccl/ibvcore.h:1050:39: warning: ‘struct ibv_device_attr_ex’ declared inside parameter list will not be visible outside of this definition or declaration
+ 1050 |                                struct ibv_device_attr_ex *attr,
+      |                                       ^~~~~~~~~~~~~~~~~~
+/home/gabe/Documents/gpu-sim/.lab/wt/gpu-s2vc/experiments/gpu-sim-7q3w.3/vendor/nccl/ibvcore.h:1049:45: warning: ‘struct ibv_query_device_ex_input’ declared inside parameter list will not be visible outside of this definition or declaration
+ 1049 |                                const struct ibv_query_device_ex_input *input,
+      |                                             ^~~~~~~~~~~~~~~~~~~~~~~~~
+lab python: /home/gabe/pi-research-lab/bin/python3
+nvml: /usr/lib/libnvidia-ml.so.615.78.08 -> our shim
+gen_topo_xml: 64 gpus, buses 0b..f2
+namespace: 64 pci devices, 64 proc gpus
+VDEV_RUNTIME_BUSID dev=0 -> 0000:0b:00.0
+VDEV_RUNTIME_BUSID dev=8 -> 0000:2b:00.0
+VDEV_RUNTIME_BUSID dev=63 -> 0000:f2:00.0
+VDEV_DRIVER_BUSID dev=0 -> 0000:0b:00.0
+VDEV_DRIVER_BUSID dev=8 -> 0000:2b:00.0
+VDEV_DRIVER_BUSID dev=63 -> 0000:f2:00.0
+identity: {"driver_busid": {"0": {"rc": 0, "value": "0000:0b:00.0"}, "8": {"rc": 0, "value": "0000:2b:00.0"}, "63": {"rc": 0, "value": "0000:f2:00.0"}}, "mapped": ["/home/gabe/Documents/gpu-sim/.lab/wt/gpu-s2vc/.lab/tmp/vdev-build/libcudart-real.so.13", "/home/gabe/Documents/gpu-sim/.lab/wt/gpu-s2vc/.lab/tmp/vdev-build/libcudart-vdev.so.1", "/home/gabe/Documents/gpu-sim/.lab/wt/gpu-s2vc/.lab/tmp/vdev-build/libnvidia-ml-real.so.1", "/home/gabe/Documents/gpu-sim/.lab/wt/gpu-s2vc/.lab/tmp/vdev-build/libnvidia-ml.so.1"], "nvml": {"count": 64, "init_rc": 0}, "runtime_busid": {"0": {"rc": 0, "value": "0000:0b:00.0"}, "8": {"rc": 0, "value": "0000:2b:00.0"}, "63": {"rc": 0, "value": "0000:f2:00.0"}}, "runtime_count": {"rc": 0, "value": 64}}
+shape: b300_8x8.json -> 8 node(s) x 8 devices (64 total), ranks=8, devices=[0, 8, 16, 24, 32, 40, 48, 56], ib=True
+--- rank 0 rc=1
+--- rank 1 rc=1
+--- rank 2 rc=1
+--- rank 3 rc=1
+--- rank 4 rc=1
+--- rank 5 rc=1
+--- rank 6 rc=1
+--- rank 7 rc=1
+rcs: [1, 1, 1, 1, 1, 1, 1, 1]
+ASSERT FAIL: rank 0 printed no RESULT line
+ASSERT FAIL: rank 1 printed no RESULT line
+ASSERT FAIL: rank 2 printed no RESULT line
+ASSERT FAIL: rank 3 printed no RESULT line
+ASSERT FAIL: rank 4 printed no RESULT line
+ASSERT FAIL: rank 5 printed no RESULT line
+ASSERT FAIL: rank 6 printed no RESULT line
+ASSERT FAIL: rank 7 printed no RESULT line
+ASSERT FAIL: rank exit codes [1, 1, 1, 1, 1, 1, 1, 1]
+ASSERT FAIL: no NET/IB connection measured; saw {}
+ASSERT FAIL: rank 0 did not report both identity surfaces: {'rank': 0, 'node': 0, 'local': 0}
+ASSERT FAIL: rank 1 did not report both identity surfaces: {'rank': 1, 'node': 1, 'local': 0}
+ASSERT FAIL: rank 2 did not report both identity surfaces: {'rank': 2, 'node': 2, 'local': 0}
+ASSERT FAIL: rank 3 did not report both identity surfaces: {'rank': 3, 'node': 3, 'local': 0}
+ASSERT FAIL: rank 4 did not report both identity surfaces: {'rank': 4, 'node': 4, 'local': 0}
+ASSERT FAIL: rank 5 did not report both identity surfaces: {'rank': 5, 'node': 5, 'local': 0}
+ASSERT FAIL: rank 6 did not report both identity surfaces: {'rank': 6, 'node': 6, 'local': 0}
+ASSERT FAIL: rank 7 did not report both identity surfaces: {'rank': 7, 'node': 7, 'local': 0}
+ASSERT FAIL: ranks do not present 8 distinct buses: []
+ASSERT transport: {}
+ASSERT identity: buses [] across 8 ranks
+rc=1

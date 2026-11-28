@@ -16,6 +16,7 @@ produces
     <out>/gpus/0000:XX:00.0/information
 """
 import re
+import shutil
 import sys
 from pathlib import Path
 
@@ -45,6 +46,12 @@ def main():
 
     devices = out / "devices"
     gpus = out / "gpus"
+    # REBUILD, do not accumulate.  A previous shape's entries stayed behind and
+    # the namespace then showed 64 devices for an 8-device spec (measured: the
+    # presented count disagreed with gen_views' own "8 devices" line).  A stale
+    # view is not a view; the shape is a knob and the directory is the shape.
+    shutil.rmtree(devices, ignore_errors=True)
+    shutil.rmtree(gpus, ignore_errors=True)
     devices.mkdir(parents=True, exist_ok=True)
     gpus.mkdir(parents=True, exist_ok=True)
 

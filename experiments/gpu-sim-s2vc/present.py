@@ -1,25 +1,48 @@
 #!/usr/bin/env python3
 """present.py -- run a real torch+NCCL job against the modelled cluster.
 
-Called by run.sh inside the mount namespace.  Writes, under the experiment dir:
-    logs/child-<rank>.log     the rank's stdout+stderr (unbuffered, faulthandler)
-    logs/nccl-%p.log          NCCL_DEBUG=INFO INIT,GRAPH, one per process
-    output.log                the transcript this process prints
-    metrics.json              identity facts measured before the collective
+Called by run.sh inside the mount namespace.  ONE invocation writes the four
+artifacts of this bead (run.sh is the fifth, and it is committed source):
 
-The identity probe runs FIRST and prints the return code and the value of every
-call, because a claim about what a library sees is worth nothing without both.
+    <out>/logs/child-<rank>.log     the rank's stdout+stderr (unbuffered, faulthandler)
+    <out>/logs/topo-rank<r>.xml     NCCL's OWN topology document, per rank
+    <out>/logs/ib-rank<r>/          the /sys/class/infiniband view that rank reads
+    <out>/output.log                the transcript this process prints (run.sh tees)
+    <out>/metrics.json              identity + transport facts, measured here
+    <out>/job.json                  the job record for THIS invocation
+
+Every number is read from the spec named by $LAB_SPEC.  Nothing here knows that
+a B300 rack has eight devices or eight nodes: the shape is the spec's, and a
+spec field that is missing stops the run instead of defaulting (D1).
+
+The ranks are placed one per node (wrapping when there are more ranks than
+nodes), each in its OWN UTS namespace with a node-derived hostname.  That is
+what makes the job a cluster rather than one host: NCCL's peer information is
+keyed by host hash, so ranks on the same node fuse their topology XML and
+ranks on different nodes must use the network transport (our libibverbs shim).
+
+    present.py <ranks> [<devices>]        # devices default: spec-derived
 """
 import ctypes
 import json
 import os
+import re
+import shutil
 import subprocess
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-LOGS = HERE / "logs"
-LOGS.mkdir(exist_ok=True)
+OUT = Path(os.environ.get("S2VC_OUT", str(HERE))).resolve()
+LOGS = OUT / "logs"
+LOGS.mkdir(parents=True, exist_ok=True)
+
+IB_DEV = "mlx5_0"
+
+
+def utcnow():
+    return datetime.now(timezone.utc)
 
 
 def probe(per_node, n_nodes):
@@ -55,42 +78,220 @@ def probe(per_node, n_nodes):
     mapped = set()
     for line in open("/proc/self/maps"):
         path = line.split()[-1]
-        if any(k in path for k in ("libnvidia-ml", "libcuda.so", "libcudart")):
+        if any(k in path for k in ("libnvidia-ml", "libcuda.so", "libcudart",
+                                   "libibverbs")):
             mapped.add(path)
     out["mapped"] = sorted(mapped)
     return out
 
 
+def write_ib_sysfs(outdir, bus):
+    """The /sys/class/infiniband view ONE rank reads.
+
+    NCCL's IB path reads exactly one sysfs fact (src/transport/net_ib/init.cc):
+    /sys/class/infiniband/<dev>/device, realpath()s it, and truncates the last
+    character to merge the ports of one PCI device.  Our sysfs_spoof.c rewrites
+    that prefix to this directory.  The symlink target is the rank's OWN first
+    modelled device, so the NIC and the GPU sit behind the same modelled bridge
+    -- which is what makes NCCL attach them to the same node.
+    """
+    dev = Path(outdir) / "infiniband" / IB_DEV
+    (dev / "ports" / "1" / "gids").mkdir(parents=True, exist_ok=True)
+    (dev / "ports" / "1" / "gid_attrs" / "ndevs").mkdir(parents=True, exist_ok=True)
+    target = f"/sys/bus/pci/devices/0000:{bus:02x}:00.0"
+    link = dev / "device"
+    if link.is_symlink() or link.exists():
+        link.unlink()
+    link.symlink_to(target)
+    (dev / "node_guid").write_text(f"0x{0x248a + bus:04x}\n")
+    (dev / "node_type").write_text("1: IB_CA\n")
+    (dev / "ports" / "1" / "state").write_text("4: ACTIVE\n")
+    (dev / "ports" / "1" / "rate").write_text("400\n")
+    (dev / "ports" / "1" / "gids" / "0").write_text(
+        f"fe80:0000:0000:0000:0000:0000:0000:{bus:04x}\n")
+    (dev / "ports" / "1" / "gid_attrs" / "ndevs" / "0").write_text(f"eth{bus}\n")
+
+
+CHILD = r'''
+import ctypes, json, os, resource, sys, torch, torch.distributed as dist
+rank, world, dev = int(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3])
+
+# D1-style probe before torch is imported: which library answers the count, and
+# does cuInit succeed at all.  Printed unbuffered so a traceback cannot eat it.
+def _dbg_counts():
+    import ctypes as C
+    m = {}
+    for tag, lib, countfn, initfn in (
+            ("rt", "libcudart.so.13", "cudaGetDeviceCount", None),
+            ("drv", "libcuda.so.1", "cuDeviceGetCount", "cuInit")):
+        try:
+            h = C.CDLL(lib)
+            n = C.c_int(-1)
+            rc = getattr(h, countfn)(C.byref(n))
+            m[tag] = {"count_rc": rc, "count": n.value}
+            if initfn:
+                ri = getattr(h, initfn)(C.c_int(0))
+                n2 = C.c_int(-1)
+                rc2 = getattr(h, countfn)(C.byref(n2))
+                m[tag]["init"] = {"init_rc": ri, "count_rc": rc2, "count": n2.value}
+        except Exception as e:
+            m[tag] = {"error": repr(e)}
+    m["env"] = {k: os.environ.get(k) for k in (
+        "VDEV_VIEW_NODE", "VDEV_LOCAL_DEV", "CUDA_VISIBLE_DEVICES",
+        "LD_PRELOAD", "LD_LIBRARY_PATH")}
+    print("CHILD-DBG rank", rank, json.dumps(m, sort_keys=True), flush=True)
+
+
+_dbg_counts()
+
+# WHICH LIBRARY ANSWERS, AND WITH WHAT.  libnccl.so.2 has no NEEDED on
+# libcudart and no dynamic cudaDeviceGetPCIBusId reference (readelf/nm), so the
+# bus id NCCL builds can differ from the one this process' interposer answers.
+# Name the runtime/driver surfaces and the mapped copies per rank: a claim about
+# NCCL's own view is worth nothing without both.
+def _probe():
+    out = {"uid": os.environ.get("VDEV_LOCAL_DEV")}
+    rt = ctypes.CDLL("libcudart.so.13")
+    b = ctypes.create_string_buffer(64)
+    rc = rt.cudaDeviceGetPCIBusId(b, 64, dev)
+    out["runtime"] = {"rc": rc, "value": b.value.decode()}
+    drv = ctypes.CDLL("libcuda.so.1")
+    b = ctypes.create_string_buffer(64)
+    rc = drv.cuDeviceGetPCIBusId(b, 64, ctypes.c_int(dev))
+    out["driver"] = {"rc": rc, "value": b.value.decode()}
+    maps = []
+    for line in open("/proc/self/maps"):
+        p = line.split()[-1]
+        if any(k in p for k in ("libcuda", "libcudart", "libnvidia-ml", "libnccl")):
+            maps.append(p)
+    out["mapped"] = sorted(set(maps))
+    print("PROBE " + json.dumps(out, sort_keys=True))
+_probe()
+torch.cuda.set_device(dev)
+dist.init_process_group("nccl", rank=rank, world_size=world,
+                        init_method="tcp://127.0.0.1:%s" % os.environ["PORT"])
+# AFTER init: if NCCL's static runtime loaded a REAL driver copy, or the runtime
+# surface changed under us, this is where it shows.  The pre-init probe cannot
+# see a library NCCL opens later, and that difference is the whole question.
+_probe()
+print("NCCL_VERSION " + json.dumps(list(torch.cuda.nccl.version())))
+t = torch.ones(4, dtype=torch.float32, device="cuda")
+dist.all_reduce(t)
+peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+print("RESULT " + json.dumps({
+    "rank": rank, "dev": dev, "world": world,
+    "name": torch.cuda.get_device_name(dev),
+    "value": t[0].item(),
+    "peak_rss_kib": peak,
+    "hostname": os.uname().nodename,
+}))
+dist.destroy_process_group()
+'''
+
+# gdb batch script for S2VC_GDB=1: name the library that answers the driver
+# attribute call, and the frames above it, for the first few hits only.
+# The gdb script must contain a LITERAL backslash-n for printf: a normal
+# Python string turns it into a newline and gdb rejects the unterminated quote.
+GDB_SCRIPT = r"""
+set pagination off
+set confirm off
+set breakpoint pending on
+set $n = 0
+break dlopen
+commands
+silent
+set $n = $n + 1
+if $n <= 60
+printf "GDBDLOPEN %d %s\n", $n, $rdi
+end
+continue
+end
+break cuDeviceGetAttribute
+commands
+silent
+printf "GDBATTR attr=%d dev=%d\n", $rsi, $rdx
+info symbol $pc
+bt 3
+continue
+end
+run
+"""
+
+
+def parse_children(ranks, devs, per_node):
+    """Read what the ranks actually did out of their own logs.
+
+    The identity lines are emitted for EVERY device a process enumerates, so a
+    rank's own device is selected by index: taking the first match would compare
+    rank 1's device 1 against the rank's device 0 print.
+    """
+    facts = {"values": [], "transport": {}, "rank_identity": [], "hostnames": []}
+    for r in range(ranks):
+        log = LOGS / f"child-{r}.log"
+        text = log.read_text(errors="replace") if log.exists() else ""
+        m = re.search(r"^RESULT (\{.*\})$", text, re.M)
+        value = json.loads(m.group(1)) if m else None
+        facts["values"].append(value)
+        facts["hostnames"].append(value.get("hostname") if value else None)
+        # NCCL's own connection lines: "Channel 00/0 : 0[0] -> 1[0] via NET/IB/0"
+        for via in re.findall(r"via ([A-Za-z0-9/_.+-]+)", text):
+            facts["transport"][via] = facts["transport"].get(via, 0) + 1
+        local = devs[r] % per_node
+        rec = {"rank": r, "node": devs[r] // per_node, "local": local}
+        for dev, bus in re.findall(r"VDEV_PROPS dev=(\d+) pciBusID=(\d+)", text):
+            if int(dev) == local:
+                rec["props_dev"], rec["props_bus"] = int(dev), int(bus)
+        for idx, bus in re.findall(r"VDEV_NVML_PCIINFO idx=(\d+) -> '([0-9A-Fa-f:.]+)'", text):
+            if int(idx) == local:
+                rec["nvml_idx"], rec["nvml_bus"] = int(idx), bus
+        facts["rank_identity"].append(rec)
+    return facts
+
+
 def main():
     ranks = int(sys.argv[1]) if len(sys.argv) > 1 else 2
-    # The spec is the ONLY source of shape: device indices below are derived from
-    # it, never written as literals (reviewer, 6d01b647: the probe hardcoded (0, 8),
-    # which is out of range for a 2x4 shape).
-    import json as _json
-    spec = _json.loads((HERE.parent.parent / "specs" / os.environ["LAB_SPEC"]).read_text())
+    # The rank interpreter must be the one that HAS torch and the wheel NCCL;
+    # the queue PATH is not the lab venv (measured: a queued job python3 was
+    # /usr/bin/python3 and every rank died on "No module named torch").  run.sh
+    # derives it from the wheel path and exports it.
+    PY = os.environ.get("S2VC_PYTHON", sys.executable)
+    spec_name = os.environ["LAB_SPEC"]
+    spec = json.loads((HERE.parent.parent / "specs" / spec_name).read_text())
     per_node = len(spec["nodes"][0]["devices"])
     n_nodes = len(spec["nodes"])
+    total = per_node * n_nodes
     if len(sys.argv) > 2 and sys.argv[2].strip():
         devs = [int(x) for x in sys.argv[2].split(",")]
     else:
-        # one device per node, taken from the spec's own arithmetic
-        devs = [n * per_node for n in range(min(n_nodes, ranks))]
-        while len(devs) < ranks:            # more ranks than nodes: add node 0's next
-            devs.append(devs[len(devs) - n_nodes])
-        devs = devs[:ranks]
-    started = __import__("datetime").datetime.now(
-        __import__("datetime").timezone.utc)
+        # rank r -> node (r % n_nodes), local device (r // n_nodes): one rank per
+        # node until every node has one, then the next device on each node.  Both
+        # numbers are the spec's.
+        devs = [(r % n_nodes) * per_node + (r // n_nodes) for r in range(ranks)]
+    if ranks > total:
+        sys.exit(f"present: {ranks} ranks need {ranks} devices, the spec "
+                 f"{spec_name} has {total} ({n_nodes} x {per_node}); refusing")
+    if len(set(devs)) != len(devs):
+        sys.exit(f"present: device assignment {devs} is not one device per rank")
+    for d in devs:
+        if not 0 <= d < total:
+            sys.exit(f"present: device {d} is outside the spec shape "
+                     f"({n_nodes} nodes x {per_node} devices); refusing")
+
+    ib_enabled = os.environ.get("NCCL_IB_DISABLE", "0") != "1"
+    started = utcnow()
     facts = probe(per_node, n_nodes)
     print("identity:", json.dumps(facts, sort_keys=True))
-    # The project's metrics schema carries a GATE CITATION; a metrics.json without
-    # one is INVALID to scripts/check_gate_citations.py (that lint is what caught
-    # this file on its first appearance).  The citation is supplied by the caller
-    # that ran the gate, so it is never invented here.
+    print(f"shape: {spec_name} -> {n_nodes} node(s) x {per_node} devices "
+          f"({total} total), ranks={ranks}, devices={devs}, ib={ib_enabled}")
+
+    # The project's metrics schema carries a GATE CITATION; a metrics.json
+    # without one is INVALID to scripts/check_gate_citations.py.  The citation
+    # is supplied by the caller that ran the gate, never invented here.
     doc = {
         "bead": "gpu-sim-s2vc",
-        "captured_at_utc": __import__("datetime").datetime.now(
-            __import__("datetime").timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "shape_chosen": os.environ.get("LAB_SPEC", "b300_4x8.json"),
+        "captured_at_utc": utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "shape_chosen": spec_name,
+        "spec": {"nodes": n_nodes, "devices_per_node": per_node, "devices": total},
         "identity": facts,
         "gate": os.environ.get("S2VC_GATE_CITATION", ""),
         "evidence": {
@@ -98,68 +299,87 @@ def main():
             "devices": devs,
             "knobs": {k: os.environ.get(k) for k in (
                 "NCCL_MULTI_RANK_GPU_ENABLE", "NCCL_P2P_DISABLE", "NCCL_IB_DISABLE",
-                "USE_TOPO_FILE", "VIEW_PER_NODE")},
+                "NCCL_IB_HCA", "USE_TOPO_FILE", "VIEW_PER_NODE")},
         },
     }
-    (HERE / "metrics.json").write_text(json.dumps(doc, indent=2, sort_keys=True) + "\n")
 
-    child = r'''
-import os, sys, torch, torch.distributed as dist
-rank, world, dev = int(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3])
-torch.cuda.set_device(dev)
-dist.init_process_group("nccl", rank=rank, world_size=world,
-                        init_method="tcp://127.0.0.1:%s" % os.environ["PORT"])
-t = torch.ones(4, dtype=torch.float32, device="cuda")
-dist.all_reduce(t)
-print(f"RESULT rank {rank} dev {dev} name={torch.cuda.get_device_name(dev)} "
-      f"value={t[0].item()}")
-dist.destroy_process_group()
-'''
     env = dict(os.environ)
-    env.pop("NCCL_TOPO_FILE", None) if not os.environ.get("NCCL_TOPO_FILE") else None
     env.update({
-        # DEFAULTS THAT ARE MEASURED TO WORK (world size 8, 4 modelled nodes):
-        # every modelled device aliases the one card, so multi-rank-per-GPU is the
-        # honest setting; P2P is what the model calls a NET edge, and with it on the
-        # aliased device segfaults; the topo-file seam breaks the graph here.
+        # DEFAULTS THAT ARE MEASURED TO WORK.  Every modelled device aliases the
+        # one card, so multi-rank-per-GPU is the honest setting; intra-node P2P
+        # on an aliased device segfaults, and the model says cross-node edges are
+        # NET, so P2P is off; the IB path is the model's inter-node link.
         "NCCL_MULTI_RANK_GPU_ENABLE": os.environ.get("NCCL_MULTI_RANK_GPU_ENABLE", "1"),
         "NCCL_P2P_DISABLE": os.environ.get("NCCL_P2P_DISABLE", "1"),
-        "NCCL_IB_DISABLE": os.environ.get("NCCL_IB_DISABLE", "1"),
-        "NCCL_DEBUG": "INFO", "NCCL_DEBUG_SUBSYS": "INIT,GRAPH,TOPO",
-        # supported seam: dump the topology NCCL believes it has, and (when the
-        # caller supplies one) read it back instead of detecting.
-        "NCCL_TOPO_DUMP_FILE": str(LOGS / "topo.xml"),
-        "NCCL_TOPO_DUMP_FILE_RANK": "1",
-        "NCCL_DEBUG_FILE": str(LOGS / "nccl_%p.log"),
+        "NCCL_IB_DISABLE": os.environ.get("NCCL_IB_DISABLE", "0"),
+        "NCCL_IB_HCA": os.environ.get("NCCL_IB_HCA", IB_DEV),
+        "NCCL_DEBUG": "INFO",
+        "NCCL_DEBUG_SUBSYS": "INIT,GRAPH,TOPO,NET,TRANSPORT",
         "PORT": str(30000 + os.getpid() % 9000),
     })
-    for d in devs:
-        if d >= per_node * n_nodes:
-            sys.exit(f"present: device {d} is outside the spec shape "
-                     f"({n_nodes} nodes x {per_node} devices); refusing")
-    view = os.environ.get("VIEW_PER_NODE", "1") == "1"
+    # Rings from a previous invocation would be read as this run's peer state.
+    ring = Path(os.environ.get("FAKEIB_RING_DIR", str(OUT / "rings")))
+    shutil.rmtree(ring, ignore_errors=True)
+    ring.mkdir(parents=True, exist_ok=True)
+    env.update({
+        "FAKEIB_NRANKS": str(ranks),
+        "FAKEIB_RING_DIR": str(ring),
+        "FAKEIB_RING_MB": os.environ.get("FAKEIB_RING_MB", "64"),
+        "FAKEIB_BW_GBPS": os.environ.get("FAKEIB_BW_GBPS", "400"),
+        "FAKEIB_LATENCY_US": os.environ.get("FAKEIB_LATENCY_US", "1.2"),
+    })
+    child_src = LOGS / "child_program.py"
+    child_src.write_text(CHILD)
+
     procs, handles = [], []
     for r in range(ranks):
         fh = open(LOGS / f"child-{r}.log", "w")
         handles.append(fh)
-        # -u and faulthandler: a crash must leave a traceback, not an empty file
-        # each rank is TOLD which modelled device it owns (spec-derived), so the
-        # shim can answer an identity query it cannot intercept with THIS rank's
-        # device instead of the physical card's.
-        gdev = devs[r % len(devs)]
+        gdev = devs[r]
         local = gdev % per_node
         node = gdev // per_node
-        renv = dict(env, VDEV_LOCAL_DEV=str(local if view else gdev))
-        if view:
-            renv["VDEV_VIEW_NODE"] = str(node)
+        bus0 = int(spec["models"][spec.get("default_model") or next(iter(spec["models"]))]["pci_bus_base"]) \
+            + node * int(spec["models"][spec.get("default_model") or next(iter(spec["models"]))]["pci_bus_node_stride"])
+        ibdir = LOGS / f"ib-rank{r}"
+        shutil.rmtree(ibdir, ignore_errors=True)
+        write_ib_sysfs(ibdir, bus0)
+        renv = dict(env, VDEV_LOCAL_DEV=str(local), VDEV_VIEW_NODE=str(node))
+        renv.update({
+            "FAKEIB_RANK": str(r),
+            "FAKEIB_SYSFS": str(ibdir),
+            "FAKEIB_COUNTERS_FILE": str(LOGS / f"counters-rank{r}.json"),
+            "NCCL_TOPO_DUMP_FILE": str(LOGS / f"topo-rank{r}.xml"),
+            "NCCL_TOPO_DUMP_FILE_RANK": str(r),
+        })
         if r and os.environ.get("STAGGER"):
-            # rank 0 owns the TCPStore; with many ranks the others can exhaust
-            # their connect window while it is still enumerating devices.
-            import time; time.sleep(float(os.environ["STAGGER"]))
+            # rank 0 owns the TCPStore; the others can exhaust their connect
+            # window while it is still enumerating devices.
+            import time
+            time.sleep(float(os.environ["STAGGER"]))
+        hostname = f"s2vc-node{node}"
+        # Each rank in its own UTS namespace: NCCL keys peers by host hash, so
+        # same-node ranks fuse and cross-node ranks must use NET.
+        child = [PY, "-X", "faulthandler", "-u", str(child_src),
+                 str(r), str(ranks), str(local)]
+        # S2VC_STRACE=1 / S2VC_GDB=1: two probes for the same question -- which
+        # path answers NCCL's statically linked CUDA runtime.  strace names the
+        # files it reads; gdb names the library that answers the symbol.
+        if os.environ.get("S2VC_STRACE") == "1":
+            inner = (f'hostname {hostname}; exec strace -f -qq -e trace=openat,readlink,readlinkat,stat,lstat '
+                     f'-o {LOGS}/strace-rank{r}.log "$@"')
+        elif os.environ.get("S2VC_GDB") == "1":
+            # Whose cuDeviceGetAttribute answers CUDA's work?  Break the symbol
+            # and let gdb name the library; a shim that is loaded but never on
+            # the call path looks identical to a correct one from the outside.
+            script = LOGS / f"gdb-rank{r}.cmd"
+            script.write_text(GDB_SCRIPT)
+            inner = f'hostname {hostname}; exec gdb -q -batch -x {script} --args "$@"'
+        else:
+            inner = f'hostname {hostname}; exec "$@"'
+        argv = ["unshare", "-u", "-r", "--", "bash", "-c", inner, "bash"] + child
         procs.append(subprocess.Popen(
-            [sys.executable, "-X", "faulthandler", "-u", "-c", child,
-             str(r), str(ranks), str(local if view else gdev)],
-            env=renv, stdout=fh, stderr=subprocess.STDOUT, text=True))
+            argv, env=renv, stdout=fh, stderr=subprocess.STDOUT, text=True))
+
     rcs = []
     for r, p in enumerate(procs):
         try:
@@ -169,28 +389,87 @@ dist.destroy_process_group()
         rcs.append(p.returncode)
         print(f"--- rank {r} rc={p.returncode}")
     print("rcs:", json.dumps(rcs))
-    finished = __import__("datetime").datetime.now(
-        __import__("datetime").timezone.utc)
-    # ALL FOUR ARTIFACTS COME FROM THIS ONE INVOCATION (reviewer, 6d01b647): the
-    # transcript this process printed, the job record that describes it, and the
-    # metrics written above.  Nothing is assembled by hand afterwards.
-    job_id = f"s2vc-{ranks}ranks-{os.environ.get('LAB_SPEC', 'spec')}-" \
-             f"{started.strftime('%Y%m%dt%H%M%S')}"
+
+    measured = parse_children(ranks, devs, per_node)
+    doc["evidence"].update(measured)
+    finished = utcnow()
+    net = {k: v for k, v in measured["transport"].items() if k.startswith("NET")}
+    doc["evidence"]["transport_net"] = net
+
+    # ---- assertions: the run states its own result, and fails if it is wrong --
+    problems = []
+    expected = float(ranks)
+    for r, v in enumerate(measured["values"]):
+        if v is None:
+            problems.append(f"rank {r} printed no RESULT line")
+        elif v["value"] != expected:
+            problems.append(f"rank {r} value {v['value']} != expected {expected}")
+    if any(rc != 0 for rc in rcs):
+        problems.append(f"rank exit codes {rcs}")
+
+    # The transport is a MEASUREMENT, not a claim: cross-node must be NET, and
+    # IB must be what carries it when the fabric is enabled, or Socket when the
+    # control disables IB.
+    cross_node = len({devs[r] // per_node for r in range(ranks)}) > 1
+    doc["evidence"]["cross_node"] = cross_node
+    if cross_node:
+        if ib_enabled:
+            if not any("IB" in k for k in net):
+                problems.append(f"no NET/IB connection measured; saw {measured['transport']}")
+        else:
+            if any("IB" in k for k in net):
+                problems.append(f"IB disabled but saw NET/IB: {measured['transport']}")
+            if not any("SOCKET" in k.upper() for k in net):
+                problems.append(f"IB disabled and no NET/Socket fallback: {measured['transport']}")
+    elif ranks > 1:
+        # A one-rank collective has nothing to connect to: no connection lines
+        # exist, and demanding one is a wrong assertion, not a finding.
+        if not any(k.startswith("P2P") or k.startswith("SHM") for k in measured["transport"]):
+            problems.append(f"single-node run has no intra-node connection: {measured['transport']}")
+
+    # Identity: the rank's own device must be the SAME bus on the runtime and
+    # NVML surfaces (the reviewer's blocker 3 was two formulas inside one rank).
+    seen_buses = set()
+    for r, rec in enumerate(measured["rank_identity"]):
+        if "props_bus" not in rec or "nvml_bus" not in rec:
+            problems.append(f"rank {r} did not report both identity surfaces: {rec}")
+            continue
+        hexbus = f"{rec['props_bus']:02X}"
+        if hexbus not in rec["nvml_bus"].upper():
+            problems.append(f"rank {r} runtime bus {rec['props_bus']} != NVML {rec['nvml_bus']}")
+        seen_buses.add(rec["props_bus"])
+    if len(seen_buses) != ranks:
+        problems.append(f"ranks do not present {ranks} distinct buses: {sorted(seen_buses)}")
+
+    for p in problems:
+        print("ASSERT FAIL:", p)
+    print(f"ASSERT transport: {json.dumps(measured['transport'], sort_keys=True)}")
+    print(f"ASSERT identity: buses {sorted(seen_buses)} across {ranks} ranks")
+    doc["assertions"] = {"ok": not problems, "problems": problems}
+
+    (OUT / "metrics.json").write_text(json.dumps(doc, indent=2, sort_keys=True) + "\n")
+
+    job_id = (f"s2vc-{ranks}ranks-{spec_name}-ib{int(ib_enabled)}-"
+              f"{started.strftime('%Y%m%dt%H%M%S')}")
     job = {
         "bead": "gpu-sim-s2vc",
         "gpu_used": True,
         "job_id": job_id,
-        "description": f"s2vc: torch+NCCL {ranks} ranks, shape {os.environ.get('LAB_SPEC')}",
+        "description": f"s2vc: torch+NCCL {ranks} ranks, shape {spec_name}, "
+                       f"{n_nodes} nodes x {per_node} devices, ib={ib_enabled}",
         "command": ["bash", "experiments/gpu-sim-s2vc/run.sh"],
-        "ranks": ranks, "devices": devs, "shape": os.environ.get("LAB_SPEC"),
+        "ranks": ranks, "devices": devs, "shape": spec_name,
+        "spec": {"nodes": n_nodes, "devices_per_node": per_node},
+        "hostnames": measured["hostnames"],
+        "transport": measured["transport"],
         "started_at_utc": started.isoformat(),
         "finished_at_utc": finished.isoformat(),
         "wall_s": round((finished - started).total_seconds(), 1),
         "rcs": rcs,
-        "state": "finished" if all(rc == 0 for rc in rcs) else "failed",
+        "state": "finished" if (all(rc == 0 for rc in rcs) and not problems) else "failed",
     }
-    (HERE / "job.json").write_text(json.dumps(job, indent=2) + "\n")
-    return 0 if all(rc == 0 for rc in rcs) else 1
+    (OUT / "job.json").write_text(json.dumps(job, indent=2) + "\n")
+    return 0 if not problems else 1
 
 
 if __name__ == "__main__":

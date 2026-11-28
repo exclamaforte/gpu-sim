@@ -1,22 +1,51 @@
 {
   "bead": "gpu-sim-s2vc",
   "gpu_used": true,
-  "job_id": "s2vc-2ranks-b300_4x8.json-20261123t161633",
-  "description": "s2vc: torch+NCCL 2 ranks, shape b300_4x8.json",
+  "job_id": "s2vc-8ranks-b300_8x8.json-ib1-20261128t062533",
+  "description": "s2vc: torch+NCCL 8 ranks, shape b300_8x8.json, 8 nodes x 8 devices, ib=True",
   "command": [
     "bash",
     "experiments/gpu-sim-s2vc/run.sh"
   ],
-  "ranks": 2,
+  "ranks": 8,
   "devices": [
     0,
-    8
+    8,
+    16,
+    24,
+    32,
+    40,
+    48,
+    56
   ],
-  "shape": "b300_4x8.json",
-  "started_at_utc": "2026-11-23T16:16:33.598686+00:00",
-  "finished_at_utc": "2026-11-23T16:16:40.286114+00:00",
-  "wall_s": 6.7,
+  "shape": "b300_8x8.json",
+  "spec": {
+    "nodes": 8,
+    "devices_per_node": 8
+  },
+  "hostnames": [
+    "s2vc-node0",
+    "s2vc-node1",
+    "s2vc-node2",
+    "s2vc-node3",
+    "s2vc-node4",
+    "s2vc-node5",
+    "s2vc-node6",
+    "s2vc-node7"
+  ],
+  "transport": {
+    "NET/IB/0": 112
+  },
+  "started_at_utc": "2026-11-28T06:25:33.807819+00:00",
+  "finished_at_utc": "2026-11-28T06:25:49.383689+00:00",
+  "wall_s": 15.6,
   "rcs": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
     0,
     0
   ],

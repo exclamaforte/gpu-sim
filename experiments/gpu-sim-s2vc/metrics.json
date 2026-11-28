@@ -1,21 +1,197 @@
 {
+  "assertions": {
+    "ok": true,
+    "problems": []
+  },
   "bead": "gpu-sim-s2vc",
-  "captured_at_utc": "2026-11-23T16:16:33Z",
+  "captured_at_utc": "2026-11-28T06:25:33Z",
   "evidence": {
+    "cross_node": true,
     "devices": [
       0,
-      8
+      8,
+      16,
+      24,
+      32,
+      40,
+      48,
+      56
+    ],
+    "hostnames": [
+      "s2vc-node0",
+      "s2vc-node1",
+      "s2vc-node2",
+      "s2vc-node3",
+      "s2vc-node4",
+      "s2vc-node5",
+      "s2vc-node6",
+      "s2vc-node7"
     ],
     "knobs": {
       "NCCL_IB_DISABLE": null,
-      "NCCL_MULTI_RANK_GPU_ENABLE": null,
+      "NCCL_IB_HCA": null,
+      "NCCL_MULTI_RANK_GPU_ENABLE": "1",
       "NCCL_P2P_DISABLE": null,
       "USE_TOPO_FILE": null,
       "VIEW_PER_NODE": null
     },
-    "ranks": 2
+    "rank_identity": [
+      {
+        "local": 0,
+        "node": 0,
+        "nvml_bus": "00000000:0B:00.0",
+        "nvml_idx": 0,
+        "props_bus": 11,
+        "props_dev": 0,
+        "rank": 0
+      },
+      {
+        "local": 0,
+        "node": 1,
+        "nvml_bus": "00000000:2B:00.0",
+        "nvml_idx": 0,
+        "props_bus": 43,
+        "props_dev": 0,
+        "rank": 1
+      },
+      {
+        "local": 0,
+        "node": 2,
+        "nvml_bus": "00000000:4B:00.0",
+        "nvml_idx": 0,
+        "props_bus": 75,
+        "props_dev": 0,
+        "rank": 2
+      },
+      {
+        "local": 0,
+        "node": 3,
+        "nvml_bus": "00000000:6B:00.0",
+        "nvml_idx": 0,
+        "props_bus": 107,
+        "props_dev": 0,
+        "rank": 3
+      },
+      {
+        "local": 0,
+        "node": 4,
+        "nvml_bus": "00000000:8B:00.0",
+        "nvml_idx": 0,
+        "props_bus": 139,
+        "props_dev": 0,
+        "rank": 4
+      },
+      {
+        "local": 0,
+        "node": 5,
+        "nvml_bus": "00000000:AB:00.0",
+        "nvml_idx": 0,
+        "props_bus": 171,
+        "props_dev": 0,
+        "rank": 5
+      },
+      {
+        "local": 0,
+        "node": 6,
+        "nvml_bus": "00000000:CB:00.0",
+        "nvml_idx": 0,
+        "props_bus": 203,
+        "props_dev": 0,
+        "rank": 6
+      },
+      {
+        "local": 0,
+        "node": 7,
+        "nvml_bus": "00000000:EB:00.0",
+        "nvml_idx": 0,
+        "props_bus": 235,
+        "props_dev": 0,
+        "rank": 7
+      }
+    ],
+    "ranks": 8,
+    "transport": {
+      "NET/IB/0": 112
+    },
+    "transport_net": {
+      "NET/IB/0": 112
+    },
+    "values": [
+      {
+        "dev": 0,
+        "hostname": "s2vc-node0",
+        "name": "NVIDIA B300",
+        "peak_rss_kib": 1398384,
+        "rank": 0,
+        "value": 8.0,
+        "world": 8
+      },
+      {
+        "dev": 0,
+        "hostname": "s2vc-node1",
+        "name": "NVIDIA B300",
+        "peak_rss_kib": 1475180,
+        "rank": 1,
+        "value": 8.0,
+        "world": 8
+      },
+      {
+        "dev": 0,
+        "hostname": "s2vc-node2",
+        "name": "NVIDIA B300",
+        "peak_rss_kib": 1473140,
+        "rank": 2,
+        "value": 8.0,
+        "world": 8
+      },
+      {
+        "dev": 0,
+        "hostname": "s2vc-node3",
+        "name": "NVIDIA B300",
+        "peak_rss_kib": 1475832,
+        "rank": 3,
+        "value": 8.0,
+        "world": 8
+      },
+      {
+        "dev": 0,
+        "hostname": "s2vc-node4",
+        "name": "NVIDIA B300",
+        "peak_rss_kib": 1476584,
+        "rank": 4,
+        "value": 8.0,
+        "world": 8
+      },
+      {
+        "dev": 0,
+        "hostname": "s2vc-node5",
+        "name": "NVIDIA B300",
+        "peak_rss_kib": 1476816,
+        "rank": 5,
+        "value": 8.0,
+        "world": 8
+      },
+      {
+        "dev": 0,
+        "hostname": "s2vc-node6",
+        "name": "NVIDIA B300",
+        "peak_rss_kib": 1476224,
+        "rank": 6,
+        "value": 8.0,
+        "world": 8
+      },
+      {
+        "dev": 0,
+        "hostname": "s2vc-node7",
+        "name": "NVIDIA B300",
+        "peak_rss_kib": 1398488,
+        "rank": 7,
+        "value": 8.0,
+        "world": 8
+      }
+    ]
   },
-  "gate": "UNVERIFIABLE FOR THIS TIP: no gate run at this tip",
+  "gate": "UNVERIFIABLE FOR THIS TIP: no gate run declared for this invocation",
   "identity": {
     "driver_busid": {
       "0": {
@@ -26,9 +202,9 @@
         "rc": 0,
         "value": "0000:2b:00.0"
       },
-      "31": {
+      "63": {
         "rc": 0,
-        "value": "0000:72:00.0"
+        "value": "0000:f2:00.0"
       }
     },
     "mapped": [
@@ -38,7 +214,7 @@
       "/home/gabe/Documents/gpu-sim/.lab/wt/gpu-s2vc/.lab/tmp/vdev-build/libnvidia-ml.so.1"
     ],
     "nvml": {
-      "count": 32,
+      "count": 64,
       "init_rc": 0
     },
     "runtime_busid": {
@@ -50,15 +226,20 @@
         "rc": 0,
         "value": "0000:2b:00.0"
       },
-      "31": {
+      "63": {
         "rc": 0,
-        "value": "0000:72:00.0"
+        "value": "0000:f2:00.0"
       }
     },
     "runtime_count": {
       "rc": 0,
-      "value": 32
+      "value": 64
     }
   },
-  "shape_chosen": "b300_4x8.json"
+  "shape_chosen": "b300_8x8.json",
+  "spec": {
+    "devices": 64,
+    "devices_per_node": 8,
+    "nodes": 8
+  }
 }

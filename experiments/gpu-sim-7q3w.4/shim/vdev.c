@@ -117,7 +117,23 @@ __attribute__((constructor)) static void vdev_init(void) {
 }
 
 /* ---------- enumeration and identity ---------- */
-CUresult cuInit(unsigned flags) { return real_cuInit ? real_cuInit(flags) : CUDA_ERROR_UNKNOWN; }
+/* The modelled cluster exists iff the spec says so.  Asking the REAL driver whether
+ * a device exists is asking the process we are spoofing: inside the namespace the
+ * device tree is ours, and the real cuInit answers CUDA_ERROR_NO_DEVICE (100) even
+ * though cuDeviceGetCount below answers the spec's count.  Measured: init_rc=100 with
+ * count=8 in the same process, and torch refuses the whole cluster on that one rc.
+ * So: best-effort the real init for its side effects, but the VERDICT is the view. */
+CUresult cuInit(unsigned flags) {
+    if (flags) return CUDA_ERROR_INVALID_VALUE;
+    if (real_cuInit) {
+        CUresult rc = real_cuInit(flags);
+        if (rc != CUDA_SUCCESS && getenv("VDEV_DEBUG_INIT")) {
+            fprintf(stderr, "vdev: real cuInit=%d ignored; the view has %u device(s)\n",
+                    (int)rc, vdev_view_count());
+        }
+    }
+    return vdev_view_count() ? CUDA_SUCCESS : CUDA_ERROR_NO_DEVICE;
+}
 
 CUresult cuDriverGetVersion(int *v) { return real_cuDriverGetVersion(v); }
 
@@ -202,6 +218,11 @@ CUresult cuDeviceTotalMem(size_t *bytes, CUdevice dev) { return cuDeviceTotalMem
 
 CUresult cuDeviceGetAttribute(int *value, CUdevice_attribute attr, CUdevice dev) {
     if (!value) return CUDA_ERROR_INVALID_VALUE;
+    /* ENTRY, not just the forwarded branch: zero forwarded lines in a full run
+     * would otherwise be ambiguous between "nobody asked" and "the work is not
+     * flowing through this copy at all", and those have opposite fixes. */
+    if (getenv("VDEV_DEBUG_ATTR"))
+        fprintf(stderr, "VDEV_ATTR_ENTER dev=%d attr=%d\n", (int)dev, (int)attr);
     switch (attr) {
         case CU_DEVICE_ATTRIBUTE_MULTIPROCESSOR_COUNT: *value = B300_SM_COUNT; return CUDA_SUCCESS;
         /* s2vc: the PCI identity attributes are PART OF THE MODEL, not a measured
@@ -308,6 +329,14 @@ static void *override_for(const char *name) {
 CUresult cuGetProcAddress_v2(const char *name, void **fn, int ver, cuuint64_t flags,
                             CUdriverProcAddressQueryResult *status) {
     void *mine = override_for(name);
+    /* s2vc: NCCL's wheel statically links a CUDA runtime (nm shows a LOCAL
+     * cudaDeviceGetPCIBusId at 0x3544d0 and getBusId calls it directly), so its
+     * bus id cannot be intercepted at the symbol level.  If it resolves driver
+     * entry points HERE instead, this log names what it asked for and whether we
+     * answered -- the difference between unreachable and reachable-but-filled-
+     * elsewhere. */
+    if (getenv("VDEV_DEBUG_PROC"))
+        fprintf(stderr, "VDEV_PROC %s -> %s\n", name, mine ? "ours" : "real");
     if (mine) {
         if (fn) *fn = mine;
         if (status) *status = CU_GET_PROC_ADDRESS_SUCCESS;
