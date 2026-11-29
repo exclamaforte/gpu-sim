@@ -1,0 +1,41 @@
+{
+  "chunk_bytes": {
+    "1048576": 65536,
+    "2097152": 131072,
+    "4194304": 262144,
+    "8388608": 524288
+  },
+  "delay_matches_model": true,
+  "delay_model_us": {
+    "1048576": 57.429,
+    "2097152": 109.858,
+    "4194304": 214.715,
+    "8388608": 424.43
+  },
+  "delay_us": {
+    "1048576": 57.429,
+    "2097152": 109.858,
+    "4194304": 214.715,
+    "8388608": 424.43
+  },
+  "distinct_digests": [
+    3
+  ],
+  "gate": "UNVERIFIABLE FOR THIS TIP: handle none; this metrics.json is written by the measurement that produced rows.json and cannot name the tip it will be committed under; the pre-submit harness runs scripts/gate.sh --fast at that tip; delta unavailable for that reason",
+  "isends_per_rank": [
+    16
+  ],
+  "link": {
+    "bw_gbps": 10.0,
+    "latency_us": 5.0
+  },
+  "rows_with_failures": 0,
+  "sizes": [
+    1048576,
+    2097152,
+    4194304,
+    8388608
+  ],
+  "transfer_failures": 0,
+  "what": "one 2-rank allreduce per size through the m3d.8 net plugin WITH a topology, so the per-link path runs; the defect this bead fixes made every one of these refuse with EINVAL at every size, not only above 1 MiB"
+}

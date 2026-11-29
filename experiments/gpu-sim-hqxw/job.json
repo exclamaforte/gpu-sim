@@ -1,0 +1,16 @@
+{
+  "bead": "gpu-sim-hqxw",
+  "cpu_only": true,
+  "cpu_runs": [
+    {
+      "command": "bash experiments/gpu-sim-hqxw/run.sh --measure",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-hqxw/output.log",
+      "n_rows": 4,
+      "transfer_failures": 0,
+      "what": "4 sizes from 1048576 to 8388608 bytes, 2 ranks, per-link delay accounted"
+    }
+  ],
+  "gpu_used": false,
+  "why_no_gpu": "the hardware measured is the MODELLED fabric: the plugin's per-link path, the fabric calendar and NCCL's own chunking. No CUDA context is created and no kernel runs."
+}

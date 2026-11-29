@@ -134,8 +134,22 @@ static ncclResult_t v12_init(void** ctx, uint64_t commId, ncclNetCommConfig_v12_
        load and resolve; a missing/bad spec fails loudly here. */
     const char *tp = getenv("GPUSIM_TOPOLOGY");
     if (tp && *tp) {
-        if (!plugin_topo()) {
+        fg_topo_t *t = plugin_topo();
+        if (!t) {
             fprintf(stderr, "plugin: topology load failed for %s\n", tp);
+            return ncclSystemError;
+        }
+        /* gpu-sim-hqxw: the fabric's link table must hold the topology's links.
+           fg_fab_transfer_ex() rejects any link_id >= hdr->n_links with EINVAL, and
+           only fakegpu_nccl.c used to call fg_fab_links_init(), so with a topology
+           supplied EVERY per-link transfer in this plugin failed with
+           "transfer failed: EINVAL" -- at 1 MiB as well as at 4 MiB and 8 MiB.  That
+           symptom was mis-read as a 1 MiB payload cap; the cap was never involved. */
+        int nlinks = (int)t->n_links;
+        int lrc = fg_fab_links_init(FAB, nlinks > 0 ? nlinks : 1);
+        if (lrc != FG_FAB_OK) {
+            fprintf(stderr, "plugin: fg_fab_links_init(%d) failed: %s\n", nlinks,
+                    fg_fab_errstr(lrc));
             return ncclSystemError;
         }
     }
