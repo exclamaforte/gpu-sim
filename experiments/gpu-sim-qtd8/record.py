@@ -8,6 +8,7 @@ script refuses to write if either survives.
 """
 import hashlib
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -84,6 +85,15 @@ def main():
                 a["driver_count"] == 8 and a["device0_name"] == "NVIDIA B300"
                 for a in arms.values()),
         },
+        # The gate citation is the one field a re-run cannot derive: it names a gate run on
+        # the tip that CARRIES this record, so it is supplied by the submitter (the same
+        # discipline as the other beads) and defaults to the declared-unverifiable form.
+        "gate": os.environ.get(
+            "QTD8_GATE_CITATION",
+            "UNVERIFIABLE FOR THIS TIP: no gate has run on the tip carrying this record yet; "
+            "handle none; "
+            "delta none: metrics.json is regenerated from the committed arms by record.py, so "
+            "the same measurements produce the same record on any tip"),
         "log_sha256": hashlib.sha256(text.encode()).hexdigest(),
     }
     metrics = HERE / "metrics.json"
