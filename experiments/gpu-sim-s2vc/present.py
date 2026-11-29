@@ -190,6 +190,18 @@ def clean_previous_run():
         if p.is_dir():
             shutil.rmtree(p, ignore_errors=True)
             print(f"cleared a previous invocation: logs/{p.name}/")
+    # The invocation's own record files: a stale job.json would make record_job.py's
+    # join read a previous invocation's facts, and a stale queue/ copy would cite a
+    # log for a job that did not produce these logs.
+    for name in ("invocation.json", "job.json"):
+        p = OUT / name
+        if p.is_file():
+            p.unlink()
+            print(f"cleared a previous invocation: {name}")
+    qdir = OUT / "queue"
+    if qdir.is_dir():
+        shutil.rmtree(qdir, ignore_errors=True)
+        print("cleared a previous invocation: queue/")
 
 
 CHILD = r'''
@@ -554,14 +566,19 @@ def main():
 
     (OUT / "metrics.json").write_text(json.dumps(doc, indent=2, sort_keys=True) + "\n")
 
-    job_id = (f"s2vc-{ranks}ranks-{spec_name}-ib{int(ib_enabled)}-"
-              f"{started.strftime('%Y%m%dt%H%M%S')}")
-    job = {
+    # The INVOCATION record, not job.json: the queue job id does not exist while this
+    # process runs, and the pre-submit gate requires job.json's `jobs` entry to name a
+    # store job that finished exit 0 (em4 provenance).  So THIS process writes what it
+    # measured, and record_job.py -- one writer, deterministic given its inputs --
+    # builds job.json from this file plus the gpqueue store record.  Two writers of one
+    # record is exactly what the "writer is a generator" rule forbids.
+    invocation = {
         "bead": "gpu-sim-s2vc",
         "gpu_used": True,
-        "job_id": job_id,
-        "description": f"s2vc: torch+NCCL {ranks} ranks, shape {spec_name}, "
-                       f"{n_nodes} nodes x {per_node} devices, ib={ib_enabled}",
+        "invocation_id": (f"s2vc-{ranks}ranks-{spec_name}-ib{int(ib_enabled)}-"
+                          f"{started.strftime('%Y%m%dt%H%M%S')}"),
+        "what": f"torch+NCCL {ranks} ranks, shape {spec_name}, "
+                f"{n_nodes} nodes x {per_node} devices, ib={ib_enabled}",
         "command": ["bash", "experiments/gpu-sim-s2vc/run.sh"],
         "ranks": ranks, "devices": devs, "shape": spec_name,
         "spec": {"nodes": n_nodes, "devices_per_node": per_node},
@@ -573,7 +590,7 @@ def main():
         "rcs": rcs,
         "state": "finished" if (all(rc == 0 for rc in rcs) and not problems) else "failed",
     }
-    (OUT / "job.json").write_text(json.dumps(job, indent=2) + "\n")
+    (OUT / "invocation.json").write_text(json.dumps(invocation, indent=2) + "\n")
     return 0 if not problems else 1
 
 

@@ -14,77 +14,77 @@ VDEV_RUNTIME_BUSID dev=0 -> 0000:2b:00.0
 VDEV_DRIVER_BUSID dev=0 -> 0000:2b:00.0
 PROBE {"driver": {"rc": 0, "value": "0000:2b:00.0"}, "mapped": ["libcuda-real.so.1", "libcuda-vdev.so.1", "libcudart-real.so.13", "libcudart-vdev.so.1", "libnccl.so.2", "libnvidia-ml-real.so.1", "libnvidia-ml.so.1"], "runtime": {"rc": 0, "value": "0000:2b:00.0"}, "uid": "0"}
 NCCL_VERSION [2, 29, 7]
-s2vc-node1:3119301:3119301 [0] NCCL INFO ENV/Plugin: Could not find: libnccl-env.so
-s2vc-node1:3119301:3119301 [0] NCCL INFO cudaDriverVersion 13040
-s2vc-node1:3119301:3119301 [0] NCCL INFO Bootstrap: Using enp14s0:192.168.0.180<0>
-s2vc-node1:3119301:3119301 [0] NCCL INFO NCCL version 2.32.3+cuda13.4
-s2vc-node1:3119301:3119301 [0] NCCL INFO NCCL git version unknown unknown
-s2vc-node1:3119301:3119301 [0] NCCL INFO Comm config Blocking set to 1
-s2vc-node1:3119301:3119301 [0] NCCL INFO NET/Plugin: Could not find: libnccl-net.so
-s2vc-node1:3119301:3119301 [0] NCCL INFO NCCL_IB_DISABLE set by environment to 1.
-s2vc-node1:3119301:3119301 [0] NCCL INFO transport/net_ib/init.cc:681 (ncclIbInit) -> 3
+s2vc-node1:978579:978579 [0] NCCL INFO ENV/Plugin: Could not find: libnccl-env.so
+s2vc-node1:978579:978579 [0] NCCL INFO cudaDriverVersion 13040
+s2vc-node1:978579:978579 [0] NCCL INFO Bootstrap: Using enp14s0:192.168.0.180<0>
+s2vc-node1:978579:978579 [0] NCCL INFO NCCL version 2.32.3+cuda13.4
+s2vc-node1:978579:978579 [0] NCCL INFO NCCL git version unknown unknown
+s2vc-node1:978579:978579 [0] NCCL INFO Comm config Blocking set to 1
+s2vc-node1:978579:978579 [0] NCCL INFO NET/Plugin: Could not find: libnccl-net.so
+s2vc-node1:978579:978579 [0] NCCL INFO NCCL_IB_DISABLE set by environment to 1.
+s2vc-node1:978579:978579 [0] NCCL INFO transport/net_ib/init.cc:681 (ncclIbInit) -> 3
 
-[2026-11-28 15:27:26] s2vc-node1:3119301:3119301 [0] plugin/net.cc:229 (ncclNetPluginInit) NCCL ATTN Failed to initialize NET plugin IB
-s2vc-node1:3119301:3119301 [0] NCCL INFO NET/Socket : Using [0]enp14s0:192.168.0.180<0> [1]tailscale0:100.76.99.22<0>
-s2vc-node1:3119301:3119301 [0] NCCL INFO Initialized NET plugin Socket
-s2vc-node1:3119301:3119301 [0] NCCL INFO Assigned NET plugin Socket to comm
-s2vc-node1:3119301:3119301 [0] NCCL INFO RMA/Plugin: Could not find: libnccl-rma.so
+[2026-11-28 16:01:09] s2vc-node1:978579:978579 [0] plugin/net.cc:229 (ncclNetPluginInit) NCCL ATTN Failed to initialize NET plugin IB
+s2vc-node1:978579:978579 [0] NCCL INFO NET/Socket : Using [0]enp14s0:192.168.0.180<0> [1]tailscale0:100.76.99.22<0>
+s2vc-node1:978579:978579 [0] NCCL INFO Initialized NET plugin Socket
+s2vc-node1:978579:978579 [0] NCCL INFO Assigned NET plugin Socket to comm
+s2vc-node1:978579:978579 [0] NCCL INFO RMA/Plugin: Could not find: libnccl-rma.so
 
-[2026-11-28 15:27:26] s2vc-node1:3119301:3119301 [0] misc/ibvwrap.cc:190 (wrap_ibv_alloc_pd) NCCL WARN lib wrapper not initialized.
-s2vc-node1:3119301:3119301 [0] NCCL INFO transport/net_ib/gdr.cc:55 (ibDmaBufSupportInitOnce) -> 3
-s2vc-node1:3119301:3119301 [0] NCCL INFO RMA/Plugin: Failed to initialize plugin 
+[2026-11-28 16:01:09] s2vc-node1:978579:978579 [0] misc/ibvwrap.cc:190 (wrap_ibv_alloc_pd) NCCL WARN lib wrapper not initialized.
+s2vc-node1:978579:978579 [0] NCCL INFO transport/net_ib/gdr.cc:55 (ibDmaBufSupportInitOnce) -> 3
+s2vc-node1:978579:978579 [0] NCCL INFO RMA/Plugin: Failed to initialize plugin 
 
-[2026-11-28 15:27:26] s2vc-node1:3119301:3119301 [0] transport/rma_socket.cc:32 (ncclRmaSocketProxyInit) NCCL WARN RMA/Socket : rma_socket requires GDRCopy; and GDR Copy is not available
-s2vc-node1:3119301:3119301 [0] NCCL INFO RMA/Plugin: Failed to initialize plugin 
-s2vc-node1:3119301:3119301 [0] NCCL INFO RMA/Plugin: Failed to initialize any plugin
-s2vc-node1:3119301:3119301 [0] NCCL INFO GIN/Plugin: Could not find: libnccl-gin.so
-s2vc-node1:3119301:3119301 [0] NCCL INFO GIN/Plugin: Failed to initialize any GIN plugin
-s2vc-node1:3119301:3119301 [0] NCCL INFO Using network Socket
-s2vc-node1:3119301:3119301 [0] NCCL INFO Loaded NVML from libnvidia-ml.so.1
+[2026-11-28 16:01:09] s2vc-node1:978579:978579 [0] transport/rma_socket.cc:32 (ncclRmaSocketProxyInit) NCCL WARN RMA/Socket : rma_socket requires GDRCopy; and GDR Copy is not available
+s2vc-node1:978579:978579 [0] NCCL INFO RMA/Plugin: Failed to initialize plugin 
+s2vc-node1:978579:978579 [0] NCCL INFO RMA/Plugin: Failed to initialize any plugin
+s2vc-node1:978579:978579 [0] NCCL INFO GIN/Plugin: Could not find: libnccl-gin.so
+s2vc-node1:978579:978579 [0] NCCL INFO GIN/Plugin: Failed to initialize any GIN plugin
+s2vc-node1:978579:978579 [0] NCCL INFO Using network Socket
+s2vc-node1:978579:978579 [0] NCCL INFO Loaded NVML from libnvidia-ml.so.1
 VDEV_PCI_SUBSTITUTE '0000:01:00.0' -> device 0 (this process's modelled device)
-s2vc-node1:3119301:3119301 [0] NCCL INFO [Rank 1] ncclCommInitRankConfig comm 0x55806ddf42e0 rank 1 nranks 2 cudaDev 0 nvmlDev 0 busId 1000 commId 0xdf8044bdfbaeb2ab - Init START
-s2vc-node1:3119301:3119301 [0] NCCL INFO Socket handshake magic 0x564ab9f2fc4b9d6c (built-in default)
-s2vc-node1:3119301:3119301 [0] NCCL INFO RAS client listening socket at ::1<28028>
-s2vc-node1:3119301:3119301 [0] NCCL INFO Bootstrap timings total 0.003197 (create 0.000031, send 0.000108, recv 0.002102, ring 0.000013, delay 0.000001)
+s2vc-node1:978579:978579 [0] NCCL INFO [Rank 1] ncclCommInitRankConfig comm 0x55f730903fd0 rank 1 nranks 2 cudaDev 0 nvmlDev 0 busId 1000 commId 0x66917960d90200fa - Init START
+s2vc-node1:978579:978579 [0] NCCL INFO Socket handshake magic 0x564ab9f2fc4b9d6c (built-in default)
+s2vc-node1:978579:978579 [0] NCCL INFO RAS client listening socket at ::1<28028>
+s2vc-node1:978579:978579 [0] NCCL INFO Bootstrap timings total 0.002088 (create 0.000070, send 0.000259, recv 0.000427, ring 0.000021, delay 0.000001)
 VDEV_PCI_SUBSTITUTE '0000:01:00.0' -> device 0 (this process's modelled device)
-s2vc-node1:3119301:3119301 [0] NCCL INFO NCCL_MULTI_RANK_GPU_ENABLE set by environment to 1.
-s2vc-node1:3119301:3119301 [0] NCCL INFO NCCL_P2P_DISABLE set by environment to 1
-VDEV_PCI_SUBSTITUTE '0000:01:00.0' -> device 0 (this process's modelled device)
-VDEV_NVML_PCIINFO idx=0 -> '00000000:2B:00.0'
-VDEV_NVML_PCIINFO idx=0 -> '00000000:2B:00.0'
-VDEV_NVML_PCIINFO idx=0 -> '00000000:2B:00.0'
-VDEV_NVML_PCIINFO idx=0 -> '00000000:2B:00.0'
-VDEV_PCI_SUBSTITUTE '0000:01:00.0' -> device 0 (this process's modelled device)
-s2vc-node1:3119301:3119301 [0] NCCL INFO NCCL_TOPO_DUMP_FILE_RANK set by environment to 1.
-s2vc-node1:3119301:3119301 [0] NCCL INFO NCCL_TOPO_DUMP_FILE set by environment to experiments/gpu-sim-s2vc/control_ib_disabled/logs/topo-rank1.xml
+s2vc-node1:978579:978579 [0] NCCL INFO NCCL_MULTI_RANK_GPU_ENABLE set by environment to 1.
+s2vc-node1:978579:978579 [0] NCCL INFO NCCL_P2P_DISABLE set by environment to 1
 VDEV_PCI_SUBSTITUTE '0000:01:00.0' -> device 0 (this process's modelled device)
 VDEV_NVML_PCIINFO idx=0 -> '00000000:2B:00.0'
 VDEV_NVML_PCIINFO idx=0 -> '00000000:2B:00.0'
 VDEV_NVML_PCIINFO idx=0 -> '00000000:2B:00.0'
 VDEV_NVML_PCIINFO idx=0 -> '00000000:2B:00.0'
 VDEV_PCI_SUBSTITUTE '0000:01:00.0' -> device 0 (this process's modelled device)
-s2vc-node1:3119301:3119301 [0] NCCL INFO ncclTopoGetCpuAffinity: Affinity for GPU 0 is empty, ignoring. (GPU affinity =  ; CPU affinity = 0-31).
-s2vc-node1:3119301:3119301 [0] NCCL INFO Rank 1: 2 Net devices
-s2vc-node1:3119301:3119301 [0] NCCL INFO Rank 1: 0 CollNet devices
-s2vc-node1:3119301:3119301 [0] NCCL INFO comm 0x55806ddf42e0 rank 1 nRanks 2 nNodes 2 localRanks 1 localRank 0 MNNVL 0
-s2vc-node1:3119301:3119301 [0] NCCL INFO Trees [0] -1/-1/-1->1->0 [1] 0/-1/-1->1->-1
-s2vc-node1:3119301:3119301 [0] NCCL INFO P2P Chunksize set to 131072
-s2vc-node1:3119301:3119301 [0] NCCL INFO Tuning P2P operations with maxP2pPeers = 2
-s2vc-node1:3119301:3119301 [0] NCCL INFO PROFILER/Plugin: Could not find: libnccl-profiler.so
-s2vc-node1:3119301:3119301 [0] NCCL INFO Check P2P Type isAllDirectP2p 1 directMode 0 isAllCudaP2p 1
-s2vc-node1:3119301:3119903 [0] NCCL INFO [Proxy Service] Device 0 CPU core 3
-s2vc-node1:3119301:3119906 [0] NCCL INFO [Proxy Service UDS] Device 0 CPU core 23
-s2vc-node1:3119301:3119903 [0] NCCL INFO proxy listening socket at 192.168.0.180<40591>
-s2vc-node1:3119301:3119301 [0] NCCL INFO TUNER/Plugin: Could not find: libnccl-tuner.so
-s2vc-node1:3119301:3119301 [0] NCCL INFO threadThresholds 8/8/64 | 16/8/64 | 512 | 512
-s2vc-node1:3119301:3119301 [0] NCCL INFO 2 coll channels, 2 collnet channels, 0 nvls channels, 2 p2p channels, 1 p2p channels per peer
-s2vc-node1:3119301:3119301 [0] NCCL INFO symmetricSupport 0, cuMemEnable 1, globalGinSupport 0, cuMemGdrSupport 0, contiguousRanksPerHost 1, crossNicSupport 1
-s2vc-node1:3119301:3119301 [0] NCCL INFO ncclCommInitRankConfig comm 0x55806ddf42e0 rank 1 nranks 2 cudaDev 0 nvmlDev 0 busId 1000 commId 0xdf8044bdfbaeb2ab - Init COMPLETE
-s2vc-node1:3119301:3119301 [0] NCCL INFO Init timings - ncclCommInitRankConfig: rank 1 nranks 2 total 0.39 (kernels 0.35, alloc 0.01, bootstrap 0.00, allgathers 0.02, topo 0.00, graphs 0.00, connections 0.00, rest 0.00)
-s2vc-node1:3119301:3119911 [0] NCCL INFO [Proxy Progress] Device 0 CPU core 19
-s2vc-node1:3119301:3119301 [0] NCCL INFO Channel 00/0 : 0[0] -> 1[0] [receive] via NET/Socket/1
-s2vc-node1:3119301:3119301 [0] NCCL INFO Channel 01/0 : 0[0] -> 1[0] [receive] via NET/Socket/1
-s2vc-node1:3119301:3119301 [0] NCCL INFO Channel 00/0 : 1[0] -> 0[0] [send] via NET/Socket/1
-s2vc-node1:3119301:3119301 [0] NCCL INFO Channel 01/0 : 1[0] -> 0[0] [send] via NET/Socket/1
-s2vc-node1:3119301:3119301 [0] NCCL INFO Connected all rings, use ring PXN 0 GDR 0
-RESULT {"rank": 1, "dev": 0, "world": 2, "name": "NVIDIA B300", "value": 2.0, "peak_rss_kib": 1372136, "hostname": "s2vc-node1"}
+s2vc-node1:978579:978579 [0] NCCL INFO NCCL_TOPO_DUMP_FILE_RANK set by environment to 1.
+s2vc-node1:978579:978579 [0] NCCL INFO NCCL_TOPO_DUMP_FILE set by environment to experiments/gpu-sim-s2vc/control_ib_disabled/logs/topo-rank1.xml
+VDEV_PCI_SUBSTITUTE '0000:01:00.0' -> device 0 (this process's modelled device)
+VDEV_NVML_PCIINFO idx=0 -> '00000000:2B:00.0'
+VDEV_NVML_PCIINFO idx=0 -> '00000000:2B:00.0'
+VDEV_NVML_PCIINFO idx=0 -> '00000000:2B:00.0'
+VDEV_NVML_PCIINFO idx=0 -> '00000000:2B:00.0'
+VDEV_PCI_SUBSTITUTE '0000:01:00.0' -> device 0 (this process's modelled device)
+s2vc-node1:978579:978579 [0] NCCL INFO ncclTopoGetCpuAffinity: Affinity for GPU 0 is empty, ignoring. (GPU affinity =  ; CPU affinity = 0-31).
+s2vc-node1:978579:978579 [0] NCCL INFO Rank 1: 2 Net devices
+s2vc-node1:978579:978579 [0] NCCL INFO Rank 1: 0 CollNet devices
+s2vc-node1:978579:978579 [0] NCCL INFO comm 0x55f730903fd0 rank 1 nRanks 2 nNodes 2 localRanks 1 localRank 0 MNNVL 0
+s2vc-node1:978579:978579 [0] NCCL INFO Trees [0] -1/-1/-1->1->0 [1] 0/-1/-1->1->-1
+s2vc-node1:978579:978579 [0] NCCL INFO P2P Chunksize set to 131072
+s2vc-node1:978579:978579 [0] NCCL INFO Tuning P2P operations with maxP2pPeers = 2
+s2vc-node1:978579:978579 [0] NCCL INFO PROFILER/Plugin: Could not find: libnccl-profiler.so
+s2vc-node1:978579:978579 [0] NCCL INFO Check P2P Type isAllDirectP2p 1 directMode 0 isAllCudaP2p 1
+s2vc-node1:978579:981208 [0] NCCL INFO [Proxy Service] Device 0 CPU core 18
+s2vc-node1:978579:981208 [0] NCCL INFO proxy listening socket at 192.168.0.180<44179>
+s2vc-node1:978579:981210 [0] NCCL INFO [Proxy Service UDS] Device 0 CPU core 4
+s2vc-node1:978579:978579 [0] NCCL INFO TUNER/Plugin: Could not find: libnccl-tuner.so
+s2vc-node1:978579:978579 [0] NCCL INFO threadThresholds 8/8/64 | 16/8/64 | 512 | 512
+s2vc-node1:978579:978579 [0] NCCL INFO 2 coll channels, 2 collnet channels, 0 nvls channels, 2 p2p channels, 1 p2p channels per peer
+s2vc-node1:978579:978579 [0] NCCL INFO symmetricSupport 0, cuMemEnable 1, globalGinSupport 0, cuMemGdrSupport 0, contiguousRanksPerHost 1, crossNicSupport 1
+s2vc-node1:978579:978579 [0] NCCL INFO ncclCommInitRankConfig comm 0x55f730903fd0 rank 1 nranks 2 cudaDev 0 nvmlDev 0 busId 1000 commId 0x66917960d90200fa - Init COMPLETE
+s2vc-node1:978579:978579 [0] NCCL INFO Init timings - ncclCommInitRankConfig: rank 1 nranks 2 total 0.38 (kernels 0.35, alloc 0.01, bootstrap 0.00, allgathers 0.01, topo 0.00, graphs 0.00, connections 0.00, rest 0.00)
+s2vc-node1:978579:981227 [0] NCCL INFO [Proxy Progress] Device 0 CPU core 15
+s2vc-node1:978579:978579 [0] NCCL INFO Channel 00/0 : 0[0] -> 1[0] [receive] via NET/Socket/1
+s2vc-node1:978579:978579 [0] NCCL INFO Channel 01/0 : 0[0] -> 1[0] [receive] via NET/Socket/1
+s2vc-node1:978579:978579 [0] NCCL INFO Channel 00/0 : 1[0] -> 0[0] [send] via NET/Socket/1
+s2vc-node1:978579:978579 [0] NCCL INFO Channel 01/0 : 1[0] -> 0[0] [send] via NET/Socket/1
+s2vc-node1:978579:978579 [0] NCCL INFO Connected all rings, use ring PXN 0 GDR 0
+RESULT {"rank": 1, "dev": 0, "world": 2, "name": "NVIDIA B300", "value": 2.0, "peak_rss_kib": 1352264, "hostname": "s2vc-node1"}

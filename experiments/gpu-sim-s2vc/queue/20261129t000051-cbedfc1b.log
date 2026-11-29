@@ -1,0 +1,118 @@
+=== run_all: experiments/gpu-sim-s2vc :: env LAB_SPEC=b300_2x4.json RANKS=2 bash experiments/gpu-sim-s2vc/run.sh ===
+== building shims for b300_2x4.json
+gen_spec: REPO=. SPEC=specs/b300_2x4.json
+wrote b300_spec.h from specs/b300_2x4.json: name=NVIDIA B300 devs=4 nodes=2
+712 forwarded + 27 overridden
+395 NVML forwards + 36 overrides
+445 cudart forwards + 7 overrides (real: ~/pi-research-lab/lib/python3.14/site-packages/nvidia/cu13/lib/libcudart.so.13)
+gen_views: 8 devices, buses 0000:0b:00.0..0000:2e:00.0
+== building the modelled fabric (libibverbs + sysfs spoof)
+In file included from experiments/gpu-sim-7q3w.3/ibverbs_shim.c:53:
+experiments/gpu-sim-7q3w.3/vendor/nccl/ibvcore.h:1050:39: warning: ‘struct ibv_device_attr_ex’ declared inside parameter list will not be visible outside of this definition or declaration
+ 1050 |                                struct ibv_device_attr_ex *attr,
+      |                                       ^~~~~~~~~~~~~~~~~~
+experiments/gpu-sim-7q3w.3/vendor/nccl/ibvcore.h:1049:45: warning: ‘struct ibv_query_device_ex_input’ declared inside parameter list will not be visible outside of this definition or declaration
+ 1049 |                                const struct ibv_query_device_ex_input *input,
+      |                                             ^~~~~~~~~~~~~~~~~~~~~~~~~
+lab python: ~/pi-research-lab/bin/python3
+nvml: /usr/lib/libnvidia-ml.so.615.78.08 -> our shim
+gen_topo_xml: 8 gpus, buses 0b..2e
+namespace: 8 pci devices, 8 proc gpus
+VDEV_RUNTIME_BUSID dev=0 -> 0000:0b:00.0
+VDEV_RUNTIME_BUSID dev=4 -> 0000:2b:00.0
+VDEV_RUNTIME_BUSID dev=7 -> 0000:2e:00.0
+VDEV_DRIVER_BUSID dev=0 -> 0000:0b:00.0
+VDEV_DRIVER_BUSID dev=4 -> 0000:2b:00.0
+VDEV_DRIVER_BUSID dev=7 -> 0000:2e:00.0
+cleared a previous invocation: logs/child-0.log
+cleared a previous invocation: logs/child-1.log
+cleared a previous invocation: logs/child_program.py
+cleared a previous invocation: logs/counters-rank0.json
+cleared a previous invocation: logs/counters-rank1.json
+cleared a previous invocation: logs/topo-rank0.xml
+cleared a previous invocation: logs/topo-rank1.xml
+cleared a previous invocation: logs/ib-rank0/
+cleared a previous invocation: logs/ib-rank1/
+identity: {"driver_busid": {"0": {"rc": 0, "value": "0000:0b:00.0"}, "4": {"rc": 0, "value": "0000:2b:00.0"}, "7": {"rc": 0, "value": "0000:2e:00.0"}}, "mapped": ["libcudart-real.so.13", "libcudart-vdev.so.1", "libnvidia-ml-real.so.1", "libnvidia-ml.so.1"], "nvml": {"count": 8, "init_rc": 0}, "runtime_busid": {"0": {"rc": 0, "value": "0000:0b:00.0"}, "4": {"rc": 0, "value": "0000:2b:00.0"}, "7": {"rc": 0, "value": "0000:2e:00.0"}}, "runtime_count": {"rc": 0, "value": 8}}
+shape: b300_2x4.json -> 2 node(s) x 4 devices (8 total), ranks=2, devices=[0, 4], ib=True
+--- rank 0 rc=0
+--- rank 1 rc=0
+rcs: [0, 0]
+ASSERT transport: {"NET/IB/0": 16}
+ASSERT identity: buses [11, 43] across 2 ranks
+=== run_all: experiments/gpu-sim-s2vc/shapes/1x8 :: env LAB_SPEC=b300_1x8.json RANKS=1 bash experiments/gpu-sim-s2vc/run.sh ===
+== building shims for b300_1x8.json
+gen_spec: REPO=. SPEC=specs/b300_1x8.json
+wrote b300_spec.h from specs/b300_1x8.json: name=NVIDIA B300 devs=8 nodes=1
+712 forwarded + 27 overridden
+395 NVML forwards + 36 overrides
+445 cudart forwards + 7 overrides (real: ~/pi-research-lab/lib/python3.14/site-packages/nvidia/cu13/lib/libcudart.so.13)
+gen_views: 8 devices, buses 0000:0b:00.0..0000:12:00.0
+== building the modelled fabric (libibverbs + sysfs spoof)
+In file included from experiments/gpu-sim-7q3w.3/ibverbs_shim.c:53:
+experiments/gpu-sim-7q3w.3/vendor/nccl/ibvcore.h:1050:39: warning: ‘struct ibv_device_attr_ex’ declared inside parameter list will not be visible outside of this definition or declaration
+ 1050 |                                struct ibv_device_attr_ex *attr,
+      |                                       ^~~~~~~~~~~~~~~~~~
+experiments/gpu-sim-7q3w.3/vendor/nccl/ibvcore.h:1049:45: warning: ‘struct ibv_query_device_ex_input’ declared inside parameter list will not be visible outside of this definition or declaration
+ 1049 |                                const struct ibv_query_device_ex_input *input,
+      |                                             ^~~~~~~~~~~~~~~~~~~~~~~~~
+lab python: ~/pi-research-lab/bin/python3
+nvml: /usr/lib/libnvidia-ml.so.615.78.08 -> our shim
+gen_topo_xml: 8 gpus, buses 0b..12
+namespace: 8 pci devices, 8 proc gpus
+VDEV_RUNTIME_BUSID dev=0 -> 0000:0b:00.0
+VDEV_RUNTIME_BUSID dev=7 -> 0000:12:00.0
+VDEV_DRIVER_BUSID dev=0 -> 0000:0b:00.0
+VDEV_DRIVER_BUSID dev=7 -> 0000:12:00.0
+cleared a previous invocation: logs/child-0.log
+cleared a previous invocation: logs/child_program.py
+cleared a previous invocation: logs/counters-rank0.json
+cleared a previous invocation: logs/topo-rank0.xml
+cleared a previous invocation: logs/ib-rank0/
+identity: {"driver_busid": {"0": {"rc": 0, "value": "0000:0b:00.0"}, "7": {"rc": 0, "value": "0000:12:00.0"}}, "mapped": ["libcudart-real.so.13", "libcudart-vdev.so.1", "libnvidia-ml-real.so.1", "libnvidia-ml.so.1"], "nvml": {"count": 8, "init_rc": 0}, "runtime_busid": {"0": {"rc": 0, "value": "0000:0b:00.0"}, "7": {"rc": 0, "value": "0000:12:00.0"}}, "runtime_count": {"rc": 0, "value": 8}}
+shape: b300_1x8.json -> 1 node(s) x 8 devices (8 total), ranks=1, devices=[0], ib=True
+--- rank 0 rc=0
+rcs: [0]
+ASSERT transport: {}
+ASSERT identity: buses [11] across 1 ranks
+=== run_all: experiments/gpu-sim-s2vc/control_ib_disabled :: env LAB_SPEC=b300_2x4.json RANKS=2 NCCL_IB_DISABLE=1 bash experiments/gpu-sim-s2vc/run.sh ===
+== building shims for b300_2x4.json
+gen_spec: REPO=. SPEC=specs/b300_2x4.json
+wrote b300_spec.h from specs/b300_2x4.json: name=NVIDIA B300 devs=4 nodes=2
+712 forwarded + 27 overridden
+395 NVML forwards + 36 overrides
+445 cudart forwards + 7 overrides (real: ~/pi-research-lab/lib/python3.14/site-packages/nvidia/cu13/lib/libcudart.so.13)
+gen_views: 8 devices, buses 0000:0b:00.0..0000:2e:00.0
+== building the modelled fabric (libibverbs + sysfs spoof)
+In file included from experiments/gpu-sim-7q3w.3/ibverbs_shim.c:53:
+experiments/gpu-sim-7q3w.3/vendor/nccl/ibvcore.h:1050:39: warning: ‘struct ibv_device_attr_ex’ declared inside parameter list will not be visible outside of this definition or declaration
+ 1050 |                                struct ibv_device_attr_ex *attr,
+      |                                       ^~~~~~~~~~~~~~~~~~
+experiments/gpu-sim-7q3w.3/vendor/nccl/ibvcore.h:1049:45: warning: ‘struct ibv_query_device_ex_input’ declared inside parameter list will not be visible outside of this definition or declaration
+ 1049 |                                const struct ibv_query_device_ex_input *input,
+      |                                             ^~~~~~~~~~~~~~~~~~~~~~~~~
+lab python: ~/pi-research-lab/bin/python3
+nvml: /usr/lib/libnvidia-ml.so.615.78.08 -> our shim
+gen_topo_xml: 8 gpus, buses 0b..2e
+namespace: 8 pci devices, 8 proc gpus
+VDEV_RUNTIME_BUSID dev=0 -> 0000:0b:00.0
+VDEV_RUNTIME_BUSID dev=4 -> 0000:2b:00.0
+VDEV_RUNTIME_BUSID dev=7 -> 0000:2e:00.0
+VDEV_DRIVER_BUSID dev=0 -> 0000:0b:00.0
+VDEV_DRIVER_BUSID dev=4 -> 0000:2b:00.0
+VDEV_DRIVER_BUSID dev=7 -> 0000:2e:00.0
+cleared a previous invocation: logs/child-0.log
+cleared a previous invocation: logs/child-1.log
+cleared a previous invocation: logs/child_program.py
+cleared a previous invocation: logs/topo-rank0.xml
+cleared a previous invocation: logs/topo-rank1.xml
+cleared a previous invocation: logs/ib-rank0/
+cleared a previous invocation: logs/ib-rank1/
+identity: {"driver_busid": {"0": {"rc": 0, "value": "0000:0b:00.0"}, "4": {"rc": 0, "value": "0000:2b:00.0"}, "7": {"rc": 0, "value": "0000:2e:00.0"}}, "mapped": ["libcudart-real.so.13", "libcudart-vdev.so.1", "libnvidia-ml-real.so.1", "libnvidia-ml.so.1"], "nvml": {"count": 8, "init_rc": 0}, "runtime_busid": {"0": {"rc": 0, "value": "0000:0b:00.0"}, "4": {"rc": 0, "value": "0000:2b:00.0"}, "7": {"rc": 0, "value": "0000:2e:00.0"}}, "runtime_count": {"rc": 0, "value": 8}}
+shape: b300_2x4.json -> 2 node(s) x 4 devices (8 total), ranks=2, devices=[0, 4], ib=False
+--- rank 0 rc=0
+--- rank 1 rc=0
+rcs: [0, 0]
+ASSERT transport: {"NET/Socket/1": 8}
+ASSERT identity: buses [11, 43] across 2 ranks
+=== run_all: exit 0 ===

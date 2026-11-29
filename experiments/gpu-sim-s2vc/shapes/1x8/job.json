@@ -1,30 +1,63 @@
 {
   "bead": "gpu-sim-s2vc",
+  "cpu_runs": [],
   "gpu_used": true,
-  "job_id": "s2vc-1ranks-b300_1x8.json-ib1-20261128t232718",
-  "description": "s2vc: torch+NCCL 1 ranks, shape b300_1x8.json, 1 nodes x 8 devices, ib=True",
-  "command": [
-    "bash",
-    "experiments/gpu-sim-s2vc/run.sh"
-  ],
-  "ranks": 1,
-  "devices": [
-    0
-  ],
-  "shape": "b300_1x8.json",
-  "spec": {
-    "nodes": 1,
-    "devices_per_node": 8
+  "invocation": {
+    "bead": "gpu-sim-s2vc",
+    "command": [
+      "bash",
+      "experiments/gpu-sim-s2vc/run.sh"
+    ],
+    "devices": [
+      0
+    ],
+    "finished_at_utc": "2026-11-29T00:01:05.177703+00:00",
+    "gpu_used": true,
+    "hostnames": [
+      "s2vc-node0"
+    ],
+    "invocation_id": "s2vc-1ranks-b300_1x8.json-ib1-20261129t000102",
+    "ranks": 1,
+    "rcs": [
+      0
+    ],
+    "shape": "b300_1x8.json",
+    "spec": {
+      "devices_per_node": 8,
+      "nodes": 1
+    },
+    "started_at_utc": "2026-11-29T00:01:02.297253+00:00",
+    "state": "finished",
+    "transport": {},
+    "wall_s": 2.9,
+    "what": "torch+NCCL 1 ranks, shape b300_1x8.json, 1 nodes x 8 devices, ib=True"
   },
-  "hostnames": [
-    "s2vc-node0"
+  "jobs": [
+    {
+      "command": "bash experiments/gpu-sim-s2vc/run_all.sh  # invocation: torch+NCCL 1 ranks, shape b300_1x8.json, 1 nodes x 8 devices, ib=True",
+      "devices": [
+        0
+      ],
+      "exit_code": 0,
+      "finished_at_utc": "2026-11-29T00:01:10+00:00",
+      "invocation_id": "s2vc-1ranks-b300_1x8.json-ib1-20261129t000102",
+      "invocation_wall_s": 2.9,
+      "job_id": "20261129t000051-cbedfc1b",
+      "log": "experiments/gpu-sim-s2vc/shapes/1x8/queue/20261129t000051-cbedfc1b.log",
+      "mean_gpu_util": 0.0,
+      "min_gpu_util": 10.0,
+      "peak_gpu_mem_mb": 778.0,
+      "queue_state": "finished",
+      "ranks": 1,
+      "rcs": [
+        0
+      ],
+      "shape": "b300_1x8.json",
+      "signal": null,
+      "started_at_utc": "2026-11-29T00:00:52+00:00",
+      "timed_out": false,
+      "what": "torch+NCCL 1 ranks, shape b300_1x8.json, 1 nodes x 8 devices, ib=True"
+    }
   ],
-  "transport": {},
-  "started_at_utc": "2026-11-28T23:27:18.984955+00:00",
-  "finished_at_utc": "2026-11-28T23:27:21.360988+00:00",
-  "wall_s": 2.4,
-  "rcs": [
-    0
-  ],
-  "state": "finished"
+  "queued": true
 }
