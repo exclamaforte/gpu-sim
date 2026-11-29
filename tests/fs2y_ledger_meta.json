@@ -4,6 +4,11 @@
       "name": "append_only_guard",
       "reason": "self-referential row (target execs check_append_only); validated by checker self-tests, not a ledger target (gpu-sim-oi4m)",
       "commit": "6b1b48544266b87e4227826e2ea2b9b728097a52"
+    },
+    {
+      "name": "als2_fixture_shape",
+      "reason": "self-referential row (target tests/test_nfxi_row_timeout.py imports or execs check_append_only); the gpu-sim-als2 repair is TO the checker's fixtures, so no product test can bind it (gpu-sim-sxtg, gpu-sim-4lhu). Row + mutation kept as evidence in tests/fs2y_ledger.d/retired/als2_fixture_shape/ (gpu-sim-cvr5, PI ruling 2026-11-29).",
+      "commit": "769b8d6536c132c4fcb74ef665cd95e29baeea87"
     }
   ]
 }
