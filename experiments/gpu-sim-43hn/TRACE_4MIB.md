@@ -38,17 +38,26 @@ static int fg_send_common(...) {
     }
 ```
 
-with `FG_FAB_MAX_PAYLOAD` a hard 1 MiB (`include/fakegpu_fabric.h`). So the original hypothesis
-was RIGHT and the later retraction was about a different symptom: at 4 MiB NCCL hands the plugin
-a chunk above 1 MiB, the fabric refuses it by contract, and the refusal surfaces as a timeout on
-both ranks -- not a segfault, and not a silent empty trace.
+with `FG_FAB_MAX_PAYLOAD` a hard 1 MiB (`include/fakegpu_fabric.h`). THAT WAS MY INFERENCE, AND IT
+IS WRONG: the same file's `fg_fab_transfer_ex()` has an earlier guard,
+`if (link_id >= (int)nlinks) return FG_FAB_EINVAL`, and the plugin had never installed a link
+table (`fg_fab_links_init` was only called from `fakegpu_nccl.c`). Every per-link transfer was
+refused for that reason, at every size. The payload cap was never reached: `v12_isend` returns
+`ncclInvalidArgument` for `size > CAP` and never calls the fabric at all.
 
-## Ruled OUT OF SCOPE BY THE PI (2026-11-29)
+## CORRECTED 2026-11-29: the cause was NOT a payload cap
 
-The PI ruled the chunking contract a SEPARATE BEAD, filed as **gpu-sim-hqxw**: it changes a plugin
-four landed experiments consume (m3d.8, pkb, eut, 3v6d.3) and needs its own gate and evidence.
-43hn keeps the measured finding above and the dead-worktree exit-3 fix. The rows in
-phase_payload_table.md now say "refused at the transport boundary with EINVAL", not "segfault".
+The PI ruled the chunking contract a separate bead (filed as **gpu-sim-hqxw**), and that bead
+then measured the premise and refuted it. The EINVAL above is not a cap: the net plugin never
+called `fg_fab_links_init()`, so the fabric's link table was empty and `fg_fab_transfer_ex()`
+rejected EVERY per-link transfer with EINVAL -- at 1 MiB and 2 MiB exactly as at 4 MiB and 8 MiB.
+A run with no topology never enters that branch, which is why "2 MiB worked, 4 MiB did not" looked
+like a size effect. gpu-sim-hqxw fixes it (one call in `v12_init`) and the rows are collected:
+16 isends per rank, chunk = S/16, 3 digests, delay = chunk/(bw*125)+latency exactly. See
+`experiments/gpu-sim-hqxw/{FINDINGS.md,rows.json}`.
+
+Everything below is kept because the measurement itself (both ranks reach the collective, 143-line
+trace, no isend, exit 124) is right; only the CAUSE in it is wrong.
 
 ## Why it is not fixed here
 
