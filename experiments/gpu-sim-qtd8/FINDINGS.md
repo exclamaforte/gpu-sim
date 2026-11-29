@@ -141,7 +141,7 @@ does not have to trust a number in prose.
 
 | job | what it established | where the evidence is |
 |---|---|---|
-| `20261129t054429-ddf3b9df` | first arm run: the builder's output dir is `probe_vdev.BUILD`, not one this script invents -- an empty preload dir, three "cannot be preloaded ... ignored" lines, real card in every arm | this file, "Round 3" |
+| `20261129t054429-ddf3b9be` | first arm run: the builder's output dir is `probe_vdev.BUILD`, not one this script invents -- an empty preload dir, three "cannot be preloaded ... ignored" lines, real card in every arm | this file, "Round 3" |
 | `20261129t054456-ef244dc1` | the wheel's libcudart answers with the real runtime unless it is preloaded; `torch.cuda.get_device_properties` returned the real card | "Round 3" |
 | `20261129t054516-83a75ad4` | THE probe: bus ids published then refused (101), count 8 vs 1 in one process; 8/8 round trips after the fix | this file + `arms/*.json` |
 | `20261129t080208-26e7bf3d` | queue vs shell diagnostic: env, maps, `DT_RPATH`, device count from both sides | `arms/D-loaded-libs.txt` |
