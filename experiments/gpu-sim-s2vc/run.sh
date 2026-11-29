@@ -39,7 +39,13 @@ export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
 export GPQUEUE_AGENT_KEY=${GPQUEUE_AGENT_KEY:-lab-gpu-sim-implementer}
 
 LABEL="s2vc: 2x4 + 1x8 + IB-disabled control, one job"
-JOB=$(ts --max-runtime 10m -L "$LABEL" -- bash experiments/gpu-sim-s2vc/run_all.sh)
+# -L goes FIRST deliberately.  The pre-submit gate recognises GPU work with
+# GPU_HINT = ts (-L|--label|submit) | sbatch | torchrun | cuda:N, matched
+# against this file; "ts --max-runtime ... -L" does NOT match it and the gate
+# then ran the whole two-minute queue round CPU-side, rewriting the record
+# (measured: pre-submit at a1de35c9 submitted job 20261129t013301-b60616ad
+# from inside the gate and dirtied all three directories).
+JOB=$(ts -L "$LABEL" --max-runtime 10m -- bash experiments/gpu-sim-s2vc/run_all.sh)
 JOB=${JOB##*$'\n'}
 echo "queued: $JOB"
 
