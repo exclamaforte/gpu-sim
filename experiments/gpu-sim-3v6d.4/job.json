@@ -1,0 +1,18 @@
+{
+  "bead": "gpu-sim-3v6d.4",
+  "cpu_only": true,
+  "cpu_runs": [
+    {
+      "command": "bash experiments/gpu-sim-3v6d.4/run.sh --measure",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-3v6d.4/output.log",
+      "n_configs": 42,
+      "n_timeline_rows": 142,
+      "overlap_f": 0.25,
+      "topology_sha256": "a4cb77e5bd3294e579cbc6ff4a93cd984adbb3c8965ab3cfa728551340beb6b5",
+      "what": "42 of 42 feasible configs at N=8, one collective per comm_bytes key at its own group size and message count, 142 timeline rows"
+    }
+  ],
+  "gpu_used": false,
+  "why_no_gpu": "the hardware measured here is the MODELLED fabric: fake NCCL's ring/p2p predictors and the 3v6d.2 link calendar. No CUDA context is created, no kernel runs, and the comparison the bead asks for is model term versus fabric term -- both CPU arithmetic."
+}

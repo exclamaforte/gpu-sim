@@ -1,0 +1,215 @@
+{
+  "assertions": {
+    "ok": true,
+    "problems": []
+  },
+  "bead": "gpu-sim-3v6d.4",
+  "evidence": {
+    "close_pairs_below_5pct": 171,
+    "closest_non_tie_pair": {
+      "model_better": "tp2-pp1-cp2-dp2-z2",
+      "model_margin_pct": 0.14,
+      "model_worse": "tp2-pp4-cp1-dp1-z0",
+      "sim_margin_pct": -27,
+      "verdict": "OVERTURNED"
+    },
+    "exact_tie_pairs": 14,
+    "fabric_calendar_scope": "ncclAllReduce only: allgather/reducescatter/alltoall/p2p emit predicted_s and enforced_s=null (src/fakegpu_nccl.c:231-258,860-965), so those terms carry a topology-model price and every entry says which",
+    "hw": {
+      "alpha_s": 1e-06,
+      "bw_gbps": 900.0,
+      "fabric": "nvlink4_h100",
+      "mem_gb": 80.0,
+      "peak_flops": 989000000000000.0,
+      "spec_path": "specs/h100_rack_8node.json"
+    },
+    "model_winner_at_f": "tp4-pp1-cp2-dp1-z0",
+    "n_feasible": 42,
+    "n_gpus": 8,
+    "n_measured": 42,
+    "n_timeline_rows": 142,
+    "overlap_f": 0.25,
+    "sim_winner_at_f": "tp1-pp8-cp1-dp1-z0",
+    "target_config": "tp1-pp1-cp1-dp8-z3",
+    "target_model_rank_at_f": 36,
+    "target_sim_rank_at_f": 41,
+    "top2": {
+      "model_margin_pct": 6,
+      "order_kept": false,
+      "sim_margin_pct": 4
+    },
+    "topology_sha256": "a4cb77e5bd3294e579cbc6ff4a93cd984adbb3c8965ab3cfa728551340beb6b5",
+    "winner_reproduced_at_f": false,
+    "worst_term_per_config": {
+      "tp1-pp1-cp1-dp8-z1": {
+        "delta_pct": 265,
+        "term": "dp"
+      },
+      "tp1-pp1-cp1-dp8-z2": {
+        "delta_pct": 293,
+        "term": "dp"
+      },
+      "tp1-pp1-cp1-dp8-z3": {
+        "delta_pct": 293,
+        "term": "dp"
+      },
+      "tp1-pp1-cp2-dp4-z1": {
+        "delta_pct": 93,
+        "term": "dp"
+      },
+      "tp1-pp1-cp2-dp4-z2": {
+        "delta_pct": 122,
+        "term": "dp"
+      },
+      "tp1-pp1-cp2-dp4-z3": {
+        "delta_pct": 122,
+        "term": "dp"
+      },
+      "tp1-pp1-cp4-dp2-z3": {
+        "delta_pct": 79,
+        "term": "cp_grad"
+      },
+      "tp1-pp2-cp1-dp4-z1": {
+        "delta_pct": 93,
+        "term": "dp"
+      },
+      "tp1-pp2-cp1-dp4-z2": {
+        "delta_pct": 122,
+        "term": "dp"
+      },
+      "tp1-pp2-cp1-dp4-z3": {
+        "delta_pct": 122,
+        "term": "dp"
+      },
+      "tp1-pp2-cp2-dp2-z0": {
+        "delta_pct": -36,
+        "term": "cp"
+      },
+      "tp1-pp2-cp2-dp2-z1": {
+        "delta_pct": -36,
+        "term": "cp"
+      },
+      "tp1-pp2-cp2-dp2-z2": {
+        "delta_pct": -36,
+        "term": "cp"
+      },
+      "tp1-pp2-cp2-dp2-z3": {
+        "delta_pct": -36,
+        "term": "cp"
+      },
+      "tp1-pp2-cp4-dp1-z0": {
+        "delta_pct": 79,
+        "term": "cp_grad"
+      },
+      "tp1-pp4-cp1-dp2-z0": {
+        "delta_pct": 224,
+        "term": "pp"
+      },
+      "tp1-pp4-cp1-dp2-z1": {
+        "delta_pct": 224,
+        "term": "pp"
+      },
+      "tp1-pp4-cp1-dp2-z2": {
+        "delta_pct": 224,
+        "term": "pp"
+      },
+      "tp1-pp4-cp1-dp2-z3": {
+        "delta_pct": 224,
+        "term": "pp"
+      },
+      "tp1-pp4-cp2-dp1-z0": {
+        "delta_pct": 216,
+        "term": "pp"
+      },
+      "tp1-pp8-cp1-dp1-z0": {
+        "delta_pct": 553,
+        "term": "pp"
+      },
+      "tp2-pp1-cp1-dp4-z1": {
+        "delta_pct": 93,
+        "term": "dp"
+      },
+      "tp2-pp1-cp1-dp4-z2": {
+        "delta_pct": 122,
+        "term": "dp"
+      },
+      "tp2-pp1-cp1-dp4-z3": {
+        "delta_pct": 122,
+        "term": "dp"
+      },
+      "tp2-pp1-cp2-dp2-z0": {
+        "delta_pct": -36,
+        "term": "cp"
+      },
+      "tp2-pp1-cp2-dp2-z1": {
+        "delta_pct": -36,
+        "term": "cp"
+      },
+      "tp2-pp1-cp2-dp2-z2": {
+        "delta_pct": -36,
+        "term": "cp"
+      },
+      "tp2-pp1-cp2-dp2-z3": {
+        "delta_pct": -36,
+        "term": "cp"
+      },
+      "tp2-pp1-cp4-dp1-z0": {
+        "delta_pct": 79,
+        "term": "cp_grad"
+      },
+      "tp2-pp2-cp1-dp2-z0": {
+        "delta_pct": 34,
+        "term": "pp"
+      },
+      "tp2-pp2-cp1-dp2-z1": {
+        "delta_pct": 34,
+        "term": "pp"
+      },
+      "tp2-pp2-cp1-dp2-z2": {
+        "delta_pct": 36,
+        "term": "dp"
+      },
+      "tp2-pp2-cp1-dp2-z3": {
+        "delta_pct": 36,
+        "term": "dp"
+      },
+      "tp2-pp2-cp2-dp1-z0": {
+        "delta_pct": -36,
+        "term": "cp"
+      },
+      "tp2-pp4-cp1-dp1-z0": {
+        "delta_pct": 224,
+        "term": "pp"
+      },
+      "tp4-pp1-cp1-dp2-z0": {
+        "delta_pct": 74,
+        "term": "tp"
+      },
+      "tp4-pp1-cp1-dp2-z1": {
+        "delta_pct": 74,
+        "term": "tp"
+      },
+      "tp4-pp1-cp1-dp2-z2": {
+        "delta_pct": 74,
+        "term": "tp"
+      },
+      "tp4-pp1-cp1-dp2-z3": {
+        "delta_pct": 74,
+        "term": "tp"
+      },
+      "tp4-pp1-cp2-dp1-z0": {
+        "delta_pct": 70,
+        "term": "tp"
+      },
+      "tp4-pp2-cp1-dp1-z0": {
+        "delta_pct": 74,
+        "term": "tp"
+      },
+      "tp8-pp1-cp1-dp1-z0": {
+        "delta_pct": 232,
+        "term": "tp"
+      }
+    }
+  },
+  "gate": "UNVERIFIABLE FOR THIS TIP: handle none, this metrics.json is derived by scripts/cluster_step.py --verify from the committed summary.json and the gate for the submitted tip does not exist yet; delta none: the derivation cannot name the tip it will be committed under"
+}
