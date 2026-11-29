@@ -43,6 +43,13 @@ was RIGHT and the later retraction was about a different symptom: at 4 MiB NCCL 
 a chunk above 1 MiB, the fabric refuses it by contract, and the refusal surfaces as a timeout on
 both ranks -- not a segfault, and not a silent empty trace.
 
+## Ruled OUT OF SCOPE BY THE PI (2026-11-29)
+
+The PI ruled the chunking contract a SEPARATE BEAD, filed as **gpu-sim-hqxw**: it changes a plugin
+four landed experiments consume (m3d.8, pkb, eut, 3v6d.3) and needs its own gate and evidence.
+43hn keeps the measured finding above and the dead-worktree exit-3 fix. The rows in
+phase_payload_table.md now say "refused at the transport boundary with EINVAL", not "segfault".
+
 ## Why it is not fixed here
 
 The fix is a chunking contract at the transport boundary: `v12_isend`/`v12_irecv` must split a
