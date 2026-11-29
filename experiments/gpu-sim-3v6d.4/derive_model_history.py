@@ -78,7 +78,6 @@ def main():
     rec_old = by[("5o4.5 tip", "record", "legacy")]
     base_top = by[("base", "record", "topology")]
     base_leg = by[("base, forced legacy", "record", "legacy")]
-    six_r5 = by[("6r5 payload convention", "record", "legacy")]
     hist = {
         "what": ("(a) derivation.  The target config is tp1-pp1-cp1-dp8-z3, priced at f=0.25 in a "
                  "disposable worktree at each commit, with the engine named on every row"),
