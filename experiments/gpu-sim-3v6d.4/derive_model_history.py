@@ -1,23 +1,24 @@
 #!/usr/bin/env python3
 """The (a) derivation, as a committed artifact: what the MODEL said before and after.
 
-The reviewer's DUTY 3: the (a) explanation cited numbers that were not in the record, and
-one premise was wrong ("same BASE" is not "same model" -- the model changed too).  This
-script is that explanation's derivation, so the numbers stop being prose:
+Each commit is priced in a disposable worktree (nothing is checked out here), and each price is
+labelled with the engine that produced it, because the two engines DISAGREE and the disagreement
+is the answer to the reviewer's item 1:
 
-  * the target config is priced by the parallelism_search OF EACH COMMIT, in a disposable
-    worktree (nothing is checked out here), and
-  * each commit is priced TWICE where the spec exists -- through the topology path the
-    record uses, and through the legacy single-fabric path at the same 900 GB/s the old
-    trees used -- so the model's CODE changes and the RATE convention change are separated
-    instead of being multiplied into one unexplained factor.
+  * "sensitivity" -- the tree's own experiments/gpu-sim-5o4.5/sensitivity.py, asked through its
+    published entry point winner_at_f.  This is the engine that produced 5o4.5's f_curve, so it
+    is the only one whose tie count can confirm or refute that artifact's "tied": 2.
+  * "record" -- the formula this record's own code uses (scripts/cluster_step.py:
+    compute = step_sum - (tp+cp+pp+dp), step_f = compute + max(0, comm - f*compute)).
 
-Writes model_history.json next to this script (deterministic: sorted keys, no timestamps),
-which is committed and cited by the record.
+At fa2d4113 the sensitivity engine prices the target's comm at 8.0824 ms and finds 2 ties; the
+record engine prices the same config at 4.0417 ms and finds 5, because comm at half the price
+fits under the f=0.25 overlap for three more configs.  Both are right; comparing them is not.
 
     python3 experiments/gpu-sim-3v6d.4/derive_model_history.py
 """
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -25,99 +26,93 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 PROBE = HERE / "model_probe.py"
-COMMITS = [
-    # 5o4.5's validated tip, the tree the bead's target was read from.
-    ("5o4.5 tip", "fa2d4113"),
-    # The base this branch is measured against: the model the record prices today.
-    ("base", "94b1aa30"),
+# (label, commit, engine, legacy) -- the engines are the two above; legacy forces the 900 GB/s
+# path on a tree that also has the topology spec, so the RATE change can be isolated from the
+# CODE change inside one engine.
+PLAN = [
+    ("5o4.5 tip", "fa2d4113", "sensitivity", False),
+    ("5o4.5 tip", "fa2d4113", "record", False),
+    ("6r5 payload convention", "3a40ca4c", "record", False),
+    ("base", "94b1aa30", "record", False),
+    ("base, forced legacy", "94b1aa30", "record", True),
 ]
 
 
-def probe(sha, legacy):
-    env_legacy = {"V6D4_FORCE_LEGACY": "1"} if legacy else {}
-    import os
+def probe(sha, engine, legacy):
     env = dict(os.environ)
-    env.update(env_legacy)
-    out = subprocess.run(
-        [str(ROOT / "scripts" / "disposable_worktree.sh"), "--commit", sha, "--",
-         "python3", str(PROBE)],
-        capture_output=True, text=True, env=env, check=False)
+    args = [str(ROOT / "scripts" / "disposable_worktree.sh"), "--commit", sha, "--",
+            "python3", str(PROBE), f"--engine={engine}"]
+    if legacy:
+        args.append("--legacy")
+    out = subprocess.run(args, capture_output=True, text=True, env=env, check=False)
     lines = [ln for ln in out.stdout.splitlines() if ln.startswith("{")]
     if not lines:
-        return {"error": (out.stderr.strip().splitlines() or ["no output"])[-1]}
+        return {"error": (out.stderr.strip().splitlines() or ["no output"])[-1][:200]}
     return json.loads(lines[-1])
 
 
-def row(label, sha, legacy, d):
-    t = d.get("target") or {}
+def row(label, sha, engine, legacy, d):
+    if "error" in d:
+        return {"label": label, "commit": sha, "engine": engine, "error": d["error"]}
+    t, r = d["target_parts"], d["report"]
     return {
         "label": label,
         "commit": sha,
-        # TWO modes only: a historical tree without the spec file IS the legacy path even
-        # when this script did not force it, and a mode string that varies with the tree
-        # cannot be looked up (the first version keyed on the full description and the
-        # ratios came out empty).
-        "mode": ("legacy" if (legacy or str(d.get("price_path")).startswith("legacy"))
-                 else "topology"),
-        "price_path": d.get("price_path"),
-        "target_comm_ms": round(t.get("comm_s", 0) * 1e3, 4) if t.get("comm_s") is not None else None,
-        "target_compute_ms": round(t.get("compute_s", 0) * 1e3, 4) if t.get("compute_s") is not None else None,
-        "target_step_f_ms": round(t.get("step_f_s", 0) * 1e3, 4) if t.get("step_f_s") is not None else None,
-        "target_rank_f": t.get("rank_f"),
-        "n_feasible": d.get("n_feasible"),
-        "min_step_f_ms": round(d.get("min_step_s", 0) * 1e3, 4) if d.get("min_step_s") is not None else None,
-        "ties_exact": d.get("tie_count_exact"),
-        "ties_1us": d.get("tie_count"),
-        "tie_configs": d.get("ties", []),
+        "engine": engine,
+        "mode": ("legacy" if legacy or str(d["price_path"]).startswith("legacy") else "topology"),
+        "price_path": d["price_path"],
+        "target_comm_ms": round(t["comm_s"] * 1e3, 4),
+        "target_compute_ms": round(t["compute_s"] * 1e3, 4),
+        "ties": r.get("tie_count_1e9"),
+        "winner_config": r["target"]["config"],
+        "step_f_ms": round(r["target"]["step_f_s"] * 1e3, 4),
     }
 
 
 def main():
     rows = []
-    for label, sha in COMMITS:
-        for legacy in (False, True):
-            d = probe(sha, legacy)
-            if "error" in d:
-                rows.append({"label": label, "commit": sha,
-                             "mode": "legacy" if legacy else "tree default",
-                             "error": d["error"]})
-                continue
-            # A forced-legacy run of a tree that has no spec is the same run twice.  The
-            # test is whether the SPEC FILE EXISTS in that tree, not whether the price came
-            # out legacy -- forcing legacy on a modern tree also reports "legacy", and the
-            # first version then labelled the base row "no spec in tree" and lost the key
-            # the ratios are read from.
-            if legacy and not d.get("spec_in_tree"):
-                rows.append(row(label + " (no spec in tree)", sha, legacy, d))
-                break
-            rows.append(row(label, sha, legacy, d))
-    by = {(r["label"], r["mode"]): r for r in rows if "target_comm_ms" in r}
+    for label, sha, engine, legacy in PLAN:
+        rows.append(row(label, sha, engine, legacy, probe(sha, engine, legacy)))
+    by = {(r["label"], r["engine"], r["mode"]): r for r in rows if "target_comm_ms" in r}
+    sens_old = by[("5o4.5 tip", "sensitivity", "legacy")]
+    rec_old = by[("5o4.5 tip", "record", "legacy")]
+    base_top = by[("base", "record", "topology")]
+    base_leg = by[("base, forced legacy", "record", "legacy")]
+    six_r5 = by[("6r5 payload convention", "record", "legacy")]
     hist = {
-        "what": ("(a) derivation: the bead's target config (tp1-pp1-cp1-dp8-z3) priced by "
-                 "each commit's own parallelism_search, at f=0.25, under the tree's path and "
-                 "under the legacy 900 GB/s path"),
+        "what": ("(a) derivation.  The target config is tp1-pp1-cp1-dp8-z3, priced at f=0.25 in a "
+                 "disposable worktree at each commit, with the engine named on every row"),
         "target_config": "tp1-pp1-cp1-dp8-z3",
         "overlap_f": 0.25,
         "rows": rows,
+        "engines_differ": {
+            "at": "fa2d4113",
+            "sensitivity_comm_ms": sens_old["target_comm_ms"],
+            "record_comm_ms": rec_old["target_comm_ms"],
+            "ratio": round(sens_old["target_comm_ms"] / rec_old["target_comm_ms"], 2),
+            "sensitivity_ties": sens_old["ties"],
+            "record_ties": rec_old["ties"],
+            "why_it_matters": ("the artifact experiments/gpu-sim-5o4.5/metrics.json records "
+                               "'tied': 2 at f=0.25, which is the SENSITIVITY engine's answer; "
+                               "with the record engine's comm at half that price, three more "
+                               "configs fall under the overlap and the count is 5.  Neither "
+                               "engine's tie count refutes the other: they are different prices"),
+        },
+        "ratios_record_engine": {
+            "total_x": round(base_top["target_comm_ms"] / rec_old["target_comm_ms"], 2),
+            "model_code_x": round(base_leg["target_comm_ms"] / rec_old["target_comm_ms"], 2),
+            "rate_convention_x": round(base_top["target_comm_ms"] / base_leg["target_comm_ms"], 2),
+            "compute_change_pct": round(100 * (base_top["target_compute_ms"]
+                                               / rec_old["target_compute_ms"] - 1), 1),
+        },
     }
-    # The two ratios the (a) text is allowed to cite, computed here so they cannot drift.
-    old = by.get(("5o4.5 tip (no spec in tree)", "legacy")) or by.get(("5o4.5 tip", "legacy"))
-    base_topology = by.get(("base", "topology"))
-    base_legacy = by.get(("base", "legacy"))
-    if old and base_topology and base_legacy:
-        hist["ratios"] = {
-            "total_x": round(base_topology["target_comm_ms"] / old["target_comm_ms"], 2),
-            "model_code_x": round(base_legacy["target_comm_ms"] / old["target_comm_ms"], 2),
-            "rate_convention_x": round(base_topology["target_comm_ms"] / base_legacy["target_comm_ms"], 2),
-            "compute_change_pct": round(100 * (base_topology["target_compute_ms"]
-                                               / old["target_compute_ms"] - 1), 1),
-        }
     (HERE / "model_history.json").write_text(json.dumps(hist, indent=2, sort_keys=True) + "\n")
-    print(json.dumps(hist.get("ratios", {}), indent=2, sort_keys=True))
     for r in rows:
-        print(f"  {r['label']:24s} {r['mode'][:34]:34s} comm={r.get('target_comm_ms')} "
-              f"rank={r.get('target_rank_f')} ties={r.get('ties_exact')} "
-              f"min={r.get('min_step_f_ms')}")
+        print(f"  {r['label']:24s} {r.get('engine',''):11s} {r.get('mode',''):8s} "
+              f"comm {r.get('target_comm_ms')} compute {r.get('target_compute_ms')} "
+              f"ties {r.get('ties')}")
+    print(json.dumps(hist["ratios_record_engine"], indent=2, sort_keys=True))
+    print(json.dumps(hist["engines_differ"], indent=2, sort_keys=True))
 
 
 if __name__ == "__main__":

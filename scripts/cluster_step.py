@@ -428,28 +428,41 @@ RULING = {
         "spec: the two RANKINGS are not comparable across the model change, only the "
         "difference between them is, and that difference is what is attributed here"),
     "decomposition": {
+        "engine": ("the RECORD engine (scripts/cluster_step.py) on every row of this "
+                   "decomposition, so the ratios compare like with like"),
         "total_x": 15.46, "model_code_x": 7.73, "rate_convention_x": 2.0,
         "compute_change_pct": 22.5,
         "commits": [
             {"sha": "3a40ca4c", "bead": "gpu-sim-6r5",
-             "what": "DP payload convention (full P for all DP collectives): 4.04 -> 32.32 ms"},
+             "what": ("DP payload convention (full P for all DP collectives).  MEASURED here: "
+                      "the target's comm at that commit is 32.3196 ms under the record engine "
+                      "(model_history.json row '6r5 payload convention'), which is the 32.32 the "
+                      "commit message quotes; the base then prices it at 31.2298")},
             {"sha": "cd4fee4b", "bead": "gpu-sim-3v6d.1",
              "what": "one effective rate for one link, 450 GB/s (legacy path used 900)"},
             {"sha": "8a17f45d", "bead": "gpu-sim-3v6d.5",
              "what": "wires the rate/spec into the ranking path"},
         ],
-        "method": ("derive_model_history.py prices the target with EACH commit\'s own "
-                   "parallelism_search in a disposable worktree at f=0.25, twice where the "
-                   "spec exists (the tree\'s path and a forced legacy 900 GB/s run), and "
-                   "writes model_history.json"),
+        "method": ("derive_model_history.py runs model_probe.py in a disposable worktree at each "
+                   "commit, names the engine on every row, and writes model_history.json"),
     },
+    "engines_differ": (
+        "the 5o4.5 artifact's f=0.25 'tied': 2 is CORRECT for the engine that produced that "
+        "artifact: asked through its own entry point (sensitivity.winner_at_f) at fa2d4113 it "
+        "reports 2 ties and 8.0824 ms of comm, which model_history.json reproduces.  The record "
+        "engine prices the same config at 4.0417 ms and counts 5 ties, because comm at half that "
+        "price fits under the overlap for three more configs.  Tie counts are therefore NOT "
+        "comparable across engines, and neither number refutes the other"),
     "no_claim_about_convention": (
         "NO claim is made about which convention is correct -- neither the 6r5 DP payload "
-        "choice nor the 450 GB/s one-directional rate. The record quantifies the change and "
-        "attributes it; it does not adjudicate it"),
+        "choice, nor the 450 GB/s one-directional rate, nor which engine's legacy price is "
+        "right. The record quantifies the change and attributes it; it does not adjudicate it"),
     "withdrawn": [
-        "the \'2-way tie at f=0.25\' claim: at fa2d4113 the f=0.25 minimum is shared by FIVE "
-        "configs exactly (51.6259 ms), not two -- withdrawn where it appeared",
+        ("the claim that the 5o4.5 f=0.25 \'tied\': 2 was wrong, and the \'2-way tie\' "
+         "withdrawal built on it: BOTH are withdrawn.  The 2 is right for its engine (the "
+         "withdrawal was the error); what is withdrawn for real is the earlier draft\'s \'five\' "
+         "as a correction of the artifact -- it is the record engine\'s count, not the "
+         "artifact\'s"),
     ],
 }
 

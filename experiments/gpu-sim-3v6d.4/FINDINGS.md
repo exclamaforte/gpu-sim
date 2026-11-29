@@ -8,7 +8,9 @@ worktree -- nothing is checked out -- at the record's `f = 0.25`.
 
 | label | commit | price path | target comm | target compute | target rank at f | exact ties at the minimum | min step at f |
 |---|---|---|---|---|---|---|---|
-| 5o4.5 tip | fa2d4113 | legacy single-fabric, 900 GB/s (the tree predates the spec file) | **4.0417 ms** | 51.6259 ms | 1 of 46 | **5** | 51.6259 ms |
+| 5o4.5 tip, sensitivity engine | fa2d4113 | legacy single-fabric, 900 GB/s (the tree predates the spec file) | **8.0824 ms** | 51.6259 ms | 1 of 46 | **2** | 51.6259 ms |
+| 5o4.5 tip, record engine | fa2d4113 | legacy single-fabric, 900 GB/s | 4.0417 ms | 51.6259 ms | 1 of 46 | 5 | 51.6259 ms |
+| 6r5, record engine | 3a40ca4c | legacy single-fabric, 900 GB/s | **32.3196 ms** | 64.9668 ms | 16 of 46 | 1 | -- |
 | base | 94b1aa30 | topology spec `specs/h100_rack_8node.json` | **62.4715 ms** | 63.2259 ms | 36 of 42 | 1 | 72.1501 ms |
 | base, forced legacy | 94b1aa30 | legacy single-fabric, 900 GB/s | 31.2298 ms | 63.2259 ms | 16 of 42 | 1 | 64.3781 ms |
 
@@ -52,13 +54,25 @@ Three things follow from the ruling and are honoured below and in the record:
        target compute:                  51.6259 -> 63.2259 ms   +22.5%
 
    The single largest code step is the DP payload convention: `3a40ca4c` (gpu-sim-6r5,
-   "payload convention fix: full P for all DP collectives") takes the target from 4.04 to
-   32.32 ms, and `83b95617` (a5ro) brings it to 31.23. The 2.00x is the rate convention:
+   "payload convention fix: full P for all DP collectives") takes the target from 4.0417 to
+   **32.3196 ms** -- the measured row, which is the 32.32 the commit message quotes -- and
+   `83b95617` (a5ro) brings it to 31.2298. The 2.00x is the rate convention:
    `cd4fee4b` (gpu-sim-3v6d.1, "one effective rate for one link (450 GB/s)") wired into the
    ranking path by `8a17f45d` (gpu-sim-3v6d.5). So "the dp pricing changed" is true but not
    one commit: a payload-convention change (6r5) and a rate-convention change (3v6d.1/3v6d.5).
 
-3. **(a) is not met, and the record says so.** At the base the target is rank 36 of 42 and
+3. **THE TWO ENGINES DISAGREE, AND THAT IS THE REVIEWER'S ITEM 1.**
+   `experiments/gpu-sim-5o4.5/metrics.json` records `"tied": 2` at f=0.25. That is CORRECT for
+   the engine that produced it: asked through its own entry point
+   (`sensitivity.winner_at_f`) at fa2d4113, the tree prices the target's comm at **8.0824 ms**
+   and finds **2** ties, which `model_history.json` reproduces row for row. The record engine
+   prices the same config at **4.0417 ms** and counts **5**, because comm at half that price
+   fits under the f=0.25 overlap for three more configs. So the earlier draft's "five" was not a
+   correction of the artifact -- it was a different engine's count -- and the withdrawal I wrote
+   on top of it was the error. Both are corrected: the artifact stands, and the record says tie
+   counts are not comparable across engines.
+
+4. **(a) is not met, and the record says so.** At the base the target is rank 36 of 42 and
    its model step at f=0.25 is 109.9 ms against a 72.15 ms winner; the simulated winner is a
    different config. What the model's change DID move is the target's rank at f: 1 of 46 at
    5o4.5, 36 of 42 now -- i.e. the target used to be *tie-first* (5 exact ties at 51.6259 ms,

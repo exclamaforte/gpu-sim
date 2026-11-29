@@ -33,13 +33,15 @@ class TestModelHistoryMatchesTheRecord(unittest.TestCase):
         cls.hist = load("model_history.json")
         cls.rec = load("metrics.json")
         cls.scope = cls.rec["acceptance_scope"]
-        cls.rows = {(r["label"], r["mode"]): r for r in cls.hist["rows"] if "target_comm_ms" in r}
+        cls.rows = {(r["label"], r["engine"], r["mode"]): r
+                    for r in cls.hist["rows"] if "target_comm_ms" in r}
 
     def test_decomposition_matches_the_rows(self):
-        old = self.rows[("5o4.5 tip (no spec in tree)", "legacy")]
-        base_top = self.rows[("base", "topology")]
-        base_leg = self.rows[("base", "legacy")]
+        old = self.rows[("5o4.5 tip", "record", "legacy")]
+        base_top = self.rows[("base", "record", "topology")]
+        base_leg = self.rows[("base, forced legacy", "record", "legacy")]
         dec = self.scope["decomposition"]
+        self.assertEqual(dec["engine"].split()[0], "the")
         self.assertAlmostEqual(dec["total_x"],
                                base_top["target_comm_ms"] / old["target_comm_ms"], places=2)
         self.assertAlmostEqual(dec["model_code_x"],
@@ -64,13 +66,33 @@ class TestModelHistoryMatchesTheRecord(unittest.TestCase):
                       "model change, or the 15.46x reads as a fabric finding")
         self.assertIn("no claim", text, "the record must not adjudicate which convention wins")
 
-    def test_the_two_way_tie_claim_stays_withdrawn(self):
-        old = self.rows[("5o4.5 tip (no spec in tree)", "legacy")]
-        self.assertEqual(old["ties_exact"], 5,
-                         "at fa2d4113 the f=0.25 minimum is shared by five configs exactly")
-        withdrawn = " ".join(self.scope["withdrawn"]).lower()
-        self.assertIn("2-way", withdrawn)
-        self.assertIn("five", withdrawn)
+    def test_the_5o45_tie_count_is_reproduced_by_its_own_engine(self):
+        """The artifact's 2 is CORRECT; the draft's 5 belongs to a different engine.
+
+        5o4.5's own entry point prices the target's comm at 8.0824 ms and finds 2 ties at
+        f=0.25; the record engine prices it at 4.0417 ms and finds 5.  Both are in
+        model_history.json, labelled, and this test binds the first to the artifact.
+        """
+        import json as _json
+        src = _json.loads((ROOT / "experiments" / "gpu-sim-5o4.5" / "metrics.json").read_text())
+        f025 = next(r for r in src["f_curve"] if abs(r["f"] - 0.25) < 1e-12)
+        sens = self.rows[("5o4.5 tip", "sensitivity", "legacy")]
+        rec = self.rows[("5o4.5 tip", "record", "legacy")]
+        self.assertEqual(sens["ties"], f025["tied"],
+                         "the tree's own engine must reproduce the artifact's tie count")
+        self.assertEqual(sens["ties"], 2)
+        self.assertEqual(rec["ties"], 5, "the record engine's count is 5 -- a different price")
+        self.assertAlmostEqual(sens["target_comm_ms"] / rec["target_comm_ms"], 2.0, places=2)
+        self.assertAlmostEqual(sens["step_f_ms"], f025["step_ms"], places=3)
+        self.assertIn("engines", _json.dumps(self.scope).lower())
+
+    def test_the_6r5_payload_number_has_a_row(self):
+        """FINDINGS quotes 32.32 from the 6r5 commit message; it must be a measured row."""
+        import json as _json
+        six = self.rows[("6r5 payload convention", "record", "legacy")]
+        self.assertAlmostEqual(six["target_comm_ms"], 32.3196, places=3)
+        self.assertIn("32.3196", _json.dumps(self.scope),
+                      "the record must cite the measured value, not only the commit message")
 
     def test_a_is_declared_unmet(self):
         self.assertIs(self.scope["a_met"], False,
