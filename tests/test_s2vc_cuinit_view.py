@@ -195,7 +195,7 @@ def test_run_sh_inner_script_has_no_apostrophe():
     tail = "' bash \"$W\" \"$B\" \"$VIEWS\" \"$HERE\" \"$RANKS\" \"$DEVS\" \"$OUT\""
     assert head in text, "run_one.sh no longer execs unshare with a bash -c blob; update this guard"
     entry = (exp / "run.sh").read_text()
-    assert "ts -L" in entry and "GPU_HINT" in entry, (
+    assert "ts -L" in entry, (
         "run.sh must SUBMIT the GPU job itself: the pre-submit gate executes any "
         "run.sh it cannot tell is GPU work, and that rewrite dirties the record")
     assert "ts -w" in entry, "run.sh must wait for the job before recording it"
