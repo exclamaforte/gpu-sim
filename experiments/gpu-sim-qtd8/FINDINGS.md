@@ -98,7 +98,7 @@ that a queue job is the unit of evidence.
 ## Round 4: the queue/shell split, named and fixed (reviewer checklist 1-3)
 
 **The one difference is `CUDA_VISIBLE_DEVICES=0`, which the QUEUE sets to allocate a GPU.**
-Measured in the queue itself (job `20261129t080307`, `arms/env-cvd.txt`):
+Measured in the queue itself (job `20261129t080303-9e2687c2`, `arms/env-cvd.txt`):
 
     queue CUDA_VISIBLE_DEVICES=[0]
     with the queue's filter: 1
@@ -131,3 +131,21 @@ CVD artefact: the forwarded path reaches a real runtime whose new link namespace
 libcuda, and two driver instances coexist. Arm D therefore runs `QTD8_COUNT_ONLY=1` and says
 so in its record; the criterion it carries is the COUNT, and the device-use limitation is a
 constraint on this capability, not a closed item.
+
+## Jobs this record cites (and what each one established)
+
+A citation that does not resolve is a claim with no evidence behind it: the first version of
+this file cited `20261129t080307` for the CVD measurement, and no such job exists -- the job is
+`20261129t080303-9e2687c2`. Corrected here and in `run_arms.sh`, and listed so the next reader
+does not have to trust a number in prose.
+
+| job | what it established | where the evidence is |
+|---|---|---|
+| `20261129t054429-ddf3b9df` | first arm run: the builder's output dir is `probe_vdev.BUILD`, not one this script invents -- an empty preload dir, three "cannot be preloaded ... ignored" lines, real card in every arm | this file, "Round 3" |
+| `20261129t054456-ef244dc1` | the wheel's libcudart answers with the real runtime unless it is preloaded; `torch.cuda.get_device_properties` returned the real card | "Round 3" |
+| `20261129t054516-83a75ad4` | THE probe: bus ids published then refused (101), count 8 vs 1 in one process; 8/8 round trips after the fix | this file + `arms/*.json` |
+| `20261129t080208-26e7bf3d` | queue vs shell diagnostic: env, maps, `DT_RPATH`, device count from both sides | `arms/D-loaded-libs.txt` |
+| `20261129t080233-33e11393` | `LD_DEBUG=bindings`: the SAME binding to our library in BOTH environments -- rules out the loader | this file, "Round 4" |
+| `20261129t080249-37863f6c` | the queue's own environment: `CUDA_VISIBLE_DEVICES=0` | "Round 4" |
+| `20261129t080303-9e2687c2` | the deciding measurement: with the queue's filter 1 device, unset 8 | `arms/env-cvd.txt` |
+| `20261129t080317-8ea8d878` | the record itself: four arms with the filter unset, all three criteria true | `arms/*.json`, `metrics.json` |

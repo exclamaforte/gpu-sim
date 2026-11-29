@@ -59,7 +59,7 @@ LAB_PY=${LAB_PY:-$(python3 -c "import glob;w=sorted(glob.glob(\"/home/*/pi-resea
 # THE QUEUE ALLOCATES A GPU BY SETTING CUDA_VISIBLE_DEVICES=0.  The modelled stack answers
 # eight devices, but the CUDA runtime applies that filter on top, so the runtime sees ONE --
 # which is exactly the 8-in-a-shell / 1-in-the-queue split that kept criterion 2 open.
-# Measured in the queue (job 20261129t080307): CVD=[0] -> 1, CVD unset -> 8.  Every arm below
+# Measured in the queue (job 20261129t080303-9e2687c2): CVD=[0] -> 1, CVD unset -> 8.  Every arm below
 # therefore unsets it, and the fact is recorded rather than remembered.
 {
   echo "queue CUDA_VISIBLE_DEVICES=[${CUDA_VISIBLE_DEVICES-unset}]"
