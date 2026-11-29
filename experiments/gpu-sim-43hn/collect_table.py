@@ -28,7 +28,10 @@ for N in SHAPES:
                 "grank": rec.get("grank"),
             })
 out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), "contention_table.json")
+# Print a path relative to the repo: output.log is a committed artifact, and an
+# artifact must not name the checkout it was produced in (gpu-sim-u6j5).
+_root = os.path.join(os.path.dirname(__file__), "..", "..")
 with open(out, "w") as f:
     json.dump({"regime": "single-collective, contention-free (one ncclAllReduce records one collective; nr changes model log-n and per-rank bytes, not concurrent transfers)",
                "rows": rows}, f, indent=2)
-print("wrote", out, "rows", len(rows))
+print("wrote", os.path.relpath(out, _root), "rows", len(rows))
