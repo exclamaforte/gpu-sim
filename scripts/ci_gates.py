@@ -1,10 +1,19 @@
 #!/usr/bin/env python3
 """scripts/ci_gates.py -- the gate the lab harness actually looks for.
 
-Runs gate.sh (--fast by default, full if CI_GATES_FULL=1) with a 290 s internal
-timeout so that a gate that exceeds the harness's 300 s cap reports an honest
-'GATES NOT EVALUATED' instead of being killed silently. Streams output so the
-harness can distinguish a running gate from a hung one.
+Runs gate.sh (--fast by default, full if CI_GATES_FULL=1) with a 900 s internal
+timeout so that a gate that exceeds the budget reports an honest 'GATES NOT
+EVALUATED' instead of being killed silently. Streams output so the harness can
+distinguish a running gate from a hung one.
+
+THE 900 s BUDGET IS PAIRED WITH THE HARNESS (gpu-sim-qpzu, measured 2026-11-29).
+The lab runs this script through _gate_check, which has its OWN subprocess
+timeout, and when that fires first the land does NOT refuse -- it proceeds on a
+"gate unavailable" note. So the inner cap must stay strictly BELOW the outer
+one and the two must move together: 900 here, 960 in the harness (lab.py
+_gate_check). 290 s was below the gate's runtime on a green tree (377 s total,
+of which the append-only stage alone was 304.3 s), which is what froze every land
+from 2026-11-23 to 2026-11-29.
 
 Exit codes: 0 = gate passed, 1 = gate failed, 2 = NOT EVALUATED (timed out).
 2 is deliberately non-zero: 'we did not check' must never be reported as
@@ -17,7 +26,11 @@ import threading
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-TIMEOUT_S = 290
+# 900 s: --fast measured 377 s at 3687c985 (the append-only stage alone 304.3 s),
+# and that walk grows by one ledger row per land. MUST stay strictly below the
+# harness's outer timeout (lab.py _gate_check, 960 s): a shorter outer timeout
+# returns None and the land proceeds UNVERIFIED instead of refusing (gpu-sim-qpzu).
+TIMEOUT_S = 900
 
 
 def _pump(stream):
