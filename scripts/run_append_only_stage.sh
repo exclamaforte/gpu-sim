@@ -172,6 +172,28 @@ trap 'INTERRUPTED=143; cleanup' TERM
 trap 'INTERRUPTED=130; cleanup' INT
 trap 'INTERRUPTED=129; cleanup' HUP
 
+if [ "${APPENDONLY_DRY:-0}" = "1" ]; then
+  # Plan only: no trees, no walk.  tests/test_oui0_appendonly_stage.py uses this to
+  # bind the sharding arithmetic (every row covered exactly once) and the cache key
+  # without paying for a walk.
+  all_names="$(row_names)"
+  n_rows=$(printf '%s\n' "$all_names" | wc -w | tr -d ' ')
+  echo "APPENDONLY_DRY rows=${n_rows} shards=${shards} key=${key}"
+  i=0
+  for _ in $(seq 1 "$shards"); do
+    i=$((i + 1))
+    subset=$(python3 - "$i" "$shards" $all_names <<'PY'
+import sys
+i, n = int(sys.argv[1]), int(sys.argv[2])
+names = sys.argv[3:]
+print(",".join(names[i - 1::n]))
+PY
+)
+    echo "APPENDONLY_DRY shard ${i} rows=$(printf '%s' "$subset" | tr ',' '\n' | grep -c .)"
+  done
+  exit 0
+fi
+
 t_checkout_parts=()
 for i in $(seq 1 "$shards"); do
   tmpwt="$tmp_base/appendonly.$$.$i"
