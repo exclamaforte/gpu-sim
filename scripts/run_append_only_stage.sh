@@ -259,8 +259,18 @@ done
 timeouts=$(grep -h -o "ledger row '[^']*': TIMEOUT" "${outfiles[@]}" 2>/dev/null |
   sed "s/ledger row '\([^']*\)': TIMEOUT/\1/" | sort -u | paste -sd, -)
 if [ -n "$timeouts" ]; then
+  # A shard-contended TIMEOUT is infrastructure, not a ledger verdict -- but only if
+  # nothing ELSE failed.  If some other row failed, the stage fails regardless.
+  other=$(cat "${outfiles[@]}" 2>/dev/null | grep -E "^FAIL: |^REFUSE|^RESTORE FAILED" |
+            grep -v "TIMEOUT (infrastructure" || true)
   echo "append-only stage: re-running timed-out row(s) serially: $timeouts"
-  ( cd "${tmpwts[0]}" && python3 scripts/check_append_only.py --force --rows "$timeouts" ) || rc=$?
+  rrc=0
+  ( cd "${tmpwts[0]}" && python3 scripts/check_append_only.py --force --rows "$timeouts" ) || rrc=$?
+  if [ -n "$other" ]; then
+    echo "$other"
+  else
+    rc=$rrc
+  fi
 fi
 t_checkout="$(sumf "${t_checkout_parts[@]}")"
 t_total="$(sumf "$t_checkout" "$t_build" "$t_walk")"
