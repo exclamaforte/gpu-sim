@@ -50,7 +50,20 @@ export GPUSIM_NRANKS=2
 export GPUSIM_TIMEOUT_NS=5000000
 export GPUSIM_ATTACH_TIMEOUT_NS=5000000000
 export GPUSIM_FAB_DELAY_US=0
-if [ "$PLUGIN" = "on" ]; then export NCCL_NET_PLUGIN="/home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-eut/experiments/gpu-sim-m3d.8/build/libncclNetSimFab.so"; else unset NCCL_NET_PLUGIN; fi
+if [ "$PLUGIN" = "on" ]; then
+  # Resolve the plugin relative to THIS script (gpu-sim-43hn).  It used to be a
+  # worktree path that stopped existing; NCCL then failed to load the plugin
+  # SILENTLY, the trace came out empty, and the empty trace was read as
+  # "segfault (not collected)".  A trace that is silently empty looks like a
+  # measurement, so refuse instead.
+  NCCL_NET_PLUGIN_PATH="$M8/build/libncclNetSimFab.so"
+  if [ ! -f "$NCCL_NET_PLUGIN_PATH" ]; then
+    echo "run_measure: net plugin missing at $NCCL_NET_PLUGIN_PATH -- refusing to"
+    echo "run with a silently unloaded plugin (an empty trace is not a trace)"
+    exit 3
+  fi
+  export NCCL_NET_PLUGIN="$NCCL_NET_PLUGIN_PATH"
+else unset NCCL_NET_PLUGIN; fi
 export NCCL_DEBUG=INFO
 export NCCL_DEBUG_SUBSYS=INIT,NET,GRAPH
 export NCCL_P2P_DISABLE=1
@@ -62,9 +75,9 @@ export GPUSIM_DTYPE="float32"
 # single-link topo bw=10 lat=5 loss=0
 TOPo="$HERE/topo_single_eut.bin"
 if [ ! -f "$TOPo" ]; then
-  python3 - "$TOPo" <<'PY'
-import sys
-sys.path.insert(0, "/home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-eut/epic_cluster")
+  HERE="$HERE" python3 - "$TOPo" <<'PY'
+import os, sys
+sys.path.insert(0, os.path.join(os.environ["HERE"], "..", "..", "epic_cluster"))
 from topology import emit
 spec = {
   "version": 1,

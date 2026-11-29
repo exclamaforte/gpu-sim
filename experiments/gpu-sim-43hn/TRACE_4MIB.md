@@ -1,0 +1,57 @@
+# The 4 MiB+ trace rows: why they are still not collected, measured
+
+`experiments/gpu-sim-pkb/phase_payload_table.md` records `1048576 floats` (4 MiB) as
+"segfault (not collected)". Two earlier explanations are now both dead: the 1 MiB payload cap
+(reviewer, 2026-11-09 20:48) was retracted an hour later, and the "plugin silently fails to
+load because `run_measure.sh` hardcodes a worktree path" was the real cause of the EMPTY trace
+but not of a crash.
+
+## What is fixed here
+
+`run_measure.sh` resolved the net plugin from
+`/home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-eut/...` -- a worktree that no longer exists. NCCL
+then failed to load the plugin SILENTLY, wrote a header-only trace, and the empty trace was
+recorded as "not collected". The script now resolves the plugin from its own directory
+(`$M8/build/libncclNetSimFab.so`) and **exits 3 with a message rather than run with no plugin**:
+an empty trace is not a measurement. The topology generator in the same script had the same
+disease (a `sys.path.insert` naming the dead `gpu-sim-eut` worktree) and now resolves
+`epic_cluster` relative to the script.
+
+## What happens at 4 MiB once the plugin really loads (measured)
+
+    bash experiments/gpu-sim-m3d.8/build.sh
+    bash experiments/gpu-sim-pkb/run_measure.sh uniform fake on 4194304 test43hn /tmp/t.trace
+
+Trace: 143 lines, both ranks reach the collective, and then, on BOTH ranks:
+
+    size=4194304 run=test43hn exit0=124 exit1=124
+    plugin: transfer failed: EINVAL reason=unknown
+    NO isend in trace
+
+`exit0=124 exit1=124` is `timeout`, and the plugin reports `EINVAL` from
+`fg_fab_transfer()`. The contract site is `src/fakegpu_fabric.c`:
+
+```c
+static int fg_send_common(...) {
+    if (!f || !buf || peer < 0 || peer >= f->nranks || n > FG_FAB_MAX_PAYLOAD) {
+        return FG_FAB_EINVAL;   /* gpu-sim-z3a: n == 0 is a legal message, not an error */
+    }
+```
+
+with `FG_FAB_MAX_PAYLOAD` a hard 1 MiB (`include/fakegpu_fabric.h`). So the original hypothesis
+was RIGHT and the later retraction was about a different symptom: at 4 MiB NCCL hands the plugin
+a chunk above 1 MiB, the fabric refuses it by contract, and the refusal surfaces as a timeout on
+both ranks -- not a segfault, and not a silent empty trace.
+
+## Why it is not fixed here
+
+The fix is a chunking contract at the transport boundary: `v12_isend`/`v12_irecv` must split a
+request into pieces <= `FG_FAB_MAX_PAYLOAD` and match them one-for-one, with the wire delay
+accounted per chunk (`delay_us` above sums the whole payload today). That changes message
+identity and matching for EVERY size in a plugin that four landed experiments consume
+(m3d.8, pkb, eut, 3v6d.3). It is a bead of its own, not a side effect of a contention-regime
+task, and doing it badly would silently change numbers that already landed.
+
+Until then the honest statement about 4 MiB+ is: **refused at the transport boundary with
+EINVAL (chunk > 1 MiB), measured, traced, and not collected.** The 2 MiB row in the payload
+table still reproduces (chunk 131072 bytes), so the table is usable up to the cap.
