@@ -26,6 +26,14 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 W=$(cd "$HERE/../.." && pwd)
 cd "$W"
 
+# Project invariant (tests/test_pin_coverage.py): every experiment run.sh pins the
+# BLAS/OpenMP thread pools so a measurement is not contaminated by whatever load
+# the box happens to be under.  run_one.sh pins them again INSIDE the queue job;
+# this copy is what the lint reads and it covers the submission as well.  (Without
+# it the append-only row v5l3_pin_coverage went red at tip 25378623 -- measured.)
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
+       VECLIB_MAXIMUM_THREADS=1 NUMEXPR_NUM_THREADS=1
+
 # The queue authenticates the SUBMITTER, not the job; run.sh is an agent-run
 # artifact, so the role key is the default and can be overridden.
 export GPQUEUE_AGENT_KEY=${GPQUEUE_AGENT_KEY:-lab-gpu-sim-implementer}
