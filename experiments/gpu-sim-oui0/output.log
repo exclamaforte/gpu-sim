@@ -1,0 +1,9 @@
+APPENDONLY_DRY rows=99 shards=2 key=c061c0e26f6a04bf
+APPENDONLY_DRY shard 1 rows=50
+APPENDONLY_DRY shard 2 rows=49
+
+# the two stage runs whose split this bead is about (full logs in logs/):
+logs/cold.log:append-only stage: re-running timed-out row(s) serially: ledger_node_ids_validated
+logs/cold.log:append-only stage: checkout 3.6s build 5.1s (cold cache) walk 880.2s total 888.9s | 2 shard(s), 98 rows, key c061c0e26f6a04bf
+logs/warm.log:append-only stage: re-running timed-out row(s) serially: ledger_node_ids_validated
+logs/warm.log:append-only stage: checkout 3.4s build 0.0s (warm cache) walk 788.9s total 792.3s | 2 shard(s), 98 rows, key c061c0e26f6a04bf
