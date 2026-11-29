@@ -14,7 +14,6 @@ answered from the generated spec, and cuInit is not called.
 """
 import ctypes
 import os
-import subprocess
 import sys
 import unittest
 from pathlib import Path

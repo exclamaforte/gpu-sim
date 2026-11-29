@@ -8,9 +8,6 @@ script refuses to write if either survives.
 """
 import hashlib
 import json
-import os
-import re
-import shutil
 import sys
 from pathlib import Path
 
