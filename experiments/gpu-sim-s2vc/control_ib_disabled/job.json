@@ -12,13 +12,13 @@
       0,
       4
     ],
-    "finished_at_utc": "2026-11-29T01:08:51.471191+00:00",
+    "finished_at_utc": "2026-11-29T01:49:52.277830+00:00",
     "gpu_used": true,
     "hostnames": [
       "s2vc-node0",
       "s2vc-node1"
     ],
-    "invocation_id": "s2vc-2ranks-b300_2x4.json-ib0-20261129t010848",
+    "invocation_id": "s2vc-2ranks-b300_2x4.json-ib0-20261129t014949",
     "ranks": 2,
     "rcs": [
       0,
@@ -29,12 +29,12 @@
       "devices_per_node": 4,
       "nodes": 2
     },
-    "started_at_utc": "2026-11-29T01:08:48.940933+00:00",
+    "started_at_utc": "2026-11-29T01:49:49.847187+00:00",
     "state": "finished",
     "transport": {
       "NET/Socket/1": 8
     },
-    "wall_s": 2.5,
+    "wall_s": 2.4,
     "what": "torch+NCCL 2 ranks, shape b300_2x4.json, 2 nodes x 4 devices, ib=False"
   },
   "jobs": [
@@ -45,14 +45,14 @@
         4
       ],
       "exit_code": 0,
-      "finished_at_utc": "2026-11-29T01:08:51+00:00",
-      "invocation_id": "s2vc-2ranks-b300_2x4.json-ib0-20261129t010848",
-      "invocation_wall_s": 2.5,
-      "job_id": "20261129t010829-fde9d7d2",
-      "log": "experiments/gpu-sim-s2vc/control_ib_disabled/queue/20261129t010829-fde9d7d2.log",
-      "mean_gpu_util": 9.0,
+      "finished_at_utc": "2026-11-29T01:49:52+00:00",
+      "invocation_id": "s2vc-2ranks-b300_2x4.json-ib0-20261129t014949",
+      "invocation_wall_s": 2.4,
+      "job_id": "20261129t014934-d463770d",
+      "log": "experiments/gpu-sim-s2vc/control_ib_disabled/queue/20261129t014934-d463770d.log",
+      "mean_gpu_util": 0.0,
       "min_gpu_util": 10.0,
-      "peak_gpu_mem_mb": 2674.0,
+      "peak_gpu_mem_mb": 784.0,
       "queue_state": "finished",
       "ranks": 2,
       "rcs": [
@@ -61,7 +61,7 @@
       ],
       "shape": "b300_2x4.json",
       "signal": null,
-      "started_at_utc": "2026-11-29T01:08:29+00:00",
+      "started_at_utc": "2026-11-29T01:49:34+00:00",
       "timed_out": false,
       "what": "torch+NCCL 2 ranks, shape b300_2x4.json, 2 nodes x 4 devices, ib=False"
     }

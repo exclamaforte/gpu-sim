@@ -11,12 +11,12 @@
     "devices": [
       0
     ],
-    "finished_at_utc": "2026-11-29T01:08:46.003361+00:00",
+    "finished_at_utc": "2026-11-29T01:49:47.224386+00:00",
     "gpu_used": true,
     "hostnames": [
       "s2vc-node0"
     ],
-    "invocation_id": "s2vc-1ranks-b300_1x8.json-ib1-20261129t010843",
+    "invocation_id": "s2vc-1ranks-b300_1x8.json-ib1-20261129t014944",
     "ranks": 1,
     "rcs": [
       0
@@ -26,10 +26,10 @@
       "devices_per_node": 8,
       "nodes": 1
     },
-    "started_at_utc": "2026-11-29T01:08:43.366142+00:00",
+    "started_at_utc": "2026-11-29T01:49:44.994971+00:00",
     "state": "finished",
     "transport": {},
-    "wall_s": 2.6,
+    "wall_s": 2.2,
     "what": "torch+NCCL 1 ranks, shape b300_1x8.json, 1 nodes x 8 devices, ib=True"
   },
   "jobs": [
@@ -39,14 +39,14 @@
         0
       ],
       "exit_code": 0,
-      "finished_at_utc": "2026-11-29T01:08:51+00:00",
-      "invocation_id": "s2vc-1ranks-b300_1x8.json-ib1-20261129t010843",
-      "invocation_wall_s": 2.6,
-      "job_id": "20261129t010829-fde9d7d2",
-      "log": "experiments/gpu-sim-s2vc/shapes/1x8/queue/20261129t010829-fde9d7d2.log",
-      "mean_gpu_util": 9.0,
+      "finished_at_utc": "2026-11-29T01:49:52+00:00",
+      "invocation_id": "s2vc-1ranks-b300_1x8.json-ib1-20261129t014944",
+      "invocation_wall_s": 2.2,
+      "job_id": "20261129t014934-d463770d",
+      "log": "experiments/gpu-sim-s2vc/shapes/1x8/queue/20261129t014934-d463770d.log",
+      "mean_gpu_util": 0.0,
       "min_gpu_util": 10.0,
-      "peak_gpu_mem_mb": 2674.0,
+      "peak_gpu_mem_mb": 784.0,
       "queue_state": "finished",
       "ranks": 1,
       "rcs": [
@@ -54,7 +54,7 @@
       ],
       "shape": "b300_1x8.json",
       "signal": null,
-      "started_at_utc": "2026-11-29T01:08:29+00:00",
+      "started_at_utc": "2026-11-29T01:49:34+00:00",
       "timed_out": false,
       "what": "torch+NCCL 1 ranks, shape b300_1x8.json, 1 nodes x 8 devices, ib=True"
     }
