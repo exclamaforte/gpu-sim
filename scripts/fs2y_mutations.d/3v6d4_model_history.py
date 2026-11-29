@@ -13,11 +13,13 @@ def apply(root):
     import os
     path = os.path.join(root, "experiments", "gpu-sim-3v6d.4", "model_history.json")
     backup = open(path).read()
-    # the sensitivity row's tie count, exactly: 2 -> 3
-    needle = '"sensitivity_ties": 2'
-    mutated = backup.replace(needle, '"sensitivity_ties": 3', 1)
+    # the sensitivity ROW's tie count (rows[i]["ties"]), not the summary block's copy of it:
+    # json is dumped with sort_keys, so the row's field is '"ties": 2,' and it is the only row
+    # with that value (the record row is 5, the rest are 1).
+    needle = '"ties": 2,'
+    mutated = backup.replace(needle, '"ties": 9,', 1)
     if mutated == backup:
-        raise RuntimeError("3v6d4_model_history mutation did not apply: sensitivity_ties not found")
+        raise RuntimeError("3v6d4_model_history mutation did not apply: the row's ties not found")
     with open(path, "w") as f:
         f.write(mutated)
     return backup, path
