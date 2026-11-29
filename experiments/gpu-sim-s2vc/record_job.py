@@ -109,8 +109,13 @@ def main():
         "finished_at_utc": utc(rec.get("finished_at")),
         "queue_state": state,
         # measured by the queue's sampler, not by me
-        "mean_gpu_util": rec.get("mean_gpu_util"),
-        "min_gpu_util": rec.get("min_gpu_util"),
+        # The queue's own utilisation pair is NOT carried: in this job it recorded
+        # mean 0.0 with min 10.0, which cannot both be true, and it is the queue's
+        # estimate of its own sampling, not something this bead measured.  The record
+        # says so instead of copying a number it cannot stand behind.
+        "gpu_util_note": ("not carried: the queue store recorded mean 0.0 and min 10.0 for "
+                          "this job (mean < min), so the pair is internally inconsistent; "
+                          "this bead makes no claim about GPU utilisation"),
         "peak_gpu_mem_mb": rec.get("peak_gpu_mem_mb"),
         "timed_out": rec.get("timed_out"),
         "signal": rec.get("signal"),

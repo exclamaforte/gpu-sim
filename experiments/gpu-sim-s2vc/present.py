@@ -381,18 +381,29 @@ def redact_host_tokens(paths):
 
 # The acceptance this record stands or falls on, as ruled (not as I would prefer it).
 SCOPE_RULING = {
-    "ruling": ("PI RULING A, dated 2026-11-29: the acceptance is narrowed to the "
-               "identity-layer two-shape demo.  This is NOT the end state -- the "
-               "mechanism that would put modelled GPUs into NCCL's own graph is "
-               "committed work under gpu-sim-qtd8."),
+    "ruling_source": "PI comment on gpu-sim-s2vc, 2026-11-29 05:18 (quoted; ... marks omitted text)",
+    "ruling": (
+        "RULE A, WITH A BINDING CONDITION. Land the identity-layer two-shape demo, with the "
+        "intra-node NVLink criterion recorded as EXPLICITLY UNMEASURED and the reason stated "
+        "as a MEASUREMENT, not as impossibility: ... a modelled PCI bus is refused by the "
+        "CUDA runtime with cudaErrorSoftwareValidityNotEstablished; forwarding the real bus "
+        "on both surfaces makes NCCL log busId 1000 and init succeed. ... The bead may NOT "
+        "close on a summary: the unmeasured clause must appear in the artifact and in the "
+        "close reason. ... B is committed work, not an option I am declining. ... Do not "
+        "describe A as the end state."),
+    "not_the_end_state": (
+        "the mechanism that would put modelled GPUs into NCCL's own graph is committed work "
+        "under gpu-sim-qtd8 (filed by the PI; the cheap hypothesis first: our libcuda shim is "
+        "already interposed, so the refusal may be an inconsistent answer of OURS rather than "
+        "a check inside NCCL)"),
     "intra_node_nvlink": "EXPLICITLY UNMEASURED",
     "why_unmeasured": [
-        ("NCCL's own topology dump shows ONE pci busid 0000:01:00.0 (class 0x03, "
-         "dev=0, sm=120) per rank in every shape: the single physical card, aliased "
-         "N times"),
+        ("NCCL's own topo dump per rank = ONE pci busid 0000:01:00.0 class 0x03 dev 0 sm 120 "
+         "(the physical card, aliased N times); topo_ours.xml is OUR document and is not "
+         "consumed (USE_TOPO_FILE=1 breaks the graph)"),
         ("a modelled PCI bus is refused by the CUDA runtime with "
-         "cudaErrorSoftwareValidityNotEstablished, so no second device reaches "
-         "NCCL's graph by this mechanism"),
+         "cudaErrorSoftwareValidityNotEstablished; forwarding the real bus on both surfaces "
+         "makes NCCL log busId 1000 and init succeed"),
     ],
     "withdrawn_claims": [
         ("the 8-rank / {NET/IB/0: 112} / 8 distinct buses / [8.0] x 8 claim belongs to "
