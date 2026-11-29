@@ -206,12 +206,19 @@ CUresult cuDeviceGetPCIBusId(char *bus, int len, CUdevice dev) {
 CUresult cuDeviceGetByPCIBusId(CUdevice *dev, const char *pciBusId) {
     if (!dev || !pciBusId) return CUDA_ERROR_INVALID_VALUE;
     for (int i = 0; i < vdev_view_count(); i++) {
-        char buf[64];
-        snprintf(buf, sizeof buf, "0000:%02x:00.0",
-                 (unsigned)(B300_PCI_BUS_BASE
-                            + VDEV_NODE_OF(vdev_global((unsigned)i)) * B300_PCI_BUS_NODE_STRIDE
-                            + VDEV_LOCAL_OF(vdev_global((unsigned)i))));
-        if (strcmp(buf, pciBusId) == 0) { *dev = i; return CUDA_SUCCESS; }
+        char buf[64], shortbuf[64];
+        unsigned bus = (unsigned)(B300_PCI_BUS_BASE
+                                  + VDEV_NODE_OF(vdev_global((unsigned)i)) * B300_PCI_BUS_NODE_STRIDE
+                                  + VDEV_LOCAL_OF(vdev_global((unsigned)i)));
+        snprintf(buf, sizeof buf, "0000:%02x:00.0", bus);
+        /* gpu-sim-qtd8: the real driver accepts the domain-less spelling too, and a
+         * lookup that only knows the long form contradicts its own published id for
+         * every caller that round-trips it in the short form. */
+        snprintf(shortbuf, sizeof shortbuf, "%02x:00.0", bus);
+        if (strcmp(buf, pciBusId) == 0 || strcmp(shortbuf, pciBusId) == 0) {
+            *dev = i;
+            return CUDA_SUCCESS;
+        }
     }
     return CUDA_ERROR_INVALID_VALUE;
 }

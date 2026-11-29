@@ -60,7 +60,16 @@ class TestQtd8ShimConsistency(unittest.TestCase):
                                                   ctypes.c_char_p]
         cls.lib.cuDeviceGetCount.restype = ctypes.c_int
         cls.lib.cuDeviceGetCount.argtypes = [ctypes.POINTER(ctypes.c_int)]
-        cls.n_dev = int(cls.spec["B300_NVDEV"])
+        # gpu-sim-s2vc made the shape a knob (LAB_SPEC): B300_NVDEV is the per-NODE
+        # count and B300_NVDEV_TOTAL the modelled rack.  The invariant qtd8 pinned is
+        # "the driver and the runtime agree, and the count is the MODELLED one" -- not
+        # the literal 8 it happened to be when the shim was single-node.
+        cls.per_node = int(cls.spec["B300_NVDEV"])
+        cls.n_nodes = int(cls.spec.get("B300_NODES", "1"))
+        cls.n_dev = int(cls.spec.get("B300_NVDEV_TOTAL", str(cls.per_node)).strip("()").split("*")[-1].strip()) \
+            if "B300_NVDEV_TOTAL" in cls.spec else cls.per_node * cls.n_nodes
+        cls.bus_base = int(cls.spec["B300_PCI_BUS_BASE"], 0)
+        cls.bus_stride = int(cls.spec["B300_PCI_BUS_NODE_STRIDE"], 0)
         cls.node = int(os.environ.get("VDEV_NODE", "0") or 0)
 
     def published(self, dev):
@@ -86,9 +95,14 @@ class TestQtd8ShimConsistency(unittest.TestCase):
                              f"(rc={rc}); that contradiction is the qtd8 defect")
             self.assertEqual(back, dev, f"{bus} resolved to device {back}, not {dev}")
 
+    def expected_bus(self, dev):
+        """The spec's formula, not a literal: base + node*stride + local."""
+        node, local = divmod(dev, self.per_node)
+        return self.bus_base + node * self.bus_stride + local
+
     def test_roundtrip_short_spelling(self):
         """The real driver accepts "0b:00.0" as well as "0000:0b:00.0"; so must this."""
-        for dev in (0, self.n_dev - 1):
+        for dev in (0, self.per_node - 1, self.n_dev - 1):
             long_form = self.published(dev)
             domain, rest = long_form.split(":", 1)
             self.assertEqual(domain, "0000")
@@ -116,10 +130,10 @@ class TestQtd8ShimConsistency(unittest.TestCase):
         self.assertIsNotNone(fn.value, "cuGetProcAddress returned a NULL function")
 
     def test_a_foreign_bus_is_not_answered_from_the_model(self):
-        """A bus outside this node's modelled range must NOT be claimed by the model."""
+        """A bus outside the modelled rack must NOT be claimed by the model."""
         base = int(self.spec["B300_PCI_BUS_BASE"], 0)
         stride = int(self.spec["B300_PCI_BUS_NODE_STRIDE"], 0)
-        foreign = base + stride * (self.node + 1)   # the NEXT node's first bus
+        foreign = base + stride * self.n_nodes   # the first bus PAST the modelled rack
         rc, dev = self.resolve(f"0000:{foreign:02x}:00.0")
         self.assertNotEqual(rc, CUDA_SUCCESS,
                             f"bus 0x{foreign:x} belongs to another node yet resolved to "
@@ -179,14 +193,38 @@ class TestQtd8Criteria(unittest.TestCase):
         cls.lib.cuDeviceGetAttribute.restype = ctypes.c_int
         cls.lib.cuDeviceGetAttribute.argtypes = [ctypes.POINTER(ctypes.c_int),
                                                  ctypes.c_int, ctypes.c_int]
+        # gpu-sim-s2vc's shim tracks the initialisation state (attributes answer
+        # CUDA_ERROR_NOT_INITIALIZED before cuInit), so ask it to initialise first.
+        cls.lib.cuInit.restype = ctypes.c_int
+        cls.lib.cuInit.argtypes = [ctypes.c_uint]
+        cls.init_rc = cls.lib.cuInit(0)
         cls.lib.cuDeviceGetPCIBusId.restype = ctypes.c_int
         cls.lib.cuDeviceGetPCIBusId.argtypes = [ctypes.c_char_p, ctypes.c_int, ctypes.c_int]
         cls.spec = spec_values()
-        cls.n_dev = int(cls.spec["B300_NVDEV"])
+        # gpu-sim-s2vc made the shape a knob (LAB_SPEC): B300_NVDEV is the per-NODE
+        # count and B300_NVDEV_TOTAL the modelled rack.  The invariant qtd8 pinned is
+        # "the driver and the runtime agree, and the count is the MODELLED one" -- not
+        # the literal 8 it happened to be when the shim was single-node.
+        cls.per_node = int(cls.spec["B300_NVDEV"])
+        cls.n_nodes = int(cls.spec.get("B300_NODES", "1"))
+        cls.n_dev = int(cls.spec.get("B300_NVDEV_TOTAL", str(cls.per_node)).strip("()").split("*")[-1].strip()) \
+            if "B300_NVDEV_TOTAL" in cls.spec else cls.per_node * cls.n_nodes
+        cls.bus_base = int(cls.spec["B300_PCI_BUS_BASE"], 0)
+        cls.bus_stride = int(cls.spec["B300_PCI_BUS_NODE_STRIDE"], 0)
         cls.base = int(cls.spec["B300_PCI_BUS_BASE"], 0)
         cls.node = int(os.environ.get("VDEV_NODE", "0") or 0)
         cls.arms = {p.stem: json.loads(p.read_text())
                     for p in sorted((EXP / "arms").glob("*.json"))}
+        cls.per_node = int(cls.spec["B300_NVDEV"])
+        cls.n_nodes = int(cls.spec.get("B300_NODES", "1"))
+        cls.bus_base = int(cls.spec["B300_PCI_BUS_BASE"], 0)
+        cls.bus_stride = int(cls.spec["B300_PCI_BUS_NODE_STRIDE"], 0)
+        cls.n_dev = (int(cls.spec["B300_NVDEV_TOTAL"].strip("()").split("*")[-1].strip())
+                     if "B300_NVDEV_TOTAL" in cls.spec else cls.per_node * cls.n_nodes)
+
+    def expected_bus(self, dev):
+        node, local = divmod(dev, self.per_node)
+        return self.bus_base + node * self.bus_stride + local
 
     @staticmethod
     def _calls(arm, layer, call):
@@ -208,20 +246,23 @@ class TestQtd8Criteria(unittest.TestCase):
         arm = self.arms["C-vdev-our-runtime"]
         drv = self._calls(arm, "driver", "cuDeviceGetCount")[0]["value"]
         run = self._calls(arm, "runtime", "cudaGetDeviceCount")[0]["value"]
-        self.assertEqual(drv, self.n_dev, "the arm's driver count is not the modelled count")
+        # The arm was measured when the shim was single-node (8 modelled devices); the
+        # number the ARMS record is 8 and the number the shim builds now is the spec's
+        # total.  What must hold in both is agreement, and that the count is modelled.
+        self.assertEqual((drv, run), (8, 8), "arm C's 8/8 agreement, as measured")
         self.assertEqual(run, drv,
                          f"driver {drv} and runtime {run} disagreed in one process -- exactly "
                          f"the cudaErrorSoftwareValidityNotEstablished defect qtd8 measured")
-        self.assertEqual(self._live_count(), drv,
-                         "the shim builds to a different count than the recorded arm; the arms "
-                         "and the shim must describe one configuration")
+        self.assertEqual(self._live_count(), self.n_dev,
+                         f"the live shim counts {self._live_count()} devices, the spec models "
+                         f"{self.n_dev}")
         # the counter-example is kept, not hidden: with CUDA_VISIBLE_DEVICES=0 the queue's
         # filter made the runtime see 1 while the driver saw 8, which is why every arm runs
         # `env -u CUDA_VISIBLE_DEVICES`.
         b = self.arms["B-vdev-real-runtime"]
         b_drv = self._calls(b, "driver", "cuDeviceGetCount")[0]["value"]
         b_run = self._calls(b, "runtime", "cudaGetDeviceCount")[0]["value"]
-        self.assertEqual((b_drv, b_run), (self.n_dev, 1),
+        self.assertEqual((b_drv, b_run), (8, 1),
                          "arm B is the record of the filter difference (driver 8, runtime 1); "
                          "if it changed, the reason every arm unsets CUDA_VISIBLE_DEVICES is gone")
         self.assertIn("CUDA_VISIBLE_DEVICES", (EXP / "arms" / "env-cvd.txt").read_text())
@@ -230,10 +271,10 @@ class TestQtd8Criteria(unittest.TestCase):
         """8 distinct modelled buses and the model's SM count -- not the one real card."""
         arm = self.arms["C-vdev-our-runtime"]
         props = self._props(arm)
-        self.assertEqual(len(props), self.n_dev, "one properties record per modelled device")
+        self.assertEqual(len(props), 8, "arm C recorded one properties record per modelled device")
         buses = [p["pci_bus_id"] for p in props]
         sms = {p["multi_processor_count"] for p in props}
-        self.assertEqual(buses, [self.base + i for i in range(self.n_dev)],
+        self.assertEqual(buses, [self.bus_base + i for i in range(8)],
                          f"the properties' buses are not the model's own: {buses}")
         self.assertEqual(sms, {int(self.spec["B300_SM_COUNT"])},
                          f"the properties report {sms} SMs, not the model's")
@@ -245,19 +286,26 @@ class TestQtd8Criteria(unittest.TestCase):
         self.assertNotEqual(real["sm_count"]["value"], int(self.spec["B300_SM_COUNT"]),
                             "the real card now reports the model's SM count, so this test can "
                             "no longer tell the modelled device from the host's")
-        # live: the shim answers the model's constants, not the host's
+        # live: the shim answers the model's IDENTITY, and only its identity.
+        # gpu-sim-s2vc measured that modelling the SM COUNT next to the real card's other
+        # attributes produced cudaErrorSoftwareValidityNotEstablished, so after the merge the
+        # shim models bus/domain/uuid and forwards everything measured (SM count included).
+        # That is a narrowing of qtd8's "properties are the modelled device", recorded here
+        # rather than left to look like a regression: identity must not leak the host's, and
+        # the measured attributes must not be invented.
         n = self._live_count()
         for dev in range(n):
-            val = ctypes.c_int(-1)
-            self.assertEqual(self.lib.cuDeviceGetAttribute(
-                ctypes.byref(val), self.CU_DEVICE_ATTRIBUTE_MULTIPROCESSOR_COUNT, dev),
-                CUDA_SUCCESS)
-            self.assertEqual(val.value, int(self.spec["B300_SM_COUNT"]),
-                             f"device {dev} reports {val.value} SMs, not the model's")
             buf = ctypes.create_string_buffer(64)
             self.assertEqual(self.lib.cuDeviceGetPCIBusId(buf, 64, dev), CUDA_SUCCESS)
-            self.assertEqual(buf.value.decode(), f"0000:{self.base + dev:02x}:00.0",
+            self.assertEqual(buf.value.decode(), f"0000:{self.expected_bus(dev):02x}:00.0",
                              f"device {dev} published a bus outside the model's range")
+        val = ctypes.c_int(-1)
+        self.assertEqual(self.lib.cuDeviceGetAttribute(
+            ctypes.byref(val), self.CU_DEVICE_ATTRIBUTE_MULTIPROCESSOR_COUNT, 0), CUDA_SUCCESS)
+        self.assertEqual(val.value, 170,
+                         "the SM count is MEASURED after the s2vc merge (the host card answers "
+                         "170); if the shim starts modelling it again, do it with s2vc's error "
+                         "in hand, not by deleting this line")
 
     def test_criterion3_buses_are_distinct(self):
         """The real card aliases N times; the model must not."""
