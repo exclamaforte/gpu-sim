@@ -1,0 +1,82 @@
+{
+  "engines_differ": {
+    "at": "fa2d4113",
+    "ratio": 2.0,
+    "record_comm_ms": 4.0417,
+    "record_ties": 5,
+    "sensitivity_comm_ms": 8.0824,
+    "sensitivity_ties": 2,
+    "why_it_matters": "the artifact experiments/gpu-sim-5o4.5/metrics.json records 'tied': 2 at f=0.25, which is the SENSITIVITY engine's answer; with the record engine's comm at half that price, three more configs fall under the overlap and the count is 5.  Neither engine's tie count refutes the other: they are different prices"
+  },
+  "overlap_f": 0.25,
+  "ratios_record_engine": {
+    "compute_change_pct": 22.5,
+    "model_code_x": 7.73,
+    "rate_convention_x": 2.0,
+    "total_x": 15.46
+  },
+  "rows": [
+    {
+      "commit": "fa2d4113",
+      "engine": "sensitivity",
+      "label": "5o4.5 tip",
+      "mode": "legacy",
+      "price_path": "legacy single-fabric (alpha_s/bw_gbps)",
+      "step_f_ms": 51.6259,
+      "target_comm_ms": 8.0824,
+      "target_compute_ms": 51.6259,
+      "ties": 2,
+      "winner_config": "1-1-1-8-3"
+    },
+    {
+      "commit": "fa2d4113",
+      "engine": "record",
+      "label": "5o4.5 tip",
+      "mode": "legacy",
+      "price_path": "legacy single-fabric (alpha_s/bw_gbps)",
+      "step_f_ms": 51.6259,
+      "target_comm_ms": 4.0417,
+      "target_compute_ms": 51.6259,
+      "ties": 5,
+      "winner_config": "1-1-1-8-3"
+    },
+    {
+      "commit": "3a40ca4c",
+      "engine": "record",
+      "label": "6r5 payload convention",
+      "mode": "legacy",
+      "price_path": "legacy single-fabric (alpha_s/bw_gbps)",
+      "step_f_ms": 81.0447,
+      "target_comm_ms": 32.3196,
+      "target_compute_ms": 64.9668,
+      "ties": 1,
+      "winner_config": "1-1-1-8-3"
+    },
+    {
+      "commit": "94b1aa30",
+      "engine": "record",
+      "label": "base",
+      "mode": "topology",
+      "price_path": "topology spec specs/h100_rack_8node.json",
+      "step_f_ms": 109.891,
+      "target_comm_ms": 62.4715,
+      "target_compute_ms": 63.2259,
+      "ties": 1,
+      "winner_config": "1-1-1-8-3"
+    },
+    {
+      "commit": "94b1aa30",
+      "engine": "record",
+      "label": "base, forced legacy",
+      "mode": "legacy",
+      "price_path": "legacy single-fabric (alpha_s/bw_gbps)",
+      "step_f_ms": 78.6492,
+      "target_comm_ms": 31.2298,
+      "target_compute_ms": 63.2259,
+      "ties": 1,
+      "winner_config": "1-1-1-8-3"
+    }
+  ],
+  "target_config": "tp1-pp1-cp1-dp8-z3",
+  "what": "(a) derivation.  The target config is tp1-pp1-cp1-dp8-z3, priced at f=0.25 in a disposable worktree at each commit, with the engine named on every row"
+}

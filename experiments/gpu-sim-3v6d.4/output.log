@@ -1,0 +1,208 @@
+topology: experiments/gpu-sim-3v6d.4/topology.bin devs=8 links=28 ranks=8
+      tp4-pp1-cp2-dp1-z0  model=  88.492ms  sim=  97.908ms  worst=tp(+69.6%)
+           tp tp_allreduce      allreduce     n=4 msgs=128  scaled model=15.0846ms sched=25.5836ms agg= 1.5990ms(capped) (calendar) calendar= 1.5990ms
+           cp cp_exchange       alltoall      n=2 msgs=64   scaled model= 1.2570ms sched= 0.8103ms agg= 0.4051ms(capped) (PREDICTED) calendar= 0.5542ms
+      cp_grad cp_grad_sync      allreduce     n=2 msgs=1    exact  model= 8.9242ms sched= 8.2881ms agg= 0.5542ms(capped) (calendar) calendar= 0.5542ms
+      tp1-pp8-cp1-dp1-z0  model=  93.831ms  sim=  70.411ms  worst=pp(+553.3%)
+           pp pp_sendrecv       alltoall      n=8 msgs=112  scaled model= 1.0999ms sched= 7.1854ms agg= 2.0530ms(capped) (PREDICTED) calendar= 3.6566ms  [pp substituted: no fabric p2p enforcement]
+      tp2-pp1-cp4-dp1-z0  model=  97.008ms  sim= 118.471ms  worst=cp_grad(+78.7%)
+           tp tp_allreduce      allreduce     n=2 msgs=128  scaled model= 5.0282ms sched= 4.4339ms agg= 0.5542ms(capped) (calendar) calendar= 0.5542ms
+           cp cp_exchange       alltoall      n=4 msgs=192  scaled model= 1.9816ms sched= 2.9751ms agg= 0.9917ms(capped) (PREDICTED) calendar= 1.5990ms
+      cp_grad cp_grad_sync      allreduce     n=4 msgs=1    exact  model=26.7727ms sched=47.8360ms agg= 1.5990ms(capped) (calendar) calendar= 1.5990ms
+      tp8-pp1-cp1-dp1-z0  model=  98.423ms  sim= 180.236ms  worst=tp(+232.4%)
+           tp tp_allreduce      allreduce     n=8 msgs=128  scaled model=35.1973ms sched=117.0104ms agg= 3.6566ms(capped) (calendar) calendar= 3.6566ms
+      tp1-pp4-cp1-dp2-z2  model=  99.708ms  sim=  76.835ms  worst=pp(+223.8%)
+           pp pp_sendrecv       alltoall      n=4 msgs=24   exact  model= 0.4594ms sched= 1.4875ms agg= 0.9917ms(capped) (PREDICTED) calendar= 1.5990ms  [pp substituted: no fabric p2p enforcement]
+           dp dp_reducescatter  reducescatter n=2 msgs=1    exact  model= 8.9262ms sched= 6.0606ms agg= 0.4051ms(capped) (PREDICTED) calendar= 0.5542ms
+           dp dp_allgather      allgather     n=2 msgs=1    exact  model= 8.9262ms sched= 6.0606ms agg= 0.4051ms(capped) (PREDICTED) calendar= 0.5542ms
+      tp1-pp4-cp1-dp2-z3  model=  99.708ms  sim=  76.835ms  worst=pp(+223.8%)
+           pp pp_sendrecv       alltoall      n=4 msgs=24   exact  model= 0.4594ms sched= 1.4875ms agg= 0.9917ms(capped) (PREDICTED) calendar= 1.5990ms  [pp substituted: no fabric p2p enforcement]
+           dp dp_reducescatter  reducescatter n=2 msgs=1    exact  model= 8.9262ms sched= 6.0606ms agg= 0.4051ms(capped) (PREDICTED) calendar= 0.5542ms
+           dp dp_allgather      allgather     n=2 msgs=1    exact  model= 8.9262ms sched= 6.0606ms agg= 0.4051ms(capped) (PREDICTED) calendar= 0.5542ms
+      tp1-pp4-cp2-dp1-z0  model= 100.740ms  sim=  73.068ms  worst=pp(+215.6%)
+           cp cp_exchange       alltoall      n=2 msgs=64   scaled model= 1.2570ms sched= 0.8103ms agg= 0.4051ms(capped) (PREDICTED) calendar= 0.5542ms
+      cp_grad cp_grad_sync      allreduce     n=2 msgs=1    exact  model= 8.9242ms sched= 8.2881ms agg= 0.5542ms(capped) (calendar) calendar= 0.5542ms
+           pp pp_sendrecv       alltoall      n=4 msgs=24   exact  model= 0.2357ms sched= 0.7438ms agg= 0.7438ms (PREDICTED) calendar= 1.1992ms  [pp substituted: no fabric p2p enforcement]
+      tp4-pp1-cp1-dp2-z2  model= 101.553ms  sim= 126.514ms  worst=tp(+74.0%)
+           tp tp_allreduce      allreduce     n=4 msgs=128  scaled model=29.4011ms sched=51.1672ms agg= 1.5990ms(capped) (calendar) calendar= 1.5990ms
+           dp dp_reducescatter  reducescatter n=2 msgs=1    exact  model= 8.9262ms sched= 6.0606ms agg= 0.4051ms(capped) (PREDICTED) calendar= 0.5542ms
+           dp dp_allgather      allgather     n=2 msgs=1    exact  model= 8.9262ms sched= 6.0606ms agg= 0.4051ms(capped) (PREDICTED) calendar= 0.5542ms
+      tp4-pp1-cp1-dp2-z3  model= 101.553ms  sim= 126.514ms  worst=tp(+74.0%)
+           tp tp_allreduce      allreduce     n=4 msgs=128  scaled model=29.4011ms sched=51.1672ms agg= 1.5990ms(capped) (calendar) calendar= 1.5990ms
+           dp dp_reducescatter  reducescatter n=2 msgs=1    exact  model= 8.9262ms sched= 6.0606ms agg= 0.4051ms(capped) (PREDICTED) calendar= 0.5542ms
+           dp dp_allgather      allgather     n=2 msgs=1    exact  model= 8.9262ms sched= 6.0606ms agg= 0.4051ms(capped) (PREDICTED) calendar= 0.5542ms
+      tp1-pp4-cp1-dp2-z0  model= 104.169ms  sim=  79.062ms  worst=pp(+223.8%)
+           pp pp_sendrecv       alltoall      n=4 msgs=24   exact  model= 0.4594ms sched= 1.4875ms agg= 0.9917ms(capped) (PREDICTED) calendar= 1.5990ms  [pp substituted: no fabric p2p enforcement]
+           dp dp_allreduce      allreduce     n=2 msgs=1    exact  model=13.3873ms sched= 8.2881ms agg= 0.5542ms(capped) (calendar) calendar= 0.5542ms
+           dp dp_allgather      allgather     n=2 msgs=1    exact  model=13.3873ms sched= 6.0606ms agg= 0.4051ms(capped) (PREDICTED) calendar= 0.5542ms
+      tp1-pp4-cp1-dp2-z1  model= 104.169ms  sim=  79.062ms  worst=pp(+223.8%)
+           pp pp_sendrecv       alltoall      n=4 msgs=24   exact  model= 0.4594ms sched= 1.4875ms agg= 0.9917ms(capped) (PREDICTED) calendar= 1.5990ms  [pp substituted: no fabric p2p enforcement]
+           dp dp_allreduce      allreduce     n=2 msgs=1    exact  model=13.3873ms sched= 8.2881ms agg= 0.5542ms(capped) (calendar) calendar= 0.5542ms
+           dp dp_allgather      allgather     n=2 msgs=1    exact  model=13.3873ms sched= 6.0606ms agg= 0.4051ms(capped) (PREDICTED) calendar= 0.5542ms
+      tp2-pp2-cp2-dp1-z0  model= 104.359ms  sim=  81.293ms  worst=cp(-35.5%)
+           tp tp_allreduce      allreduce     n=2 msgs=128  scaled model= 9.8004ms sched= 8.8678ms agg= 0.5542ms(capped) (calendar) calendar= 0.5542ms
+           cp cp_exchange       alltoall      n=2 msgs=64   scaled model= 1.2570ms sched= 0.8103ms agg= 0.4051ms(capped) (PREDICTED) calendar= 0.5542ms
+      cp_grad cp_grad_sync      allreduce     n=2 msgs=1    exact  model= 8.9242ms sched= 8.2881ms agg= 0.5542ms(capped) (calendar) calendar= 0.5542ms
+           pp pp_sendrecv       alltoall      n=2 msgs=4    exact  model= 0.0766ms sched= 0.1013ms agg= 0.1013ms (PREDICTED) calendar= 0.1386ms  [pp substituted: no fabric p2p enforcement]
+      tp4-pp1-cp1-dp2-z0  model= 106.014ms  sim= 128.742ms  worst=tp(+74.0%)
+           tp tp_allreduce      allreduce     n=4 msgs=128  scaled model=29.4011ms sched=51.1672ms agg= 1.5990ms(capped) (calendar) calendar= 1.5990ms
+           dp dp_allreduce      allreduce     n=2 msgs=1    exact  model=13.3873ms sched= 8.2881ms agg= 0.5542ms(capped) (calendar) calendar= 0.5542ms
+           dp dp_allgather      allgather     n=2 msgs=1    exact  model=13.3873ms sched= 6.0606ms agg= 0.4051ms(capped) (PREDICTED) calendar= 0.5542ms
+      tp4-pp1-cp1-dp2-z1  model= 106.014ms  sim= 128.742ms  worst=tp(+74.0%)
+           tp tp_allreduce      allreduce     n=4 msgs=128  scaled model=29.4011ms sched=51.1672ms agg= 1.5990ms(capped) (calendar) calendar= 1.5990ms
+           dp dp_allreduce      allreduce     n=2 msgs=1    exact  model=13.3873ms sched= 8.2881ms agg= 0.5542ms(capped) (calendar) calendar= 0.5542ms
+           dp dp_allgather      allgather     n=2 msgs=1    exact  model=13.3873ms sched= 6.0606ms agg= 0.4051ms(capped) (PREDICTED) calendar= 0.5542ms
+      tp2-pp1-cp1-dp4-z2  model= 109.345ms  sim= 140.297ms  worst=dp(+121.6%)
+           tp tp_allreduce      allreduce     n=2 msgs=128  scaled model=19.3447ms sched=17.7357ms agg= 0.5542ms(capped) (calendar) calendar= 0.5542ms
+           dp dp_reducescatter  reducescatter n=4 msgs=1    exact  model=26.7747ms sched=29.6677ms agg= 0.9917ms(capped) (PREDICTED) calendar= 1.5990ms
+           dp dp_allgather      allgather     n=4 msgs=1    exact  model=26.7747ms sched=29.6677ms agg= 0.9917ms(capped) (PREDICTED) calendar= 1.5990ms
+      tp2-pp1-cp1-dp4-z3  model= 109.345ms  sim= 140.297ms  worst=dp(+121.6%)
+           tp tp_allreduce      allreduce     n=2 msgs=128  scaled model=19.3447ms sched=17.7357ms agg= 0.5542ms(capped) (calendar) calendar= 0.5542ms
+           dp dp_reducescatter  reducescatter n=4 msgs=1    exact  model=26.7747ms sched=29.6677ms agg= 0.9917ms(capped) (PREDICTED) calendar= 1.5990ms
+           dp dp_allgather      allgather     n=4 msgs=1    exact  model=26.7747ms sched=29.6677ms agg= 0.9917ms(capped) (PREDICTED) calendar= 1.5990ms
+      tp2-pp1-cp2-dp2-z2  model= 109.978ms  sim= 113.722ms  worst=dp(+35.8%)
+           tp tp_allreduce      allreduce     n=2 msgs=128  scaled model= 9.8004ms sched= 8.8678ms agg= 0.5542ms(capped) (calendar) calendar= 0.5542ms
+           cp cp_exchange       alltoall      n=2 msgs=64   scaled model= 1.2570ms sched= 0.8103ms agg= 0.4051ms(capped) (PREDICTED) calendar= 0.5542ms
+      cp_grad cp_grad_sync      allreduce     n=2 msgs=1    exact  model=17.8464ms sched=16.5796ms agg= 0.5542ms(capped) (calendar) calendar= 0.5542ms
+           dp dp_reducescatter  reducescatter n=2 msgs=1    exact  model=17.8484ms sched=12.1191ms agg= 0.4051ms(capped) (PREDICTED) calendar= 0.5542ms
+           dp dp_allgather      allgather     n=2 msgs=1    exact  model=17.8484ms sched=12.1191ms agg= 0.4051ms(capped) (PREDICTED) calendar= 0.5542ms
+      tp2-pp1-cp2-dp2-z3  model= 109.978ms  sim= 113.722ms  worst=dp(+35.8%)
+           tp tp_allreduce      allreduce     n=2 msgs=128  scaled model= 9.8004ms sched= 8.8678ms agg= 0.5542ms(capped) (calendar) calendar= 0.5542ms
+           cp cp_exchange       alltoall      n=2 msgs=64   scaled model= 1.2570ms sched= 0.8103ms agg= 0.4051ms(capped) (PREDICTED) calendar= 0.5542ms
+      cp_grad cp_grad_sync      allreduce     n=2 msgs=1    exact  model=17.8464ms sched=16.5796ms agg= 0.5542ms(capped) (calendar) calendar= 0.5542ms
+           dp dp_reducescatter  reducescatter n=2 msgs=1    exact  model=17.8484ms sched=12.1191ms agg= 0.4051ms(capped) (PREDICTED) calendar= 0.5542ms
+           dp dp_allgather      allgather     n=2 msgs=1    exact  model=17.8484ms sched=12.1191ms agg= 0.4051ms(capped) (PREDICTED) calendar= 0.5542ms
+      tp2-pp4-cp1-dp1-z0  model= 110.127ms  sim=  82.449ms  worst=pp(+223.8%)
+           tp tp_allreduce      allreduce     n=2 msgs=128  scaled model=19.3447ms sched=17.7357ms agg= 0.5542ms(capped) (calendar) calendar= 0.5542ms
+           pp pp_sendrecv       alltoall      n=4 msgs=24   exact  model= 0.4594ms sched= 1.4875ms agg= 0.9917ms(capped) (PREDICTED) calendar= 1.5990ms  [pp substituted: no fabric p2p enforcement]
+      tp1-pp2-cp1-dp4-z2  model= 111.227ms  sim= 122.764ms  worst=dp(+121.6%)
+           pp pp_sendrecv       alltoall      n=2 msgs=4    exact  model= 0.1511ms sched= 0.2026ms agg= 0.2026ms (PREDICTED) calendar= 0.2771ms  [pp substituted: no fabric p2p enforcement]
+           dp dp_reducescatter  reducescatter n=4 msgs=1    exact  model=26.7747ms sched=29.6677ms agg= 0.9917ms(capped) (PREDICTED) calendar= 1.5990ms
+           dp dp_allgather      allgather     n=4 msgs=1    exact  model=26.7747ms sched=29.6677ms agg= 0.9917ms(capped) (PREDICTED) calendar= 1.5990ms
+      tp1-pp2-cp1-dp4-z3  model= 111.227ms  sim= 122.764ms  worst=dp(+121.6%)
+           pp pp_sendrecv       alltoall      n=2 msgs=4    exact  model= 0.1511ms sched= 0.2026ms agg= 0.2026ms (PREDICTED) calendar= 0.2771ms  [pp substituted: no fabric p2p enforcement]
+           dp dp_reducescatter  reducescatter n=4 msgs=1    exact  model=26.7747ms sched=29.6677ms agg= 0.9917ms(capped) (PREDICTED) calendar= 1.5990ms
+           dp dp_allgather      allgather     n=4 msgs=1    exact  model=26.7747ms sched=29.6677ms agg= 0.9917ms(capped) (PREDICTED) calendar= 1.5990ms
+      tp2-pp2-cp1-dp2-z2  model= 112.723ms  sim=  93.285ms  worst=dp(+35.8%)
+           tp tp_allreduce      allreduce     n=2 msgs=128  scaled model=19.3447ms sched=17.7357ms agg= 0.5542ms(capped) (calendar) calendar= 0.5542ms
+           pp pp_sendrecv       alltoall      n=2 msgs=4    exact  model= 0.1511ms sched= 0.2026ms agg= 0.2026ms (PREDICTED) calendar= 0.2771ms  [pp substituted: no fabric p2p enforcement]
+           dp dp_reducescatter  reducescatter n=2 msgs=1    exact  model= 8.9262ms sched= 6.0606ms agg= 0.4051ms(capped) (PREDICTED) calendar= 0.5542ms
+           dp dp_allgather      allgather     n=2 msgs=1    exact  model= 8.9262ms sched= 6.0606ms agg= 0.4051ms(capped) (PREDICTED) calendar= 0.5542ms
+      tp2-pp2-cp1-dp2-z3  model= 112.723ms  sim=  93.285ms  worst=dp(+35.8%)
+           tp tp_allreduce      allreduce     n=2 msgs=128  scaled model=19.3447ms sched=17.7357ms agg= 0.5542ms(capped) (calendar) calendar= 0.5542ms
+           pp pp_sendrecv       alltoall      n=2 msgs=4    exact  model= 0.1511ms sched= 0.2026ms agg= 0.2026ms (PREDICTED) calendar= 0.2771ms  [pp substituted: no fabric p2p enforcement]
+           dp dp_reducescatter  reducescatter n=2 msgs=1    exact  model= 8.9262ms sched= 6.0606ms agg= 0.4051ms(capped) (PREDICTED) calendar= 0.5542ms
+           dp dp_allgather      allgather     n=2 msgs=1    exact  model= 8.9262ms sched= 6.0606ms agg= 0.4051ms(capped) (PREDICTED) calendar= 0.5542ms
+      tp1-pp2-cp4-dp1-z0  model= 113.095ms  sim= 114.088ms  worst=cp_grad(+78.7%)
+           cp cp_exchange       alltoall      n=4 msgs=192  scaled model= 1.9816ms sched= 2.9751ms agg= 0.9917ms(capped) (PREDICTED) calendar= 1.5990ms
+      cp_grad cp_grad_sync      allreduce     n=4 msgs=1    exact  model=26.7727ms sched=47.8360ms agg= 1.5990ms(capped) (calendar) calendar= 1.5990ms
+           pp pp_sendrecv       alltoall      n=2 msgs=4    exact  model= 0.0393ms sched= 0.0506ms agg= 0.0506ms (PREDICTED) calendar= 0.0693ms  [pp substituted: no fabric p2p enforcement]
+      tp4-pp2-cp1-dp1-z0  model= 113.853ms  sim= 114.596ms  worst=tp(+74.0%)
+           tp tp_allreduce      allreduce     n=4 msgs=128  scaled model=29.4011ms sched=51.1672ms agg= 1.5990ms(capped) (calendar) calendar= 1.5990ms
+           pp pp_sendrecv       alltoall      n=2 msgs=4    exact  model= 0.1511ms sched= 0.2026ms agg= 0.2026ms (PREDICTED) calendar= 0.2771ms  [pp substituted: no fabric p2p enforcement]
+      tp2-pp2-cp1-dp2-z0  model= 117.184ms  sim=  95.513ms  worst=pp(+34.0%)
+           tp tp_allreduce      allreduce     n=2 msgs=128  scaled model=19.3447ms sched=17.7357ms agg= 0.5542ms(capped) (calendar) calendar= 0.5542ms
+           pp pp_sendrecv       alltoall      n=2 msgs=4    exact  model= 0.1511ms sched= 0.2026ms agg= 0.2026ms (PREDICTED) calendar= 0.2771ms  [pp substituted: no fabric p2p enforcement]
+           dp dp_allreduce      allreduce     n=2 msgs=1    exact  model=13.3873ms sched= 8.2881ms agg= 0.5542ms(capped) (calendar) calendar= 0.5542ms
+           dp dp_allgather      allgather     n=2 msgs=1    exact  model=13.3873ms sched= 6.0606ms agg= 0.4051ms(capped) (PREDICTED) calendar= 0.5542ms
+      tp2-pp2-cp1-dp2-z1  model= 117.184ms  sim=  95.513ms  worst=pp(+34.0%)
+           tp tp_allreduce      allreduce     n=2 msgs=128  scaled model=19.3447ms sched=17.7357ms agg= 0.5542ms(capped) (calendar) calendar= 0.5542ms
+           pp pp_sendrecv       alltoall      n=2 msgs=4    exact  model= 0.1511ms sched= 0.2026ms agg= 0.2026ms (PREDICTED) calendar= 0.2771ms  [pp substituted: no fabric p2p enforcement]
+           dp dp_allreduce      allreduce     n=2 msgs=1    exact  model=13.3873ms sched= 8.2881ms agg= 0.5542ms(capped) (calendar) calendar= 0.5542ms
+           dp dp_allgather      allgather     n=2 msgs=1    exact  model=13.3873ms sched= 6.0606ms agg= 0.4051ms(capped) (PREDICTED) calendar= 0.5542ms
+      tp2-pp1-cp2-dp2-z0  model= 118.900ms  sim= 118.182ms  worst=cp(-35.5%)
+           tp tp_allreduce      allreduce     n=2 msgs=128  scaled model= 9.8004ms sched= 8.8678ms agg= 0.5542ms(capped) (calendar) calendar= 0.5542ms
+           cp cp_exchange       alltoall      n=2 msgs=64   scaled model= 1.2570ms sched= 0.8103ms agg= 0.4051ms(capped) (PREDICTED) calendar= 0.5542ms
+      cp_grad cp_grad_sync      allreduce     n=2 msgs=1    exact  model=17.8464ms sched=16.5796ms agg= 0.5542ms(capped) (calendar) calendar= 0.5542ms
+           dp dp_allreduce      allreduce     n=2 msgs=1    exact  model=26.7707ms sched=16.5796ms agg= 0.5542ms(capped) (calendar) calendar= 0.5542ms
+           dp dp_allgather      allgather     n=2 msgs=1    exact  model=26.7707ms sched=12.1191ms agg= 0.4051ms(capped) (PREDICTED) calendar= 0.5542ms
+      tp2-pp1-cp2-dp2-z1  model= 118.900ms  sim= 118.182ms  worst=cp(-35.5%)
+           tp tp_allreduce      allreduce     n=2 msgs=128  scaled model= 9.8004ms sched= 8.8678ms agg= 0.5542ms(capped) (calendar) calendar= 0.5542ms
+           cp cp_exchange       alltoall      n=2 msgs=64   scaled model= 1.2570ms sched= 0.8103ms agg= 0.4051ms(capped) (PREDICTED) calendar= 0.5542ms
+      cp_grad cp_grad_sync      allreduce     n=2 msgs=1    exact  model=17.8464ms sched=16.5796ms agg= 0.5542ms(capped) (calendar) calendar= 0.5542ms
+           dp dp_allreduce      allreduce     n=2 msgs=1    exact  model=26.7707ms sched=16.5796ms agg= 0.5542ms(capped) (calendar) calendar= 0.5542ms
+           dp dp_allgather      allgather     n=2 msgs=1    exact  model=26.7707ms sched=12.1191ms agg= 0.4051ms(capped) (PREDICTED) calendar= 0.5542ms
+      tp1-pp2-cp2-dp2-z2  model= 121.330ms  sim= 104.955ms  worst=dp(+35.8%)
+           cp cp_exchange       alltoall      n=2 msgs=64   scaled model= 1.2570ms sched= 0.8103ms agg= 0.4051ms(capped) (PREDICTED) calendar= 0.5542ms
+      cp_grad cp_grad_sync      allreduce     n=2 msgs=1    exact  model=17.8464ms sched=16.5796ms agg= 0.5542ms(capped) (calendar) calendar= 0.5542ms
+           pp pp_sendrecv       alltoall      n=2 msgs=4    exact  model= 0.0766ms sched= 0.1013ms agg= 0.1013ms (PREDICTED) calendar= 0.1386ms  [pp substituted: no fabric p2p enforcement]
+           dp dp_reducescatter  reducescatter n=2 msgs=1    exact  model=17.8484ms sched=12.1191ms agg= 0.4051ms(capped) (PREDICTED) calendar= 0.5542ms
+           dp dp_allgather      allgather     n=2 msgs=1    exact  model=17.8484ms sched=12.1191ms agg= 0.4051ms(capped) (PREDICTED) calendar= 0.5542ms
+      tp1-pp2-cp2-dp2-z3  model= 121.330ms  sim= 104.955ms  worst=dp(+35.8%)
+           cp cp_exchange       alltoall      n=2 msgs=64   scaled model= 1.2570ms sched= 0.8103ms agg= 0.4051ms(capped) (PREDICTED) calendar= 0.5542ms
+      cp_grad cp_grad_sync      allreduce     n=2 msgs=1    exact  model=17.8464ms sched=16.5796ms agg= 0.5542ms(capped) (calendar) calendar= 0.5542ms
+           pp pp_sendrecv       alltoall      n=2 msgs=4    exact  model= 0.0766ms sched= 0.1013ms agg= 0.1013ms (PREDICTED) calendar= 0.1386ms  [pp substituted: no fabric p2p enforcement]
+           dp dp_reducescatter  reducescatter n=2 msgs=1    exact  model=17.8484ms sched=12.1191ms agg= 0.4051ms(capped) (PREDICTED) calendar= 0.5542ms
+           dp dp_allgather      allgather     n=2 msgs=1    exact  model=17.8484ms sched=12.1191ms agg= 0.4051ms(capped) (PREDICTED) calendar= 0.5542ms
+      tp2-pp1-cp1-dp4-z1  model= 122.731ms  sim= 158.465ms  worst=dp(+93.0%)
+           tp tp_allreduce      allreduce     n=2 msgs=128  scaled model=19.3447ms sched=17.7357ms agg= 0.5542ms(capped) (calendar) calendar= 0.5542ms
+           dp dp_allreduce      allreduce     n=4 msgs=1    exact  model=40.1600ms sched=47.8360ms agg= 1.5990ms(capped) (calendar) calendar= 1.5990ms
+           dp dp_allgather      allgather     n=4 msgs=1    exact  model=40.1600ms sched=29.6677ms agg= 0.9917ms(capped) (PREDICTED) calendar= 1.5990ms
+      tp1-pp2-cp1-dp4-z1  model= 124.612ms  sim= 140.932ms  worst=dp(+93.0%)
+           pp pp_sendrecv       alltoall      n=2 msgs=4    exact  model= 0.1511ms sched= 0.2026ms agg= 0.2026ms (PREDICTED) calendar= 0.2771ms  [pp substituted: no fabric p2p enforcement]
+           dp dp_allreduce      allreduce     n=4 msgs=1    exact  model=40.1600ms sched=47.8360ms agg= 1.5990ms(capped) (calendar) calendar= 1.5990ms
+           dp dp_allgather      allgather     n=4 msgs=1    exact  model=40.1600ms sched=29.6677ms agg= 0.9917ms(capped) (PREDICTED) calendar= 1.5990ms
+      tp1-pp1-cp1-dp8-z2  model= 125.697ms  sim= 308.886ms  worst=dp(+293.2%)
+           dp dp_reducescatter  reducescatter n=8 msgs=1    exact  model=62.4715ms sched=122.8299ms agg= 2.0530ms(capped) (PREDICTED) calendar= 3.6566ms
+           dp dp_allgather      allgather     n=8 msgs=1    exact  model=62.4715ms sched=122.8299ms agg= 2.0530ms(capped) (PREDICTED) calendar= 3.6566ms
+      tp1-pp1-cp1-dp8-z3  model= 125.697ms  sim= 308.886ms  worst=dp(+293.2%)
+           dp dp_reducescatter  reducescatter n=8 msgs=1    exact  model=62.4715ms sched=122.8299ms agg= 2.0530ms(capped) (PREDICTED) calendar= 3.6566ms
+           dp dp_allgather      allgather     n=8 msgs=1    exact  model=62.4715ms sched=122.8299ms agg= 2.0530ms(capped) (PREDICTED) calendar= 3.6566ms
+      tp1-pp2-cp2-dp2-z0  model= 130.252ms  sim= 109.416ms  worst=cp(-35.5%)
+           cp cp_exchange       alltoall      n=2 msgs=64   scaled model= 1.2570ms sched= 0.8103ms agg= 0.4051ms(capped) (PREDICTED) calendar= 0.5542ms
+      cp_grad cp_grad_sync      allreduce     n=2 msgs=1    exact  model=17.8464ms sched=16.5796ms agg= 0.5542ms(capped) (calendar) calendar= 0.5542ms
+           pp pp_sendrecv       alltoall      n=2 msgs=4    exact  model= 0.0766ms sched= 0.1013ms agg= 0.1013ms (PREDICTED) calendar= 0.1386ms  [pp substituted: no fabric p2p enforcement]
+           dp dp_allreduce      allreduce     n=2 msgs=1    exact  model=26.7707ms sched=16.5796ms agg= 0.5542ms(capped) (calendar) calendar= 0.5542ms
+           dp dp_allgather      allgather     n=2 msgs=1    exact  model=26.7707ms sched=12.1191ms agg= 0.4051ms(capped) (PREDICTED) calendar= 0.5542ms
+      tp1-pp2-cp2-dp2-z1  model= 130.252ms  sim= 109.416ms  worst=cp(-35.5%)
+           cp cp_exchange       alltoall      n=2 msgs=64   scaled model= 1.2570ms sched= 0.8103ms agg= 0.4051ms(capped) (PREDICTED) calendar= 0.5542ms
+      cp_grad cp_grad_sync      allreduce     n=2 msgs=1    exact  model=17.8464ms sched=16.5796ms agg= 0.5542ms(capped) (calendar) calendar= 0.5542ms
+           pp pp_sendrecv       alltoall      n=2 msgs=4    exact  model= 0.0766ms sched= 0.1013ms agg= 0.1013ms (PREDICTED) calendar= 0.1386ms  [pp substituted: no fabric p2p enforcement]
+           dp dp_allreduce      allreduce     n=2 msgs=1    exact  model=26.7707ms sched=16.5796ms agg= 0.5542ms(capped) (calendar) calendar= 0.5542ms
+           dp dp_allgather      allgather     n=2 msgs=1    exact  model=26.7707ms sched=12.1191ms agg= 0.4051ms(capped) (PREDICTED) calendar= 0.5542ms
+      tp1-pp1-cp2-dp4-z2  model= 153.715ms  sim= 215.858ms  worst=dp(+121.6%)
+           cp cp_exchange       alltoall      n=2 msgs=64   scaled model= 1.2570ms sched= 0.8103ms agg= 0.4051ms(capped) (PREDICTED) calendar= 0.5542ms
+      cp_grad cp_grad_sync      allreduce     n=2 msgs=1    exact  model=35.6909ms sched=33.1591ms agg= 0.5542ms(capped) (calendar) calendar= 0.5542ms
+           dp dp_reducescatter  reducescatter n=4 msgs=1    exact  model=53.5413ms sched=59.3313ms agg= 0.9917ms(capped) (PREDICTED) calendar= 1.5990ms
+           dp dp_allgather      allgather     n=4 msgs=1    exact  model=53.5413ms sched=59.3313ms agg= 0.9917ms(capped) (PREDICTED) calendar= 1.5990ms
+      tp1-pp1-cp2-dp4-z3  model= 153.715ms  sim= 215.858ms  worst=dp(+121.6%)
+           cp cp_exchange       alltoall      n=2 msgs=64   scaled model= 1.2570ms sched= 0.8103ms agg= 0.4051ms(capped) (PREDICTED) calendar= 0.5542ms
+      cp_grad cp_grad_sync      allreduce     n=2 msgs=1    exact  model=35.6909ms sched=33.1591ms agg= 0.5542ms(capped) (calendar) calendar= 0.5542ms
+           dp dp_reducescatter  reducescatter n=4 msgs=1    exact  model=53.5413ms sched=59.3313ms agg= 0.9917ms(capped) (PREDICTED) calendar= 1.5990ms
+           dp dp_allgather      allgather     n=4 msgs=1    exact  model=53.5413ms sched=59.3313ms agg= 0.9917ms(capped) (PREDICTED) calendar= 1.5990ms
+      tp1-pp1-cp4-dp2-z3  model= 154.440ms  sim= 210.341ms  worst=cp_grad(+78.7%)
+           cp cp_exchange       alltoall      n=4 msgs=192  scaled model= 1.9816ms sched= 2.9751ms agg= 0.9917ms(capped) (PREDICTED) calendar= 1.5990ms
+      cp_grad cp_grad_sync      allreduce     n=4 msgs=1    exact  model=53.5393ms sched=95.6637ms agg= 1.5990ms(capped) (calendar) calendar= 1.5990ms
+           dp dp_reducescatter  reducescatter n=2 msgs=1    exact  model=35.6929ms sched=24.2382ms agg= 0.4051ms(capped) (PREDICTED) calendar= 0.5542ms
+           dp dp_allgather      allgather     n=2 msgs=1    exact  model=35.6929ms sched=24.2382ms agg= 0.4051ms(capped) (PREDICTED) calendar= 0.5542ms
+      tp1-pp1-cp1-dp8-z1  model= 156.931ms  sim= 404.830ms  worst=dp(+264.6%)
+           dp dp_allreduce      allreduce     n=8 msgs=1    exact  model=93.7053ms sched=218.7742ms agg= 3.6566ms(capped) (calendar) calendar= 3.6566ms
+           dp dp_allgather      allgather     n=8 msgs=1    exact  model=93.7053ms sched=122.8299ms agg= 2.0530ms(capped) (PREDICTED) calendar= 3.6566ms
+      tp1-pp1-cp2-dp4-z1  model= 180.484ms  sim= 252.190ms  worst=dp(+93.0%)
+           cp cp_exchange       alltoall      n=2 msgs=64   scaled model= 1.2570ms sched= 0.8103ms agg= 0.4051ms(capped) (PREDICTED) calendar= 0.5542ms
+      cp_grad cp_grad_sync      allreduce     n=2 msgs=1    exact  model=35.6909ms sched=33.1591ms agg= 0.5542ms(capped) (calendar) calendar= 0.5542ms
+           dp dp_allreduce      allreduce     n=4 msgs=1    exact  model=80.3100ms sched=95.6637ms agg= 1.5990ms(capped) (calendar) calendar= 1.5990ms
+           dp dp_allgather      allgather     n=4 msgs=1    exact  model=80.3100ms sched=59.3313ms agg= 0.9917ms(capped) (PREDICTED) calendar= 1.5990ms
+
+=== ranking (simulated step time) ===
+ 1.     tp1-pp8-cp1-dp1-z0 sim=  70.411ms model=  93.831ms  comm_model=  1.100 comm_sim=  7.185  worst=pp(+553.3%)
+ 2.     tp1-pp4-cp2-dp1-z0 sim=  73.068ms model= 100.740ms  comm_model= 10.417 comm_sim=  9.842  worst=pp(+215.6%)
+ 3.     tp1-pp4-cp1-dp2-z2 sim=  76.835ms model=  99.708ms  comm_model=  9.386 comm_sim= 13.609  worst=pp(+223.8%)
+ 4.     tp1-pp4-cp1-dp2-z3 sim=  76.835ms model=  99.708ms  comm_model=  9.386 comm_sim= 13.609  worst=pp(+223.8%)
+ 5.     tp1-pp4-cp1-dp2-z0 sim=  79.062ms model= 104.169ms  comm_model= 13.847 comm_sim= 15.836  worst=pp(+223.8%)
+ 6.     tp1-pp4-cp1-dp2-z1 sim=  79.062ms model= 104.169ms  comm_model= 13.847 comm_sim= 15.836  worst=pp(+223.8%)
+ 7.     tp2-pp2-cp2-dp1-z0 sim=  81.293ms model= 104.359ms  comm_model= 20.058 comm_sim= 18.068  worst=cp(-35.5%)
+ 8.     tp2-pp4-cp1-dp1-z0 sim=  82.449ms model= 110.127ms  comm_model= 19.804 comm_sim= 19.223  worst=pp(+223.8%)
+ 9.     tp2-pp2-cp1-dp2-z2 sim=  93.285ms model= 112.723ms  comm_model= 28.422 comm_sim= 30.059  worst=dp(+35.8%)
+10.     tp2-pp2-cp1-dp2-z3 sim=  93.285ms model= 112.723ms  comm_model= 28.422 comm_sim= 30.059  worst=dp(+35.8%)
+11.     tp2-pp2-cp1-dp2-z0 sim=  95.513ms model= 117.184ms  comm_model= 32.883 comm_sim= 32.287  worst=pp(+34.0%)
+12.     tp2-pp2-cp1-dp2-z1 sim=  95.513ms model= 117.184ms  comm_model= 32.883 comm_sim= 32.287  worst=pp(+34.0%)
+
+analytic winner: tp4-pp1-cp2-dp1-z0   simulated winner: tp1-pp8-cp1-dp1-z0
+(a) winner reproduced: False
+(a) contract f=0.25: model winner tp4-pp1-cp2-dp1-z0 (72.150ms)  sim winner tp1-pp8-cp1-dp1-z0 (63.226ms)
+(a) 5o4.5 winner tp1-pp1-cp1-dp8-z3: model rank 36, sim rank 41 of 42
+(b) top-2 margin: model 6.03%  sim 3.77%  pair=tp4-pp1-cp2-dp1-z0 vs tp1-pp8-cp1-dp1-z0
+(b) closest pair with analytic margin <5% (171 found): tp2-pp1-cp2-dp2-z2 vs tp2-pp4-cp1-dp1-z0 model 0.135% -> sim -27.499% (-31.273ms): OVERTURNED
+
+wrote experiments/gpu-sim-3v6d.4/summary.json, timeline.jsonl and metrics.json (derived, quantized: {'ok': True, 'problems': []})
