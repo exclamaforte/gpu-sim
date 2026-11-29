@@ -13,6 +13,7 @@ the shim itself.  It needs no GPU -- the enumeration and identity entry points a
 answered from the generated spec, and cuInit is not called.
 """
 import ctypes
+import json
 import os
 import sys
 import unittest
@@ -153,6 +154,116 @@ class TestCitedJobsResolve(unittest.TestCase):
             self.assertIn(rec.get("state"), ("finished", "failed", "canceled"),
                           f"{job}: index entry has no terminal state")
             self.assertIsNotNone(rec.get("exit_code"), f"{job}: index entry has no exit code")
+
+
+class TestQtd8Criteria(unittest.TestCase):
+    """The three assertions the PI ruling of 2026-11-29 turned qtd8 into, each bound.
+
+    criterion 2: driver and runtime counts must agree IN ONE PROCESS and be the MODELLED
+                 count (8), not "agreement about nothing" (the earlier defect measured 8 vs 1).
+    criterion 3: the properties must describe the MODELLED device -- 8 distinct buses and the
+                 model's SM count -- not the single real card that happens to be in the box.
+
+    Each test BINDS the live shim to the committed arm records, so a shim that drifts from the
+    configuration the arms were measured on fails here rather than in a reviewer's re-run.
+    """
+
+    CU_DEVICE_ATTRIBUTE_MAX_GRID_DIM_X = 0
+    CU_DEVICE_ATTRIBUTE_MULTIPROCESSOR_COUNT = 16
+
+    @classmethod
+    def setUpClass(cls):
+        cls.lib = ctypes.CDLL(str(build_shim()))
+        cls.lib.cuDeviceGetCount.restype = ctypes.c_int
+        cls.lib.cuDeviceGetCount.argtypes = [ctypes.POINTER(ctypes.c_int)]
+        cls.lib.cuDeviceGetAttribute.restype = ctypes.c_int
+        cls.lib.cuDeviceGetAttribute.argtypes = [ctypes.POINTER(ctypes.c_int),
+                                                 ctypes.c_int, ctypes.c_int]
+        cls.lib.cuDeviceGetPCIBusId.restype = ctypes.c_int
+        cls.lib.cuDeviceGetPCIBusId.argtypes = [ctypes.c_char_p, ctypes.c_int, ctypes.c_int]
+        cls.spec = spec_values()
+        cls.n_dev = int(cls.spec["B300_NVDEV"])
+        cls.base = int(cls.spec["B300_PCI_BUS_BASE"], 0)
+        cls.node = int(os.environ.get("VDEV_NODE", "0") or 0)
+        cls.arms = {p.stem: json.loads(p.read_text())
+                    for p in sorted((EXP / "arms").glob("*.json"))}
+
+    @staticmethod
+    def _calls(arm, layer, call):
+        return [r for r in arm["records"]
+                if r.get("layer") == layer and r.get("call") == call]
+
+    @staticmethod
+    def _props(arm):
+        return [r for r in arm["records"]
+                if r.get("call", "").startswith("get_device_properties(")]
+
+    def _live_count(self):
+        n = ctypes.c_int(-1)
+        self.assertEqual(self.lib.cuDeviceGetCount(ctypes.byref(n)), CUDA_SUCCESS)
+        return n.value
+
+    def test_criterion2_counts_agree_and_are_the_modelled_count(self):
+        """8 == 8 in the arm that runs OUR runtime, and the live shim still says 8."""
+        arm = self.arms["C-vdev-our-runtime"]
+        drv = self._calls(arm, "driver", "cuDeviceGetCount")[0]["value"]
+        run = self._calls(arm, "runtime", "cudaGetDeviceCount")[0]["value"]
+        self.assertEqual(drv, self.n_dev, "the arm's driver count is not the modelled count")
+        self.assertEqual(run, drv,
+                         f"driver {drv} and runtime {run} disagreed in one process -- exactly "
+                         f"the cudaErrorSoftwareValidityNotEstablished defect qtd8 measured")
+        self.assertEqual(self._live_count(), drv,
+                         "the shim builds to a different count than the recorded arm; the arms "
+                         "and the shim must describe one configuration")
+        # the counter-example is kept, not hidden: with CUDA_VISIBLE_DEVICES=0 the queue's
+        # filter made the runtime see 1 while the driver saw 8, which is why every arm runs
+        # `env -u CUDA_VISIBLE_DEVICES`.
+        b = self.arms["B-vdev-real-runtime"]
+        b_drv = self._calls(b, "driver", "cuDeviceGetCount")[0]["value"]
+        b_run = self._calls(b, "runtime", "cudaGetDeviceCount")[0]["value"]
+        self.assertEqual((b_drv, b_run), (self.n_dev, 1),
+                         "arm B is the record of the filter difference (driver 8, runtime 1); "
+                         "if it changed, the reason every arm unsets CUDA_VISIBLE_DEVICES is gone")
+        self.assertIn("CUDA_VISIBLE_DEVICES", (EXP / "arms" / "env-cvd.txt").read_text())
+
+    def test_criterion3_properties_describe_the_modelled_device(self):
+        """8 distinct modelled buses and the model's SM count -- not the one real card."""
+        arm = self.arms["C-vdev-our-runtime"]
+        props = self._props(arm)
+        self.assertEqual(len(props), self.n_dev, "one properties record per modelled device")
+        buses = [p["pci_bus_id"] for p in props]
+        sms = {p["multi_processor_count"] for p in props}
+        self.assertEqual(buses, [self.base + i for i in range(self.n_dev)],
+                         f"the properties' buses are not the model's own: {buses}")
+        self.assertEqual(sms, {int(self.spec["B300_SM_COUNT"])},
+                         f"the properties report {sms} SMs, not the model's")
+        # the HOST card, from the driver layer of the arm that ran the real driver: if it ever
+        # reports the model's SM count, this test can no longer tell the two apart.
+        real = [r for r in self.arms["A-no-vdev"]["records"]
+                if r.get("layer") == "driver" and isinstance(r.get("sm_count"), dict)][0]
+        self.assertEqual(real["name"], "NVIDIA GeForce RTX 5090", real["name"])
+        self.assertNotEqual(real["sm_count"]["value"], int(self.spec["B300_SM_COUNT"]),
+                            "the real card now reports the model's SM count, so this test can "
+                            "no longer tell the modelled device from the host's")
+        # live: the shim answers the model's constants, not the host's
+        n = self._live_count()
+        for dev in range(n):
+            val = ctypes.c_int(-1)
+            self.assertEqual(self.lib.cuDeviceGetAttribute(
+                ctypes.byref(val), self.CU_DEVICE_ATTRIBUTE_MULTIPROCESSOR_COUNT, dev),
+                CUDA_SUCCESS)
+            self.assertEqual(val.value, int(self.spec["B300_SM_COUNT"]),
+                             f"device {dev} reports {val.value} SMs, not the model's")
+            buf = ctypes.create_string_buffer(64)
+            self.assertEqual(self.lib.cuDeviceGetPCIBusId(buf, 64, dev), CUDA_SUCCESS)
+            self.assertEqual(buf.value.decode(), f"0000:{self.base + dev:02x}:00.0",
+                             f"device {dev} published a bus outside the model's range")
+
+    def test_criterion3_buses_are_distinct(self):
+        """The real card aliases N times; the model must not."""
+        buses = [p["pci_bus_id"] for p in self._props(self.arms["C-vdev-our-runtime"])]
+        self.assertEqual(len(set(buses)), len(buses), f"buses repeat: {buses}")
+
 
 
 if __name__ == "__main__":
