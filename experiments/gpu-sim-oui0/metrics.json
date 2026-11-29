@@ -1,0 +1,49 @@
+{
+  "cold": {
+    "build_cache": "cold",
+    "build_s": 5.1,
+    "checkout_s": 3.6,
+    "rc": 0,
+    "rows": 98,
+    "shards": 2,
+    "timed_out_rows_rerun": 1,
+    "total_s": 888.9,
+    "walk_s": 880.2
+  },
+  "gate": "UNVERIFIABLE FOR THIS TIP: handle none; the gate that covers this change is the one this commit is submitted under, so this file cannot name its own tip; delta unavailable for that reason",
+  "measurement_conditions": "one shared box with other lab sessions active: the serial walk measured 1428.9s against the 304.3s the bead recorded on a quiet one, so compare the RATIOS here, not the absolute seconds",
+  "mechanism": "scripts/run_append_only_stage.sh now (a) keys a libfakegpu.so cache by the content hash of Makefile+src+include+shim (copied and touched, so the freshness guard still holds), and (b) splits the ledger's row names across APPENDONLY_SHARDS disposable worktrees, each running the SAME walker with --rows <csv>; the walker still does every cheap validation for every row, so a lost row or a vacuous plant is still caught.  A row that times out under shard contention is re-run alone before the stage may fail",
+  "serial_baseline": {
+    "build_cache": "none",
+    "build_s": 5.0,
+    "checkout_s": 2.4,
+    "note": "measured on the unmodified stage script earlier the same session, before any change",
+    "rows": 92,
+    "shards": 1,
+    "total_s": 1436.3,
+    "walk_s": 1428.9
+  },
+  "split": {
+    "build_share_of_serial": 0.35,
+    "sharded_speedup_cold": 1.62,
+    "sharded_speedup_warm": 1.81,
+    "verdict": "the walk is 99.5% of the stage on this box and the cold build is 0.3%; the bead's premise that a cold make is 81% did NOT reproduce here, and caching the build alone would have bought 5 seconds.  The walk was sharded instead, and the build cache kept its 5 seconds out of every run",
+    "walk_share_of_serial": 99.5
+  },
+  "traps_recorded": [
+    "--rows takes a COMMA-separated list: a space-separated one is read as a single unknown name and the walker then does NO expensive work (measured 0.9s vs 11.3s for one row), which produced a vacuous green on the first sharded run",
+    "the build is only 0.3% of the stage here, so oui0's stated premise needed measuring before it was implemented"
+  ],
+  "warm": {
+    "build_cache": "warm",
+    "build_s": 0.0,
+    "checkout_s": 3.4,
+    "rc": 0,
+    "rows": 98,
+    "shards": 2,
+    "timed_out_rows_rerun": 1,
+    "total_s": 792.3,
+    "walk_s": 788.9
+  },
+  "what": "the append-only stage, timed in its three pieces, before and after sharding the row walk and caching the libfakegpu build"
+}

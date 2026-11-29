@@ -1,0 +1,22 @@
+{
+  "bead": "gpu-sim-oui0",
+  "cpu_only": true,
+  "cpu_runs": [
+    {
+      "command": "APPENDONLY_SHARDS=2 bash scripts/run_append_only_stage.sh  # cold cache",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-oui0/logs/cold.log",
+      "total_s": 888.9,
+      "what": "cold-cache sharded stage run"
+    },
+    {
+      "command": "APPENDONLY_SHARDS=2 bash scripts/run_append_only_stage.sh  # warm cache",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-oui0/logs/warm.log",
+      "total_s": 792.3,
+      "what": "warm-cache sharded stage run"
+    }
+  ],
+  "gpu_used": false,
+  "why_no_gpu": "the stage is a shell/pytest walk; no CUDA context is created"
+}
