@@ -26,7 +26,8 @@ REAL = "/usr/lib/libcuda.so.1"
 # Functions vdev.c implements itself; the generator must not also emit them.
 OVERRIDES = {
     "cuInit", "cuDeviceGetCount", "cuDeviceGet", "cuDeviceGetName",
-    "cuDeviceGetUuid", "cuDeviceGetPCIBusId", "cuDeviceGetAttribute",
+    "cuDeviceGetUuid", "cuDeviceGetPCIBusId", "cuDeviceGetByPCIBusId",
+    "cuDeviceGetAttribute",
     "cuDeviceTotalMem_v2", "cuDeviceTotalMem", "cuMemGetInfo_v2", "cuMemGetInfo",
     "cuDevicePrimaryCtxRetain", "cuDevicePrimaryCtxRelease_v2",
     "cuDevicePrimaryCtxRelease", "cuDevicePrimaryCtxGetState",

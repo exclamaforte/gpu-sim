@@ -1,0 +1,14 @@
+== building the shims (7q3w.4's builder; libcuda-vdev.so.1 + link libcuda.so.1)
+wrote b300_spec.h from <worktree>/specs/b300_8x8.json: name=NVIDIA B300 devs=8 nodes=8
+713 forwarded + 24 overridden
+396 NVML forwards + 35 overrides
+445 cudart symbols forwarded, 7 overridden in cudart.c
+== arm A: real libcuda, our NVML + our cudart (s2vc's preload)
+== arm B: OUR libcuda, real runtime
+== arm C: OUR libcuda, OUR cudart, our NVML
+== arm D: OUR libcuda + OUR cudart under the soname the runtime asks for
+<worktree>/experiments/gpu-sim-qtd8/run_arms.sh: line 72: 3412237 Segmentation fault         (core dumped) LD_LIBRARY_PATH="$B${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" LD_PRELOAD="$B/libcuda.so.1:$B/libnvidia-ml.so.1:$B/libcudart.so.13" "$LAB_PY" "$HERE/probe_layers.py" --json > "$OUT/D-soname-agreement.json" 2> "$OUT/D-soname-agreement.err"
+A-no-vdev.json: NO REFUSAL -- driver and runtime both answered for every device
+B-vdev-real-runtime.json: NO REFUSAL -- driver and runtime both answered for every device
+C-vdev-our-runtime.json: NO REFUSAL -- driver and runtime both answered for every device
+D-soname-agreement.json: UNPARSEABLE (Expecting value: line 1 column 1 (char 0))

@@ -1,0 +1,63 @@
+{
+  "arms": {
+    "A-no-vdev": {
+      "device0_bus": 11,
+      "device0_name": "NVIDIA B300",
+      "device0_sm": 160,
+      "driver_count": 1,
+      "driver_lib": "libcuda.so.1",
+      "roundtrip_agreeing": 1,
+      "roundtrip_total": 1,
+      "runtime_count": 8,
+      "runtime_import_error": null,
+      "verdict": "NO REFUSAL"
+    },
+    "B-vdev-real-runtime": {
+      "device0_bus": 1,
+      "device0_name": "NVIDIA GeForce RTX 5090",
+      "device0_sm": 170,
+      "driver_count": 8,
+      "driver_lib": "libcuda-vdev.so.1",
+      "roundtrip_agreeing": 8,
+      "roundtrip_total": 8,
+      "runtime_count": 1,
+      "runtime_import_error": null,
+      "verdict": "NO REFUSAL"
+    },
+    "C-vdev-our-runtime": {
+      "device0_bus": 11,
+      "device0_name": "NVIDIA B300",
+      "device0_sm": 160,
+      "driver_count": 8,
+      "driver_lib": "libcuda-vdev.so.1",
+      "roundtrip_agreeing": 8,
+      "roundtrip_total": 8,
+      "runtime_count": 8,
+      "runtime_import_error": null,
+      "verdict": "NO REFUSAL"
+    },
+    "D-soname-agreement": {
+      "device0_bus": null,
+      "device0_name": null,
+      "device0_sm": null,
+      "driver_count": 8,
+      "driver_lib": "libcuda-vdev.so.1",
+      "roundtrip_agreeing": 8,
+      "roundtrip_total": 8,
+      "runtime_count": 8,
+      "runtime_import_error": null,
+      "verdict": "NO REFUSAL"
+    }
+  },
+  "bead": "gpu-sim-qtd8",
+  "criteria": {
+    "counts_agree_in_one_process": true,
+    "properties_are_modelled": true,
+    "reverse_lookup_accepts_published": true
+  },
+  "gate": "UNVERIFIABLE FOR THIS TIP: no gate has run on the tip carrying this record yet; handle none; delta none: metrics.json is regenerated from the committed arms by record.py, so the same measurements produce the same record on any tip",
+  "job": "20261129t080317-8ea8d878",
+  "job_exit_code": 0,
+  "job_state": "finished",
+  "log_sha256": "1c63d9e8ad5a1e5b38165225d63f305a5c804a08807d08684d84d1f14931d74f"
+}

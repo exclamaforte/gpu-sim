@@ -1,0 +1,148 @@
+{
+  "verdict": "NO REFUSAL",
+  "why": {
+    "why": "driver and runtime both answered for every device"
+  },
+  "records": [
+    {
+      "layer": "driver",
+      "call": "dlopen",
+      "rc": 0,
+      "value": "libcuda.so.1",
+      "note": "the file that answered, not the name that was asked for"
+    },
+    {
+      "layer": "driver",
+      "call": "cuInit(0)",
+      "rc": 0,
+      "err": "CUDA_SUCCESS"
+    },
+    {
+      "layer": "driver",
+      "call": "cuDeviceGetCount",
+      "rc": 0,
+      "err": "CUDA_SUCCESS",
+      "value": 1
+    },
+    {
+      "layer": "driver",
+      "dev": 0,
+      "cuDeviceGet": 0,
+      "cuDeviceGetName": 0,
+      "name": "NVIDIA GeForce RTX 5090",
+      "bus_id": {
+        "rc": 0,
+        "value": 1
+      },
+      "pci_device_id": {
+        "rc": 0,
+        "value": 0
+      },
+      "sm_count": {
+        "rc": 0,
+        "value": 170
+      },
+      "pci_domain_id": {
+        "rc": 0,
+        "value": 0
+      },
+      "pci_busid": {
+        "rc": 0,
+        "value": "0000:01:00.0"
+      },
+      "uuid": {
+        "rc": 0,
+        "value": "e4e2b398dde477c80874cb54ce6835c5"
+      },
+      "roundtrip": {
+        "busid": "0000:01:00.0",
+        "rc": 0,
+        "device": 0,
+        "agrees": true
+      }
+    },
+    {
+      "layer": "runtime",
+      "call": "cudaGetDeviceCount",
+      "rc": 0,
+      "value": 8
+    },
+    {
+      "layer": "runtime",
+      "call": "get_device_properties(0)",
+      "rc": 0,
+      "name": "NVIDIA B300",
+      "pci_bus_id": 11,
+      "uuid": "4750552d-5644-4556-2d4e-302d44303000",
+      "multi_processor_count": 160
+    },
+    {
+      "layer": "runtime",
+      "call": "get_device_properties(1)",
+      "rc": 0,
+      "name": "NVIDIA B300",
+      "pci_bus_id": 12,
+      "uuid": "4750552d-5644-4556-2d4e-302d44303100",
+      "multi_processor_count": 160
+    },
+    {
+      "layer": "runtime",
+      "call": "get_device_properties(2)",
+      "rc": 0,
+      "name": "NVIDIA B300",
+      "pci_bus_id": 13,
+      "uuid": "4750552d-5644-4556-2d4e-302d44303200",
+      "multi_processor_count": 160
+    },
+    {
+      "layer": "runtime",
+      "call": "get_device_properties(3)",
+      "rc": 0,
+      "name": "NVIDIA B300",
+      "pci_bus_id": 14,
+      "uuid": "4750552d-5644-4556-2d4e-302d44303300",
+      "multi_processor_count": 160
+    },
+    {
+      "layer": "runtime",
+      "call": "get_device_properties(4)",
+      "rc": 0,
+      "name": "NVIDIA B300",
+      "pci_bus_id": 15,
+      "uuid": "4750552d-5644-4556-2d4e-302d44303400",
+      "multi_processor_count": 160
+    },
+    {
+      "layer": "runtime",
+      "call": "get_device_properties(5)",
+      "rc": 0,
+      "name": "NVIDIA B300",
+      "pci_bus_id": 16,
+      "uuid": "4750552d-5644-4556-2d4e-302d44303500",
+      "multi_processor_count": 160
+    },
+    {
+      "layer": "runtime",
+      "call": "get_device_properties(6)",
+      "rc": 0,
+      "name": "NVIDIA B300",
+      "pci_bus_id": 17,
+      "uuid": "4750552d-5644-4556-2d4e-302d44303600",
+      "multi_processor_count": 160
+    },
+    {
+      "layer": "runtime",
+      "call": "get_device_properties(7)",
+      "rc": 0,
+      "name": "NVIDIA B300",
+      "pci_bus_id": 18,
+      "uuid": "4750552d-5644-4556-2d4e-302d44303700",
+      "multi_processor_count": 160
+    },
+    {
+      "layer": "runtime",
+      "call": "torch.zeros(8, device=cuda)",
+      "rc": 0
+    }
+  ]
+}
