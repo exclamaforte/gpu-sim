@@ -51,8 +51,8 @@
 set -u
 
 ref="${1:-HEAD}"
-shards="${APPENDONLY_SHARDS:-4}"
-case "$shards" in ''|*[!0-9]*) shards=4 ;; esac
+shards="${APPENDONLY_SHARDS:-2}"
+case "$shards" in ''|*[!0-9]*) shards=2 ;; esac
 [ "$shards" -lt 1 ] && shards=1
 
 repo_root="$(git rev-parse --show-toplevel 2>/dev/null)" || {
@@ -253,6 +253,15 @@ t_walk="$(elapsed "$t0" "$t1")"
 for f in "${outfiles[@]}"; do
   [ -f "$f" ] && cat "$f"
 done
+# A row that TIMED OUT under shard contention says nothing about the ledger: re-run
+# exactly those rows serially in an idle tree before failing.  Everything else --
+# a lost row, a vacuous plant, an unregistered mutation -- still fails the stage.
+timeouts=$(grep -h -o "ledger row '[^']*': TIMEOUT" "${outfiles[@]}" 2>/dev/null |
+  sed "s/ledger row '\([^']*\)': TIMEOUT/\1/" | sort -u | paste -sd, -)
+if [ -n "$timeouts" ]; then
+  echo "append-only stage: re-running timed-out row(s) serially: $timeouts"
+  ( cd "${tmpwts[0]}" && python3 scripts/check_append_only.py --force --rows "$timeouts" ) || rc=$?
+fi
 t_checkout="$(sumf "${t_checkout_parts[@]}")"
 t_total="$(sumf "$t_checkout" "$t_build" "$t_walk")"
 echo "append-only stage: checkout ${t_checkout}s build ${t_build}s (${build_mode} cache) walk ${t_walk}s total ${t_total}s | ${shards} shard(s), ${n_rows} rows, key ${key}"
