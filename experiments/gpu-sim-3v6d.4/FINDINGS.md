@@ -12,6 +12,31 @@ worktree -- nothing is checked out -- at the record's `f = 0.25`.
 | base | 94b1aa30 | topology spec `specs/h100_rack_8node.json` | **62.4715 ms** | 63.2259 ms | 36 of 42 | 1 | 72.1501 ms |
 | base, forced legacy | 94b1aa30 | legacy single-fabric, 900 GB/s | 31.2298 ms | 63.2259 ms | 16 of 42 | 1 | 64.3781 ms |
 
+
+## The scope, as ruled
+
+**PI RULING, dated 2026-11-29: (a) is RE-SCOPED to "the target's rank does not reproduce,
+quantified and attributed". The model is NOT to be fixed.** The ruling is carried in the
+record itself: `metrics.json.acceptance_scope` (written by `--derive`, which rewrites
+metrics.json from the committed summary.json without measuring anything), and
+`tests/test_3v6d4_model_history.py` fails if the record's numbers stop matching
+`model_history.json`.
+
+Three things follow from the ruling and are honoured below and in the record:
+
+1. **The rankings are NOT comparable across the model change.** The 5o4.5 tree cannot be
+   priced through the topology path at all (no spec file), so its ranking and this record's
+   ranking are produced by different mechanisms. Only the DIFFERENCE between them is
+   measurable, and that is what is attributed -- not "the fabric disagrees with the model".
+2. **No claim is made about which convention is correct.** Neither the 6r5 DP payload choice
+   nor the 450 GB/s one-directional rate is adjudicated here. The record quantifies and
+   attributes the change; it does not decide it.
+3. **The "2-way tie" claim is WITHDRAWN.** It was mine and it was wrong: at fa2d4113 the
+   f=0.25 minimum is shared by **five** configs exactly (51.6259 ms), not two. The withdrawal
+   is recorded in `metrics.json.acceptance_scope.withdrawn`, not only in this file.
+
+`a_met` stays **false**: a re-scope says what (a) is about, not that it passed.
+
 ## What the numbers say
 
 1. **"Same BASE" was the wrong premise, and it was mine.** The 5o4.5 tree cannot be priced

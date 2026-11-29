@@ -1,4 +1,37 @@
 {
+  "acceptance_scope": {
+    "a_met": false,
+    "decomposition": {
+      "commits": [
+        {
+          "bead": "gpu-sim-6r5",
+          "sha": "3a40ca4c",
+          "what": "DP payload convention (full P for all DP collectives): 4.04 -> 32.32 ms"
+        },
+        {
+          "bead": "gpu-sim-3v6d.1",
+          "sha": "cd4fee4b",
+          "what": "one effective rate for one link, 450 GB/s (legacy path used 900)"
+        },
+        {
+          "bead": "gpu-sim-3v6d.5",
+          "sha": "8a17f45d",
+          "what": "wires the rate/spec into the ranking path"
+        }
+      ],
+      "compute_change_pct": 22.5,
+      "method": "derive_model_history.py prices the target with EACH commit's own parallelism_search in a disposable worktree at f=0.25, twice where the spec exists (the tree's path and a forced legacy 900 GB/s run), and writes model_history.json",
+      "model_code_x": 7.73,
+      "rate_convention_x": 2.0,
+      "total_x": 15.46
+    },
+    "no_claim_about_convention": "NO claim is made about which convention is correct -- neither the 6r5 DP payload choice nor the 450 GB/s one-directional rate. The record quantifies the change and attributes it; it does not adjudicate it",
+    "ranking_not_comparable": "the 5o4.5 tip (fa2d4113) has no specs/h100_rack_8node.json, so it was priced on the legacy single-fabric path at 900 GB/s, while this record prices through the topology spec: the two RANKINGS are not comparable across the model change, only the difference between them is, and that difference is what is attributed here",
+    "ruling": "PI RULING, dated 2026-11-29: (a) is re-scoped to 'the target's rank does not reproduce, quantified and attributed'. The model is NOT to be fixed.",
+    "withdrawn": [
+      "the '2-way tie at f=0.25' claim: at fa2d4113 the f=0.25 minimum is shared by FIVE configs exactly (51.6259 ms), not two -- withdrawn where it appeared"
+    ]
+  },
   "assertions": {
     "ok": true,
     "problems": []

@@ -410,6 +410,49 @@ GATE_DECLARED = ("UNVERIFIABLE FOR THIS TIP: handle none, this metrics.json is "
                  "delta none: the derivation cannot name the tip it will be committed under")
 
 
+
+# --------------------------------------------------------------- ruling ---
+# PI ruling, dated 2026-11-29, on gpu-sim-3v6d.4: (a) is RE-SCOPED to "the target's rank does
+# not reproduce, quantified and attributed"; the model is NOT to be fixed.  The ruling lives
+# here, in the derived record, so a reader of metrics.json sees the scope and the attribution
+# instead of having to find a comment.  Its numbers are the rows of the committed
+# model_history.json (derive_model_history.py); tests/test_3v6d4_model_history.py fails if the
+# two drift apart.
+RULING = {
+    "ruling": ("PI RULING, dated 2026-11-29: (a) is re-scoped to \'the target\'s rank does not "
+               "reproduce, quantified and attributed\'. The model is NOT to be fixed."),
+    "a_met": False,
+    "ranking_not_comparable": (
+        "the 5o4.5 tip (fa2d4113) has no specs/h100_rack_8node.json, so it was priced on the "
+        "legacy single-fabric path at 900 GB/s, while this record prices through the topology "
+        "spec: the two RANKINGS are not comparable across the model change, only the "
+        "difference between them is, and that difference is what is attributed here"),
+    "decomposition": {
+        "total_x": 15.46, "model_code_x": 7.73, "rate_convention_x": 2.0,
+        "compute_change_pct": 22.5,
+        "commits": [
+            {"sha": "3a40ca4c", "bead": "gpu-sim-6r5",
+             "what": "DP payload convention (full P for all DP collectives): 4.04 -> 32.32 ms"},
+            {"sha": "cd4fee4b", "bead": "gpu-sim-3v6d.1",
+             "what": "one effective rate for one link, 450 GB/s (legacy path used 900)"},
+            {"sha": "8a17f45d", "bead": "gpu-sim-3v6d.5",
+             "what": "wires the rate/spec into the ranking path"},
+        ],
+        "method": ("derive_model_history.py prices the target with EACH commit\'s own "
+                   "parallelism_search in a disposable worktree at f=0.25, twice where the "
+                   "spec exists (the tree\'s path and a forced legacy 900 GB/s run), and "
+                   "writes model_history.json"),
+    },
+    "no_claim_about_convention": (
+        "NO claim is made about which convention is correct -- neither the 6r5 DP payload "
+        "choice nor the 450 GB/s one-directional rate. The record quantifies the change and "
+        "attributes it; it does not adjudicate it"),
+    "withdrawn": [
+        "the \'2-way tie at f=0.25\' claim: at fa2d4113 the f=0.25 minimum is shared by FIVE "
+        "configs exactly (51.6259 ms), not two -- withdrawn where it appeared",
+    ],
+}
+
 def derive_metrics(summary):
     """The claim, from the committed summary.  Deterministic: no clocks, no floats."""
     rows = summary["rows"]
@@ -445,6 +488,7 @@ def derive_metrics(summary):
                 "order_kept": summary["winner_reproduced"]}
     doc = {
         "bead": "gpu-sim-3v6d.4",
+        "acceptance_scope": RULING,
         "assertions": {"ok": not problems, "problems": problems},
         "evidence": {
             "n_gpus": summary["n_gpus"],
@@ -520,6 +564,11 @@ def main():
                     help="re-derive metrics.json from the committed summary.json and "
                          "print the table; touches nothing else (this is what the "
                          "pre-submit gate runs, so a re-execution cannot dirty the record)")
+    ap.add_argument("--derive", action="store_true",
+                    help="re-derive metrics.json from the committed summary.json and WRITE "
+                         "it, without measuring anything: the record is a function of "
+                         "summary.json, so a scope change (a ruling) can be recorded on a "
+                         "CPU-only box. --verify remains the only mode the gate runs.")
     ap.add_argument("--n-gpus", type=int, default=8)
     ap.add_argument("--spec", default="specs/h100_rack_8node.json")
     ap.add_argument("--peak-tflops", type=float, default=989.0)
@@ -548,6 +597,14 @@ def main():
     # than 1st, which is a contract difference and not a finding.
     if args.verify:
         return verify(ROOT / args.out)
+    if args.derive:
+        out_dir = ROOT / args.out
+        summary = json.loads((out_dir / "summary.json").read_text())
+        doc = derive_metrics(summary)
+        (out_dir / "metrics.json").write_text(json.dumps(doc, indent=2, sort_keys=True) + "\n")
+        print(f"derive: wrote {out_dir / 'metrics.json'} from the committed summary "
+              f"({summary['n_measured']} configs, {summary['n_timeline_rows']} timeline rows)")
+        return 0
     hw = {"peak_flops": args.peak_tflops * 1e12, "mem_gb": args.mem_gb,
           "fabric": "nvlink4_h100", "spec_path": args.spec,
           "alpha_s": args.alpha_s, "bw_gbps": args.bw_gbps}
