@@ -52,8 +52,10 @@ printf 'libcudart.so.13 {\n  global: cuda*; __cuda*;\n  local: *;\n};\n' > "$B/c
     "$B/cudart_forwarders.c" "$B/cudart_forwarders.S" -ldl
 LAB_PY=${LAB_PY:-$(python3 -c "import glob;w=sorted(glob.glob(\"/home/*/pi-research-lab/lib/python3*/site-packages/nvidia/cu*/lib/libcudart.so.13\"))[-1];print(w.split(\"/lib/python\")[0]+\"/bin/python3\")")}
 "$LAB_PY" -c "import torch" || { echo "lab python $LAB_PY cannot import torch"; exit 1; }
-# LD_LIBRARY_PATH so that a consumer which dlopens by soname gets OUR driver link.
-export LD_LIBRARY_PATH="$B${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+# NO global LD_LIBRARY_PATH: once $B holds a file named libcudart.so.13, a global path
+# makes EVERY arm's torch load it, and arms A/C then die in the dlmopen forward path
+# (measured: A, C and D all came back empty, and only D is supposed to be that
+# configuration).  Arm D sets the path for itself, where it is the point.
 echo "== arm A: real libcuda, our NVML + our cudart (s2vc's preload)"
 LD_PRELOAD="$B/libnvidia-ml.so.1:$B/libcudart-vdev.so.1" \
     "$LAB_PY" "$HERE/probe_layers.py" --json > "$OUT/A-no-vdev.json" 2>"$OUT/A-no-vdev.err" || true
@@ -65,8 +67,18 @@ LD_PRELOAD="$B/libcuda.so.1:$B/libnvidia-ml.so.1:$B/libcudart-vdev.so.1" \
     "$LAB_PY" "$HERE/probe_layers.py" --json > "$OUT/C-vdev-our-runtime.json" 2>"$OUT/C-vdev-our-runtime.err" || true
 
 echo "== arm D: OUR libcuda + OUR cudart under the soname the runtime asks for"
+QTD8_COUNT_ONLY=1 LD_LIBRARY_PATH="$B${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
 LD_PRELOAD="$B/libcuda.so.1:$B/libnvidia-ml.so.1:$B/libcudart.so.13" \
     "$LAB_PY" "$HERE/probe_layers.py" --json > "$OUT/D-soname-agreement.json" 2>"$OUT/D-soname-agreement.err" || true
+# Which libcudart actually answered: the count alone cannot tell "our runtime agreed"
+# from "the real runtime was asked and said 1" (that ambiguity cost a job round trip).
+QTD8_COUNT_ONLY=1 LD_LIBRARY_PATH="$B" \
+LD_PRELOAD="$B/libcuda.so.1:$B/libnvidia-ml.so.1:$B/libcudart.so.13" \
+    "$LAB_PY" -c "import torch,os; \
+print('LDP', os.environ.get('LD_LIBRARY_PATH')); \
+print('count', torch.cuda.device_count()); \
+print([l.split()[-1] for l in open('/proc/self/maps') if 'libcudart' in l][:2])" \
+    > "$OUT/D-loaded-libs.txt" 2>&1 || true
 
 python3 - "$OUT" <<'PY'
 import json, pathlib, sys

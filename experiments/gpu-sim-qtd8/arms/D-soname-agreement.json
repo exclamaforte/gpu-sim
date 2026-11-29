@@ -1,0 +1,336 @@
+{
+  "verdict": "NO REFUSAL",
+  "why": {
+    "why": "driver and runtime both answered for every device"
+  },
+  "records": [
+    {
+      "layer": "driver",
+      "call": "dlopen",
+      "rc": 0,
+      "value": "libcuda-vdev.so.1",
+      "note": "the file that answered, not the name that was asked for"
+    },
+    {
+      "layer": "driver",
+      "call": "cuInit(0)",
+      "rc": 0,
+      "err": "CUDA_SUCCESS"
+    },
+    {
+      "layer": "driver",
+      "call": "cuDeviceGetCount",
+      "rc": 0,
+      "err": "CUDA_SUCCESS",
+      "value": 8
+    },
+    {
+      "layer": "driver",
+      "dev": 0,
+      "cuDeviceGet": 0,
+      "cuDeviceGetName": 0,
+      "name": "NVIDIA B300",
+      "bus_id": {
+        "rc": 0,
+        "value": 1
+      },
+      "pci_device_id": {
+        "rc": 0,
+        "value": 0
+      },
+      "sm_count": {
+        "rc": 0,
+        "value": 160
+      },
+      "pci_domain_id": {
+        "rc": 0,
+        "value": 0
+      },
+      "pci_busid": {
+        "rc": 0,
+        "value": "0000:0b:00.0"
+      },
+      "uuid": {
+        "rc": 0,
+        "value": "4750552d564445562d4e302d44303000"
+      },
+      "roundtrip": {
+        "busid": "0000:0b:00.0",
+        "rc": 0,
+        "device": 0,
+        "agrees": true
+      }
+    },
+    {
+      "layer": "driver",
+      "dev": 1,
+      "cuDeviceGet": 0,
+      "cuDeviceGetName": 0,
+      "name": "NVIDIA B300",
+      "bus_id": {
+        "rc": 0,
+        "value": 1
+      },
+      "pci_device_id": {
+        "rc": 0,
+        "value": 0
+      },
+      "sm_count": {
+        "rc": 0,
+        "value": 160
+      },
+      "pci_domain_id": {
+        "rc": 0,
+        "value": 0
+      },
+      "pci_busid": {
+        "rc": 0,
+        "value": "0000:0c:00.0"
+      },
+      "uuid": {
+        "rc": 0,
+        "value": "4750552d564445562d4e302d44303100"
+      },
+      "roundtrip": {
+        "busid": "0000:0c:00.0",
+        "rc": 0,
+        "device": 1,
+        "agrees": true
+      }
+    },
+    {
+      "layer": "driver",
+      "dev": 2,
+      "cuDeviceGet": 0,
+      "cuDeviceGetName": 0,
+      "name": "NVIDIA B300",
+      "bus_id": {
+        "rc": 0,
+        "value": 1
+      },
+      "pci_device_id": {
+        "rc": 0,
+        "value": 0
+      },
+      "sm_count": {
+        "rc": 0,
+        "value": 160
+      },
+      "pci_domain_id": {
+        "rc": 0,
+        "value": 0
+      },
+      "pci_busid": {
+        "rc": 0,
+        "value": "0000:0d:00.0"
+      },
+      "uuid": {
+        "rc": 0,
+        "value": "4750552d564445562d4e302d44303200"
+      },
+      "roundtrip": {
+        "busid": "0000:0d:00.0",
+        "rc": 0,
+        "device": 2,
+        "agrees": true
+      }
+    },
+    {
+      "layer": "driver",
+      "dev": 3,
+      "cuDeviceGet": 0,
+      "cuDeviceGetName": 0,
+      "name": "NVIDIA B300",
+      "bus_id": {
+        "rc": 0,
+        "value": 1
+      },
+      "pci_device_id": {
+        "rc": 0,
+        "value": 0
+      },
+      "sm_count": {
+        "rc": 0,
+        "value": 160
+      },
+      "pci_domain_id": {
+        "rc": 0,
+        "value": 0
+      },
+      "pci_busid": {
+        "rc": 0,
+        "value": "0000:0e:00.0"
+      },
+      "uuid": {
+        "rc": 0,
+        "value": "4750552d564445562d4e302d44303300"
+      },
+      "roundtrip": {
+        "busid": "0000:0e:00.0",
+        "rc": 0,
+        "device": 3,
+        "agrees": true
+      }
+    },
+    {
+      "layer": "driver",
+      "dev": 4,
+      "cuDeviceGet": 0,
+      "cuDeviceGetName": 0,
+      "name": "NVIDIA B300",
+      "bus_id": {
+        "rc": 0,
+        "value": 1
+      },
+      "pci_device_id": {
+        "rc": 0,
+        "value": 0
+      },
+      "sm_count": {
+        "rc": 0,
+        "value": 160
+      },
+      "pci_domain_id": {
+        "rc": 0,
+        "value": 0
+      },
+      "pci_busid": {
+        "rc": 0,
+        "value": "0000:0f:00.0"
+      },
+      "uuid": {
+        "rc": 0,
+        "value": "4750552d564445562d4e302d44303400"
+      },
+      "roundtrip": {
+        "busid": "0000:0f:00.0",
+        "rc": 0,
+        "device": 4,
+        "agrees": true
+      }
+    },
+    {
+      "layer": "driver",
+      "dev": 5,
+      "cuDeviceGet": 0,
+      "cuDeviceGetName": 0,
+      "name": "NVIDIA B300",
+      "bus_id": {
+        "rc": 0,
+        "value": 1
+      },
+      "pci_device_id": {
+        "rc": 0,
+        "value": 0
+      },
+      "sm_count": {
+        "rc": 0,
+        "value": 160
+      },
+      "pci_domain_id": {
+        "rc": 0,
+        "value": 0
+      },
+      "pci_busid": {
+        "rc": 0,
+        "value": "0000:10:00.0"
+      },
+      "uuid": {
+        "rc": 0,
+        "value": "4750552d564445562d4e302d44303500"
+      },
+      "roundtrip": {
+        "busid": "0000:10:00.0",
+        "rc": 0,
+        "device": 5,
+        "agrees": true
+      }
+    },
+    {
+      "layer": "driver",
+      "dev": 6,
+      "cuDeviceGet": 0,
+      "cuDeviceGetName": 0,
+      "name": "NVIDIA B300",
+      "bus_id": {
+        "rc": 0,
+        "value": 1
+      },
+      "pci_device_id": {
+        "rc": 0,
+        "value": 0
+      },
+      "sm_count": {
+        "rc": 0,
+        "value": 160
+      },
+      "pci_domain_id": {
+        "rc": 0,
+        "value": 0
+      },
+      "pci_busid": {
+        "rc": 0,
+        "value": "0000:11:00.0"
+      },
+      "uuid": {
+        "rc": 0,
+        "value": "4750552d564445562d4e302d44303600"
+      },
+      "roundtrip": {
+        "busid": "0000:11:00.0",
+        "rc": 0,
+        "device": 6,
+        "agrees": true
+      }
+    },
+    {
+      "layer": "driver",
+      "dev": 7,
+      "cuDeviceGet": 0,
+      "cuDeviceGetName": 0,
+      "name": "NVIDIA B300",
+      "bus_id": {
+        "rc": 0,
+        "value": 1
+      },
+      "pci_device_id": {
+        "rc": 0,
+        "value": 0
+      },
+      "sm_count": {
+        "rc": 0,
+        "value": 160
+      },
+      "pci_domain_id": {
+        "rc": 0,
+        "value": 0
+      },
+      "pci_busid": {
+        "rc": 0,
+        "value": "0000:12:00.0"
+      },
+      "uuid": {
+        "rc": 0,
+        "value": "4750552d564445562d4e302d44303700"
+      },
+      "roundtrip": {
+        "busid": "0000:12:00.0",
+        "rc": 0,
+        "device": 7,
+        "agrees": true
+      }
+    },
+    {
+      "layer": "runtime",
+      "call": "cudaGetDeviceCount",
+      "rc": 0,
+      "value": 1
+    },
+    {
+      "layer": "runtime",
+      "call": "device-use calls",
+      "rc": null,
+      "note": "SKIPPED (QTD8_COUNT_ONLY=1): device use on this configuration segfaults; see FINDINGS.md 'Count agreement'"
+    }
+  ]
+}

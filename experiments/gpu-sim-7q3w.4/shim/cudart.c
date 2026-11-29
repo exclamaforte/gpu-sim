@@ -25,19 +25,28 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* gpu-sim-qtd8: when this library stands in AS libcudart.so.13 -- torch's DT_NEEDED
- * names it, so the RUNTIME answers from here and the driver's count and the runtime's
- * count can agree in one process -- the real runtime can no longer be reached by soname:
- * a lookup of "libcudart.so.13" matches OUR map and hands the shim back to itself
- * (measured: every forwarded call recursed and python died with SIGSEGV).  The generated
- * forwarders therefore load the real library with dlmopen into a new link namespace and
- * publish that handle; this weak reference keeps the original LD_PRELOAD-only build
- * working unchanged, because without the forwarders linked the symbol is simply NULL.
+/* gpu-sim-qtd8: when this library stands in AS libcudart.so.13 -- torch's DT_NEEDED names
+ * it, so the RUNTIME answers from here and the driver's count and the runtime's count can
+ * agree in one process -- the real runtime can no longer be reached by soname: a lookup of
+ * "libcudart.so.13" matches OUR map and hands the shim back to itself (measured: every
+ * forwarded call recursed and python died with SIGSEGV).  The generated forwarders load the
+ * real library with dlmopen into a new namespace and export qtd8_real_cudart_handle() for
+ * it; dlsym(RTLD_DEFAULT) finds that function ONLY when the forwarders are linked, so the
+ * original LD_PRELOAD-only build keeps its old path.
+ *
+ * A weak DATA symbol was tried first and is wrong here: an undefined weak variable in a
+ * shared library did not read as NULL, and every arm that preloads the shim without the
+ * forwarders (A and C) started dying in cudaGetDeviceProperties -- measured, then removed.
  */
-extern void *cudart_real_handle __attribute__((weak));
-
 static void *real_cudart(void) {
-    if (cudart_real_handle) return cudart_real_handle;   /* the dlmopen namespace */
+    static void *ns = NULL;
+    static int looked = 0;
+    if (!looked) {
+        looked = 1;
+        void *(*get)(void) = (void *(*)(void))dlsym(RTLD_DEFAULT, "qtd8_real_cudart_handle");
+        if (get) ns = get();          /* the dlmopen namespace, when forwarders are linked */
+    }
+    if (ns) return ns;
     static void *h = NULL;
     if (!h) {
         h = dlopen("libcudart.so.13", RTLD_NOW | RTLD_LOCAL | RTLD_NOLOAD);

@@ -13,3 +13,6 @@ job=$(ts -L "$LABEL" --max-runtime 10m -- bash "$HERE/run_arms.sh")
 echo "queued: $job"
 ts -w "$job" || { echo "FAILED: job $job did not finish exit 0"; exit 1; }
 echo "arms written under $HERE/arms"
+# The record is a function of the committed arms and this job id, written by ONE writer so
+# a re-run cannot invent a different metrics.json from the same measurements.
+python3 "$HERE/record.py" "$job"

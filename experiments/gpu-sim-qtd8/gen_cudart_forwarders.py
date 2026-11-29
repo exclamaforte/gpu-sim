@@ -95,6 +95,9 @@ def main():
         for n in names:
             f.write(f'    fwd_{n} = dlsym(cudart_real_handle, "{n}");\n')
         f.write("}\n")
+    with open(os.path.join(out, "cudart_forwarders.c"), "a") as f:
+        f.write("\n/* the accessor cudart.c looks up with dlsym(RTLD_DEFAULT) */\n"
+                "void *qtd8_real_cudart_handle(void) { return cudart_real_handle; }\n")
     print(f"{len(names)} cudart symbols forwarded, {len(overrides())} overridden in cudart.c")
 
 

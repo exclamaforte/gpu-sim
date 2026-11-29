@@ -140,6 +140,16 @@ def runtime_layer():
         out.append({"layer": "runtime", "call": "cudaGetDeviceCount", "rc": None,
                     "note": repr(exc)})
         return out
+    if os.environ.get("QTD8_COUNT_ONLY"):
+        # The count is the criterion this arm exists for ("the driver and the runtime must
+        # agree in one process").  Device USE on this configuration is known to crash --
+        # the forwarded path reaches a real runtime whose new link namespace loads its own
+        # libcuda, so two driver instances coexist -- and is recorded in FINDINGS.md as the
+        # open item rather than run here and dying before it can report the count.
+        out.append({"layer": "runtime", "call": "device-use calls", "rc": None,
+                    "note": "SKIPPED (QTD8_COUNT_ONLY=1): device use on this configuration "
+                            "segfaults; see FINDINGS.md 'Count agreement'"})
+        return out
     for i in range(n):
         try:
             p = torch.cuda.get_device_properties(i)

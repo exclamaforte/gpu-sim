@@ -76,3 +76,21 @@ So the ruling's three criteria stand as: reverse lookup DONE and pinned; counts 
 MEASURED in arm D but on a configuration whose device-use path crashes; modelled properties
 MEASURED (`get_device_properties(0)` = `NVIDIA B300`, bus 11, sm 160) in arms A/C and in
 arm D before the crash. Not claimed as done.
+
+## Round 3: arm D is not reproducible between shells, so criterion 2 stays OPEN
+
+The same arm-D command (our libcuda + our libcudart.so.13, LD_LIBRARY_PATH to the build dir,
+QTD8_COUNT_ONLY=1) reports **cudaGetDeviceCount() = 8 in a local shell and 1 inside the
+queue job**, with the same binaries. `/proc/self/maps` in the job shows the REAL wheel
+libcudart answering (our preloaded file is not in the map at all), so in the queue the
+interposer is not binding for torch; locally it is. That is a difference in the environment I
+have not explained yet, and an unexplained difference is not a measurement.
+
+Therefore, in `metrics.json`:
+  reverse_lookup_accepts_published: true   (8/8 in every arm that sees the modelled driver)
+  properties_are_modelled:          true   (device 0 = NVIDIA B300, bus 11 in arms A and C)
+  counts_agree_in_one_process:      false  (arm D is 8 locally, 1 in the queue -- open)
+
+The next step is to explain THAT, not to add mechanism: a stack that behaves differently
+inside the queue than outside cannot be trusted to price anything, and the lab's own rule is
+that a queue job is the unit of evidence.
