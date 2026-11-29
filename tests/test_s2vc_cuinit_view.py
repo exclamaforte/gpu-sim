@@ -186,10 +186,21 @@ def test_run_sh_inner_script_has_no_apostrophe():
     """
     import tempfile
 
-    text = (REPO / "experiments" / "gpu-sim-s2vc" / "run.sh").read_text()
+    # The blob moved out of the entry point when run.sh became the GPU submitter:
+    # the pre-submit gate executes any run.sh it cannot recognise as GPU work, and
+    # that CPU-side re-execution rewrote this bead's committed record (2026-11-29).
+    exp = REPO / "experiments" / "gpu-sim-s2vc"
+    text = (exp / "run_one.sh").read_text()
     head = "exec unshare -m -r bash -c '"
     tail = "' bash \"$W\" \"$B\" \"$VIEWS\" \"$HERE\" \"$RANKS\" \"$DEVS\" \"$OUT\""
-    assert head in text, "run.sh no longer execs unshare with a bash -c blob; update this guard"
+    assert head in text, "run_one.sh no longer execs unshare with a bash -c blob; update this guard"
+    entry = (exp / "run.sh").read_text()
+    assert "ts --max-runtime" in entry, (
+        "run.sh must SUBMIT the GPU job itself: the pre-submit gate executes any "
+        "run.sh it cannot tell is GPU work, and that rewrite dirties the record")
+    assert "ts -w" in entry, "run.sh must wait for the job before recording it"
+    assert "run_one.sh" in (exp / "run_all.sh").read_text(), (
+        "run_all.sh must invoke the measurement, not the entry point")
     start = text.index(head) + len(head)
     stop = text.index(tail, start)
     blob = text[start:stop]

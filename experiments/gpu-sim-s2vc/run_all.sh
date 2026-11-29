@@ -25,9 +25,9 @@ run_one() {
     ( cd "$HERE/../.." && OUT="$out" "$@" ) || rc_all=1
 }
 
-run_one "$HERE"                                 env LAB_SPEC=b300_2x4.json RANKS=2 bash "$HERE/run.sh"
-run_one "$HERE/shapes/1x8"                      env LAB_SPEC=b300_1x8.json RANKS=1 bash "$HERE/run.sh"
-run_one "$HERE/control_ib_disabled"             env LAB_SPEC=b300_2x4.json RANKS=2 NCCL_IB_DISABLE=1 bash "$HERE/run.sh"
+run_one "$HERE"                                 env LAB_SPEC=b300_2x4.json RANKS=2 bash "$HERE/run_one.sh"
+run_one "$HERE/shapes/1x8"                      env LAB_SPEC=b300_1x8.json RANKS=1 bash "$HERE/run_one.sh"
+run_one "$HERE/control_ib_disabled"             env LAB_SPEC=b300_2x4.json RANKS=2 NCCL_IB_DISABLE=1 bash "$HERE/run_one.sh"
 
 echo "=== run_all: exit $rc_all ==="
 exit "$rc_all"
