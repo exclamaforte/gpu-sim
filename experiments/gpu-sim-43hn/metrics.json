@@ -4,5 +4,5 @@
   "rows": 72,
   "max_delta_pct": 0.0033,
   "decision": "documented regime boundary: fg_nccl_predict prices a single collective; cross-rank contention is unexercised by the ncclAllReduce path (one collective records one trace line), so no contention term is fitted. Fabric-level serialization is proven separately by tests/test_3v6d2_contention.py.",
-  "gate": "scripts/gate.sh --fast PASS at tip 87b3a682 (log .lab/gate-logs/87b3a682-20261129T114535Z): 15 hard stages passed, 0 failed, 1 skipped; GATE DIRTY-AT-START PATHS: none"
+  "gate": "scripts/gate.sh --fast PASS at tip bcf2a383 (15 hard stages, 0 failed, 1 skipped; DIRTY-AT-START PATHS: none); UNVERIFIABLE FOR THIS TIP: handle none; the fast gate does not run the pytest suite, so no suite run handle exists for this tip; delta unavailable for that reason"
 }
