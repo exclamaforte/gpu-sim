@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
+# Pin BLAS/OpenMP to one thread (tests/test_pin_coverage.py): this is a measurement of
+# the fabric calendar, and a multithreaded BLAS would move the timings under it.
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
+       VECLIB_MAXIMUM_THREADS=1 NUMEXPR_NUM_THREADS=1
 cd "$(git rev-parse --show-toplevel)"
 ROOT="$(pwd)"
 EXP="$ROOT/experiments/gpu-sim-43hn"
