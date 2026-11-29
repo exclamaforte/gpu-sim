@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# qtd8: the three arms.  Each arm is the SAME probe against a different stack, so the
+# layer that refuses is the only variable:
+#   A  real libcuda + our NVML + our cudart      -- what s2vc ran when it saw the error
+#   B  OUR libcuda  + real runtime               -- the PI's question: does the REAL
+#                                                   runtime refuse a modelled, internally
+#                                                   consistent driver?
+#   C  OUR libcuda  + OUR cudart                 -- does our own stack agree with itself?
+set -euo pipefail
+HERE=$(cd "$(dirname "$0")" && pwd)
+W=$(cd "$HERE/../.." && pwd)
+# The builder writes into ITS OWN build dir (probe_vdev.BUILD), not into a path this
+# script invents; asking it where that is, is the difference between preloading the
+# shims and preloading nothing (measured: job 20261129t054456 ran with an empty dir and
+# three "cannot be preloaded ... ignored" lines, and all three arms saw the real card).
+B=${B:-$(python3 -c "import sys;sys.path.insert(0,'$W/experiments/gpu-sim-7q3w.4');import probe_vdev;print(probe_vdev.BUILD)")}
+OUT=${OUT:-$HERE/arms}
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
+       VECLIB_MAXIMUM_THREADS=1 NUMEXPR_NUM_THREADS=1
+mkdir -p "$B" "$OUT"
+
+echo "== building the shims (7q3w.4's builder; libcuda-vdev.so.1 + link libcuda.so.1)"
+python3 - "$W" <<'PY'
+import sys
+w = sys.argv[1]
+sys.path.insert(0, f"{w}/experiments/gpu-sim-7q3w.4")
+from probe_vdev import build
+build()
+PY
+# The queue shell's `python3` need not be the one with torch (measured: arm A of job
+# 20261129t054429 came back "No module named torch"), so derive it the way run_one.sh
+# does -- from the nvidia wheel that carries libcudart.
+LAB_PY=${LAB_PY:-$(python3 -c "import glob;w=sorted(glob.glob(\"/home/*/pi-research-lab/lib/python3*/site-packages/nvidia/cu*/lib/libcudart.so.13\"))[-1];print(w.split(\"/lib/python\")[0]+\"/bin/python3\")")}
+"$LAB_PY" -c "import torch" || { echo "lab python $LAB_PY cannot import torch"; exit 1; }
+# LD_LIBRARY_PATH so that a consumer which dlopens by soname gets OUR driver link.
+export LD_LIBRARY_PATH="$B${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+echo "== arm A: real libcuda, our NVML + our cudart (s2vc's preload)"
+LD_PRELOAD="$B/libnvidia-ml.so.1:$B/libcudart-vdev.so.1" \
+    "$LAB_PY" "$HERE/probe_layers.py" --json > "$OUT/A-no-vdev.json" 2>"$OUT/A-no-vdev.err" || true
+echo "== arm B: OUR libcuda, real runtime"
+LD_PRELOAD="$B/libcuda.so.1" \
+    "$LAB_PY" "$HERE/probe_layers.py" --json > "$OUT/B-vdev-real-runtime.json" 2>"$OUT/B-vdev-real-runtime.err" || true
+echo "== arm C: OUR libcuda, OUR cudart, our NVML"
+LD_PRELOAD="$B/libcuda.so.1:$B/libnvidia-ml.so.1:$B/libcudart-vdev.so.1" \
+    "$LAB_PY" "$HERE/probe_layers.py" --json > "$OUT/C-vdev-our-runtime.json" 2>"$OUT/C-vdev-our-runtime.err" || true
+
+python3 - "$OUT" <<'PY'
+import json, pathlib, sys
+out = pathlib.Path(sys.argv[1])
+for p in sorted(out.glob("*.json")):
+    try:
+        d = json.loads(p.read_text())
+    except Exception as exc:  # noqa: BLE001
+        print(f"{p.name}: UNPARSEABLE ({exc})")
+        continue
+    print(f"{p.name}: {d['verdict']} -- {d['why']['why']}")
+PY
