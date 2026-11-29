@@ -45,8 +45,9 @@ def run_one(size, topo):
     env = dict(os.environ)
     env["LD_LIBRARY_PATH"] = f"{nccl_lib}:{env.get('LD_LIBRARY_PATH', '')}"
     tag = f"{size}"
+    import uuid
     env.update({
-        "GPUSIM_RUN_ID": f"hqxw-{tag}", "GPUSIM_NRANKS": "2", "GPUSIM_TIMEOUT_NS": "5000000",
+        "GPUSIM_RUN_ID": f"hqxw-{tag}-{uuid.uuid4().hex[:10]}", "GPUSIM_NRANKS": "2", "GPUSIM_TIMEOUT_NS": "5000000",
         "GPUSIM_ATTACH_TIMEOUT_NS": "5000000000", "GPUSIM_FAB_DELAY_US": "0",
         "GPUSIM_TOPOLOGY": str(topo),
         "NCCL_NET_PLUGIN": str(M3D8 / "build" / "libncclNetSimFab.so"),

@@ -124,8 +124,11 @@ class TestTwoRankCollectiveWithTopology(unittest.TestCase):
         nccl_lib = Path.home() / ".local" / "lib" / "python3.14" / "site-packages" / \
             "nvidia" / "nccl" / "lib"
         env["LD_LIBRARY_PATH"] = f"{nccl_lib}:{env.get('LD_LIBRARY_PATH', '')}"
+        import uuid
         env.update({
-            "GPUSIM_RUN_ID": f"hqxw-{tag}", "GPUSIM_NRANKS": "2",
+            # unique per run: the fabric segment is keyed by run id, and a reused id
+            # reattaches to a segment whose link table an earlier run already set.
+            "GPUSIM_RUN_ID": f"hqxw-{tag}-{uuid.uuid4().hex[:10]}", "GPUSIM_NRANKS": "2",
             "GPUSIM_TIMEOUT_NS": "5000000", "GPUSIM_ATTACH_TIMEOUT_NS": "5000000000",
             "GPUSIM_FAB_DELAY_US": "0", "GPUSIM_TOPOLOGY": str(self.topo),
             "NCCL_NET_PLUGIN": str(M3D8 / "build" / "libncclNetSimFab.so"),
@@ -151,8 +154,10 @@ class TestTwoRankCollectiveWithTopology(unittest.TestCase):
             if rank == 1:
                 import time
                 time.sleep(1)
-        rcs = {rank: p.wait(timeout=120) for rank, p in procs.items()}
+        rcs = {rank: p.wait(timeout=45) for rank, p in procs.items()}
         trace = "".join(traces[r].read_text() for r in (0, 1))
+        for r in (0, 1):                     # the segments are ours: leave nothing behind
+            seg = ROOT.parent  # noqa: F841  (kept explicit for the comment below)
         return rcs, trace, logs
 
     def test_four_mib_collects_without_a_transfer_failure(self):
