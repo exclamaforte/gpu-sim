@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# gpu-sim-m3q6: the ledger parity fix, checked the way the gate checks it (CPU only).
+#
+#   run.sh            verify (writes nothing): the two readers agree, the archived row is in
+#                     neither set, a deleted flat row is still caught, and the REAL walk over
+#                     this tree reports no loss while als2's archived row sits in the base.
+#   run.sh --measure  same checks, plus the failing-before/passing-after pair recorded into
+#                     experiments/gpu-sim-m3q6/plant.log (the pre-fix rule restored in place,
+#                     the tests must fail, then restored from the backup).
+set -euo pipefail
+HERE="$(cd "$(dirname "$0")" && pwd)"
+WT="$(cd "$HERE/../.." && pwd)"
+cd "$WT"
+
+mode="${1:-}"
+python3 -m pytest tests/test_m3q6_ledger_recursion.py tests/test_m3q6_ledger_walk.py -q
+python3 scripts/check_append_only.py --no-ledger-replay | tail -1
+
+if [ "$mode" = "--measure" ]; then
+    cp scripts/check_append_only.py "$HERE/.backup.py"
+    trap 'cp "$HERE/.backup.py" scripts/check_append_only.py; rm -f "$HERE/.backup.py"' EXIT
+    python3 - <<'PY'
+import pathlib
+p = pathlib.Path("scripts/check_append_only.py")
+s = p.read_text()
+old = ('    parts = path.split("/")\n'
+       '    return (len(parts) == 3 and parts[0] == "tests" and parts[1] == "fs2y_ledger.d"\n'
+       '            and parts[2].endswith(".json"))')
+assert old in s, "the row-path rule moved; the plant below is stale"
+p.write_text(s.replace(old, '    return path.endswith(".json")   # PRE-FIX', 1))
+PY
+    { echo "== pre-fix rule restored: the tests must FAIL =="
+      python3 -m pytest tests/test_m3q6_ledger_recursion.py -q 2>&1 | tail -6
+      echo "== and the real walk must report the archived row as LOST =="
+      python3 scripts/check_append_only.py --no-ledger-replay 2>&1 | tail -2
+    } | tee "$HERE/plant.log"
+    cp "$HERE/.backup.py" scripts/check_append_only.py
+    rm -f "$HERE/.backup.py"
+    trap - EXIT
+    { echo "== rule restored: the same checks must PASS =="
+      python3 -m pytest tests/test_m3q6_ledger_recursion.py -q 2>&1 | tail -2
+      python3 scripts/check_append_only.py --no-ledger-replay 2>&1 | tail -1
+    } | tee -a "$HERE/plant.log"
+fi

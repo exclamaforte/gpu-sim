@@ -130,6 +130,13 @@ def _binds_only_docs(root, target):
 ROW_TIMEOUTS = {
     "wty2_structure_dominated": 300,
     "wknt_error_budget_bounded": 300,
+    # gpu-sim-s2vc/m3q6: this row resolves EVERY ledger row, so its cost grows with the ledger
+    # and with the box.  Measured on this machine at load average 26.7 (sixty-odd worktrees,
+    # other lab sessions): the real pytest target takes 205.6s against the 180s default and
+    # timed out the --fast gate twice in a row, on a row that is not the branch's content.  A
+    # timeout says "slow box", not "broken node", so the bound stays -- at the same 300s the
+    # other known-slow rows already carry.
+    "ledger_node_ids_validated": 300,
 }
 
 # gpu-sim-94pp: collect-only resolution runs a real pytest subprocess per ledger row. Under a
