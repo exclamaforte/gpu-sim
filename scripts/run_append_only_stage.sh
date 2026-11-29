@@ -10,14 +10,50 @@
 # throwaway worktree `git rev-parse main` also resolves to the merge commit, so
 # without --force the guard would refuse there too.
 #
-# Usage: run_append_only_stage.sh [<ref>]     (default: HEAD)
+# gpu-sim-oui0: the stage is SHARDED, its build is CACHED, and it reports the
+# split it used to hide.  Measured before the change on this box: checkout 2.4 s,
+# cold make 5.0 s, walk 1428.9 s -- so the walk was 99.5% of the stage and the
+# bead's premise ("a cold make -j2 is 81%") was wrong HERE.  The walk is one
+# pytest process per row (three, in fact: collect-only on the mutated target, the
+# mutated run, the restored run) over 92 rows, so it is sharded across
+# APPENDONLY_SHARDS disposable worktrees.  Every shard runs the SAME walker with
+# --rows <subset>: the walker still performs every cheap validation for every row
+# (registry membership, verification strength, node resolution, self-reference),
+# and only the expensive apply/run/restore half is parallelised -- so a lost row,
+# a vacuous plant or an unregistered mutation is still caught, just once per
+# shard rather than once per gate.
 #
-# Exit status: the walker's own (0 = pass, non-zero = violation/error).  A
-# failure to create the worktree is exit 2, never 0: a stage that cannot run is
-# not a stage that passed.
+# gpu-sim-s11n (c): a tree's lifetime must be a SUPERSET of the jobs its walk
+# submits, and that holds per SHARD.  Each shard gets its own job registry OUTSIDE
+# its tree (a tree must not hold the record of the jobs that keep it alive):
+# gpu_run.sh appends every id it submits to $GPU_RUN_JOB_REGISTRY, and cleanup()
+# settles that shard's ids -- waits, then cancels, then PROVES terminal from the
+# job records -- before removing THAT tree.  A tree whose jobs cannot be settled is
+# KEPT and named, never removed quietly.  Measured failure this prevents: five jobs
+# exited 127 'gpqueue: working directory no longer exists' because a walk's scratch
+# tree was removed under them.
+#
+# Usage: run_append_only_stage.sh [<ref>]     (default: HEAD)
+# Env:   APPENDONLY_SHARDS=<n>                (default 4; 1 disables sharding)
+#        APPENDONLY_NO_BUILD_CACHE=1          (disable the libfakegpu cache)
+#        SETTLE_BOUND_S=<s>                   (wait this long for a job to settle
+#                                              before cancelling; default 0 -- every
+#                                              submission the walk still cares about
+#                                              was waited for by its own gpu_run.sh,
+#                                              so a non-terminal id here is an orphan)
+#        CANCEL_GRACE_S=<s>                   (how long a cancellation may take to
+#                                              show up in the job record; default 60)
+#
+# Exit status: the walkers' own (0 = pass, non-zero = violation/error).  A
+# failure to create a worktree is exit 2, never 0: a stage that cannot run is
+# not a stage that passed.  A refusal to remove a tree under a live job is exit 3
+# (or the walk's own status), and the kept registry is printed.
 set -u
 
 ref="${1:-HEAD}"
+shards="${APPENDONLY_SHARDS:-4}"
+case "$shards" in ''|*[!0-9]*) shards=4 ;; esac
+[ "$shards" -lt 1 ] && shards=1
 
 repo_root="$(git rev-parse --show-toplevel 2>/dev/null)" || {
   echo "append-only stage: not inside a git repository" >&2
@@ -34,25 +70,59 @@ mkdir -p "$tmp_base" 2>/dev/null || {
   exit 2
 }
 
-tmpwt="$tmp_base/appendonly.$$"
+now() { date +%s.%N; }
+elapsed() { python3 -c 'import sys; print("%.1f" % (float(sys.argv[2]) - float(sys.argv[1])))' "$1" "$2"; }
+sumf() { python3 -c 'import sys; print("%.1f" % sum(float(a) for a in sys.argv[1:]))' "$@"; }
 
-# gpu-sim-s11n (c): a tree's lifetime must be a SUPERSET of the jobs its walk submits.
-# The registry lives OUTSIDE tmpwt (a tree must not hold the record of the jobs that
-# keep it alive): gpu_run.sh appends every id it submits here, and cleanup() settles
-# them -- waits, then cancels, then PROVES terminal from the job records -- before any
-# removal.  Measured failure this prevents: five jobs exited 127 'gpqueue: working
-# directory no longer exists' because a walk's scratch tree was removed under them.
-jobreg="$tmp_base/appendonly.$$.jobs"
-: > "$jobreg" 2>/dev/null || jobreg=""
-[ -n "$jobreg" ] && export GPU_RUN_JOB_REGISTRY="$jobreg"
-# No WAITING at teardown: every submission that the walk still cares about was waited
-# for by its own gpu_run.sh (`ts -w`), so an id still non-terminal here is an ORPHAN --
-# the wrapper died or gave up -- and the only useful thing to do is cancel it.  The
-# grace is how long a cancellation may take to show up in the record (a running job is
-# signalled, and gpqueue's kill grace is 30 s).
+# No WAITING at teardown by default: every submission that the walk still cares about
+# was waited for by its own gpu_run.sh (`ts -w`), so an id still non-terminal here is an
+# ORPHAN -- the wrapper died or gave up -- and the only useful thing to do is cancel it.
+# The grace is how long a cancellation may take to show up in the record (a running job
+# is signalled, and gpqueue's kill grace is 30 s).
 SETTLE_BOUND_S="${SETTLE_BOUND_S:-0}"
 CANCEL_GRACE_S="${CANCEL_GRACE_S:-60}"
 
+# --- the build cache ---------------------------------------------------------
+# The interposer is a function of the sources that go into it, so key it on their
+# CONTENTS, not their mtimes: an unchanged shim is never rebuilt, a changed one
+# is never reused.  The copy is touched afterwards because
+# scripts/check_libfakegpu_fresh.py compares mtimes -- the artifact IS current
+# for these sources, and its mtime should say so.
+build_inputs() {
+  git -C "$repo_root" ls-tree -r --name-only "$ref" 2>/dev/null |
+    grep -E '^(Makefile|src/[^/]+\.(c|h)|include/[^/]+\.h|shim/[^/]+\.h)$' | sort
+}
+cache_key() {
+  build_inputs | while read -r f; do git -C "$repo_root" show "$ref:$f" 2>/dev/null; done |
+    sha256sum | cut -c1-16
+}
+key="$(cache_key)"
+cache_dir="$tmp_base/libfakegpu-cache/$key"
+cache_so="$cache_dir/libfakegpu.so"
+if [ "${APPENDONLY_NO_BUILD_CACHE:-0}" = "1" ]; then
+  cache_so="$cache_dir/disabled"
+fi
+
+# --- row sharding ------------------------------------------------------------
+# Names come from where the walker reads them: the TOP LEVEL of
+# tests/fs2y_ledger.d.  A retired row lives one directory down and is not walked.
+row_names() {
+  python3 - "$repo_root" <<'PY'
+import json, pathlib, sys
+d = pathlib.Path(sys.argv[1]) / "tests" / "fs2y_ledger.d"
+names = []
+for p in sorted(d.glob("*.json")):
+    try:
+        names.append(json.loads(p.read_text())["name"])
+    except Exception:
+        pass
+print(" ".join(names))
+PY
+}
+
+tmpwts=()
+outfiles=()
+jobregs=()
 cleanup() {
   rc=$?
   trap - EXIT INT TERM HUP
@@ -60,24 +130,38 @@ cleanup() {
   # last COMPLETED command (measured: 0 while the walk was still running), so the
   # signal's own status is carried explicitly (gpu-sim-s11n).
   [ -n "${INTERRUPTED:-}" ] && rc="$INTERRUPTED"
-  if [ -n "$jobreg" ] && [ -f "$jobreg" ]; then
-    if ! python3 "$repo_root/scripts/job_lifecycle.py" teardown --tree "$tmpwt" \
-           --registry "$jobreg" --git-root "$repo_root" \
-           --bound "$SETTLE_BOUND_S" --grace "$CANCEL_GRACE_S"; then
-      # The removal is refused, not skipped silently: the tree STAYS (its jobs may
-      # still be queued) and the registry stays with it as the named evidence.
-      [ "$rc" -eq 0 ] && rc=3
-      echo "append-only stage: REFUSING to remove $tmpwt while a job it submitted is" \
-           "not terminal; registry kept at $jobreg" >&2
-      exit "$rc"
+  kept=()
+  for idx in "${!tmpwts[@]}"; do
+    w="${tmpwts[$idx]:-}"
+    [ -n "$w" ] || continue
+    reg="${jobregs[$idx]:-}"
+    if [ -n "$reg" ] && [ -f "$reg" ]; then
+      if python3 "$repo_root/scripts/job_lifecycle.py" teardown --tree "$w" \
+             --registry "$reg" --git-root "$repo_root" \
+             --bound "$SETTLE_BOUND_S" --grace "$CANCEL_GRACE_S"; then
+        rm -f "$reg"
+        git -C "$repo_root" worktree remove --force "$w" >/dev/null 2>&1 || true
+        rm -rf "$w"
+      else
+        # The removal is refused, not skipped silently: the tree STAYS (its jobs may
+        # still be queued) and its registry stays with it as the named evidence.
+        kept+=("$w (registry $reg)")
+      fi
+    else
+      git -C "$repo_root" worktree remove --force "$w" >/dev/null 2>&1 || true
+      rm -rf "$w"
     fi
-    rm -f "$jobreg"
-  else
-    git -C "$repo_root" worktree remove --force "$tmpwt" >/dev/null 2>&1 || true
-    rm -rf "$tmpwt"
-    git -C "$repo_root" worktree prune >/dev/null 2>&1 || true
+    python3 "$repo_root/scripts/appendonly_worktrees.py" unrecord "$w" >/dev/null 2>&1 || true
+  done
+  for f in "${outfiles[@]:-}"; do
+    [ -n "$f" ] && rm -f "$f"
+  done
+  git -C "$repo_root" worktree prune >/dev/null 2>&1 || true
+  if [ "${#kept[@]}" -gt 0 ]; then
+    [ "$rc" -eq 0 ] && rc=3
+    echo "append-only stage: REFUSING to remove ${#kept[@]} tree(s) while a job they" \
+         "submitted is not terminal: ${kept[*]}" >&2
   fi
-  python3 "$repo_root/scripts/appendonly_worktrees.py" unrecord "$tmpwt" >/dev/null 2>&1 || true
   exit "$rc"
 }
 # Cleanup on normal exit AND on interruption: a killed gate must not leave a
@@ -88,16 +172,88 @@ trap 'INTERRUPTED=143; cleanup' TERM
 trap 'INTERRUPTED=130; cleanup' INT
 trap 'INTERRUPTED=129; cleanup' HUP
 
-python3 "$repo_root/scripts/appendonly_worktrees.py" record "$tmpwt" --pid "$$" >/dev/null 2>&1 || true
+t_checkout_parts=()
+for i in $(seq 1 "$shards"); do
+  tmpwt="$tmp_base/appendonly.$$.$i"
+  python3 "$repo_root/scripts/appendonly_worktrees.py" record "$tmpwt" --pid "$$" >/dev/null 2>&1 || true
+  t0=$(now)
+  if ! git -C "$repo_root" worktree add --detach "$tmpwt" "$ref" >/dev/null 2>&1; then
+    echo "append-only stage: git worktree add --detach $tmpwt $ref failed" >&2
+    exit 2
+  fi
+  t1=$(now)
+  t_checkout_parts+=("$(elapsed "$t0" "$t1")")
+  tmpwts+=("$tmpwt")
+  outfiles+=("$tmp_base/appendonly.$$.$i.out")
+  jobreg="$tmp_base/appendonly.$$.$i.jobs"
+  : > "$jobreg" 2>/dev/null || jobreg=""
+  jobregs+=("$jobreg")
+done
 
-if ! git -C "$repo_root" worktree add --detach "$tmpwt" "$ref" >/dev/null 2>&1; then
-  echo "append-only stage: git worktree add --detach $tmpwt $ref failed" >&2
-  exit 2
+# --- build once, copy everywhere ---------------------------------------------
+t0=$(now)
+build_mode="warm"
+if [ ! -f "$cache_so" ]; then
+  build_mode="cold"
+  ( cd "${tmpwts[0]}" && make -j2 >/dev/null 2>&1 ) || true
+  if [ -f "${tmpwts[0]}/libfakegpu.so" ] && [ "${APPENDONLY_NO_BUILD_CACHE:-0}" != "1" ]; then
+    mkdir -p "$cache_dir"
+    cp -f "${tmpwts[0]}/libfakegpu.so" "$cache_so.tmp.$$" && mv -f "$cache_so.tmp.$$" "$cache_so"
+  fi
 fi
+for w in "${tmpwts[@]}"; do
+  [ -f "$w/libfakegpu.so" ] && continue
+  if [ -f "$cache_so" ]; then
+    cp -f "$cache_so" "$w/libfakegpu.so"
+    touch "$w/libfakegpu.so"
+  else
+    ( cd "$w" && make -j2 >/dev/null 2>&1 ) || true
+  fi
+done
+t1=$(now)
+t_build="$(elapsed "$t0" "$t1")"
 
-# Build libfakegpu.so in the disposable worktree (not committed).
-( cd "$tmpwt" && make -j2 >/dev/null 2>&1 ) || true
-
+# --- the walk, in parallel ---------------------------------------------------
+all_names="$(row_names)"
+n_rows=$(printf '%s\n' "$all_names" | wc -w | tr -d ' ')
+t0=$(now)
+pids=()
+i=0
+for w in "${tmpwts[@]}"; do
+  i=$((i + 1))
+  subset=$(python3 - "$i" "$shards" $all_names <<'PY'
+import sys
+i, n = int(sys.argv[1]), int(sys.argv[2])
+names = sys.argv[3:]
+# --rows takes a COMMA-SEPARATED list.  A space-separated one is read as a single
+# unknown name and the walker then does NO expensive work -- a vacuous green that
+# looks exactly like a fast gate (measured: 0.9s vs 11.3s for one real row).
+print(",".join(names[i - 1::n]))
+PY
+)
+  if [ -z "$subset" ]; then
+    echo "append-only stage: shard $i got no rows to walk; refusing a vacuous pass" >&2
+    exit 2
+  fi
+  # Per-shard registry (gpu-sim-s11n): the shard's tree may only be removed once the
+  # jobs THIS shard submitted are proved terminal.
+  reg="${jobregs[$((i - 1))]:-}"
+  ( cd "$w" && GPU_RUN_JOB_REGISTRY="$reg" \
+      python3 scripts/check_append_only.py --force --rows "$subset" ) \
+      >"${outfiles[$((i - 1))]}" 2>&1 &
+  pids+=($!)
+done
 rc=0
-( cd "$tmpwt" && python3 scripts/check_append_only.py --force ) || rc=$?
+for p in "${pids[@]}"; do
+  wait "$p" || rc=$?
+done
+t1=$(now)
+t_walk="$(elapsed "$t0" "$t1")"
+
+for f in "${outfiles[@]}"; do
+  [ -f "$f" ] && cat "$f"
+done
+t_checkout="$(sumf "${t_checkout_parts[@]}")"
+t_total="$(sumf "$t_checkout" "$t_build" "$t_walk")"
+echo "append-only stage: checkout ${t_checkout}s build ${t_build}s (${build_mode} cache) walk ${t_walk}s total ${t_total}s | ${shards} shard(s), ${n_rows} rows, key ${key}"
 exit "$rc"
