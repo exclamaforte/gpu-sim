@@ -56,18 +56,36 @@ LAB_PY=${LAB_PY:-$(python3 -c "import glob;w=sorted(glob.glob(\"/home/*/pi-resea
 # makes EVERY arm's torch load it, and arms A/C then die in the dlmopen forward path
 # (measured: A, C and D all came back empty, and only D is supposed to be that
 # configuration).  Arm D sets the path for itself, where it is the point.
+# THE QUEUE ALLOCATES A GPU BY SETTING CUDA_VISIBLE_DEVICES=0.  The modelled stack answers
+# eight devices, but the CUDA runtime applies that filter on top, so the runtime sees ONE --
+# which is exactly the 8-in-a-shell / 1-in-the-queue split that kept criterion 2 open.
+# Measured in the queue (job 20261129t080307): CVD=[0] -> 1, CVD unset -> 8.  Every arm below
+# therefore unsets it, and the fact is recorded rather than remembered.
+{
+  echo "queue CUDA_VISIBLE_DEVICES=[${CUDA_VISIBLE_DEVICES-unset}]"
+  echo -n "with the queue's filter: "
+  LD_LIBRARY_PATH="$B" LD_PRELOAD="$B/libcuda.so.1:$B/libnvidia-ml.so.1:$B/libcudart.so.13" \
+      "$LAB_PY" -c "import torch;print(torch.cuda.device_count())" 2>/dev/null || echo "(failed)"
+  echo -n "with it unset:          "
+  env -u CUDA_VISIBLE_DEVICES LD_LIBRARY_PATH="$B" \
+      LD_PRELOAD="$B/libcuda.so.1:$B/libnvidia-ml.so.1:$B/libcudart.so.13" \
+      "$LAB_PY" -c "import torch;print(torch.cuda.device_count())" 2>/dev/null || echo "(failed)"
+} > "$OUT/env-cvd.txt" 2>&1
+cat "$OUT/env-cvd.txt"
+
 echo "== arm A: real libcuda, our NVML + our cudart (s2vc's preload)"
-LD_PRELOAD="$B/libnvidia-ml.so.1:$B/libcudart-vdev.so.1" \
+env -u CUDA_VISIBLE_DEVICES LD_PRELOAD="$B/libnvidia-ml.so.1:$B/libcudart-vdev.so.1" \
     "$LAB_PY" "$HERE/probe_layers.py" --json > "$OUT/A-no-vdev.json" 2>"$OUT/A-no-vdev.err" || true
 echo "== arm B: OUR libcuda, real runtime"
-LD_PRELOAD="$B/libcuda.so.1" \
+env -u CUDA_VISIBLE_DEVICES LD_PRELOAD="$B/libcuda.so.1" \
     "$LAB_PY" "$HERE/probe_layers.py" --json > "$OUT/B-vdev-real-runtime.json" 2>"$OUT/B-vdev-real-runtime.err" || true
 echo "== arm C: OUR libcuda, OUR cudart, our NVML"
-LD_PRELOAD="$B/libcuda.so.1:$B/libnvidia-ml.so.1:$B/libcudart-vdev.so.1" \
+env -u CUDA_VISIBLE_DEVICES LD_PRELOAD="$B/libcuda.so.1:$B/libnvidia-ml.so.1:$B/libcudart-vdev.so.1" \
     "$LAB_PY" "$HERE/probe_layers.py" --json > "$OUT/C-vdev-our-runtime.json" 2>"$OUT/C-vdev-our-runtime.err" || true
 
 echo "== arm D: OUR libcuda + OUR cudart under the soname the runtime asks for"
-QTD8_COUNT_ONLY=1 LD_LIBRARY_PATH="$B${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
+QTD8_COUNT_ONLY=1 env -u CUDA_VISIBLE_DEVICES \
+LD_LIBRARY_PATH="$B${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
 LD_PRELOAD="$B/libcuda.so.1:$B/libnvidia-ml.so.1:$B/libcudart.so.13" \
     "$LAB_PY" "$HERE/probe_layers.py" --json > "$OUT/D-soname-agreement.json" 2>"$OUT/D-soname-agreement.err" || true
 # Which libcudart actually answered: the count alone cannot tell "our runtime agreed"

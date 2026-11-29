@@ -3,6 +3,9 @@ wrote b300_spec.h from <worktree>/specs/b300_8x8.json: name=NVIDIA B300 devs=8 n
 713 forwarded + 24 overridden
 396 NVML forwards + 35 overrides
 445 cudart symbols forwarded, 7 overridden in cudart.c
+queue CUDA_VISIBLE_DEVICES=[0]
+with the queue's filter: 1
+with it unset:          8
 == arm A: real libcuda, our NVML + our cudart (s2vc's preload)
 == arm B: OUR libcuda, real runtime
 == arm C: OUR libcuda, OUR cudart, our NVML

@@ -94,3 +94,40 @@ Therefore, in `metrics.json`:
 The next step is to explain THAT, not to add mechanism: a stack that behaves differently
 inside the queue than outside cannot be trusted to price anything, and the lab's own rule is
 that a queue job is the unit of evidence.
+
+## Round 4: the queue/shell split, named and fixed (reviewer checklist 1-3)
+
+**The one difference is `CUDA_VISIBLE_DEVICES=0`, which the QUEUE sets to allocate a GPU.**
+Measured in the queue itself (job `20261129t080307`, `arms/env-cvd.txt`):
+
+    queue CUDA_VISIBLE_DEVICES=[0]
+    with the queue's filter: 1
+    with it unset:           8
+
+So the modelled stack answered eight devices all along; the CUDA runtime applied the queue's
+device filter on top and reported one. Nothing about the loader differed: `LD_LIBRARY_PATH`,
+`LD_PRELOAD`, `PYTHONPATH`, `sys.prefix`, the mapped `libcudart` objects and libtorch's
+`DT_RPATH` are identical in both environments, and `LD_DEBUG=bindings` shows the same binding
+to our library in both (`cudaGetDeviceCount` -> `vdev-build/libcudart.so.13`). The filter, not
+the load, decided the number. Artifact: `loads_diag.py` prints exactly those facts from either
+environment.
+
+**Fix:** every arm runs with the filter unset (`env -u CUDA_VISIBLE_DEVICES`), and the arm log
+records the queue's value and both counts, so the reason travels with the record instead of
+living in a comment. With that, all three criteria are true in `metrics.json`:
+
+    reverse_lookup_accepts_published  true    8/8 in every arm that sees the modelled driver
+    counts_agree_in_one_process       true    C and D: cuDeviceGetCount 8, cudaGetDeviceCount 8
+    properties_are_modelled           true    device 0 = NVIDIA B300, bus 11, sm 160
+
+The arm matrix now reads as a table rather than a puzzle: A (real driver, our cudart) reports
+driver 1 / runtime 8 -- the runtime believing eight where the driver has one, which is the
+alias illusion itself; B (our driver, real cudart) reports 8 / 1, the opposite; C and D have
+both sides ours and agree at 8.
+
+**The SIGSEGV finding stays recorded, as required.** Device USE on the arm-D configuration
+still segfaults with the filter unset (`get_device_properties`, `torch.zeros`), so it is not a
+CVD artefact: the forwarded path reaches a real runtime whose new link namespace loads its own
+libcuda, and two driver instances coexist. Arm D therefore runs `QTD8_COUNT_ONLY=1` and says
+so in its record; the criterion it carries is the COUNT, and the device-use limitation is a
+constraint on this capability, not a closed item.
