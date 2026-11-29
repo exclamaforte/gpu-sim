@@ -99,9 +99,23 @@ def main():
     metrics = HERE / "metrics.json"
     metrics.write_text(json.dumps(d, indent=2, sort_keys=True) + "\n")
     jobjson = HERE / "job.json"
-    jobjson.write_text(json.dumps({"jobs": [{"id": job, "state": rec.get("state"),
-                                             "exit_code": rec.get("exit_code"),
-                                             "cmd": rec.get("cmd")}]},
+    # The store's command carries the checkout path it ran from.  A committed artifact may
+    # not (the same rule the log copy follows), so it is normalised and then CHECKED.
+    cmd = rec.get("cmd") or rec.get("command") or "bash experiments/gpu-sim-qtd8/run.sh"
+    if isinstance(cmd, list):
+        cmd = " ".join(cmd)
+    cmd = cmd.replace(str(HERE.parents[1]), "<worktree>").replace(str(Path.home()), "<home>")
+    if "/home/" in cmd or ".lab/wt" in cmd:
+        sys.exit("record: a host path survived normalisation in the command; refusing")
+    entry = {
+        "job_id": job,
+        "command": cmd,
+        "exit_code": rec.get("exit_code"),
+        "queue_state": rec.get("state"),
+        "log": f"experiments/gpu-sim-qtd8/queue/{job}.log",
+    }
+    jobjson.write_text(json.dumps({"bead": "gpu-sim-qtd8", "gpu_used": True,
+                                   "jobs": [entry], "cpu_runs": []},
                                   indent=2, sort_keys=True) + "\n")
     print(f"record: {metrics.name}, {jobjson.name}, queue/{job}.log")
 
