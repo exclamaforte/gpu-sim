@@ -12,6 +12,10 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 WT="$(cd "$HERE/../.." && pwd)"
 cd "$WT"
 
+# gpu-sim-v5l3: the five BLAS/OpenMP pins every experiments/*/run.sh must export.
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
+       VECLIB_MAXIMUM_THREADS=1 NUMEXPR_NUM_THREADS=1
+
 mode="${1:-}"
 python3 -m pytest tests/test_m3q6_ledger_recursion.py tests/test_m3q6_ledger_walk.py -q
 python3 scripts/check_append_only.py --no-ledger-replay | tail -1
