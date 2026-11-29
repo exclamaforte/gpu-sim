@@ -25,7 +25,19 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* gpu-sim-qtd8: when this library stands in AS libcudart.so.13 -- torch's DT_NEEDED
+ * names it, so the RUNTIME answers from here and the driver's count and the runtime's
+ * count can agree in one process -- the real runtime can no longer be reached by soname:
+ * a lookup of "libcudart.so.13" matches OUR map and hands the shim back to itself
+ * (measured: every forwarded call recursed and python died with SIGSEGV).  The generated
+ * forwarders therefore load the real library with dlmopen into a new link namespace and
+ * publish that handle; this weak reference keeps the original LD_PRELOAD-only build
+ * working unchanged, because without the forwarders linked the symbol is simply NULL.
+ */
+extern void *cudart_real_handle __attribute__((weak));
+
 static void *real_cudart(void) {
+    if (cudart_real_handle) return cudart_real_handle;   /* the dlmopen namespace */
     static void *h = NULL;
     if (!h) {
         h = dlopen("libcudart.so.13", RTLD_NOW | RTLD_LOCAL | RTLD_NOLOAD);

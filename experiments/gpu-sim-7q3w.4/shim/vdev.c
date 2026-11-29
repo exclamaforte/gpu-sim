@@ -51,6 +51,7 @@ static CUresult (*real_cuDeviceGetCount)(int *);
 static CUresult (*real_cuDeviceGet)(CUdevice *, int);
 static CUresult (*real_cuDeviceGetName)(char *, int, CUdevice);
 static CUresult (*real_cuDeviceGetAttribute)(int *, CUdevice_attribute, CUdevice);
+static CUresult (*real_cuDeviceGetByPCIBusId)(CUdevice *, const char *);
 static CUresult (*real_cuMemGetInfo_v2)(size_t *, size_t *);
 static CUresult (*real_cuDevicePrimaryCtxRetain)(CUcontext *, CUdevice);
 static CUresult (*real_cuDevicePrimaryCtxRelease_v2)(CUdevice);
@@ -84,6 +85,7 @@ __attribute__((constructor)) static void vdev_init(void) {
     real_cuDeviceGet = need("cuDeviceGet");
     real_cuDeviceGetName = need("cuDeviceGetName");
     real_cuDeviceGetAttribute = need("cuDeviceGetAttribute");
+    real_cuDeviceGetByPCIBusId = need("cuDeviceGetByPCIBusId");
     real_cuMemGetInfo_v2 = need("cuMemGetInfo_v2");
     real_cuDevicePrimaryCtxRetain = need("cuDevicePrimaryCtxRetain");
     real_cuDevicePrimaryCtxRelease_v2 = need("cuDevicePrimaryCtxRelease_v2");
@@ -131,6 +133,38 @@ CUresult cuDeviceGetPCIBusId(char *bus, int len, CUdevice dev) {
     snprintf(bus, (size_t)len, "0000:%02x:00.0",
              (unsigned)(VDEV_BUS_BASE + (unsigned)dev));
     return CUDA_SUCCESS;
+}
+
+/* The REVERSE of cuDeviceGetPCIBusId, and it must accept exactly what that function
+ * publishes.  Measured in gpu-sim-qtd8 (job 20261129t054516-83a75ad4): the shim published
+ * 0000:0b:00.0..0000:12:00.0 and this call -- unimplemented, so trampolined to the real
+ * driver, which has never heard of those buses -- returned CUDA_ERROR_INVALID_DEVICE for
+ * every one.  A driver that cannot resolve its own published identity is a contradiction
+ * of exactly the class the runtime's validity check reports (count 8 from the driver,
+ * 1 from the runtime, in one process), so the fix is to answer from the SAME spec values:
+ * domain 0, slot 0, function 0, bus = VDEV_BUS_BASE + device.  View-aware by construction:
+ * VDEV_BUS_BASE already moves with VDEV_NODE, so a node's own buses resolve and no other
+ * node's do.  Both spellings the real driver accepts are resolved ("0000:0b:00.0" and
+ * "0b:00.0"); anything else is forwarded, so a real bus id still works when one is asked
+ * for.  There is deliberately NO second copy of the bus arithmetic here -- a duplicated
+ * formula is how these two functions drift apart again.
+ */
+CUresult cuDeviceGetByPCIBusId(CUdevice *dev, const char *pciBusId) {
+    if (!dev || !pciBusId) return CUDA_ERROR_INVALID_VALUE;
+    unsigned domain = 0, bus = 0, slot = 0, func = 0;
+    int n = sscanf(pciBusId, "%x:%x:%x.%x", &domain, &bus, &slot, &func);
+    if (n != 4) {
+        domain = 0;
+        n = sscanf(pciBusId, "%x:%x.%x", &bus, &slot, &func);
+        if (n != 3) return CUDA_ERROR_INVALID_VALUE;
+    }
+    if (domain == 0 && slot == 0 && func == 0 && bus >= VDEV_BUS_BASE &&
+        bus < VDEV_BUS_BASE + (unsigned)B300_NVDEV) {
+        *dev = (CUdevice)(bus - VDEV_BUS_BASE);
+        return CUDA_SUCCESS;
+    }
+    if (real_cuDeviceGetByPCIBusId) return real_cuDeviceGetByPCIBusId(dev, pciBusId);
+    return CUDA_ERROR_INVALID_DEVICE;
 }
 
 CUresult cuDeviceTotalMem_v2(size_t *bytes, CUdevice dev) {
@@ -204,6 +238,7 @@ static void *override_for(const char *name) {
         {"cuDeviceGetCount", (void *)cuDeviceGetCount}, {"cuDeviceGet", (void *)cuDeviceGet},
         {"cuDeviceGetName", (void *)cuDeviceGetName}, {"cuDeviceGetUuid", (void *)cuDeviceGetUuid},
         {"cuDeviceGetPCIBusId", (void *)cuDeviceGetPCIBusId},
+        {"cuDeviceGetByPCIBusId", (void *)cuDeviceGetByPCIBusId},
         {"cuDeviceGetAttribute", (void *)cuDeviceGetAttribute},
         {"cuDeviceTotalMem_v2", (void *)cuDeviceTotalMem_v2},
         {"cuDeviceTotalMem", (void *)cuDeviceTotalMem},

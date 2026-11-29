@@ -30,6 +30,26 @@ PY
 # The queue shell's `python3` need not be the one with torch (measured: arm A of job
 # 20261129t054429 came back "No module named torch"), so derive it the way run_one.sh
 # does -- from the nvidia wheel that carries libcudart.
+# THE RUNTIME HAS TO ANSWER WITH OUR LIBRARY, not merely sit beside it: torch's
+# libtorch_cuda.so has DT_NEEDED libcudart.so.13, and our shim's soname is
+# libcudart-vdev.so.1, so the REAL cudart satisfied that dependency and the runtime
+# answered 1 device while the driver answered 8 (measured, job 20261129t054516).
+# Same source, same flags, the soname a real consumer asks for -- additive: the
+# existing libcudart-vdev.so.1 is untouched.
+INC=${INC:-$HOME/.local/cuda-sysroot/opt/cuda/targets/x86_64-linux/include}
+# It also needs the pass-through half: cudart.c overrides six entry points, and a
+# library that defines ONLY those cannot stand in for the runtime at all (measured:
+# `import torch` failed on the first build that tried).  The trampolines are generated
+# from the real libcudart's export list, minus the names cudart.c implements.
+python3 "$HERE/gen_cudart_forwarders.py" "$B"
+# And a VERSION NODE: libtorch asks for `cudaDriverGetVersion@libcudart.so.13`, a
+# versioned reference that an unversioned export does not satisfy (measured: "undefined
+# symbol: cudaDriverGetVersion, version libcudart.so.13" from libtorch_cpu.so).
+printf 'libcudart.so.13 {\n  global: cuda*; __cuda*;\n  local: *;\n};\n' > "$B/cudart.map"
+"${CC:-gcc}" -shared -fPIC -O1 -I"$INC" -I"$B" -Wl,-soname,libcudart.so.13 \
+    -Wl,--version-script="$B/cudart.map" \
+    -o "$B/libcudart.so.13" "$W/experiments/gpu-sim-7q3w.4/shim/cudart.c" \
+    "$B/cudart_forwarders.c" "$B/cudart_forwarders.S" -ldl
 LAB_PY=${LAB_PY:-$(python3 -c "import glob;w=sorted(glob.glob(\"/home/*/pi-research-lab/lib/python3*/site-packages/nvidia/cu*/lib/libcudart.so.13\"))[-1];print(w.split(\"/lib/python\")[0]+\"/bin/python3\")")}
 "$LAB_PY" -c "import torch" || { echo "lab python $LAB_PY cannot import torch"; exit 1; }
 # LD_LIBRARY_PATH so that a consumer which dlopens by soname gets OUR driver link.
@@ -43,6 +63,10 @@ LD_PRELOAD="$B/libcuda.so.1" \
 echo "== arm C: OUR libcuda, OUR cudart, our NVML"
 LD_PRELOAD="$B/libcuda.so.1:$B/libnvidia-ml.so.1:$B/libcudart-vdev.so.1" \
     "$LAB_PY" "$HERE/probe_layers.py" --json > "$OUT/C-vdev-our-runtime.json" 2>"$OUT/C-vdev-our-runtime.err" || true
+
+echo "== arm D: OUR libcuda + OUR cudart under the soname the runtime asks for"
+LD_PRELOAD="$B/libcuda.so.1:$B/libnvidia-ml.so.1:$B/libcudart.so.13" \
+    "$LAB_PY" "$HERE/probe_layers.py" --json > "$OUT/D-soname-agreement.json" 2>"$OUT/D-soname-agreement.err" || true
 
 python3 - "$OUT" <<'PY'
 import json, pathlib, sys

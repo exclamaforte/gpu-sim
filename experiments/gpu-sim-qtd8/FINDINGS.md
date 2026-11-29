@@ -39,3 +39,40 @@ Next, cheapest first: give the shim a working `cuDeviceGetByPCIBusId` (it is the
 it already publishes) and make the driver count agree with what the runtime sees, then re-run
 this probe. Only if the contradiction is gone and the runtime STILL refuses is the check above
 libcuda, and only then does an NCCL source build become the answer.
+
+## Round 2 (after PI ruling, 2026-11-29): the fix, and where it stops
+
+**Fixed and pinned: the reverse lookup.** `cuDeviceGetByPCIBusId` is now implemented in the
+shim (`experiments/gpu-sim-7q3w.4/shim/vdev.c`), spec-derived and view-aware: domain 0,
+slot 0, function 0, `bus = VDEV_BUS_BASE + device`, so the accepted range moves with
+`VDEV_NODE` exactly as the published range does, both spellings resolve, and anything else
+is forwarded to the real driver. It is registered in `override_for` (torch resolves the
+driver through `cuGetProcAddress`) and in `gen_forwarders.py`'s OVERRIDES. Measured after
+the fix, arms A-D: **8/8 published bus ids resolve back to their own device** (was 0/8,
+`CUDA_ERROR_INVALID_DEVICE`).
+
+Pinned by `tests/test_qtd8_shim_consistency.py` (4 tests, behavioural, no GPU) and ledger
+row `qtd8_shim_consistency` with a plant that turns the range check `>=` into `>` and makes
+device 0's own published bus unresolvable -- the measured defect, reintroduced as a single
+character.
+
+**Count agreement: the mechanism works, the device-use path does not yet.** For the runtime
+to answer from our library it has to BE `libcudart.so.13` (torch's `DT_NEEDED`), which the
+shim's own header comment had ruled out ("install with LD_PRELOAD, not as libcudart.so.13").
+Arm D does it anyway and the pieces are in `run_arms.sh` + `gen_cudart_forwarders.py`:
+soname `libcudart.so.13`, version node `libcudart.so.13` (libtorch asks for
+`cudaDriverGetVersion@libcudart.so.13`, which an unversioned export does not satisfy), 445
+generated trampolines, and `dlmopen(LM_ID_NEWLM)` for the real runtime (a plain dlopen
+matches our own map by soname and recurses). Measured: **`cudaGetDeviceCount()` = 8 while
+`cuDeviceGetCount` = 8, in one process** -- the contradiction the ruling names is gone.
+
+What does NOT work yet: touching a device SIGSEGVs (`get_device_properties`, `torch.zeros`),
+because the overrides' forward path now reaches the real runtime inside a second link
+namespace, and that namespace loads its own libcuda -- a second driver instance beside the
+shimmed one. The next hypothesis, cheapest first: make the new namespace resolve libcuda to
+the SAME shim (so there is one driver instance, not two) before touching anything else.
+
+So the ruling's three criteria stand as: reverse lookup DONE and pinned; counts agree
+MEASURED in arm D but on a configuration whose device-use path crashes; modelled properties
+MEASURED (`get_device_properties(0)` = `NVIDIA B300`, bus 11, sm 160) in arms A/C and in
+arm D before the crash. Not claimed as done.

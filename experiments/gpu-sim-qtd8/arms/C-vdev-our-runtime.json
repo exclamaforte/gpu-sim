@@ -1,57 +1,7 @@
 {
-  "verdict": "OUR SHIM CONTRADICTS ITSELF",
+  "verdict": "NO REFUSAL",
   "why": {
-    "why": "a modelled bus id does not resolve back to the device that reported it",
-    "cases": [
-      {
-        "dev": 0,
-        "reported": "0000:0b:00.0",
-        "resolved_to": null,
-        "rc": 101
-      },
-      {
-        "dev": 1,
-        "reported": "0000:0c:00.0",
-        "resolved_to": null,
-        "rc": 101
-      },
-      {
-        "dev": 2,
-        "reported": "0000:0d:00.0",
-        "resolved_to": null,
-        "rc": 101
-      },
-      {
-        "dev": 3,
-        "reported": "0000:0e:00.0",
-        "resolved_to": null,
-        "rc": 101
-      },
-      {
-        "dev": 4,
-        "reported": "0000:0f:00.0",
-        "resolved_to": null,
-        "rc": 101
-      },
-      {
-        "dev": 5,
-        "reported": "0000:10:00.0",
-        "resolved_to": null,
-        "rc": 101
-      },
-      {
-        "dev": 6,
-        "reported": "0000:11:00.0",
-        "resolved_to": null,
-        "rc": 101
-      },
-      {
-        "dev": 7,
-        "reported": "0000:12:00.0",
-        "resolved_to": null,
-        "rc": 101
-      }
-    ]
+    "why": "driver and runtime both answered for every device"
   },
   "records": [
     {
@@ -106,9 +56,9 @@
       },
       "roundtrip": {
         "busid": "0000:0b:00.0",
-        "rc": 101,
-        "device": null,
-        "agrees": false
+        "rc": 0,
+        "device": 0,
+        "agrees": true
       }
     },
     {
@@ -143,9 +93,9 @@
       },
       "roundtrip": {
         "busid": "0000:0c:00.0",
-        "rc": 101,
-        "device": null,
-        "agrees": false
+        "rc": 0,
+        "device": 1,
+        "agrees": true
       }
     },
     {
@@ -180,9 +130,9 @@
       },
       "roundtrip": {
         "busid": "0000:0d:00.0",
-        "rc": 101,
-        "device": null,
-        "agrees": false
+        "rc": 0,
+        "device": 2,
+        "agrees": true
       }
     },
     {
@@ -217,9 +167,9 @@
       },
       "roundtrip": {
         "busid": "0000:0e:00.0",
-        "rc": 101,
-        "device": null,
-        "agrees": false
+        "rc": 0,
+        "device": 3,
+        "agrees": true
       }
     },
     {
@@ -254,9 +204,9 @@
       },
       "roundtrip": {
         "busid": "0000:0f:00.0",
-        "rc": 101,
-        "device": null,
-        "agrees": false
+        "rc": 0,
+        "device": 4,
+        "agrees": true
       }
     },
     {
@@ -291,9 +241,9 @@
       },
       "roundtrip": {
         "busid": "0000:10:00.0",
-        "rc": 101,
-        "device": null,
-        "agrees": false
+        "rc": 0,
+        "device": 5,
+        "agrees": true
       }
     },
     {
@@ -328,9 +278,9 @@
       },
       "roundtrip": {
         "busid": "0000:11:00.0",
-        "rc": 101,
-        "device": null,
-        "agrees": false
+        "rc": 0,
+        "device": 6,
+        "agrees": true
       }
     },
     {
@@ -365,9 +315,9 @@
       },
       "roundtrip": {
         "busid": "0000:12:00.0",
-        "rc": 101,
-        "device": null,
-        "agrees": false
+        "rc": 0,
+        "device": 7,
+        "agrees": true
       }
     },
     {
