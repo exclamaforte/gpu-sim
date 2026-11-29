@@ -3,16 +3,48 @@ VDEV_RUNTIME_BUSID dev=7 -> 0000:12:00.0
 VDEV_DRIVER_BUSID dev=0 -> 0000:0b:00.0
 VDEV_DRIVER_BUSID dev=7 -> 0000:12:00.0
 cleared a previous invocation: logs/child-0.log
+cleared a previous invocation: logs/child-1.log
+cleared a previous invocation: logs/child-2.log
+cleared a previous invocation: logs/child-3.log
+cleared a previous invocation: logs/child-4.log
+cleared a previous invocation: logs/child-5.log
+cleared a previous invocation: logs/child-6.log
+cleared a previous invocation: logs/child-7.log
 cleared a previous invocation: logs/child_program.py
 cleared a previous invocation: logs/counters-rank0.json
+cleared a previous invocation: logs/counters-rank1.json
+cleared a previous invocation: logs/counters-rank2.json
+cleared a previous invocation: logs/counters-rank3.json
+cleared a previous invocation: logs/counters-rank4.json
+cleared a previous invocation: logs/counters-rank5.json
+cleared a previous invocation: logs/counters-rank6.json
+cleared a previous invocation: logs/counters-rank7.json
 cleared a previous invocation: logs/topo-rank0.xml
+cleared a previous invocation: logs/topo-rank1.xml
+cleared a previous invocation: logs/topo-rank2.xml
+cleared a previous invocation: logs/topo-rank3.xml
+cleared a previous invocation: logs/topo-rank4.xml
+cleared a previous invocation: logs/topo-rank5.xml
+cleared a previous invocation: logs/topo-rank6.xml
+cleared a previous invocation: logs/topo-rank7.xml
 cleared a previous invocation: logs/ib-rank0/
-cleared a previous invocation: invocation.json
-cleared a previous invocation: job.json
-cleared a previous invocation: queue/
+cleared a previous invocation: logs/ib-rank1/
+cleared a previous invocation: logs/ib-rank2/
+cleared a previous invocation: logs/ib-rank3/
+cleared a previous invocation: logs/ib-rank4/
+cleared a previous invocation: logs/ib-rank5/
+cleared a previous invocation: logs/ib-rank6/
+cleared a previous invocation: logs/ib-rank7/
 identity: {"driver_busid": {"0": {"rc": 0, "value": "0000:0b:00.0"}, "7": {"rc": 0, "value": "0000:12:00.0"}}, "mapped": ["libcudart-real.so.13", "libcudart-vdev.so.1", "libnvidia-ml-real.so.1", "libnvidia-ml.so.1"], "nvml": {"count": 8, "init_rc": 0}, "runtime_busid": {"0": {"rc": 0, "value": "0000:0b:00.0"}, "7": {"rc": 0, "value": "0000:12:00.0"}}, "runtime_count": {"rc": 0, "value": 8}}
-shape: b300_1x8.json -> 1 node(s) x 8 devices (8 total), ranks=1, devices=[0], ib=True
+shape: b300_1x8.json -> 1 node(s) x 8 devices (8 total), ranks=8, devices=[0, 1, 2, 3, 4, 5, 6, 7], ib=True
 --- rank 0 rc=0
-rcs: [0]
-ASSERT transport: {}
-ASSERT identity: buses [11] across 1 ranks
+--- rank 1 rc=0
+--- rank 2 rc=0
+--- rank 3 rc=0
+--- rank 4 rc=0
+--- rank 5 rc=0
+--- rank 6 rc=0
+--- rank 7 rc=0
+rcs: [0, 0, 0, 0, 0, 0, 0, 0]
+ASSERT transport: {"P2P/CUMEM": 448}
+ASSERT identity: buses [11, 12, 13, 14, 15, 16, 17, 18] across 8 ranks

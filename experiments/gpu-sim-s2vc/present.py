@@ -48,6 +48,11 @@ LOGS.mkdir(parents=True, exist_ok=True)
 # link's TARGET AS TEXT.  Transient peer state (the modelled wire's rings) stays
 # out of the tree for the same reason: it is rewritten every invocation.
 IB_VIEWS = Path(os.environ.get("S2VC_IB_VIEWS", str(REPO / ".lab" / "tmp" / "s2vc-ib-views")))
+# The control run (NCCL_IB_DISABLE=1) falls back to the HOST's own socket network:
+# its NCCL topology dump names this box's real interfaces and addresses, which is an
+# environment leak in a committed artifact (reviewer, verdict at 17021dfa).  Its dump
+# therefore goes here, under .lab/tmp, and the record keeps only the transport counts.
+HOST_TOPO = Path(os.environ.get("S2VC_HOST_TOPO", str(REPO / ".lab" / "tmp" / "s2vc-host-topo")))
 RING_DIR = Path(os.environ.get("S2VC_RING_DIR", str(REPO / ".lab" / "tmp" / "s2vc-rings")))
 
 IB_DEV = "mlx5_0"
@@ -320,6 +325,84 @@ run
 """
 
 
+
+# ---------------------------------------------------------------- host leak ---
+# NCCL's INIT/TOPO debug output names the interfaces and addresses of the box it runs
+# on ("via <host-if>:<ipv4>", "<host-if> ..."), even when every modelled link
+# is NVLink/IB.  A committed child log is an artifact, so those tokens are this host's
+# identity leaking into the record (reviewer, verdict at 17021dfa, named the same leak
+# in the control's topology dump).  They are redacted with stable placeholders AFTER
+# parsing -- the transport/value evidence is extracted from the raw text first -- and
+# the substitution is mechanical and counted, not selective.
+IFACE_RE = re.compile(r"\b(?:en|wl|eth|ib|tailscale|docker|br-|veth|virbr|tap)[A-Za-z0-9_.:-]*\b")
+IPV4_RE = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
+
+
+def redact_host_tokens(paths):
+    """Replace this host's interface names and IPv4 addresses with placeholders.
+
+    Real names are discovered from /sys/class/net plus any IPv4 literal in the text
+    (NCCL prints both), so the mapping does not hardcode this machine.  Returns
+    (n_interfaces, n_addresses) for the record.
+    """
+    host_ifaces = set()
+    try:
+        host_ifaces = {n for n in os.listdir("/sys/class/net") if n != "lo"}
+    except OSError:
+        pass
+    names, addrs = {}, {}
+    for path in paths:
+        if not path.is_file():
+            continue
+        text = path.read_text(errors="replace")
+
+        def iface_sub(m, _text=text):
+            tok = m.group(0)
+            base = tok.split(":")[0]
+            if base not in host_ifaces:
+                return tok
+            if base not in names:
+                names[base] = f"<host-if-{len(names) + 1}>"
+            return tok.replace(base, names[base], 1)
+
+        def ip_sub(m):
+            tok = m.group(0)
+            if tok not in addrs:
+                addrs[tok] = f"<host-ip-{len(addrs) + 1}>"
+            return addrs[tok]
+
+        new = IFACE_RE.sub(iface_sub, text)
+        new = IPV4_RE.sub(ip_sub, new)
+        if new != text:
+            path.write_text(new)
+    return len(names), len(addrs)
+
+
+
+# The acceptance this record stands or falls on, as ruled (not as I would prefer it).
+SCOPE_RULING = {
+    "ruling": ("PI RULING A, dated 2026-11-29: the acceptance is narrowed to the "
+               "identity-layer two-shape demo.  This is NOT the end state -- the "
+               "mechanism that would put modelled GPUs into NCCL's own graph is "
+               "committed work under gpu-sim-qtd8."),
+    "intra_node_nvlink": "EXPLICITLY UNMEASURED",
+    "why_unmeasured": [
+        ("NCCL's own topology dump shows ONE pci busid 0000:01:00.0 (class 0x03, "
+         "dev=0, sm=120) per rank in every shape: the single physical card, aliased "
+         "N times"),
+        ("a modelled PCI bus is refused by the CUDA runtime with "
+         "cudaErrorSoftwareValidityNotEstablished, so no second device reaches "
+         "NCCL's graph by this mechanism"),
+    ],
+    "withdrawn_claims": [
+        ("the 8-rank / {NET/IB/0: 112} / 8 distinct buses / [8.0] x 8 claim belongs to "
+         "tip 57b342b0, whose record is not this one; it is WITHDRAWN here"),
+        ("the bus ids this record asserts (e.g. [11, 43]) are OUR identity surfaces "
+         "(driver + NVML + runtime views), not NCCL's busId, which stays 1000 for the "
+         "aliased card"),
+    ],
+}
+
 def parse_children(ranks, devs, per_node):
     """Read what the ranks actually did out of their own logs.
 
@@ -392,36 +475,72 @@ def main():
     # The project's metrics schema carries a GATE CITATION; a metrics.json
     # without one is INVALID to scripts/check_gate_citations.py.  The citation
     # is supplied by the caller that ran the gate, never invented here.
-    doc = {
-        "bead": "gpu-sim-s2vc",
-        "captured_at_utc": utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "shape_chosen": spec_name,
-        "spec": {"nodes": n_nodes, "devices_per_node": per_node, "devices": total},
-        "identity": facts,
-        "gate": os.environ.get("S2VC_GATE_CITATION", ""),
-        "evidence": {
-            "ranks": ranks,
-            "devices": devs,
-            "knobs": {k: os.environ.get(k) for k in (
-                "NCCL_MULTI_RANK_GPU_ENABLE", "NCCL_P2P_DISABLE", "NCCL_IB_DISABLE",
-                "NCCL_IB_HCA", "USE_TOPO_FILE", "VIEW_PER_NODE")},
-        },
-    }
-
+    # The env the CHILDREN receive.  Built before the record on purpose: the record
+    # used to read os.environ in this parent, where the knobs are unset, so metrics.json
+    # said null while NCCL's own transcript said 1 (reviewer, verdict at 17021dfa).
     env = dict(os.environ)
     env.update({
-        # DEFAULTS THAT ARE MEASURED TO WORK.  Every modelled device aliases the
-        # one card, so multi-rank-per-GPU is the honest setting; intra-node P2P
-        # on an aliased device segfaults, and the model says cross-node edges are
-        # NET, so P2P is off; the IB path is the model's inter-node link.
+        # DEFAULTS THAT ARE MEASURED TO WORK, and named as workarounds in the record:
+        # every modelled device aliases the one card, so NCCL_MULTI_RANK_GPU_ENABLE=1 is
+        # the licence it asks for ("Multiple Ranks are using the same GPU/Partition");
+        # NCCL_P2P_DISABLE=1 is a workaround for that same alias and is therefore the
+        # reason an intra-node NVLink edge cannot appear while it is on.  P2P is left ON
+        # for a shape whose modelled node holds more than one device (run_all.sh), so the
+        # knob is per-shape rather than a blanket default.
         "NCCL_MULTI_RANK_GPU_ENABLE": os.environ.get("NCCL_MULTI_RANK_GPU_ENABLE", "1"),
-        "NCCL_P2P_DISABLE": os.environ.get("NCCL_P2P_DISABLE", "1"),
+        "NCCL_P2P_DISABLE": os.environ.get(
+            "NCCL_P2P_DISABLE", "1" if per_node * n_nodes <= 1 else "0"),
         "NCCL_IB_DISABLE": os.environ.get("NCCL_IB_DISABLE", "0"),
         "NCCL_IB_HCA": os.environ.get("NCCL_IB_HCA", IB_DEV),
         "NCCL_DEBUG": "INFO",
         "NCCL_DEBUG_SUBSYS": "INIT,GRAPH,TOPO,NET,TRANSPORT",
         "PORT": str(30000 + os.getpid() % 9000),
     })
+    knob_names = ("NCCL_MULTI_RANK_GPU_ENABLE", "NCCL_P2P_DISABLE", "NCCL_IB_DISABLE",
+                  "NCCL_IB_HCA", "USE_TOPO_FILE", "VIEW_PER_NODE")
+
+    doc = {
+        "bead": "gpu-sim-s2vc",
+        "captured_at_utc": utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "shape_chosen": spec_name,
+        "spec": {"nodes": n_nodes, "devices_per_node": per_node, "devices": total},
+        "identity": facts,
+        "acceptance_scope": SCOPE_RULING,
+        "gate": os.environ.get("S2VC_GATE_CITATION", ""),
+        "evidence": {
+            "ranks": ranks,
+            "devices": devs,
+            # WHAT THE CHILDREN ACTUALLY RECEIVED, and what each one is for.
+            "knobs": {k: env.get(k) for k in knob_names},
+            "knob_source": ("the env dict handed to the children by this process, not "
+                            "this process's os.environ (which has them unset)"),
+            "knob_meaning": {
+                "NCCL_MULTI_RANK_GPU_ENABLE": ("workaround: NCCL's licence for several "
+                                               "ranks on one physical GPU -- every modelled "
+                                               "device aliases the one card"),
+                "NCCL_P2P_DISABLE": ("workaround for the alias; keeping it on for an "
+                                     "intra-node shape is what would be needed for a "
+                                     "P2P/NVLink edge"),
+            },
+            "cuda_visible_devices": env.get("CUDA_VISIBLE_DEVICES"),
+            "host_tokens_redacted": {"interfaces": 0, "addresses": 0,
+                                     "why": ("NCCL's debug output names the real host's "
+                                             "interfaces and IPv4 addresses even when the "
+                                             "modelled links are NVLink/IB; placeholders "
+                                             "keep the trace structure without the host "
+                                             "identity")},
+            "nccl_topo_dump": ("committed per rank -- NCCL's own document over the "
+                               "modelled wire" if ib_enabled else
+                               "omitted from the record: in the IB-disabled control NCCL "
+                               "uses this HOST's real socket network, and its dump names "
+                               "the host's real interfaces and addresses (an environment "
+                               "leak); the file is under .lab/tmp/s2vc-host-topo and the "
+                               "transport counts it produced are in evidence.transport"),
+        },
+    }
+
+    if not ib_enabled:
+        HOST_TOPO.mkdir(parents=True, exist_ok=True)
     # Rings from a previous invocation would be read as this run's peer state, and
     # they are PEER STATE, not evidence: every invocation rewrites them, nothing
     # asserts on their bytes, and committed verbatim they are 2 x 64 MiB of
@@ -465,7 +584,8 @@ def main():
             # log is committed -- an absolute value puts this checkout name in the
             # record.  The child inherits present.py cwd, so the file still lands
             # where the probe reads it.
-            "NCCL_TOPO_DUMP_FILE": os.path.relpath(LOGS / f"topo-rank{r}.xml"),
+            "NCCL_TOPO_DUMP_FILE": os.path.relpath(
+                (LOGS if ib_enabled else HOST_TOPO) / f"topo-rank{r}.xml"),
             "NCCL_TOPO_DUMP_FILE_RANK": str(r),
         })
         if r and os.environ.get("STAGGER"):
@@ -508,6 +628,12 @@ def main():
     print("rcs:", json.dumps(rcs))
 
     measured = parse_children(ranks, devs, per_node)
+    # Redact this host's own interfaces/addresses from the committed child logs.  After
+    # parsing, so the parsed transport and value evidence come from NCCL's untouched
+    # text; before the record is written, so the artifact carries placeholders only.
+    n_if, n_ip = redact_host_tokens(sorted(LOGS.glob("child-*.log")))
+    doc["evidence"]["host_tokens_redacted"]["interfaces"] = n_if
+    doc["evidence"]["host_tokens_redacted"]["addresses"] = n_ip
     doc["evidence"].update(measured)
     finished = utcnow()
     net = {k: v for k, v in measured["transport"].items() if k.startswith("NET")}

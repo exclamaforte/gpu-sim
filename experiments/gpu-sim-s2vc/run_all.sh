@@ -26,7 +26,14 @@ run_one() {
 }
 
 run_one "$HERE"                                 env LAB_SPEC=b300_2x4.json RANKS=2 bash "$HERE/run_one.sh"
-run_one "$HERE/shapes/1x8"                      env LAB_SPEC=b300_1x8.json RANKS=1 bash "$HERE/run_one.sh"
+# 1x8 at RANKS=8: one node, eight modelled devices, eight ranks, and P2P ON.  The
+# reviewer's item: the 1x8 shape used to run ONE rank, so it exercised no link at all
+# and no intra-node edge could exist.  P2P is the whole point of this shape -- it is the
+# only configuration in which NCCL could show an intra-node edge -- so it is enabled
+# here and only here (present.py keeps the alias workaround default for the rest), and
+# if NVIDIA's P2P path refuses the aliased card the run fails loudly rather than
+# silently falling back.
+run_one "$HERE/shapes/1x8"                      env LAB_SPEC=b300_1x8.json RANKS=8 NCCL_P2P_DISABLE=0 bash "$HERE/run_one.sh"
 run_one "$HERE/control_ib_disabled"             env LAB_SPEC=b300_2x4.json RANKS=2 NCCL_IB_DISABLE=1 bash "$HERE/run_one.sh"
 
 echo "=== run_all: exit $rc_all ==="
