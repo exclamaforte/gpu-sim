@@ -39,6 +39,37 @@ def store_dir():
                      f"refusing to guess")
 
 
+PRIOR_JOB = "20261129t051909-d780783f"  # the earlier submission's job, kept for the reason below
+
+
+def util_note(store, job_id, rec):
+    """State this job's queued utilisation pair, and where the dropped one came from.
+
+    Both pairs are read from the store, never typed in: the note is then a function of the
+    committed record plus the store, which is what makes re-running this writer byte-stable.
+    """
+    def pair(jid):
+        try:
+            r = json.loads((store / f"{jid}.json").read_text())
+        except (OSError, ValueError):
+            return None
+        m, lo = r.get("mean_gpu_util"), r.get("min_gpu_util")
+        return None if m is None or lo is None else (m, lo)
+
+    mine = pair(job_id) or (rec.get("mean_gpu_util"), rec.get("min_gpu_util"))
+    prior = pair(PRIOR_JOB)
+    bits = []
+    if mine and None not in mine:
+        bits.append(f"this job's store entry records mean {mine[0]} and min {mine[1]} "
+                    f"(recorded, not interpreted)")
+    if prior and None not in prior and prior[0] < prior[1]:
+        bits.append(f"the earlier submission's job {PRIOR_JOB} recorded mean {prior[0]} with "
+                    f"min {prior[1]}, a pair that cannot both be true, which is why that "
+                    f"submission dropped the pair instead of publishing it")
+    bits.append("this bead makes no claim about GPU utilisation")
+    return "; ".join(bits)
+
+
 def main():
     if len(sys.argv) != 3:
         raise SystemExit("usage: record_job.py <job-id> <out-dir>")
@@ -109,13 +140,13 @@ def main():
         "finished_at_utc": utc(rec.get("finished_at")),
         "queue_state": state,
         # measured by the queue's sampler, not by me
-        # The queue's own utilisation pair is NOT carried: in this job it recorded
-        # mean 0.0 with min 10.0, which cannot both be true, and it is the queue's
-        # estimate of its own sampling, not something this bead measured.  The record
-        # says so instead of copying a number it cannot stand behind.
-        "gpu_util_note": ("not carried: the queue store recorded mean 0.0 and min 10.0 for "
-                          "this job (mean < min), so the pair is internally inconsistent; "
-                          "this bead makes no claim about GPU utilisation"),
+        # The queue's own utilisation pair is RECORDED, NOT INTERPRETED.  The earlier
+        # submission carried the pair of a DIFFERENT job -- 20261129t051909-d780783f,
+        # mean 0.0 with min 10.0 -- as if it were this job's, and dropped it because the
+        # pair cannot both be true.  THIS job's pair is arithmetically possible, so both
+        # are read from the store and named with their job id: the note is a fact about
+        # this record, not a borrowed sentence about another one.
+        "gpu_util_note": util_note(store, job_id, rec),
         "peak_gpu_mem_mb": rec.get("peak_gpu_mem_mb"),
         "timed_out": rec.get("timed_out"),
         "signal": rec.get("signal"),
