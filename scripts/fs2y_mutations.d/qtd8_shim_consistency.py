@@ -6,7 +6,7 @@ contradiction the bead measured (bus published, then refused with
 CUDA_ERROR_INVALID_DEVICE) -- while every other device still resolves, so a test that
 merely "calls the function and gets CUDA_SUCCESS somewhere" would stay green.
 """
-MUTATIONS = {"qtd8_shim_consistency": "reverse lookup accepts exactly the published buses (gpu-sim-qtd8)"}
+MUTATIONS = {"qtd8_shim_consistency": "the reverse PCI lookup accepts exactly what the shim publishes (gpu-sim-qtd8)"}
 
 
 def apply(root):
