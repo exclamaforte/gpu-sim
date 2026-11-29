@@ -149,3 +149,12 @@ does not have to trust a number in prose.
 | `20261129t080249-37863f6c` | the queue's own environment: `CUDA_VISIBLE_DEVICES=0` | "Round 4" |
 | `20261129t080303-9e2687c2` | the deciding measurement: with the queue's filter 1 device, unset 8 | `arms/env-cvd.txt` |
 | `20261129t080317-8ea8d878` | the record itself: four arms with the filter unset, all three criteria true | `arms/*.json`, `metrics.json` |
+
+## Citations are checkable now
+
+`jobs.json` is built by `index_jobs.py`, which reads the ids out of this file and the scripts
+and resolves each against the queue store -- so an id can only be in it if the store had it.
+`tests/test_qtd8_shim_consistency.py::TestCitedJobsResolve` then refuses any citation that is
+not in the index, and requires every index entry to carry a terminal state and an exit code.
+Both bad ids this record produced (`...080307`, `...054429-ddf3b9df`) would have failed that
+test; they were found by hand, one commit apart, which is exactly the argument for the test.

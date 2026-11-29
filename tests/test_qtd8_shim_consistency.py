@@ -20,6 +20,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SHIM_BEAD = ROOT / "experiments" / "gpu-sim-7q3w.4"
+EXP = ROOT / "experiments" / "gpu-sim-qtd8"
 BUILD = ROOT / ".lab" / "tmp" / "vdev-build"
 
 CUDA_SUCCESS = 0
@@ -122,6 +123,36 @@ class TestQtd8ShimConsistency(unittest.TestCase):
         self.assertNotEqual(rc, CUDA_SUCCESS,
                             f"bus 0x{foreign:x} belongs to another node yet resolved to "
                             f"device {dev}")
+
+
+class TestCitedJobsResolve(unittest.TestCase):
+    """A cited job id is evidence; an id that does not exist is a claim with no evidence.
+
+    This bead's first two drafts cited `...080307` and `...054429-ddf3b9df`, neither of which
+    exists.  `index_jobs.py` builds `jobs.json` BY READING the queue store, so an id can only be
+    in it if the store had it; this test refuses any citation that is not in the index.
+    """
+
+    def test_every_cited_job_is_in_the_index(self):
+        import json
+        import re
+        index = json.loads((EXP / "jobs.json").read_text())
+        cited = set()
+        for src in (EXP / "FINDINGS.md", EXP / "run_arms.sh", EXP / "run.sh", Path(__file__)):
+            if src.exists():
+                cited |= set(re.findall(r"\b\d{8}t\d{6}-[0-9a-f]{8}\b",
+                                        src.read_text(errors="replace")))
+        self.assertTrue(cited, "the record should cite at least one job")
+        self.assertEqual(sorted(cited - set(index)), [],
+                         "these job ids are cited but not in jobs.json")
+
+    def test_the_index_records_an_outcome_for_each_job(self):
+        import json
+        index = json.loads((EXP / "jobs.json").read_text())
+        for job, rec in index.items():
+            self.assertIn(rec.get("state"), ("finished", "failed", "canceled"),
+                          f"{job}: index entry has no terminal state")
+            self.assertIsNotNone(rec.get("exit_code"), f"{job}: index entry has no exit code")
 
 
 if __name__ == "__main__":
