@@ -99,7 +99,11 @@ def main(argv=None):
                 kill_group(p)
         print(f"run_ranks: FAILED ({type(exc).__name__}: {exc}); every rank group was killed",
               file=sys.stderr)
-        return 124 if isinstance(exc, subprocess.TimeoutExpired) else 1
+        # gpu-sim-hqxw: 124 is gpqueue's "the queue killed this job" code, so returning it here
+        # made OUR 60 s bound indistinguishable from an infrastructure kill (measured
+        # 2026-11-30t163228-bdd3f370: the record said timed_out: False and exit 124, which reads as a
+        # queue timeout and was in fact the plant biting). Our own bound gets its own code.
+        return 2 if isinstance(exc, subprocess.TimeoutExpired) else 1
     finally:
         for p in procs.values():
             if p.poll() is None:
