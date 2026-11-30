@@ -17,7 +17,6 @@ Four properties, and the second is the one that keeps this honest:
      the path that once resolved the wrong tree with a green suite.
 """
 import importlib.util
-import json
 import shutil
 import subprocess
 import sys
@@ -158,6 +157,110 @@ class TestEntryPointChecksTheCallersTree(Fixture):
         r = self.run_cli("--totally-bogus", cwd=self.repo)
         self.assertNotEqual(r.returncode, 0,
                             "argparse must reject unknown flags, not run silently")
+
+
+class TestMainTrunk(Fixture):
+    """Regression for gpu-sim-mzs5: trunk resolution must use 'main' when
+    'master' is absent, not silently treat the tree as empty/safe."""
+
+    def setUp(self):
+        # Reuse Fixture setup but rename the trunk branch to 'main'.
+        super().setUp()
+        # Rename master -> main in the fixture repo.
+        subprocess.run(["git", "-C", str(self.repo), "branch", "-m", "master", "main"],
+                       check=True, capture_output=True)
+
+    def test_it_refuses_on_main_trunk(self):
+        hits = dict(sga.collisions(self.repo))
+        self.assertIn("owned_by_master.py", hits)
+        self.assertEqual(sga.check(self.repo), 2)
+
+    def test_cli_refuses_on_main_trunk(self):
+        r = subprocess.run([sys.executable, str(REPO / "scripts" / "safe_git_add.py")],
+                           capture_output=True, text=True, cwd=str(self.repo))
+        self.assertEqual(r.returncode, 2)
+
+
+class TestNoTrunkFailsClosed(unittest.TestCase):
+    """Fail-closed on unreadable index / unavailable trunk (gpu-sim-mzs5 rework)."""
+
+    def setUp(self):
+        self.td = Path(tempfile.mkdtemp())
+        self.repo = self.td / "repo"
+        self.repo.mkdir()
+        git(self.repo, "init", "-q", "-b", "main")
+        git(self.repo, "config", "user.email", "t@example.com")
+        git(self.repo, "config", "user.name", "t")
+        (self.repo / "base.txt").write_text("base\n")
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-qm", "base")
+        # an untracked file
+        (self.repo / "stale.py").write_text("x\n")
+
+    def tearDown(self):
+        shutil.rmtree(self.td, ignore_errors=True)
+
+    def test_no_trunk_refuses_with_message(self):
+        # delete both trunk refs
+        subprocess.run(["git", "-C", str(self.repo), "update-ref", "-d", "refs/heads/main"],
+                       capture_output=True)
+        r = subprocess.run([sys.executable, str(REPO / "scripts" / "safe_git_add.py")],
+                           capture_output=True, text=True, cwd=str(self.repo))
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("no integration branch", (r.stdout + r.stderr).lower())
+
+    def test_collisions_unavailable_raises(self):
+        """A failed trunk read RAISES; it must not read as 'the trunk owns nothing' (the fail-open).
+
+        The assertion is on the MESSAGE: an empty set and an unreadable set are indistinguishable
+        to every caller, so the refusal has to say which one happened.
+        """
+        subprocess.run(["git", "-C", str(self.repo), "update-ref", "-d", "refs/heads/main"],
+                       capture_output=True)
+        with self.assertRaises(Exception) as ctx:
+            sga.collisions(self.repo)
+        msg = str(ctx.exception).lower()
+        self.assertIn("main", msg,
+                      f"the refusal must name the trunk it could not read: {ctx.exception!r}")
+
+    def test_unreadable_index_refuses_with_message(self):
+        idx = self.repo / ".git" / "index"
+        # make index unreadable
+        idx.chmod(0o000)
+        try:
+            r = subprocess.run([sys.executable, str(REPO / "scripts" / "safe_git_add.py")],
+                               capture_output=True, text=True, cwd=str(self.repo))
+            self.assertNotEqual(r.returncode, 0)
+            out = (r.stdout + r.stderr).lower()
+            self.assertTrue("ls-files" in out or "read" in out or "failed" in out,
+                            f"message does not name the read failure: {r.stdout}{r.stderr}")
+        finally:
+            idx.chmod(0o644)
+
+    def test_no_literal_master_in_script(self):
+        src = (REPO / "scripts" / "safe_git_add.py").read_text()
+        self.assertNotIn("master", src)
+
+
+class TestMessageAsserted(unittest.TestCase):
+    def test_neg_message(self):
+        # reuse TestMainTrunk-style no-trunk via a minimal repo
+        td = Path(tempfile.mkdtemp())
+        repo = td / "r"
+        repo.mkdir()
+        git(repo, "init", "-q", "-b", "main")
+        git(repo, "config", "user.email", "t@example.com")
+        git(repo, "config", "user.name", "t")
+        (repo / "f.txt").write_text("x\n")
+        git(repo, "add", "-A")
+        git(repo, "commit", "-qm", "base")
+        subprocess.run(["git", "-C", str(repo), "update-ref", "-d", "refs/heads/main"],
+                       capture_output=True)
+        r = subprocess.run([sys.executable, str(REPO / "scripts" / "safe_git_add.py")],
+                           capture_output=True, text=True, cwd=str(repo))
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("no integration branch", (r.stdout + r.stderr))
+        shutil.rmtree(td, ignore_errors=True)
 
 
 if __name__ == "__main__":

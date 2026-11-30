@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""gpu-sim-k9w: refuse a bulk git add that would take files master already owns.
+"""gpu-sim-k9w: refuse a bulk git add that would take files the trunk already owns.
 
 THE HAZARD, OBSERVED. This repo runs ~30 worktrees under .lab/wt/ plus the main
 tree. Several worktrees hold UNTRACKED files that are ALREADY TRACKED ON
-MASTER: stale copies left behind by a branch that forked from an old base. A
+THE TRUNK: stale copies left behind by a branch that forked from an old base. A
 plain `git add -A` in such a worktree stages all of them, and committing adds
-dozens of master-owned files to a branch that has no business owning them.
+dozens of trunk-owned files to a branch that has no business owning them.
 
 This happened to me on gpu-sim-u2o.6.10: 49 files and 7,966 insertions
 committed where 2 were mine. It was caught only by reading the commit stat.
@@ -26,6 +26,13 @@ import argparse
 import subprocess
 import sys
 from pathlib import Path
+
+try:
+    from resolve_trunk import resolve_trunk as _resolve_trunk
+except Exception:
+    import sys as _sys
+    _sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
+    from resolve_trunk import resolve_trunk as _resolve_trunk
 
 # Where this SCRIPT lives, which is not necessarily where the caller is.
 SCRIPT_REPO = Path(__file__).resolve().parents[1]
@@ -50,6 +57,11 @@ def current_repo() -> Path:
 SHARED_OK = (".lab/",)
 
 
+def trunk_ref(repo: Path = None) -> str | None:
+    repo = repo or current_repo()
+    return _resolve_trunk(str(repo))
+
+
 def git(*args: str, cwd: Path = None) -> str:
     cwd = cwd or current_repo()
     p = subprocess.run(["git", "-C", str(cwd), *args],
@@ -57,30 +69,55 @@ def git(*args: str, cwd: Path = None) -> str:
     return p.stdout if p.returncode == 0 else ""
 
 
+class UntrackedReadError(RuntimeError):
+    pass
+
+
 def untracked_paths(repo: Path = None) -> list[str]:
-    out = git("ls-files", "--others", "--exclude-standard", cwd=repo)
-    return [p for p in out.splitlines() if p.strip()]
+    repo = repo or current_repo()
+    p = subprocess.run(["git", "-C", str(repo), "ls-files", "--others", "--exclude-standard"],
+                       capture_output=True, text=True)
+    if p.returncode != 0:
+        raise UntrackedReadError(
+            f"git ls-files --others failed (rc={p.returncode}): "
+            f"{(p.stderr or '').strip() or 'unknown error'}")
+    return [x for x in p.stdout.splitlines() if x.strip()]
 
 
-def master_tracked(repo: Path = None) -> set[str]:
-    return {p for p in git("ls-tree", "-r", "--name-only", "master", cwd=repo).splitlines()
-            if p.strip()}
+def trunk_tracked(repo: Path = None) -> set[str]:
+    """Paths the trunk owns. Raises rather than returning an empty set on failure."""
+    repo = repo or current_repo()
+    tr = trunk_ref(repo)
+    if not tr:
+        raise RuntimeError(
+            "no integration branch found (the resolved trunk is main); cannot guard -- "
+            "an unreadable trunk must not read as an empty one")
+    p = subprocess.run(["git", "-C", str(repo), "ls-tree", "-r", "--name-only", tr],
+                       capture_output=True, text=True)
+    if p.returncode != 0:
+        raise RuntimeError(
+            f"cannot read trunk {tr!r} (rc={p.returncode}): "
+            f"{(p.stderr or '').strip() or 'unknown error'}")
+    return {x for x in p.stdout.splitlines() if x.strip()}
+
+
 
 
 def collisions(repo: Path = None) -> list[tuple[str, str]]:
-    """(path, status) for every untracked path master ALREADY tracks.
+    """(path, status) for every untracked path the trunk ALREADY tracks.
 
-    Status is 'identical' when the worktree copy matches master byte for byte --
+    Status is 'identical' when the worktree copy matches the trunk byte for byte --
     those are the stale duplicates, indistinguishable from a deliberate copy -- and
     'DIFFERS' when it does not, which is worse: the branch would overwrite a
-    master file with different content.
+    trunk file with different content.
     """
-    master = master_tracked(repo)
+    trunk = trunk_tracked(repo)  # may raise RuntimeError; propagate (fail closed)
+    tr = trunk_ref(repo)
     out = []
     for path in untracked_paths(repo):
-        if path not in master or path.startswith(SHARED_OK):
+        if path not in trunk or path.startswith(SHARED_OK):
             continue
-        head = subprocess.run(["git", "-C", str(repo), "show", f"master:{path}"],
+        head = subprocess.run(["git", "-C", str(repo), "show", f"{tr}:{path}"],
                              capture_output=True)
         disk = (repo / path).read_bytes() if (repo / path).exists() else b""
         status = "identical" if head.stdout == disk else "DIFFERS"
@@ -90,8 +127,20 @@ def collisions(repo: Path = None) -> list[tuple[str, str]]:
 
 def check(repo: Path = None) -> int:
     repo = repo or current_repo()
-    untracked = untracked_paths(repo)
-    hits = collisions(repo)
+    tr = trunk_ref(repo)
+    if not tr:
+        print("ERROR: no integration branch found; cannot guard", file=sys.stderr)
+        return 1
+    try:
+        untracked = untracked_paths(repo)
+    except (UntrackedReadError, RuntimeError) as e:
+        print(f"ERROR: cannot read untracked paths: {e}", file=sys.stderr)
+        return 1
+    try:
+        hits = collisions(repo)
+    except (RuntimeError, OSError) as e:
+        print(f"ERROR: cannot determine collisions: {e}", file=sys.stderr)
+        return 1
 
     if not untracked:
         print("nothing untracked; a bulk add would take nothing.")
@@ -99,11 +148,11 @@ def check(repo: Path = None) -> int:
 
     print(f"untracked paths here: {len(untracked)}")
     if not hits:
-        print("bulk add is safe: none of them are tracked on master.")
+        print("bulk add is safe: none of them are tracked on the trunk.")
         return 0
 
     print(f"\nREFUSING a bulk add. {len(hits)} of these are ALREADY TRACKED ON "
-          f"MASTER, so `git add -A` would add master-owned files to this "
+          f"the trunk, so `git add -A` would add trunk-owned files to this "
           f"branch:")
     for path, status in hits[:25]:
         print(f"  [{status}] {path}")
@@ -111,11 +160,11 @@ def check(repo: Path = None) -> int:
         print(f"  ... and {len(hits) - 25} more")
     identical = sum(1 for _, s in hits if s == "identical")
     differs = len(hits) - identical
-    print(f"\n  {identical} identical to master (stale duplicates)")
-    print(f"  {differs} DIFFER from master (an add would overwrite these)")
+    print(f"\n  {identical} identical to the trunk (stale duplicates)")
+    print(f"  {differs} DIFFER from the trunk (an add would overwrite these)")
     print("\nStage them explicitly if they are genuinely yours:")
     print("  git add <path> <path> ...     # and check the commit stat afterwards")
-    print("Or, if these are stale copies of master, delete them from the worktree")
+    print("Or, if these are stale copies of the trunk, delete them from the worktree")
     print("rather than committing them onto a branch that does not own them.")
     return 2
 
