@@ -130,6 +130,13 @@ def _binds_only_docs(root, target):
 ROW_TIMEOUTS = {
     "wty2_structure_dominated": 300,
     "wknt_error_budget_bounded": 300,
+    # gpu-sim-s2vc/m3q6: this row resolves EVERY ledger row, so its cost grows with the ledger
+    # and with the box.  Measured on this machine at load average 26.7 (sixty-odd worktrees,
+    # other lab sessions): the real pytest target takes 205.6s against the 180s default and
+    # timed out the --fast gate twice in a row, on a row that is not the branch's content.  A
+    # timeout says "slow box", not "broken node", so the bound stays -- at the same 300s the
+    # other known-slow rows already carry.
+    "ledger_node_ids_validated": 300,
 }
 
 # gpu-sim-94pp: collect-only resolution runs a real pytest subprocess per ledger row. Under a
@@ -196,6 +203,9 @@ def check_model_facts(base_ref):
     return sorted(lost)
 
 
+sys.path.insert(0, os.path.join(ROOT, "scripts"))
+import ledger_rows  # noqa: E402  (gpu-sim-m3q6: the one definition of "what the ledger contains")
+
 LEDGER_DIR = os.path.join(ROOT, "tests", "fs2y_ledger.d")
 LEDGER_JSON = os.path.join(ROOT, "tests", "fs2y_ledger.json")
 
@@ -231,8 +241,33 @@ def load_ledger_meta(root=None):
         return json.load(open(lpath))
     return {}
 
-def _base_ledger_ids(base_ref):
-    """Row names in the ledger AT base_ref.
+def _ledger_shard_paths(root=None):
+    """The paths that ARE ledger rows: tests/fs2y_ledger.d/<name>.json, one level.
+
+    gpu-sim-m3q6: this is the single definition of "what the ledger contains", and
+    load_ledger_entries() below is the other half of the same contract. The two used to
+    disagree -- the head side listed the directory with os.listdir (FLAT), the base side
+    asked git for ls-tree -r (RECURSIVE) -- so a row archived one directory down, as
+    gpu-sim-cvr5 step 3 archived als2_fixture_shape under retired/, was invisible to the
+    head side and visible to the base side, and the walk reported it as LOST. A row
+    either is a ledger row or it is not; it must not depend on which function asks.
+    """
+    r = root or ROOT
+    return os.path.join(r, "tests", "fs2y_ledger.d")
+
+
+def _is_ledger_row_path(path):
+    """True for 'tests/fs2y_ledger.d/<name>.json' and nothing deeper.
+
+    The rule itself lives in scripts/ledger_rows.py, next to the enumerators that must obey
+    it, so the checker and any other reader share ONE definition (gpu-sim-m3q6) and the rule
+    can be tested without importing this file.
+    """
+    return ledger_rows.is_row_path(path)
+
+
+def _base_ledger_ids(base_ref, root=None):
+    """Row names in the ledger AT base_ref, enumerated EXACTLY as the head side does.
 
     u6ih moved the ledger to tests/fs2y_ledger.d/ shards and deleted
     tests/fs2y_ledger.json. The base side of this check kept reading only the
@@ -241,14 +276,20 @@ def _base_ledger_ids(base_ref):
     what its own test (test_ledger_unretired_deletion_fails_naming_entry)
     caught. Read the shards at the base ref, and keep the legacy read for
     bases that predate the migration.
+
+    gpu-sim-m3q6: and read only the paths the loader reads. `git ls-tree -r` is
+    recursive because the sharded layout is a directory, but the ledger is FLAT
+    inside it (plus the retired/ subtree, which holds retirement evidence and is
+    not a row set). Filtering through _is_ledger_row_path() is the parity fix.
     """
+    r = root or ROOT
     ids = set()
-    r = subprocess.run(["git", "-C", ROOT, "ls-tree", "-r", "--name-only", base_ref,
-                        "--", "tests/fs2y_ledger.d/"], capture_output=True, text=True)
-    for path in (r.stdout or "").split():
-        if not path.endswith(".json"):
+    out = subprocess.run(["git", "-C", r, "ls-tree", "-r", "--name-only", base_ref,
+                          "--", "tests/fs2y_ledger.d/"], capture_output=True, text=True)
+    for path in (out.stdout or "").split():
+        if not _is_ledger_row_path(path):
             continue
-        txt = git_show(base_ref, path)
+        txt = _git_show_root(r, base_ref, path)
         if not txt:
             continue
         try:
@@ -259,7 +300,7 @@ def _base_ledger_ids(base_ref):
         for e in rows:
             if isinstance(e, dict) and e.get("name"):
                 ids.add(e["name"])
-    legacy = git_show(base_ref, "tests/fs2y_ledger.json")
+    legacy = _git_show_root(r, base_ref, "tests/fs2y_ledger.json")
     if legacy:
         try:
             d = json.loads(legacy)
@@ -267,6 +308,12 @@ def _base_ledger_ids(base_ref):
         except (ValueError, TypeError):
             pass
     return ids
+
+
+def _git_show_root(root, ref, path):
+    out = subprocess.run(["git", "-C", str(root), "show", f"{ref}:{path}"],
+                         capture_output=True, text=True)
+    return out.stdout if out.returncode == 0 else None
 
 
 
@@ -347,11 +394,26 @@ def check_grandfather_self_service():
     return errors
 
 
-def check_ledger(base_ref):
-    base_ids = _base_ledger_ids(base_ref)
-    head_entries = load_ledger_entries()
+def _lost_ledger_message(name, base_ref):
+    """Name the directory that was enumerated, the retirement list, and the row.
+
+    gpu-sim-m3q6: the old message said "tests/fs2y_ledger.json lost ledger entry 'x'
+    (not retired)" -- a file that has not existed since u6ih migrated the ledger to
+    shards, and a claim about retirement that named neither the list it consulted nor
+    the id that went missing. The remedy has to be derivable from the output.
+    """
+    return (f"{LEDGER_DIR} lost ledger entry '{name}' (base {str(base_ref)[:8]}): "
+            f"row files are enumerated flat as tests/fs2y_ledger.d/*.json on BOTH "
+            f"sides, and retirements come from tests/fs2y_ledger_meta.json, which "
+            f"does not list '{name}'")
+
+
+def check_ledger(base_ref, root=None):
+    r = root or ROOT
+    base_ids = _base_ledger_ids(base_ref, root=r)
+    head_entries = load_ledger_entries(root=r)
     head_ids = {e.get("name") for e in head_entries if e.get("name")}
-    retired = retired_set_ledger(load_ledger_meta())
+    retired = retired_set_ledger(load_ledger_meta(root=r))
     lost = base_ids - head_ids - retired
     return sorted(lost)
 
@@ -1015,9 +1077,9 @@ def main():
     try:
         lost = check_ledger(base_ref)
         for k in lost:
-            errors.append(f"tests/fs2y_ledger.json lost ledger entry '{k}' (not retired)")
+            errors.append(_lost_ledger_message(k, base_ref))
     except Exception as e:
-        errors.append(f"tests/fs2y_ledger.json: {e}")
+        errors.append(f"tests/fs2y_ledger.d/: {e}")
     if args.no_ledger_replay:
         # Cheap mode skips the ledger replay wholesale: the per-row mutation
         # apply/run/restore AND the per-row pytest collect-only that resolves

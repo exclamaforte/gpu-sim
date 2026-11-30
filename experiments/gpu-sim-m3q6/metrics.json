@@ -1,0 +1,36 @@
+{
+  "bead": "gpu-sim-m3q6",
+  "title": "the ledger loss check and the ledger loader enumerate the ledger the same way",
+  "cpu_only": true,
+  "why_no_gpu": "a static enumeration rule: the two readers either agree about which files are ledger rows or they do not, and that is decided by parsing a tree",
+  "cpu_runs": [
+    {
+      "what": "pre-fix rule restored in scripts/ledger_rows.py; the same checks re-run",
+      "exit_code": 1,
+      "log": "plant.log (first half)"
+    },
+    {
+      "what": "rule in place; the same checks re-run",
+      "exit_code": 0,
+      "log": "plant.log (second half)"
+    }
+  ],
+  "pre_fix_rule_restored": {
+    "tests_failed": 7,
+    "tests_passed": 1,
+    "seconds": 1.78,
+    "bound_test_failed": true,
+    "real_walk_verdict": "OK (masked)"
+  },
+  "rule_in_place": {
+    "tests_passed": 8,
+    "seconds": 1.69,
+    "real_walk_verdict": "OK"
+  },
+  "masking": "on this tree the REAL walk reports OK either way: tests/fs2y_ledger_meta.json retires als2_fixture_shape and check_ledger() subtracts the retired set before comparing, so the recursive base read never reaches the comparison. The red half is the scratch repository, which is the state a reviewer is in before the meta entry exists, and the harness copy of the check reads retirements from the deleted tests/fs2y_ledger.json, so it hits the defect on every submission.",
+  "gate": "UNVERIFIABLE FOR THIS TIP: handle none; the gate that covers this change is the one this commit is submitted under, so this file cannot name its own tip; delta unavailable for that reason. The gate's own log for the last code tip is committed beside this file as gate.log (GATE OK, DIRTY-AT-START none).",
+  "reading_order": [
+    "plant.log",
+    "FINDINGS.md"
+  ]
+}
