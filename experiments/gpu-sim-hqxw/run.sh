@@ -28,6 +28,24 @@ build_binaries() {
     make >/dev/null 2>&1
     bash experiments/gpu-sim-m3d.8/build.sh >/dev/null 2>&1 || {
         echo "FAILED: experiments/gpu-sim-m3d.8/build.sh could not build the plugin" >&2; exit 1; }
+    # ... and NOTHING built it: build.sh builds the plugin only, and the pytest build() helper was
+    # the only thing that ever compiled the 2-rank binary, so the check above could only pass in a
+    # tree that already had a hand-built copy.  A clean clone failed here, which is the honest
+    # behaviour, but it also meant this experiment could not be reproduced from the repository.  It
+    # is built here, in both modes, with the same line tests/test_hqxw_link_table.py uses.
+    if [ ! -x experiments/gpu-sim-m3d.8/build/allreduce_test_size ]; then
+        local home="${HOME:?}"
+        local nccl="$home/.local/lib/python3.14/site-packages/nvidia/nccl"
+        local cuda="$home/.local/cuda-sysroot/opt/cuda/targets/x86_64-linux"
+        gcc -O2 -I"$nccl/include" -I"$cuda/include" \
+            experiments/gpu-sim-m3d.8/allreduce_test_size.c \
+            -o experiments/gpu-sim-m3d.8/build/allreduce_test_size \
+            -L"$nccl/lib" -L"$cuda/lib" -l:libnccl.so.2 -l:libcudart.so.13 \
+            -Wl,-rpath,"$nccl/lib" -Wl,-rpath,"$cuda/lib" || {
+            echo "FAILED: could not build allreduce_test_size; the collective cannot start" >&2
+            echo "        (nccl include $nccl/include, cuda include $cuda/include)" >&2
+            exit 1; }
+    fi
     [ -x experiments/gpu-sim-m3d.8/build/allreduce_test_size ] || {
         echo "FAILED: experiments/gpu-sim-m3d.8/build/allreduce_test_size is missing after the" >&2
         echo "        build; the collective cannot start, so nothing is submitted" >&2
