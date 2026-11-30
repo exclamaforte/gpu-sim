@@ -323,7 +323,7 @@ def _artifact_job_ids(bead_dir):
             cur = stack.pop()
             if isinstance(cur, dict):
                 for k, v in cur.items():
-                    if k in ("job_id", "gpu_jobs", "job_ids") and isinstance(v, str):
+                    if k in ("job_id", "gpu_job", "gpu_jobs", "job_ids") and isinstance(v, str):
                         ids.append(v)
                     elif k in ("gpu_jobs", "job_ids") and isinstance(v, list):
                         ids.extend(x for x in v if isinstance(x, str))
