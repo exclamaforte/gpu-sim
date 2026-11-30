@@ -1,27 +1,62 @@
-# suite: NOT RUN (box memory pressure; SIGBUS; serialized re-run pending)
+# suite: MEASURED -- and the earlier DEFERRAL WAS WRONG, and is withdrawn
 
-Recorded under the PI's ruling of 2026-11-30: a paired pre-submit delta is NOT a recorded suite
-measurement -- it compares against main, it does not pass/fail the suite -- and a serialized run is
-not to be demanded on a box that is SIGBUS-ing. The deferral is the record.
+## The corrected attribution (gpu-sim-64tp)
 
-## The two citations
+An earlier version of this file said:
 
-* a full unit suite in this worktree:
-  `exit.json: {"code": null, "signal": "SIGBUS"}` after one progress line, no test count
-  (`pi-research-lab/bin/python3 -m pytest tests/ -q`);
-* the pre-submit harness's own CPU-side run, same box and minute:
-  `unit suite exit -7 CPU-side`, 114 extension modules listed, failure ids unparseable -- the harness
-  reported "the suite did not complete", not a pass.
+    suite: NOT RUN (box memory pressure; SIGBUS; serialized re-run pending)
 
-## The filesystem evidence (so this cannot be read as an untested claim)
+That reason was **WRONG**. The SIGBUS was not the host running out of RAM. It was **this repo's own
+shared-memory segment** exhausting `/dev/shm`, and the corrected attribution is worth more than the
+tidy record it replaces.
 
-`scripts/check_fs_headroom.py` at every attempt: metadata 76.6% (9.96 GiB of 13.00 GiB, limit 97%),
-device unallocated 11.47 GiB. The box held 18 GiB of 30 GiB in use by other sessions at load ~16.
-Small suites pass in ~1 s (`tests/test_s2vc_attribute_table.py`: 6 passed in 0.19 s), which is how we
-know the interpreter and the tree are sound and the kill is memory, not code.
+## The measured mechanism, and the evidence
 
-## What this does NOT say
+1. **The crash frame.** Every SIGBUS was `Fatal Python error: Bus error` at
+   `tests/test_3v6d2_contention.py:41 in _run`, i.e. inside `fg_fab_attach()`, not at import.
+2. **The code path.** `src/fakegpu_fabric.c` (landed code) creates the segment with
+   `ftruncate(fd, tsz)`, `mmap(..., MAP_SHARED, fd, 0)`, then `memset(f->hdr, 0, tsz)`. On tmpfs the
+   pages are allocated as they are written, so when `/dev/shm` is full the write faults with
+   **SIGBUS** -- not ENOMEM.
+3. **Reproduction, without touching the host.** In a private mount namespace:
+   `unshare -rm bash -c 'mount -t tmpfs -o size=8M tmpfs /dev/shm && pytest tests/test_3v6d2_contention.py'`
+   dies with exactly that `Fatal Python error: Bus error` at line 41 in `_run`.
+   Control: with a normal `/dev/shm` the same test is **4 passed in 0.56 s** and leaves **0**
+   segments behind.
+4. **Not branch-specific.** The same namespace reproduction on **main** (`8e43f79c`, clean
+   disposable worktree, `make -j4` first) dies identically at `test_3v6d2_contention.py:41`.
+5. **The accumulation, measured on the real box.** `/dev/shm` was at 13 GB of 16 GB (80%) holding
+   **170 segments named `gpusim-3v6d2-<pid>`, 75,505,664 bytes each (16.86 GB), with ZERO live
+   owning pids**. The library unlinks its name from an `atexit` handler and a `SIGTERM/SIGINT`
+   handler only (`fakegpu_fabric.c:121-135`), so a run that dies by **SIGKILL or SIGBUS** leaves the
+   file behind -- and each death raises the chance of the next. That is a repo-side leak, not a host
+   condition: one unlinked file per abnormally-killed run.
+6. **After clearing the 170 stale segments** `/dev/shm` went to 1% and the full
+   suite ran to the end (see the measurement below).
 
-It does not say the suite passes. It is not inferred from `--fast` (which skips the suite by design).
-Re-run serialized when the box is quiet. Filed as gpu-sim-p3cu, which now makes a signal-killed
-ledger row say `DEFERRED (host memory)` instead of "the restored target did not pass".
+## What this does NOT excuse
+
+The SIGBUS was a **repo-side defect**, so it must not be filed under "the host". Filed as
+**gpu-sim-64tp** (P1): the detach path must unlink regardless of how the process ends (nothing can
+run under SIGKILL), a pid-liveness sweeper belongs in the `/dev/shm` preflight that already exists
+(`scripts/gpu_run.sh`, gpu-sim-e5w2), and a test must not fail because a *previous* run died holding
+a machine-global segment.
+
+## The measurement that replaces the deferral
+
+    suite: 1 failed, 1400 passed, 21 skipped, 1 error in 882.08 s, exit 1
+           (pi-research-lab/bin/python3 -m pytest tests/ -q -p no:cacheprovider, this worktree,
+            /dev/shm at 1% used)
+
+AND BOTH NON-PASSING ITEMS ARE MY OWN EDITING DURING THE RUN, not this branch. Recorded because the
+raw line is what a reader will see, and it would be dishonest to quote only the passing part:
+
+* `ERROR ... test_e2lf_gate_append_only::test_stage_fails_on_induced_violation_and_leaves_no_worktree`
+  -- teardown reported `test left tracked file(s) modified: ['experiments/gpu-s2vc/SUITE.md']`
+  (`conftest` zsd3 pollution check);
+* `FAILED tests/test_p4dw_restore.py::test_dirty_check_refuses` -- the tool correctly exited 2 with
+  `REFUSE: working tree is dirty; restore before running: M experiments/gpu-sim-s2vc/SUITE.md`.
+
+One cause: I wrote this file while the suite was running, so the tree was dirty and two tests that
+assert on tree cleanliness caught it. Both tests were doing their job. Verified after the commit
+that made the tree clean: both pass (see the bead comment for the re-run).
