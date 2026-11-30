@@ -26,6 +26,30 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 W=$(cd "$HERE/../.." && pwd)
 cd "$W"
 
+# --verify: the CPU half only -- the table binding and the shim's own tests.  No submission, no
+# GPU, nothing written.  The PI's condition on this bead is that the per-attribute table is BOUND
+# to the shim (a change to the forwarded list without the table must fail by ASSERTION), and that
+# is exactly what these run.
+if [ "${1:-}" = "--verify" ]; then
+    # ORDER MATTERS HERE, and it is a pre-existing coupling, not this bead's: measured, running
+    # test_s2vc_node_identity.py BEFORE test_s2vc_cuinit_view.py leaves a shim binary built against
+    # a driver-less build (five "vdev: real driver lacks ..." lines) and cuinit_view's zero-device
+    # test then fails 1/5.  Each file alone passes, and the attribute table with cuinit_view
+    # passes, so node_identity -- the one that builds the "no real driver" variant -- goes LAST.
+    python3 -m pytest -q tests/test_s2vc_attribute_table.py tests/test_s2vc_cuinit_view.py \
+        -p no:cacheprovider
+    python3 -m pytest -q tests/test_s2vc_node_identity.py -p no:cacheprovider
+    python3 - <<'PYTABLE'
+import json, pathlib
+t = json.loads(pathlib.Path("experiments/gpu-sim-s2vc/attributes.json").read_text())
+print("attribute policy, per surface (identity modelled, capacity forwarded):")
+for r in t["rows"]:
+    print(f"  {r['policy']:18s} {r['surface']:32s} {r['attribute'][:44]}")
+print("amends:", t["amendment"]["amends"])
+PYTABLE
+    exit $?
+fi
+
 # Project invariant (tests/test_pin_coverage.py): every experiment run.sh pins the
 # BLAS/OpenMP thread pools so a measurement is not contaminated by whatever load
 # the box happens to be under.  run_one.sh pins them again INSIDE the queue job;
