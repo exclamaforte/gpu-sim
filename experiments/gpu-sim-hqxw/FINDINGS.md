@@ -96,26 +96,29 @@ a collective nobody ran -- but it is a real one and a reader should know it befo
 on a busy box. The queue's own `--max-runtime` is the backstop; `run_ranks.py` kills the group at
 60 s first, so a hung collective surfaces as a failed assertion rather than as a job timeout.
 
-## Item 4: suite: NOT RUN (box memory pressure; SIGBUS; serialized re-run pending)
-
-The PI's ruling (2026-11-30) is that a paired delta from a successful pre-submit is NOT a recorded
-suite measurement -- it compares against main, it does not pass/fail the suite -- and that a
-serialized run is not to be demanded on a box that is SIGBUS-ing. The record is therefore an
-explicit DEFERRAL, with the attempts cited:
+## Item 4: the suite is DEFERRED, in the PI's words
 
     suite: NOT RUN (box memory pressure; SIGBUS; serialized re-run pending)
 
-| attempt | command | outcome |
-|---|---|---|
-| 1 | `/usr/bin/python3 -m pytest tests/ -q` in this worktree | `/usr/bin/python3: No module named pytest` -- wrong interpreter, no measurement |
-| 2 | `pi-research-lab/bin/python3 -m pytest tests/ -q` in this worktree | `exit.json: {"code": null, "signal": "SIGBUS"}` after one progress line, no test count |
-| 3 | the pre-submit harness's own CPU-side run (same box, same minute) | `unit suite exit -7 CPU-side`, 114 extension modules, failure ids unparseable |
+Recorded verbatim under the PI's 2026-11-30 ruling: a paired pre-submit delta is NOT a recorded suite
+measurement (it compares against main, it does not pass/fail the suite), and a serialized run is not
+to be demanded on a box that is SIGBUS-ing.
 
-Also measured while recording this: `scripts/gate.sh --fast` on this branch fails some ledger rows
-with `restored target did not pass (rc=-7)` -- the same SIGBUS, in the gate's own subprocesses.
-That is filed as gpu-sim-p3cu, so this deferral points at something with an owner.
+The two citations:
 
-The filesystem is healthy at every attempt (`scripts/check_fs_headroom.py`: metadata 76.6%,
-11.47 GiB unallocated) and small suites pass in ~1 s. This is recorded as NO SUITE RESULT, never as a
-pass, and never inferred from `--fast` (which skips the suite by design). Re-run serialized when the
-box is quiet.
+* my worktree run, `exit.json: {"code": null, "signal": "SIGBUS"}` after one progress line, no test
+  count (`pi-research-lab/bin/python3 -m pytest tests/ -q`);
+* the pre-submit harness's own CPU-side run in the same minute: `unit suite exit -7 CPU-side`, 114
+  extension modules listed, failure ids unparseable -- recorded by the harness as "the suite did not
+  complete", not as a pass.
+
+The filesystem evidence, so the deferral cannot be read as an untested claim: `scripts/check_fs_headroom.py`
+reports metadata 76.6% (9.96 GiB of 13.00 GiB, limit 97%) and 11.47 GiB device unallocated at every
+attempt, and small suites pass in ~1 s. The box had 18 GiB of 30 GiB in use by other sessions.
+
+The same SIGBUS reached this branch's own ledger row: `20261130t132340-18da1048`, the row's RESTORED
+half, reported `run_ranks: ranks exited {1: -7, 0: -7}` -- both NCCL ranks killed by the signal --
+while the record's measurement jobs finished exit 0 minutes earlier. Filed as gpu-sim-p3cu (which now
+classifies a signal-killed row as `DEFERRED (host memory)` rather than as "the restored target did
+not pass"). Re-run the suite serialized when the box is quiet; this deferral is NOT a pass and is
+never inferred from `--fast`.
