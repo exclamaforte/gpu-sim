@@ -1,3 +1,0 @@
-{
-  "experiments/gpu-sim-hqxw/run.sh": "the two flagged lines (31-32) are a build-existence test (`[ -x .../allreduce_test_size ]`) and its error message -- neither has an executor, so neither is a spawn. This file's only collective is submitted by measure.py through scripts/gpu_run.sh, which the guard accepts; the false positive is filed as gpu-sim-pt0n, and this entry goes away when that is fixed."
-}
