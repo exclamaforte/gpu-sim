@@ -113,6 +113,19 @@ class TestTwoRankCollectiveWithTopology(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
+        # This class drives REAL libcudart and REAL libnccl (ldd on allreduce_test_size shows
+        # libcudart.so.13 + libnccl.so.2); only the WIRE is modelled, by the net plugin.  The
+        # pre-submit suite forces CUDA_VISIBLE_DEVICES="" because a gate's result is a CPU-side
+        # claim, and under that env NCCL says 'no CUDA-capable device is detected' and both ranks
+        # exit 1 -- measured (gpu-sim-hqxw round 3, paired run).  Skipping is the honest response:
+        # the claim this test makes needs a CUDA device, and the ledger walk that guards the fix
+        # runs it where one is visible.
+        if os.environ.get("CUDA_VISIBLE_DEVICES", None) == "":
+            raise unittest.SkipTest(
+                "CUDA_VISIBLE_DEVICES is explicitly empty (the pre-submit suite's CPU-side "
+                "marker): the two-rank collective needs REAL cudart/nccl, the wire is the only "
+                "modelled part, and under this env NCCL answers 'no CUDA-capable device is "
+                "detected' -- measured on both ranks")
         build()
         SCRATCH.mkdir(parents=True, exist_ok=True)
         cls.topo = emit_topo(SCRATCH / "topo.bin")
