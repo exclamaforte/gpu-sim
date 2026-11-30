@@ -266,6 +266,14 @@ class TestTwoRankCollectiveWithTopology(unittest.TestCase):
             for part in frag.strip("{} ").split(","):
                 k, _, v = part.partition(":")
                 rcs[int(k.strip())] = int(v.strip())
+        # gpu-sim-ueel: the run's own segment must not outlive the run. allreduce_test_size ends in
+        # _exit(0), so the library's atexit unlink never runs (gpu-sim-k4k9) -- the harness is the
+        # only thing that can remove it, and before this assertion nothing checked that it did.
+        left = sorted(Path("/dev/shm").glob("gpusim-%s*" % dic["GPUSIM_RUN_ID"]))
+        self.assertEqual(left, [], "the collective left its /dev/shm segment behind: %s" % left)
+        strays = subprocess.run(["pgrep", "-f", str(bin_)], capture_output=True, text=True)
+        self.assertEqual(strays.stdout.strip(), "",
+                         "rank processes outlived the collective: %s" % strays.stdout.split())
         trace = "".join((SCRATCH / f"{tag}.r{r}").read_text() for r in (0, 1))
         logs = {r: SCRATCH / f"{tag}.r{r}.log" for r in (0, 1)}
         return rcs, trace, logs
