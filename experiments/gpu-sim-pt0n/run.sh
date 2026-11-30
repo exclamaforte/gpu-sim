@@ -17,8 +17,8 @@ export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
 
 mode="${1:-}"
 # RELATIVE scratch path on purpose: the guard prints the paths it scans, and an absolute one
-# under this worktree puts ".lab/wt/..." (a prunable tree) into a committed log -- measured:
-# "FAIL: artifact references prunable worktree (.lab/wt) in .../output.log".
+# under this worktree names a prunable tree inside a committed log, which the pre-submit refuses
+# (measured, in .../output.log). The relative form keeps every path prunable-safe.
 tmp="$(cd "$WT" && mktemp -d .lab/tmp/pt0n.XXXXXX)"
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/experiments/probe/build"
