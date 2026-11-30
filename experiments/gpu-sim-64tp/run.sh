@@ -68,7 +68,9 @@ run_all() {
     echo "== shm state after the tests (must be empty)"
     n=1
     for _ in 1 2 3 4 5; do
-        n=$(ls /dev/shm/gpusim-* 2>/dev/null | wc -l)
+        # sh -c, not a bare pipeline: under `set -euo pipefail` an ls with no match exits 2 and
+        # pipefail makes the assignment lethal -- which silently ended --verify at this very line.
+        n=$(sh -c 'ls /dev/shm/gpusim-* 2>/dev/null | wc -l')
         [ "$n" -eq 0 ] && break
         sleep 1
     done

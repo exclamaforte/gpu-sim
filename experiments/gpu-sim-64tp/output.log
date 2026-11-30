@@ -2,7 +2,7 @@
 make: 'libfakegpu.so' is up to date.
 == leak tests (6) + sweeper tests (5)
 ...........                                                              [100%]
-11 passed in 0.84s
+11 passed in 0.87s
 == shm state after the tests (must be empty)
 segments left: 0
 == row: 64tp_shm_reap is checked by the gate on the committed tree (not here: the tree is dirty
@@ -12,7 +12,7 @@ plant applied: 64tp_shm_sweeper /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-64t
 tests/test_64tp_shm_reaper.py:43: AssertionError
 =========================== short test summary info ============================
 FAILED tests/test_64tp_shm_reaper.py::test_a_live_owners_segment_is_not_reported
-1 failed in 0.08s
+1 failed in 0.07s
 plant reverted: 64tp_shm_sweeper
 plant 1/2 bit (pytest exit 1, as required)
 == plant 2/2: the reaper's unlink removed -> the SIGKILL test must FAIL by assertion
