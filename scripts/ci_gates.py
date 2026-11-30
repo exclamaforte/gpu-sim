@@ -62,6 +62,14 @@ def main() -> int:
               f"(full gate ~10-13 min; use --fast or raise the cap)")
         return 2
     pump.join(timeout=5)
+    if proc.returncode == 3:
+        # gpu-sim-p3cu B4: gate.sh's third outcome must not be laundered one layer up. Before this,
+        # a deferred gate fell into the generic '!= 0' branch and the land read it as a branch red
+        # without saying why -- and the opposite mistake is worse: a deferral must never read as a
+        # pass. It is neither, so it is named and still counted as a failure AT LAND.
+        print("GATE DEFERRED (NOT a pass): the machine prevented a stage, so this gate judged "
+              "nothing about the branch; at land a deferral counts as GATE FAIL")
+        return 1
     if proc.returncode != 0:
         print("GATE FAIL: one or more hard checks failed (see FAIL lines above)")
         return 1

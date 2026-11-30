@@ -39,8 +39,13 @@ class TestSignalRowsAreDeferred(unittest.TestCase):
         src = (ROOT / "scripts" / "check_append_only.py").read_text()
         idx = src.index('f"ledger row {name!r}: restored target did not pass')
         window = src[max(0, idx - 2500):idx]
-        self.assertIn("INFRA_SIGNALS", window,
-                      "the restored-target failure must be guarded by the signal classification")
+        # p3cu B2 moved the classification into _retry_outcome(), which is unit-tested for all
+        # three cases (pass/fail/deferred) in tests/test_p3cu_b1_b4.py. This window still has to
+        # route the retry through it rather than reading rretry.returncode inline.
+        self.assertIn("_retry_outcome(sig, rretry.returncode)", window,
+                      "the retry verdict must come from the tested classifier, not an inline test")
+        self.assertIn("INFRA_SIGNALS", (ROOT / "scripts" / "check_append_only.py").read_text(),
+                      "_retry_outcome must classify on the infrastructure signal set")
         self.assertIn('"DEFERRED (host memory)"', (ROOT / "scripts" / "check_append_only.py").read_text(),
                       "the deferral headline must carry the harness's environmental marker verbatim")
         self.assertIn("DEFERRED_ROWS.append", window,

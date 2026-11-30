@@ -58,3 +58,42 @@ and exits 3. It never prints `GATE OK` with an unjudged stage; a real failure st
 It does not make a starved box a passing box. A deferred stage is a check the machine prevented: it
 is recorded, it is re-run when the box is quiet, and it is never a green. The suite deferral on
 affected beads reads `suite: NOT RUN (box memory pressure; SIGBUS; serialized re-run pending)`.
+
+## Reviewer rework B1-B4 (2026-11-30): measure, do not blame; and the wording is corrected
+
+**THE WORD "HOST MEMORY" WAS WRONG FOR THE CAUSE, AND THE RECORD SAYS SO HERE.** The marker
+`DEFERRED (host memory)` is kept verbatim because the deferred-submission policy classifies on it,
+but it must not be read as a finding about the machine. Measured on main (`8e43f79c`): every SIGBUS
+in this incident was this repo's own `/dev/shm` leak -- `fg_fab_attach()` creates
+`/dev/shm/gpusim-<run_id>` (75,505,664 B) and unlinks it only from `atexit`/catchable signals, so each
+run killed between attach and unlink leaks 72 MiB; 170 such segments (16.86 GB, zero live owners) filled
+a 16 GiB tmpfs to 80%, and a tmpfs page that cannot be allocated faults with SIGBUS rather than ENOMEM.
+Filed as **gpu-sim-64tp**. The same rule the reviewer set for the deferral reasons applies to the
+reviewer's own wording: a cause that was not measured is withdrawn, not quietly renamed.
+
+What each item changed, and the test that keeps it changed:
+
+* **B1 measure before blaming.** Both deferral sites (post-restore run, mutation run) now call
+  `_shm_state()` first: it counts `/dev/shm`'s `gpusim-*` segments, their bytes, and whether the pid
+  their name ends in is alive. If any belong to a **gone** process, that is this repo's leak and the
+  row **FAILS** with the leak named and `scripts/check_shm_leaks.py --reap` as the cleanup command --
+  it is never written up as "host memory". Only a box state this repo does not own is deferrable, and
+  the deferral line now prints `measured: /dev/shm X GiB free of Y GiB; N gpusim-* segment(s): ...`.
+  Pinned by `tests/test_p3cu_b1_b4.py::TestB1MeasureBeforeBlaming`.
+* **B2 the retry's success path was dead code.** `rrest = rretry` was only assigned when the retry
+  returned NONZERO, so a retry that PASSED left the row reported as the killed run
+  (`restored target did not pass (rc=-7)`). The verdict now comes from `_retry_outcome()`, a pure
+  function with three tested cases, and `rrest` is assigned in every non-deferred case.
+  Pinned by `::TestB2TheRetrySuccessPath` (a passing retry is `pass`, not the killed run).
+* **B3 the mutation run's signal was read as a bite.** A mutation run killed by SIGBUS fell through
+  to `non_assertion_failure()`, which does not know signals, so the walk printed
+  `plant ... bit` from a run that never executed the test. It is classified the same way now: one
+  serial retry, then DEFER (or FAIL, if the pressure is this repo's own leak).
+  Pinned by `::TestB3TheMutationRunIsClassified`.
+* **B4 the third outcome did not survive one layer up.** `scripts/ci_gates.py` turned exit 3 into a
+  generic `GATE FAIL: one or more hard checks failed`, i.e. a deferral read as a branch red without
+  saying why. It now prints `GATE DEFERRED (NOT a pass): ... at land a deferral counts as GATE FAIL`
+  and returns 1 -- named, and never mistaken for a pass. `scripts/gate.sh`'s comment claimed the
+  pre-submit's environmental classifier keys on the marker; it does not (the pre-submit does not run
+  the gate), and that claim is removed.
+  Pinned by `::TestB4TheThirdOutcomeUpOneLayer`.

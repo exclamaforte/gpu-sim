@@ -149,9 +149,12 @@ run_hard() {  # name, command...
   # judged because the machine took its subprocesses away (SIGBUS under memory pressure) is neither
   # a pass nor a branch defect. Its checker exits 3 and prints a "DEFERRED (host memory)" headline;
   # reported here as DEFERRED, counted apart from pass and fail, and the gate ends with
-  # "GATE DEFERRED: <stages>" and exit 3 so a reader (and the pre-submit's environmental classifier,
-  # which keys on that marker) can tell the three apart. Before this, the stage's careful message
-  # was buried inside "MANIFEST FAILED: 14 passed, expected 15", which reads as a branch red.
+  # "GATE DEFERRED: <stages>" and exit 3 so a reader can tell the three apart, and so scripts/
+  # ci_gates.py can name it instead of printing a generic GATE FAIL. Before this, the stage's careful
+  # message was buried inside "MANIFEST FAILED: 14 passed, expected 15", which reads as a branch red.
+  # (gpu-sim-p3cu B4: an earlier version of this comment claimed the pre-submit's environmental
+  # classifier keys on the marker. It does not -- the pre-submit does not run the gate at all -- and
+  # a comment that asserts a mechanism nobody measured is the same defect this bead is about.)
   "$@" >"$GATE_LOG" 2>&1
   local stage_rc=$?
   if [ "$stage_rc" -eq 3 ]; then
