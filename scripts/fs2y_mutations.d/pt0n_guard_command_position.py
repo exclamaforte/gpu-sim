@@ -1,4 +1,4 @@
-MUTATIONS = {"pt0n_guard_command_position": "the spawn guard loses its command-position gate (gpu-sim-pt0n)"}
+MUTATIONS = {"pt0n_guard_command_position": 'pt0n: a test, a message or a compiler -o is not a spawn: the guard loses its command-position gate'}
 
 
 def apply(root):
