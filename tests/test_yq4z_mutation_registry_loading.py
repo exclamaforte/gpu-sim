@@ -18,18 +18,36 @@ ROOT = Path(__file__).resolve().parents[1]
 MODULE = ROOT / "scripts" / "fs2y_mutations.py"
 
 
+def _count(proc):
+    """The COUNT the child reported, or None when it refused/failed."""
+    for line in proc.stdout.splitlines():
+        if line.startswith("COUNT "):
+            return int(line.split()[1])
+    return None
+
+
 def _exec_bare(cwd, env_extra=None):
     """Exactly what lab.py's fallback does: exec the file text in an empty namespace."""
     ns = {}
     env = dict(os.environ)
     env.pop("GPUSIM_FS2Y_MUTATIONS_DIR", None)
     env.update(env_extra or {})
+    # The child reports a COUNT or the sentinel EXEC-FAILED, and carries the exception's own words
+    # only when the module refused on purpose (its message says 'Refusing' / 'ZERO mutations'). A
+    # bare traceback would leak the exception TYPE into this test's failure output, where a plant
+    # would then be recorded as failing by EXCEPTION -- which certifies nothing (gpu-sim-d2jc).
     code = (
-        "import os\n"
         "src = open(%r).read()\n"
         "ns = {}\n"
-        "exec(compile(src, %r, 'exec'), ns)\n"
-        "print(len(ns['MUTATIONS']))\n" % (str(MODULE), str(MODULE))
+        "try:\n"
+        "    exec(compile(src, %r, 'exec'), ns)\n"
+        "    print('COUNT', len(ns['MUTATIONS']))\n"
+        "except BaseException as e:\n"
+        "    print('EXEC-FAILED')\n"
+        "    m = str(e)\n"
+        "    if 'Refusing' in m or 'ZERO mutations' in m:\n"
+        "        print('WHY', m[:300].replace(chr(10), ' '))\n"
+        % (str(MODULE), str(MODULE))
     )
     return subprocess.run([sys.executable, "-c", code], cwd=str(cwd), env=env,
                           capture_output=True, text=True, timeout=300)
@@ -38,18 +56,16 @@ def _exec_bare(cwd, env_extra=None):
 def test_a_bare_exec_with_the_repo_as_cwd_loads_every_shard():
     """The fallback path that produced the empty registry must now load the real registry."""
     from scripts.fs2y_mutations import MUTATIONS as imported
-    r = _exec_bare(ROOT)
-    assert r.returncode == 0, r.stderr[-600:]
-    assert int(r.stdout.strip()) == len(imported) > 0, (
-        "bare exec loaded %r mutations, the imported module has %d; the pre-submit's fallback would "
-        "check nothing" % (r.stdout.strip(), len(imported)))
+    count = _count(_exec_bare(ROOT))
+    assert count == len(imported) > 0, (
+        "bare exec reported %r, the imported module has %d; the pre-submit's fallback would check "
+        "nothing" % (count, len(imported)))
 
 
 def test_a_bare_exec_from_a_subdirectory_still_finds_the_shards():
     """cwd is not always the repo root -- walk up rather than guess."""
-    r = _exec_bare(ROOT / "tests")
-    assert r.returncode == 0, r.stderr[-600:]
-    assert int(r.stdout.strip()) > 0
+    count = _count(_exec_bare(ROOT / "tests"))
+    assert count is not None and count > 0, "a subdirectory cwd found no shards: %r" % (count,)
 
 
 def test_a_bare_exec_that_cannot_find_the_shards_FAILS_loudly():
@@ -60,21 +76,20 @@ def test_a_bare_exec_that_cannot_find_the_shards_FAILS_loudly():
     reason and stop checking anything.
     """
     r = _exec_bare("/")
-    assert r.returncode != 0, "an unresolvable shard directory produced a registry instead of an error"
-    assert "Refusing to build an EMPTY registry" in r.stderr, r.stderr[-400:]
-    assert "Searched:" in r.stderr, r.stderr[-400:]
+    assert _count(r) is None, "an unresolvable shard directory produced a registry instead of an error"
+    assert "Refusing to build an EMPTY registry" in r.stdout, r.stdout[-400:]
+    assert "Searched:" in r.stdout, r.stdout[-400:]
 
 
 def test_the_env_var_names_the_tree_explicitly(tmp_path):
     """A caller that knows the tree can say so, and the search is skipped."""
-    r = _exec_bare(tmp_path, {"GPUSIM_FS2Y_MUTATIONS_DIR": str(ROOT / "scripts")})
-    assert r.returncode == 0, r.stderr[-600:]
-    assert int(r.stdout.strip()) > 0
+    count = _count(_exec_bare(tmp_path, {"GPUSIM_FS2Y_MUTATIONS_DIR": str(ROOT / "scripts")}))
+    assert count is not None and count > 0, "the env-named tree loaded nothing: %r" % (count,)
 
 
 def test_zero_shards_in_the_named_directory_is_an_error_not_a_pass(tmp_path):
     """The vacuity that matters: a directory that exists and holds no shard must not read as clean."""
     (tmp_path / "scripts" / "fs2y_mutations.d").mkdir(parents=True)
     r = _exec_bare(tmp_path)
-    assert r.returncode != 0, "an empty shard directory produced a clean empty registry"
-    assert "ZERO mutations" in r.stderr, r.stderr[-400:]
+    assert _count(r) is None, "an empty shard directory produced a clean empty registry"
+    assert "ZERO mutations" in r.stdout, r.stdout[-400:]
