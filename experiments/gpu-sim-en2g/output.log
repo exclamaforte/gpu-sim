@@ -1,0 +1,16 @@
+== A: the tree as it is (after make) -- must be FRESH
+caseA=fresh
+== B: a land-style rewrite of src/fakegpu_fabric.c (identical bytes, mtime now) -- must still be FRESH
+caseB=fresh
+   (this is the clause that keeps a FAILED land from poisoning main: same bytes, no rebuild needed)
+== C: a real edit -- must be STALE, by content
+caseC=stale
+== D: after make -- must be FRESH again (the property still bites and is still satisfiable)
+caseD=fresh
+caseE=fresh
+== F: the guard's own tests -- must be 8 passed
+8 passed in 0.21s
+caseF=8passed
+== G: the embedded hash is in the library and names the sources on disk
+embedded=4591744736fc
+wrote experiments/gpu-sim-en2g/metrics.json

@@ -94,3 +94,68 @@ def test_repo_binary_is_fresh_without_mutating_it():
     assert fresh, msg + " (run `make`)"
     after = {p: p.stat().st_mtime for p in before}
     assert before == after, "the freshness test modified a real file's mtime"
+
+
+def _fake_lib(d, files, embed=True, mtime_age=100.0):
+    """A directory with `files` and a fake .so that (optionally) carries their source-set hash."""
+    from scripts.check_libfakegpu_fresh import _srcs_sha
+    paths = []
+    for name, body in files.items():
+        p = d / name
+        p.write_text(body)
+        paths.append(str(p))
+    so = d / "libfakegpu.so"
+    blob = b"\x7fELF fake object "
+    if embed:
+        blob += b"GPUSIM_SRCS_SHA=" + _srcs_sha(paths).encode() + b"\x00"
+    so.write_bytes(blob)
+    old = time.time() - mtime_age
+    os.utime(so, (old, old))
+    return paths, str(so)
+
+
+def test_a_content_identical_rewrite_is_not_stale():
+    """gpu-sim-en2g: a LAND rewrites a source with the bytes it already had.
+
+    A merge writes the file (mtime now) and a failed land's reset writes it again; the library was
+    built from exactly those bytes, so nothing is stale and no action could fix it -- which is how the
+    landing gate became unsatisfiable and left main poisoned. Content answers the real question.
+    """
+    from scripts.check_libfakegpu_fresh import freshness
+    with tempfile.TemporaryDirectory() as d:
+        d = Path(d)
+        paths, so = _fake_lib(d, {"a.c": "int a;\n", "b.c": "int b;\n"})
+        # the land-style rewrite: same bytes, newer mtime
+        Path(paths[0]).write_text("int a;\n")
+        fresh, msg = freshness(so, paths)
+        assert fresh is True, msg
+
+
+def test_a_real_edit_is_stale_even_when_its_mtime_is_old():
+    """The other direction: content catches what mtime would miss (a restored, back-dated checkout)."""
+    from scripts.check_libfakegpu_fresh import freshness
+    with tempfile.TemporaryDirectory() as d:
+        d = Path(d)
+        paths, so = _fake_lib(d, {"a.c": "int a;\n"})
+        Path(paths[0]).write_text("int a_changed;\n")
+        old = time.time() - 500
+        os.utime(paths[0], (old, old))
+        fresh, msg = freshness(so, paths)
+        assert fresh is False, "a different source set was reported fresh"
+        assert "DIFFERENT source set" in msg, msg
+
+
+def test_a_newer_header_is_still_stale():
+    """Headers are not in SRCS and carry no hash: for them mtime remains the right question."""
+    from scripts.check_libfakegpu_fresh import freshness
+    with tempfile.TemporaryDirectory() as d:
+        d = Path(d)
+        paths, so = _fake_lib(d, {"a.c": "int a;\n"})
+        hdr = d / "h.h"
+        hdr.write_text("#define X 1\n")
+        fresh, msg = freshness(so, paths, extra_deps=[str(hdr)])
+        assert fresh is False and "header" in msg, msg
+        old = time.time() - 500
+        os.utime(hdr, (old, old))
+        fresh, msg = freshness(so, paths, extra_deps=[str(hdr)])
+        assert fresh is True, msg

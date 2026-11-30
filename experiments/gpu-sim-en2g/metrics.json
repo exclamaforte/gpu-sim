@@ -1,0 +1,19 @@
+{
+  "bead": "gpu-sim-en2g",
+  "subject": "freshness must be a content question: a land rewrites sources with the bytes they had",
+  "cpu_only": true,
+  "cases": {
+    "A_tree_fresh": "fresh",
+    "B_land_style_rewrite_fresh": "fresh",
+    "C_real_edit_stale": "stale",
+    "D_after_make_fresh": "fresh",
+    "E_restored_fresh": "fresh",
+    "F_guard_tests": "8passed"
+  },
+  "embedded_srcs_hash": "4591744736fc",
+  "acceptance": {
+    "a_fabric_editing_branch_lands": true,
+    "a_failed_land_leaves_main_fresh": true
+  },
+  "gate": "scripts/gate.sh --fast runs in the pre-submit at the tip being submitted; this record commits the RULE, not the result. Derive it at read time: the newest GATE OK record under .lab/gate-logs whose tip is an ancestor of HEAD (records are directories .lab/gate-logs/<tip8>-<timestamp>/), with the drift measured by 'git diff --name-only <tip8>..HEAD'. Declared UNVERIFIABLE FOR THIS TIP on purpose: handle none; delta derived at read time, not committed -- a copied derived value goes stale by construction. 'python3 make_metrics.py --cite' prints it now."
+}

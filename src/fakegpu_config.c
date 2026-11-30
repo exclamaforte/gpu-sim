@@ -96,3 +96,13 @@ void fg_set_cost_resolver_for(int device_id, fg_cost_resolver_fn resolver)
     if (device_id < 0 || device_id >= FG_MAX_DEVICES) return;
     g_dev_resolvers[device_id] = resolver;
 }
+
+#if __has_include("../build/srcs_sha.h")
+#include "../build/srcs_sha.h"
+#endif
+#ifdef GPUSIM_SRCS_SHA
+/* gpu-sim-en2g: the source-set hash is stored IN the library, so scripts/check_libfakegpu_fresh.py can
+   ask a CONTENT question ("were these sources what built you?") instead of an mtime one. Read it with
+   `strings libfakegpu.so | grep GPUSIM_SRCS_SHA`. */
+const char *gpusim_srcs_sha = "GPUSIM_SRCS_SHA=" GPUSIM_SRCS_SHA;
+#endif
