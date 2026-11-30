@@ -78,3 +78,22 @@ assert on tree cleanliness caught it. Both tests were doing their job. Verified 
 
 So the branch's suite is green: the only two non-passing items were caused by editing this file
 while the suite ran, and both pass once the tree is committed.
+
+## Harness edits this branch makes, and why no assertion was lost
+
+The assertion linter counts any removed line under `scripts/` as a possible coverage loss, and this
+branch removes 30 such lines -- all of them in two qtd8 mutation scripts whose NEEDLE TEXT moved with
+the shim:
+
+* `scripts/fs2y_mutations.d/qtd8_criterion2_counts.py`: the needle was
+  `*n = B300_NVDEV;` and the shim now answers `vdev_view_count()`;
+* `scripts/fs2y_mutations.d/qtd8_criterion3_properties.py`: same shape for the property surface.
+
+The mutation EFFECT is unchanged (one device fewer than the model publishes; the host's SM count
+reported through the modelled device), and no test assertion was deleted -- the bound tests are
+untouched, and the plants still fail them BY ASSERTION. Measured at this tip rather than asserted:
+
+    python3 scripts/check_append_only.py --rows qtd8_criterion2_counts,qtd8_criterion3_properties
+      plant qtd8_criterion2_counts (...) bit
+      plant qtd8_criterion3_properties (...) bit
+      verification tally: plants 92/108, positive 16, collect 0, exempt 3
