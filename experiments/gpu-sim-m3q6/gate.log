@@ -1,16 +1,22 @@
-GATE PREFLIGHT: /dev/shm at 50% (7975512K/15932244K)
-no recorded append-only worktrees
-  keep    /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-m3q6/.lab/tmp/pycache/home/gabe/Documents/gpu-sim/.lab/tmp  [younger than 48.0h (1.6h)]
-scratch-reap /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-m3q6/.lab/tmp: 0 candidate(s), 0.00 GiB reclaimed, 1 kept, 0 failed
+GATE PREFLIGHT: /dev/shm at 38% (6064412K/15932244K)
+reaped: /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-m3q6/.lab/tmp/appendonly.2770769
+reaped: /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-m3q6/.lab/tmp/appendonly.107937
+reaped: /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-m3q6/.lab/tmp/appendonly.1686027
+reaped: /home/gabe/Documents/gpu-sim/.lab/tmp/disposable.2384619.27329/.lab/tmp/appendonly.2404524
+  keep    /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-m3q6/.lab/tmp/pycache/home/gabe/Documents/gpu-sim/.lab/tmp  [younger than 48.0h (4.6h)]
+  keep    /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-m3q6/.lab/tmp/pycache/home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-m3q6/.lab/tmp  [younger than 48.0h (0.3h)]
+  keep    /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-m3q6/.lab/tmp/tmpssepadyt  [younger than 48.0h (1.7h)]
+  keep    /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-m3q6/.lab/tmp/tmpy1gwaelz  [younger than 48.0h (1.1h)]
+scratch-reap /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-m3q6/.lab/tmp: 0 candidate(s), 0.00 GiB reclaimed, 4 kept, 0 failed
 GATE TREE: /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-m3q6
-GATE TIP: 31f4bc97c07a916d33c4a086f8944eed56cf94c7
-GATE HEAD: 31f4bc97 m3q6: FINDINGS describes the module split and the r
-GATE PID: 2867008
-GATE START: 2026-11-30T00:08:32Z
+GATE TIP: 243a447a2f6bf70e94b33a7e9dbdd062fc69a0b0
+GATE HEAD: 243a447a m3q6: the mini-repo fixture copies what the checker
+GATE PID: 2674872
+GATE START: 2026-11-30T03:08:05Z
 GATE DIRTY-AT-START: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
 GATE DIRTY-AT-START PATHS: none
 GATE DIFFSTAT-AT-START:
-=== gpu-sim gates 2026-11-30T00:08Z ===
+=== gpu-sim gates 2026-11-30T03:08Z ===
 (fast mode: test suite skipped)
 docs section 0 vs model                    PASS
 append-only records                        PASS
@@ -52,10 +58,10 @@ byte reconciliation cp (advisory)          PASS
 
 SKIPPED: suite (pytest) -- fast mode
 hard: 15 passed, 0 failed, 1 skipped (suite) | advisory findings: 0
-gate logs: /home/gabe/Documents/gpu-sim/.lab/gate-logs/31f4bc97-20261130T000830Z
+gate logs: /home/gabe/Documents/gpu-sim/.lab/gate-logs/243a447a-20261130T030803Z
 GATE OK
-GATE END: 2026-11-30T00:37:14Z
+GATE END: 2026-11-30T03:13:01Z
 GATE DIRTY-AT-END: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
 GATE DIRTY-AT-END PATHS: none
 GATE DIFFSTAT-AT-END:
-gate logs: /home/gabe/Documents/gpu-sim/.lab/gate-logs/31f4bc97-20261130T000830Z
+gate logs: /home/gabe/Documents/gpu-sim/.lab/gate-logs/243a447a-20261130T030803Z
