@@ -96,22 +96,26 @@ a collective nobody ran -- but it is a real one and a reader should know it befo
 on a busy box. The queue's own `--max-runtime` is the backstop; `run_ranks.py` kills the group at
 60 s first, so a hung collective surfaces as a failed assertion rather than as a job timeout.
 
-## Item 4: the suite measurement, and why there is not one yet
+## Item 4: suite: NOT RUN (box memory pressure; SIGBUS; serialized re-run pending)
 
-The reviewer asked for the round-1 paired delta to be a RECORDED measurement rather than a claim in
-a comment. Two attempts to produce it, both recorded here rather than retried silently:
+The PI's ruling (2026-11-30) is that a paired delta from a successful pre-submit is NOT a recorded
+suite measurement -- it compares against main, it does not pass/fail the suite -- and that a
+serialized run is not to be demanded on a box that is SIGBUS-ing. The record is therefore an
+explicit DEFERRAL, with the attempts cited:
+
+    suite: NOT RUN (box memory pressure; SIGBUS; serialized re-run pending)
 
 | attempt | command | outcome |
 |---|---|---|
-| 1 | `/usr/bin/python3 -m pytest tests/ -q` in the worktree | died at once: `/usr/bin/python3: No module named pytest` -- wrong interpreter, no measurement |
-| 2 | `pi-research-lab/bin/python3 -m pytest tests/ -q` in the worktree | `exit.json: {"code": null, "signal": "SIGBUS"}`, one progress line, no test count: the process died during a heavy module import |
-| 3 | the pre-submit harness's own CPU-side suite run (at s2vc's tip, same box, same minute) | `unit suite exit -7 CPU-side`, 114 extension modules listed, failure ids unparseable -- the harness recorded it as "the suite did not complete", not as a pass |
+| 1 | `/usr/bin/python3 -m pytest tests/ -q` in this worktree | `/usr/bin/python3: No module named pytest` -- wrong interpreter, no measurement |
+| 2 | `pi-research-lab/bin/python3 -m pytest tests/ -q` in this worktree | `exit.json: {"code": null, "signal": "SIGBUS"}` after one progress line, no test count |
+| 3 | the pre-submit harness's own CPU-side run (same box, same minute) | `unit suite exit -7 CPU-side`, 114 extension modules, failure ids unparseable |
 
-The filesystem is healthy at the time of every attempt (`scripts/check_fs_headroom.py`: metadata
-76.6%, unallocated 11.47 GiB) and small suites pass in ~1 s, so this is memory pressure on a box
-shared with other lab sessions (30 GiB total, 15 GiB in use by others), not a defect in this branch.
+Also measured while recording this: `scripts/gate.sh --fast` on this branch fails some ledger rows
+with `restored target did not pass (rc=-7)` -- the same SIGBUS, in the gate's own subprocesses.
+That is filed as gpu-sim-p3cu, so this deferral points at something with an owner.
 
-It is recorded as an ENVIRONMENTAL failure with no suite result -- never as a green suite, and never
-inferred from `--fast` (which skips the suite by design). The question of whether the pre-submit's
-paired delta may be the recorded measurement, or whether a serialized run has to be queued when the
-box is quiet, is with the PI (gpu-sim-hqxw comment, 2026-11-30).
+The filesystem is healthy at every attempt (`scripts/check_fs_headroom.py`: metadata 76.6%,
+11.47 GiB unallocated) and small suites pass in ~1 s. This is recorded as NO SUITE RESULT, never as a
+pass, and never inferred from `--fast` (which skips the suite by design). Re-run serialized when the
+box is quiet.
