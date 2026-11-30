@@ -6,7 +6,7 @@ def apply(root):
     gpu-sim-9mk9's first attempt added the ledger row AND a POSITIVE_ONLY_GRANDFATHERED exemption for
     its own row, which zw79 refuses on sight ('the name was added to POSITIVE_ONLY_GRANDFATHERED while
     a ledger row of the same name exists'). The row now has a real plant: if the skill text loses the
-    fabricated-artifact clause, the bound test must fail by ASSER.TION.
+    fabricated-artifact clause, the bound test must fail by ASSERTION.
     """
     import os
     path = os.path.join(root, ".pi", "skills", "lab-implementer", "SKILL.md")
