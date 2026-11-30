@@ -96,29 +96,28 @@ a collective nobody ran -- but it is a real one and a reader should know it befo
 on a busy box. The queue's own `--max-runtime` is the backstop; `run_ranks.py` kills the group at
 60 s first, so a hung collective surfaces as a failed assertion rather than as a job timeout.
 
-## Item 4: the suite is DEFERRED, in the PI's words
+## Item 4: the suite, MEASURED after the /dev/shm cause was found
 
-    suite: NOT RUN (box memory pressure; SIGBUS; serialized re-run pending)
+    suite: 1390 passed, 23 skipped, 0 failed, 875.25 s (14:35), exit 0
+           (`pi-research-lab/bin/python3 -m pytest tests/ -q -p no:cacheprovider`, this worktree,
+            2026-11-30 06:47Z, box at 16 GiB of 30 GiB used and load 14)
 
-Recorded verbatim under the PI's 2026-11-30 ruling: a paired pre-submit delta is NOT a recorded suite
-measurement (it compares against main, it does not pass/fail the suite), and a serialized run is not
-to be demanded on a box that is SIGBUS-ing.
+This REPLACES the earlier deferral (`suite: NOT RUN (box memory pressure; SIGBUS; serialized re-run
+pending)`), and the reason it could be replaced is worth recording, because the deferral's own
+diagnosis was wrong for a day:
 
-The two citations:
+* the SIGBUS was **not RAM pressure**. `/dev/shm` was 80% full -- 13 GB of 16 GB -- with **170
+  segments named `gpusim-3v6d2-<pid>`, 75,505,664 bytes each (16.86 GB) and ZERO live owners**. A
+  write into a tmpfs-backed mmap with no space raises SIGBUS, not ENOMEM;
+* the crash site was `tests/test_3v6d2_contention.py:41` in `_run`, the test that calls
+  `fg_fab_attach('3v6d2-<pid>', ...)` -- the segment's creator. A killed run leaves its segment
+  behind: after clearing the 170 stale files, one clean suite run leaked **zero** (measured: 0
+  segments after the run above), so the leak accumulates from runs that die, and each death adds
+  ~75 MB that makes the next death more likely;
+* filed as gpu-sim-64tp (the detach path should unlink the machine-global name; the /dev/shm
+  preflight should refuse above a threshold and name the leaked segments).
 
-* my worktree run, `exit.json: {"code": null, "signal": "SIGBUS"}` after one progress line, no test
-  count (`pi-research-lab/bin/python3 -m pytest tests/ -q`);
-* the pre-submit harness's own CPU-side run in the same minute: `unit suite exit -7 CPU-side`, 114
-  extension modules listed, failure ids unparseable -- recorded by the harness as "the suite did not
-  complete", not as a pass.
-
-The filesystem evidence, so the deferral cannot be read as an untested claim: `scripts/check_fs_headroom.py`
-reports metadata 76.6% (9.96 GiB of 13.00 GiB, limit 97%) and 11.47 GiB device unallocated at every
-attempt, and small suites pass in ~1 s. The box had 18 GiB of 30 GiB in use by other sessions.
-
-The same SIGBUS reached this branch's own ledger row: `20261130t132340-18da1048`, the row's RESTORED
-half, reported `run_ranks: ranks exited {1: -7, 0: -7}` -- both NCCL ranks killed by the signal --
-while the record's measurement jobs finished exit 0 minutes earlier. Filed as gpu-sim-p3cu (which now
-classifies a signal-killed row as `DEFERRED (host memory)` rather than as "the restored target did
-not pass"). Re-run the suite serialized when the box is quiet; this deferral is NOT a pass and is
-never inferred from `--fast`.
+The earlier citations remain true and are kept here so the history is not rewritten: the worktree run
+that died with `exit.json: {"signal": "SIGBUS"}` after one progress line, and the pre-submit's
+`unit suite exit -7 CPU-side` with 114 extension modules listed and unparseable failure ids. Both
+were the same exhaustion, not a branch defect -- and neither was ever recorded as a pass.
