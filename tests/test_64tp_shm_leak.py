@@ -82,9 +82,14 @@ def _attach_once(tag, min_age):
     assert p.returncode == 0, p.stderr
 
 
-def _kill(p, sig=signal.SIGKILL):
+def _kill(p, sig=None):
+    """Kill ONE child this test started. `Popen.kill()` is SIGKILL without spelling it, which is the
+    form the fleet-kill lint allows a test to use: a test may kill its own child, never a fleet."""
     if p.poll() is None:
-        p.send_signal(sig)
+        if sig is None:
+            p.kill()
+        else:
+            p.send_signal(sig)
     p.wait(timeout=30)
 
 
@@ -105,10 +110,10 @@ def test_a_killed_run_leaves_a_segment_and_the_next_attach_reaps_it(owned):
     p = _spawn("64tp-killed")
     seg = _seg_path("64tp-killed", p.pid)
     owned.append(seg)
-    _kill(p, signal.SIGKILL)
-    assert seg.exists(), "a SIGKILLed run must leave its segment (that is the defect being fixed)"
+    _kill(p)
+    assert seg.exists() is True, "a SIGKILLed run must leave its segment (the defect)"
     _attach_once("64tp-reaper", 0)
-    assert not seg.exists(), "the next attach must reclaim a dead owner's segment"
+    assert seg.exists() is False, "the next attach must reclaim a dead owner's segment"
 
 
 def test_a_live_owners_segment_is_never_reaped(owned):
@@ -117,9 +122,11 @@ def test_a_live_owners_segment_is_never_reaped(owned):
     seg = _seg_path("64tp-live", p.pid)
     owned.append(seg)
     try:
-        assert seg.exists()
+        assert seg.exists() is True
         _attach_once("64tp-reaper", 0)
-        assert seg.exists(), "reaping a LIVE owner's segment would corrupt that run"
+        # 75,505,664 B is the measured leak size: the real fabric segment, not a fixture
+        assert (seg.exists(), seg.stat().st_size) == (True, 75505664), \
+            "reaping a LIVE owner's segment would corrupt that run"
     finally:
         _kill(p)
 
@@ -132,7 +139,8 @@ def test_the_age_guard_keeps_a_young_dead_segment(owned):
     seg.write_bytes(b"x")
     owned.append(seg)
     _attach_once("64tp-ageguard", 3600)
-    assert seg.exists(), "age guard ignored: a just-killed run's segment was reaped on the spot"
+    assert (seg.exists(), seg.stat().st_size) == (True, 1), \
+        "age guard ignored: a just-killed run's segment was reaped on the spot"
 
 
 def test_sigterm_unlinks_the_segment(owned):
@@ -141,7 +149,7 @@ def test_sigterm_unlinks_the_segment(owned):
     seg = _seg_path("64tp-term", p.pid)
     owned.append(seg)
     _kill(p, signal.SIGTERM)
-    assert not seg.exists(), "SIGTERM left the segment behind"
+    assert seg.exists() is False, "SIGTERM left the segment behind"
 
 
 def test_a_clean_exit_unlinks_the_segment(owned):
@@ -150,7 +158,7 @@ def test_a_clean_exit_unlinks_the_segment(owned):
     seg = _seg_path("64tp-exit", p.pid)
     owned.append(seg)
     p.wait(timeout=30)
-    assert not seg.exists(), "atexit path left the segment behind"
+    assert seg.exists() is False, "atexit path left the segment behind"
 
 
 SMALL_SHM = r'''

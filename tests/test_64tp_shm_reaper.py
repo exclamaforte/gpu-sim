@@ -33,7 +33,7 @@ def test_a_dead_owners_segment_is_reported_and_reaped(tmp_path):
     r = _run(tmp_path, "--reap", "--older-than", "0")
     assert r.returncode == 0, r.stderr
     assert "reaped %s" % seg.name in r.stdout
-    assert not seg.exists(), "the sweeper reported the leak and then left it on disk"
+    assert seg.exists() is False, "the sweeper reported the leak and then left it on disk"
 
 
 def test_a_live_owners_segment_is_not_reported(tmp_path):
@@ -43,7 +43,7 @@ def test_a_live_owners_segment_is_not_reported(tmp_path):
     assert r.returncode == 0, r.stdout + r.stderr
     assert "LEAK" not in r.stdout
     r = _run(tmp_path, "--reap", "--older-than", "0")
-    assert seg.exists(), "reaping a LIVE owner's segment would corrupt a running job"
+    assert seg.exists() is True, "reaping a LIVE owner's segment would corrupt a running job"
     assert "segments=1 live=1 dead=0 unknown=0" in r.stdout
 
 
@@ -51,7 +51,7 @@ def test_the_age_guard_keeps_a_young_dead_segment(tmp_path):
     seg = tmp_path / ("gpusim-probe-%d" % _dead_pid())
     seg.write_bytes(b"x")
     r = _run(tmp_path, "--reap", "--older-than", "3600")
-    assert seg.exists(), "a segment younger than the guard was reaped: fork->attach would be a race"
+    assert seg.exists() is True, "a young segment was reaped: fork->attach would be a race"
     assert "reaped" not in r.stdout
 
 
@@ -60,7 +60,7 @@ def test_a_name_without_a_pid_is_reported_unknown_and_kept(tmp_path):
     seg.write_bytes(b"x")
     r = _run(tmp_path, "--strict", "--reap", "--older-than", "0")
     assert r.returncode == 0, r.stdout + r.stderr
-    assert seg.exists(), "a name this tool cannot read is not a licence to delete it"
+    assert seg.exists() is True, "an unreadable name is not a licence to delete it"
     assert "unknown=1" in r.stdout
 
 
