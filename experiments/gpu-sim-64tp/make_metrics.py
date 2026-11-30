@@ -44,11 +44,9 @@ def build():
             {"mutation": "64tp_shm_sweeper", "bound_test_failed": plant_bit},
             {"mutation": "inline: reaper's shm_unlink removed", "bound_test_failed": plant_bit},
         ],
-        "gate": {
-            "status": "UNVERIFIABLE FOR THIS TIP",
-            "why": "a gate log from an earlier tip cannot describe this one; the citation is the "
-                   "human-readable run in output.log, not a fabricated GATE OK",
-        },
+        "gate": "UNVERIFIABLE FOR THIS TIP: handle none; delta: no gate run exists for this "
+                "tip -- the artifact cites the human-readable run in output.log instead of "
+                "inventing a GATE OK",
     }
 
 
