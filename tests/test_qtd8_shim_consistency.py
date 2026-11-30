@@ -299,13 +299,39 @@ class TestQtd8Criteria(unittest.TestCase):
             self.assertEqual(self.lib.cuDeviceGetPCIBusId(buf, 64, dev), CUDA_SUCCESS)
             self.assertEqual(buf.value.decode(), f"0000:{self.expected_bus(dev):02x}:00.0",
                              f"device {dev} published a bus outside the model's range")
-        val = ctypes.c_int(-1)
-        self.assertEqual(self.lib.cuDeviceGetAttribute(
-            ctypes.byref(val), self.CU_DEVICE_ATTRIBUTE_MULTIPROCESSOR_COUNT, 0), CUDA_SUCCESS)
-        self.assertEqual(val.value, 170,
-                         "the SM count is MEASURED after the s2vc merge (the host card answers "
-                         "170); if the shim starts modelling it again, do it with s2vc's error "
-                         "in hand, not by deleting this line")
+        # "Measured, not modelled" has to be checked against the measurement, not against a
+        # literal: this box has more than one card and CUDA_VISIBLE_DEVICES decides which one is
+        # device 0 (gpu-sim-qtd8's own lesson -- the queue/shell difference was CVD).  Asking the
+        # real driver in THIS process is the only form of the assertion that means the same thing
+        # under every view: the shim must answer what the real driver answers, or forward its
+        # failure rather than invent the model's number.
+        shim_val = ctypes.c_int(-1)
+        shim_rc = self.lib.cuDeviceGetAttribute(
+            ctypes.byref(shim_val), self.CU_DEVICE_ATTRIBUTE_MULTIPROCESSOR_COUNT, 0)
+        real = ctypes.CDLL("/usr/lib/libcuda.so.1")
+        real.cuInit.restype = ctypes.c_int
+        real.cuInit.argtypes = [ctypes.c_uint]
+        real.cuDeviceGetAttribute.restype = ctypes.c_int
+        real.cuDeviceGetAttribute.argtypes = [ctypes.POINTER(ctypes.c_int), ctypes.c_int,
+                                              ctypes.c_int]
+        real_init = real.cuInit(0)
+        real_val = ctypes.c_int(-1)
+        real_rc = real.cuDeviceGetAttribute(
+            ctypes.byref(real_val), self.CU_DEVICE_ATTRIBUTE_MULTIPROCESSOR_COUNT, 0)
+        if real_init == CUDA_SUCCESS and real_rc == CUDA_SUCCESS:
+            self.assertEqual(shim_rc, CUDA_SUCCESS,
+                             "the real driver answers the SM count in this view, so the shim "
+                             "must forward it rather than fail")
+            self.assertEqual(shim_val.value, real_val.value,
+                             f"the shim answered {shim_val.value} SMs where the real driver "
+                             f"answers {real_val.value} -- the attribute is MEASURED after the "
+                             f"s2vc merge, and if it is modelled again it must be modelled with "
+                             f"s2vc's cudaErrorSoftwareValidityNotEstablished in hand, not by "
+                             f"deleting this assertion")
+        else:
+            self.assertNotEqual(shim_rc, CUDA_SUCCESS,
+                                "the real driver cannot answer in this view, so the modelled "
+                                "device must forward the failure, not invent a number")
 
     def test_criterion3_buses_are_distinct(self):
         """The real card aliases N times; the model must not."""
