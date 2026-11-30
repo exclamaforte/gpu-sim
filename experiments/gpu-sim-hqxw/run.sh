@@ -7,8 +7,11 @@
 #   ./run.sh --measure  MEASURE: the same collection, plus output.log, job.json and metrics.json
 #                       derived from rows.json (one writer per file, no hand edits).
 #
-# CPU ONLY: the "hardware" is the modelled fabric; no CUDA context is created, so nothing here
-# goes through the GPU queue.
+# THIS RUNS ON THE GPU, THROUGH THE QUEUE.  The WIRE is modelled (the m3d.8 net plugin and its
+# fabric calendar); the collective itself is real NCCL on the real device, so every size is
+# submitted to gpqueue via scripts/gpu_run.sh and each row records the job id it came from.  The
+# ranks run under run_ranks.py (own session + PDEATHSIG + group kill), because the leak this bead
+# shares with gpu-sim-qlac was two ranks outliving a parent that gave up.
 set -euo pipefail
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
        VECLIB_MAXIMUM_THREADS=1 NUMEXPR_NUM_THREADS=1
@@ -17,17 +20,35 @@ ROOT="$(pwd)"
 EXP="$ROOT/experiments/gpu-sim-hqxw"
 SCRATCH="$ROOT/.lab/tmp/hqxw_run"
 
-collect() {
+# B2: the collective needs experiments/gpu-sim-m3d.8/build/allreduce_test_size.  Only the pytest
+# build() used to produce it, so run.sh --verify failed in a clean clone -- and after the queue
+# routing it failed by submitting a job that could not exec its binary.  The build is now part of
+# BOTH modes, and its absence is an error before anything is submitted.
+build_binaries() {
     make >/dev/null 2>&1
-    bash experiments/gpu-sim-m3d.8/build.sh >/dev/null 2>&1
+    bash experiments/gpu-sim-m3d.8/build.sh >/dev/null 2>&1 || {
+        echo "FAILED: experiments/gpu-sim-m3d.8/build.sh could not build the plugin" >&2; exit 1; }
+    [ -x experiments/gpu-sim-m3d.8/build/allreduce_test_size ] || {
+        echo "FAILED: experiments/gpu-sim-m3d.8/build/allreduce_test_size is missing after the" >&2
+        echo "        build; the collective cannot start, so nothing is submitted" >&2
+        exit 1; }
+}
+
+collect() {
+    build_binaries
     python3 "$EXP/measure.py" "$SCRATCH/rows.json"
 }
 
 case "${1:-}" in
 --measure)
     mkdir -p "$SCRATCH"
+    # B3(a): the collection's output goes to SCRATCH first.  The committed output.log used to be
+    # the tee target, so a failed or partial run was already IN the record before anything checked
+    # it.  Nothing under experiments/ is touched until the run is known good.  (The tee also hid
+    # the collection's status: the code read ${PIPESTATUS[1]} -- tee's, always 0 -- so a crashing
+    # collection was reported as a successful measurement from the PREVIOUS rows.  Measured.)
     set +e
-    collect 2>&1 | tee "$EXP/output.log"
+    collect > "$SCRATCH/measure.log" 2>&1
     # PIPESTATUS[0] is the COLLECTION's status; [1] is tee's, which is always 0.  Reading the
     # wrong index made a crashing collection look like a successful measurement (measured:
     # a NameError in run_one still printed 'metrics+job: 4 rows, failures=0' from the
@@ -35,16 +56,19 @@ case "${1:-}" in
     rc=${PIPESTATUS[0]}
     set -e
     if [ "$rc" -ne 0 ]; then
+        tail -40 "$SCRATCH/measure.log" >&2
         echo "FAILED: collection exit $rc (the record was NOT written)" >&2
         exit 1
     fi
+    cp "$SCRATCH/measure.log" "$EXP/output.log"
     cp "$SCRATCH/rows.json" "$EXP/rows.json"
     python3 - "$EXP" <<'PY'
 import json, sys, pathlib
 exp = pathlib.Path(sys.argv[1])
 d = json.loads((exp / "rows.json").read_text())
 rows = d["rows"]
-bad = [r for r in rows if r["transfer_failures"] or r["exit_codes"] != [0, 0]]
+bad = [r for r in rows
+       if r["transfer_failures"] or r["exit_codes"] != [0, 0] or r["isends"] == 0]
 ms = {
     "what": ("one 2-rank allreduce per size through the m3d.8 net plugin WITH a topology, so "
              "the per-link path runs; the defect this bead fixes made every one of these "
@@ -68,13 +92,26 @@ ms = {
              "unavailable for that reason"),
 }
 (exp / "metrics.json").write_text(json.dumps(ms, indent=2, sort_keys=True) + "\n")
+if bad:
+    # B3(b): the bad-row list used to be computed and never used, so a failed collective was
+    # committed as a measurement.  A record of a failure is not a measurement of the fabric.
+    print(f"FAILED: {len(bad)} row(s) are not a measurement: "
+          f"{[(r['size_bytes'], r['isends'], r['transfer_failures'], r['exit_codes']) for r in bad]}",
+          file=sys.stderr)
+    raise SystemExit(1)
 job = {
     "bead": "gpu-sim-hqxw",
-    "gpu_used": False,
-    "cpu_only": True,
-    "why_no_gpu": ("the hardware measured is the MODELLED fabric: the plugin's per-link path, "
-                   "the fabric calendar and NCCL's own chunking. No CUDA context is created and "
-                   "no kernel runs."),
+    # B1: this file used to say cpu_only while listing four queue jobs that drove REAL NCCL on the
+    # real device.  The wire is modelled; the collective is not.
+    "gpu_used": True,
+    "cpu_only": False,
+    "why_gpu": ("the WIRE is modelled (m3d.8 net plugin + fabric calendar) but the collective is "
+                "real NCCL on the real device, so every size is a gpqueue submission through "
+                "scripts/gpu_run.sh and the ranks run under run_ranks.py"),
+    "jobs": [{"job_id": r.get("gpu_job"), "command": "bash experiments/gpu-sim-hqxw/run.sh --measure",
+              "exit_code": 0, "queue_state": "finished",
+              "log": "experiments/gpu-sim-hqxw/output.log",
+              "what": f"{r['size_bytes']} bytes, 2 ranks, one gpqueue submission"} for r in rows],
     "cpu_runs": [{
         "command": "bash experiments/gpu-sim-hqxw/run.sh --measure",
         "exit_code": 0,

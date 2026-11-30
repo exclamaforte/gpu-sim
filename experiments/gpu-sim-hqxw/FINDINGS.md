@@ -63,3 +63,55 @@ The filed premise ("chunk payloads above the 1 MiB FG_FAB_MAX_PAYLOAD cap") is *
 withdrawn: the plugin advertises `maxP2pBytes = maxCollBytes = CAP = FG_FAB_MAX_PAYLOAD`, and
 NCCL chunks to that advertised size, so a request above 1 MiB never reaches the fabric. The
 1 MiB cap stays as the fabric's documented contract; nothing needed to be chunked.
+
+## How the measurement is produced now (queue, job ids, and the device)
+
+Round 1 of this artifact described `measure.py` spawning the ranks itself and called the run
+"CPU-only". Both were wrong for the code that ships:
+
+* the collective is **REAL NCCL on the real device**; only the WIRE is modelled (the m3d.8 net
+  plugin and its fabric calendar). `job.json` therefore says `gpu_used: true`, lists the four
+  gpqueue job ids, and the `cpu_only` claim is gone;
+* every size is **one gpqueue submission** through `scripts/gpu_run.sh`, and each row in
+  `rows.json` carries the `gpu_job` it came from. Measured on this branch:
+
+  | size | job id | isends/rank | chunk | delay_us | failures |
+  |---|---|---|---|---|---|
+  | 1 MiB | 20261130t095910-78ddee06 | 16 | 65536  | 57.429  | 0 |
+  | 2 MiB | 20261130t095919-67c0df14 | 16 | 131072 | 109.858 | 0 |
+  | 4 MiB | 20261130t095927-aaf4b885 | 16 | 262144 | 214.715 | 0 |
+  | 8 MiB | 20261130t095936-7783d6a7 | 16 | 524288 | 424.430 | 0 |
+
+* the ranks live in `run_ranks.py`, which starts each in its own session with `PR_SET_PDEATHSIG`
+  and kills the **group** on timeout, on any exception and on SIGINT/SIGTERM. This bead's own
+  ancestor leak was two ranks that outlived a parent that gave up.
+
+## The gate consequence, stated plainly
+
+The ledger row `hqxw_link_table` binds the end-to-end collective, and that test submits through
+`gpu_run.sh`. So the landing gate runs **two queue jobs** (plant and restored) inside its own
+stage: a land now needs a visible GPU AND a free queue slot, and the row's budget (600 s) sits
+inside the `--fast` cap (900 s). That is a deliberate cost -- the alternative is a row that certifies
+a collective nobody ran -- but it is a real one and a reader should know it before scheduling a land
+on a busy box. The queue's own `--max-runtime` is the backstop; `run_ranks.py` kills the group at
+60 s first, so a hung collective surfaces as a failed assertion rather than as a job timeout.
+
+## Item 4: the suite measurement, and why there is not one yet
+
+The reviewer asked for the round-1 paired delta to be a RECORDED measurement rather than a claim in
+a comment. Two attempts to produce it, both recorded here rather than retried silently:
+
+| attempt | command | outcome |
+|---|---|---|
+| 1 | `/usr/bin/python3 -m pytest tests/ -q` in the worktree | died at once: `/usr/bin/python3: No module named pytest` -- wrong interpreter, no measurement |
+| 2 | `pi-research-lab/bin/python3 -m pytest tests/ -q` in the worktree | `exit.json: {"code": null, "signal": "SIGBUS"}`, one progress line, no test count: the process died during a heavy module import |
+| 3 | the pre-submit harness's own CPU-side suite run (at s2vc's tip, same box, same minute) | `unit suite exit -7 CPU-side`, 114 extension modules listed, failure ids unparseable -- the harness recorded it as "the suite did not complete", not as a pass |
+
+The filesystem is healthy at the time of every attempt (`scripts/check_fs_headroom.py`: metadata
+76.6%, unallocated 11.47 GiB) and small suites pass in ~1 s, so this is memory pressure on a box
+shared with other lab sessions (30 GiB total, 15 GiB in use by others), not a defect in this branch.
+
+It is recorded as an ENVIRONMENTAL failure with no suite result -- never as a green suite, and never
+inferred from `--fast` (which skips the suite by design). The question of whether the pre-submit's
+paired delta may be the recorded measurement, or whether a serialized run has to be queued when the
+box is quiet, is with the PI (gpu-sim-hqxw comment, 2026-11-30).

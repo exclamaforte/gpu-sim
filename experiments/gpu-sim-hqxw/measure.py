@@ -3,8 +3,11 @@
 
 One 2-rank allreduce per size through the m3d.8 net plugin WITH a topology supplied, so the
 per-link path runs: the trace then carries, per isend, the chunk size and the modelled delay.
-This is the measurement the bead's acceptance asks for; it is CPU-only (the fabric, the plugin
-and the runtime are simulated).
+The WIRE is modelled (the plugin and its fabric calendar); the collective is REAL NCCL on the real
+device.  Every size is therefore a gpqueue submission through scripts/gpu_run.sh, and each row
+records the job id it came from -- GPU work without a job id is unverifiable (gpu-sim-qlac).  The
+ranks run under run_ranks.py, which starts each in its own session and kills the GROUP on timeout,
+on any exception and on SIGINT/SIGTERM.
 """
 import json
 import os
@@ -135,7 +138,21 @@ def main():
         print(f"  S={r['size_bytes']:>8} isends={r['isends']:>2} chunk={r['chunk_bytes']} "
               f"digests={r['distinct_digests']} delay_us={r['delay_us']} "
               f"(model {r['expected_delay_us']}) failures={r['transfer_failures']} "
-              f"rc={r['exit_codes']}")
+              f"rc={r['exit_codes']} job={r.get('gpu_job')}")
+    # B3(b): THE COLLECTION'S OWN VERDICT.  This used to return 0 always, and run.sh computed the
+    # bad rows and never acted on them, so a failed collective would still have been committed as a
+    # measurement.  A row is good only if both ranks exited 0, the collective actually happened
+    # (isends > 0) and no transfer failed.
+    bad = [r for r in rows
+           if r["transfer_failures"] or r["exit_codes"] != [0, 0] or r["isends"] == 0]
+    for r in bad:
+        print(f"  BAD ROW: size {r['size_bytes']} isends={r['isends']} "
+              f"failures={r['transfer_failures']} exits={r['exit_codes']} job={r.get('gpu_job')}",
+              file=sys.stderr)
+    if bad:
+        print(f"measure: {len(bad)} of {len(rows)} rows are not a measurement; refusing to report "
+              f"success", file=sys.stderr)
+        return 1
     return 0
 
 
