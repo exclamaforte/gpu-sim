@@ -19,9 +19,10 @@ plant_py() {
 import sys
 sys.path.insert(0, "scripts")
 import fs2y_mutations as m
+import os
 backup, path = m.MUTATION_FUNCTIONS["64tp_shm_sweeper"](sys.argv[1])
 open(path + ".64tp-backup", "w").write(backup)
-print("plant applied: 64tp_shm_sweeper", path)
+print("plant applied: 64tp_shm_sweeper", os.path.relpath(path, sys.argv[1]))
 PYEOF
 }
 
@@ -99,7 +100,10 @@ run_all() {
 case "${1:-}" in
     --measure)
         set +e
-        run_all 2>&1 | tee "$HERE/output.log"
+        # The artifact is committed: an absolute worktree path in it is a machine path AND a
+        # prunable-worktree reference (the pre-submit refused the log for exactly that). Strip the
+        # tree root from everything the stages print.
+        run_all 2>&1 | sed -e "s|$PWD/||g" | tee "$HERE/output.log"
         rc=${PIPESTATUS[0]}
         set -e
         "$PY" "$HERE/make_metrics.py"
