@@ -107,7 +107,12 @@ def freshness(so_path, srcs, extra_deps=None):
         return False, ("%s was built from a DIFFERENT source set: embedded %s, on disk %s (run `make`; "
                        "this is a content mismatch, not an mtime one)"
                        % (so_path, have[:12], want[:12]))
-    return True, "fresh (content: sources hash %s matches the library's build)" % want[:12]
+    note = ""
+    if make_says_stale(so_path) is True:
+        note = (". `make -q` still calls it out of date -- that is an MTIME view of an unchanged source "
+                "set, which is the failure gpu-sim-en2g fixed; the content question is the one that "
+                "decides")
+    return True, "fresh (content: sources hash %s matches the library's build)%s" % (want[:12], note)
 
 
 def _srcs_sha(srcs):
@@ -133,6 +138,26 @@ def _embedded_sha(so_path):
             return hexpart.decode()
         at = blob.find(b"GPUSIM_SRCS_SHA=", at + 1)
     return None
+
+
+def make_says_stale(so_path="libfakegpu.so", target=None):
+    """Ask make itself: `make -q <target>` exits 1 when the target is out of date.
+
+    gpu-sim-en2g demoted this from AUTHORITY to SECOND OPINION. Make answers from the dependency graph
+    it builds from, and that graph is mtime-based: after a land merges a branch -- or a failed land
+    resets the tree -- it reports "out of date" for sources whose BYTES are the ones the library was
+    built from, and no action can make it say otherwise until something rewrites the file again. That is
+    how the landing gate became unsatisfiable and left main poisoned.
+
+    So the decision is the content question in freshness(); this stays for the message (a reader is told
+    when the two disagree) and for callers that want make's view. It never decides alone.
+    """
+    import subprocess
+    try:
+        rc = subprocess.run(("make", "-q", target or so_path), capture_output=True).returncode
+    except OSError:
+        return None
+    return rc == 1
 
 
 def assert_fresh(so_path="libfakegpu.so", srcs=None):
