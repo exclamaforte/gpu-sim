@@ -29,6 +29,39 @@ def _restore_environ():
         os.environ.update(saved)
 
 
+
+_FABRIC = None
+
+
+def _fabric():
+    """The fabric library, which owns the segment name (the NCCL shim does not export this)."""
+    global _FABRIC
+    if _FABRIC is None:
+        _FABRIC = ctypes.CDLL(str(REPO / "libfakegpu.so"))
+        _FABRIC.fg_fab_unlink.argtypes = [ctypes.c_char_p]
+        _FABRIC.fg_fab_resolve_name.restype = ctypes.c_char_p
+        _FABRIC.fg_fab_resolve_name.argtypes = [ctypes.c_char_p]
+    return _FABRIC
+
+
+def _resolve_name(rid):
+    return _fabric().fg_fab_resolve_name(rid.encode())
+
+
+def _unlink_rid(_unused, rid):
+    """Reclaim the segment by asking the FABRIC for the name it resolved.
+
+    ga1b (gpu-sim-64tp): the fabric owns the name and appends the owner pid when the run id has none,
+    so a hand-written b"/gpusim-" + rid unlink targets a name that no longer exists. Measured before
+    this fix: one gate run left 46 segments of 604 MB, /dev/shm hit 80%, and the suite died with
+    SIGBUS (exit -7) at scipy import -- the leak class gpu-sim-64tp exists to remove, coming from a
+    test that guessed the name instead of asking for it.
+    """
+    # The NCCL shim (libfakenccl.so) does not export this; the fabric library does, and the name it
+    # resolves is the same one the attach used (same library, same process, same parent).
+    _fabric().fg_fab_unlink(rid.encode())
+
+
 def _run_once(N, nrank=2, rid=None, keep_segment=False, topo=None, return_rec=False):
     if not LIB.exists():
         import subprocess
@@ -70,7 +103,7 @@ def _run_once(N, nrank=2, rid=None, keep_segment=False, topo=None, return_rec=Fa
     # reclaim own segment
     libc = ctypes.CDLL('libc.so.6')
     if not keep_segment:
-        libc.shm_unlink(b'/gpusim-' + rid.encode())
+        _unlink_rid(lib, rid)
     try:
         os.unlink(tf.name)
     except OSError:
@@ -122,7 +155,7 @@ def test_contention_shared_link():
     enf1 = rec1["enforced_s"]
     assert enf1 is not None and enf1 > 0
     # simulate concurrent transfer: push busy_until[0] far into the future
-    fd = libc.shm_open(b'/gpusim-' + rid.encode(), 2, 0o666)
+    fd = libc.shm_open(_resolve_name(rid), 2, 0o666)
     assert fd >= 0
     libc.mmap.restype = ctypes.c_void_p
     ptr = libc.mmap(None, 4096, 3, 1, fd, 0)
@@ -144,7 +177,7 @@ def test_contention_shared_link():
     assert enf2 is not None and enf2 > 0
     # contention: second waited ~0.1s on the pre-set busy_until, so wall time >= 0.05
     assert wall2 >= 0.05, f"contention not visible: wall2={wall2}, enf1={enf1}, enf2={enf2}"
-    libc.shm_unlink(b'/gpusim-' + rid.encode())
+    _unlink_rid(lib, rid)
     for tf in (tf1, tf2):
         try:
             os.unlink(tf.name)
@@ -168,9 +201,7 @@ def test_repeated_collectives_on_one_rid_are_not_cumulative():
         for i in range(3):
             deltas.append(_run_once(N, nrank, rid=rid, keep_segment=True))
     finally:
-        import ctypes
-        libc = ctypes.CDLL(None, use_errno=True)
-        libc.shm_unlink(b'/gpusim-' + rid.encode())
+        _unlink_rid(None, rid)
     for i, d in enumerate(deltas):
         assert d <= 5.0, (
             f"collective {i} of 3 on one rid: delta {d:.3f}% > 5% "
