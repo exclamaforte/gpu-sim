@@ -270,6 +270,57 @@ class TestQlacGpuSpawnGuard:
             bad = guard.check(td)
             assert any("run_gone.sh" in b and "matches no live GPU spawn" in b for b in bad), bad
 
+    def test_routing_is_read_from_the_argv_not_from_the_file_text(self):
+        """PI, 2026-11-30: a file that MENTIONS the wrapper is not a file that USES it.
+
+        The first version asked `WRAPPER in text`, so a comment, a docstring or a --help line
+        certified every spawn in the file. Measured shape: a script whose header documents the
+        wrapper and whose body backgrounds a rank must still be a violation.
+        """
+        import tempfile
+        with tempfile.TemporaryDirectory() as td:
+            _write(td, "experiments/bead/run_ranks.sh", (
+                "#!/bin/bash\n"
+                "# Run me through scripts/gpu_run.sh in production (see docs/queue.md).\n"
+                "echo \"usage: gpu_run.sh 10m -- $0\"\n"
+                'GPUSIM_RANK=0 "$HERE/build/allreduce_test" 0 2 "$UID" > rank0.log 2>&1 &\n'
+                "wait\n"))
+            bad = guard.check(td)
+            caught = [b for b in bad if "run_ranks.sh" in b]
+            assert len(caught) >= 1, bad
+            # ... and a REAL self-re-exec through the wrapper, before the spawn, clears it
+            _write(td, "experiments/bead/run_ranks.sh", (
+                "#!/bin/bash\n"
+                'if [ "${GPUSIM_UNDER_QUEUE:-0}" != "1" ]; then\n'
+                '    exec bash "$W/scripts/gpu_run.sh" 10m -L manual -- '
+                'env GPUSIM_UNDER_QUEUE=1 bash "$0" "$@"\n'
+                "fi\n"
+                'GPUSIM_RANK=0 "$HERE/build/allreduce_test" 0 2 "$UID" > rank0.log 2>&1 &\n'
+                "wait\n"))
+            bad = guard.check(td)
+            assert len([b for b in bad if "run_ranks.sh" in b]) == 0, bad
+
+    def test_a_python_spawn_is_routed_by_its_own_argv(self):
+        """The Python half of the same rule: the spawn call's argv names the wrapper, or it does not."""
+        import tempfile
+        with tempfile.TemporaryDirectory() as td:
+            _write(td, "experiments/bead/measure.py", (
+                "import subprocess\n"
+                "BIN = '/opt/x/allreduce_test_size'\n"
+                "# this file is normally run through scripts/gpu_run.sh (documented here only)\n"
+                "def go():\n"
+                "    return subprocess.run([BIN, '0', '2'])\n"))
+            bad = guard.check(td)
+            assert len([b for b in bad if "measure.py" in b]) >= 1, bad
+            _write(td, "experiments/bead/measure.py", (
+                "import subprocess\n"
+                "BIN = '/opt/x/allreduce_test_size'\n"
+                "CMD = ['bash', 'scripts/gpu_run.sh', '180s', '--', BIN, '0', '2']\n"
+                "def go():\n"
+                "    return subprocess.run(CMD)\n"))
+            bad = guard.check(td)
+            assert len([b for b in bad if "measure.py" in b]) == 0, bad
+
     def test_gpu_run_fails_closed_without_a_job_id(self):
         """No queue, no run: if submission cannot produce a job id, the command must NOT run.
 

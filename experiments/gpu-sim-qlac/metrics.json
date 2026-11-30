@@ -24,7 +24,7 @@
     "20261130t090446-7d8909af",
     "20261130t090529-21d569d1"
   ],
-  "guard_clean": false,
+  "guard_clean": true,
   "measured": {
     "allowlist": "experiments/.gpu_spawn_allowlist.json is the only escape: every entry needs a non-empty reason, and an entry that matches no live spawn is itself a violation, so the list cannot rot into a licence",
     "fail_closed": "with a fake `ts` on PATH the wrapper exits 2 with 'SUBMISSION FAILED' and does NOT run the command (marker file absent) -- pinned by test_gpu_run_fails_closed_without_a_job_id",
@@ -36,7 +36,7 @@
     "N2: gate.log is re-captured at the submitted tip; a gate log from an earlier tip cannot describe this one",
     "N4: the two probe records carry job_id: null inside the JSON (the id is the filename); rule C reads ids from ARTIFACTS and resolves them against the store, so nothing depends on that field"
   ],
-  "test_seconds": 1.03,
-  "tests_passed": 11,
+  "test_seconds": 1.19,
+  "tests_passed": 13,
   "why_no_gpu": "static analysis plus a fail-closed wrapper test: proving that GPU work goes through the queue must never itself need a GPU"
 }

@@ -20,7 +20,13 @@ PROBE_JOBS = {"20261130t090446-7d8909af": "probe: ts prints the id, exit 7 prese
 
 def parse():
     text = LOG.read_text()
-    guard_ok = "OK: every GPU spawn in experiments/*/{measure.py,run.sh} goes through gpu_run.sh" in text
+    # PI, 2026-11-30: derive this from the guard's EXIT STATUS, not from a sentence.  The first
+    # version matched the guard's success MESSAGE, so when the message changed the record said
+    # guard_clean=false on a tree where the guard still exited 0 -- a check reading a proxy.
+    g = re.search(r"^guard_exit=(\d+)$", text, re.M)
+    if not g:
+        raise SystemExit("output.log carries no guard_exit= line; re-run run.sh --measure")
+    guard_ok = int(g.group(1)) == 0
     m = re.search(r"(\d+) passed in ([\d.]+)s", text)
     if not m:
         raise SystemExit("output.log carries no pytest summary; re-run run.sh --measure")

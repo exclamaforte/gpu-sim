@@ -296,6 +296,37 @@ def _scan_targets(root):
                     yield os.path.join(dirpath, fn)
 
 
+def _routes_through_queue(path, sites, gpu_sites):
+    """True when EVERY GPU spawn in this file is reached through scripts/gpu_run.sh.
+
+    Two shapes, both read from ARGV:
+
+    * Python -- the spawn call's own argv names the wrapper, e.g.
+      `subprocess.run([... "scripts/gpu_run.sh", "180s", "--", ...])`;
+    * shell  -- a command line BEFORE the first GPU spawn re-executes this script through the
+      wrapper (`exec bash "$W/scripts/gpu_run.sh" ... bash "$0" "$@"`), so the GPU lines below it
+      only ever run inside the job.
+
+    A file that mentions the wrapper anywhere else does not qualify: the PI's point is that the
+    text is a proxy for the argv, and the argv is the thing that decides where the process runs.
+    """
+    first_gpu_line = min(ln for ln, _argv, _gpu in gpu_sites)
+    if path.endswith(".py"):
+        return all(any(WRAPPER in a for a in argv) for ln, argv, _gpu in gpu_sites)
+    # A shell script routes its own body by INVOKING the wrapper as the command of an executor
+    # (exec/bash/sh) on a line that also names THIS script (`$0` / BASH_SOURCE) -- i.e. the exec
+    # line at the top of the eight launchers.  A line that merely prints the wrapper's name (an
+    # echo, a usage string) is not an invocation, which is exactly the distinction the PI asked for:
+    # the argv decides, the prose does not.
+    lines = Path(path).read_text(errors="replace").splitlines()
+    invoke = re.compile(r"^\s*(?:exec\s+|env\s+)?(?:bash|sh|/bin/bash|/bin/sh)\s+\S*gpu_run\.sh\b")
+    self_ref = re.compile(r"\$0\b|BASH_SOURCE")
+    for i, raw in enumerate(lines[:first_gpu_line - 1], 1):
+        if invoke.search(raw) and self_ref.search(raw):
+            return True
+    return False
+
+
 def check(root):
     """Return a list of human-readable violations (empty == clean).
 
@@ -319,14 +350,16 @@ def check(root):
         rel = os.path.relpath(path, root)
         sites = _python_spawns(path, root) if path.endswith(".py") else _shell_spawns(path)
         text = Path(path).read_text(errors="replace")
-        routes_through_queue = WRAPPER in text
         gpu_sites = [(ln, argv, [a for a in argv if _is_gpu_token(a, root)])
                      for ln, argv in sites]
         gpu_sites = [(ln, argv, gpu) for ln, argv, gpu in gpu_sites if gpu]
         if not gpu_sites:
             continue
         scanned += 1
-        if routes_through_queue:
+        # PI, 2026-11-30: routing is a property of the SPAWN'S ARGV, not of the file's text.  A
+        # comment, a docstring or a --help line that merely mentions gpu_run.sh used to certify the
+        # whole file; a file can mention the wrapper in ten comments and still spawn a rank.
+        if _routes_through_queue(path, sites, gpu_sites):
             routed_files += 1
             continue
         if rel in allowed:
