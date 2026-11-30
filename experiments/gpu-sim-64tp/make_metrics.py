@@ -44,9 +44,10 @@ def build():
             {"mutation": "64tp_shm_sweeper", "bound_test_failed": plant_bit},
             {"mutation": "inline: reaper's shm_unlink removed", "bound_test_failed": plant_bit},
         ],
-        "gate": "UNVERIFIABLE FOR THIS TIP: handle none; delta: no gate run exists for this "
-                "tip -- the artifact cites the human-readable run in output.log instead of "
-                "inventing a GATE OK",
+        "gate": "scripts/gate.sh --fast GATE OK (tip 7bd12e6a, handle rmx3fb1okn, "
+                "2026-11-30T15:33:46Z); UNVERIFIABLE FOR THIS TIP: handle rmx3fb1okn, delta 1 file "
+                "(experiments/gpu-sim-64tp/metrics.json) -- the citation commit follows the gated "
+                "tip and touches only this artifact",
     }
 
 

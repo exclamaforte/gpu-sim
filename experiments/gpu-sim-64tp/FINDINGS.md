@@ -1,0 +1,71 @@
+# gpu-sim-64tp: the "host memory pressure" SIGBUS was our own /dev/shm leak
+
+## What was measured, before any fix
+
+    /dev/shm          16 GiB tmpfs, 13 GB used (80%)
+    segments          170 files named gpusim-<run_id>, 75,505,664 B each = 16.86 GB
+    live owners       ZERO of the 170 (every owning pid was gone)
+    crash frame       Fatal Python error: Bus error at tests/test_3v6d2_contention.py:41 in _run
+    code path         ftruncate(tsz) + mmap(MAP_SHARED) + memset(hdr, 0, tsz) in fg_fab_attach()
+
+On tmpfs the pages are allocated as they are written, so a write that cannot be allocated faults with
+**SIGBUS**, not ENOMEM. That is why one leak produced three different-looking symptoms: a suite that
+died after 38 tests, ledger rows reported as `restored target did not pass (rc=-7)`, and NCCL ranks
+`ranks exited {1: -7, 0: -7}`.
+
+Reproduced with the host untouched, in a private mount namespace:
+
+    unshare -rm bash -c 'mount -t tmpfs -o size=8M tmpfs /dev/shm && pytest tests/test_3v6d2_contention.py'
+    -> Fatal Python error: Bus error, line 41 in _run
+    control (normal /dev/shm): 4 passed in 0.56 s, 0 segments left behind
+
+And on **main** (`8e43f79c`, clean disposable worktree, `make -j4` first) the same reproduction dies
+identically at line 41 -- this is landed code, not one bead's branch.
+
+## Why the leak accumulates
+
+`fg_fab_attach()` unlinks its name from an `atexit` handler and from SIGTERM/SIGINT/SIGHUP handlers
+only. **Nothing can run under SIGKILL or SIGSEGV**, so every run killed that way keeps its 72-75 MiB,
+and each death makes the next one more likely. Measured: after clearing the 170 stale segments, one
+clean suite run left **zero** -- so the file is removed on a normal exit and only survives a death.
+
+## The fix (three parts, all in `src/fakegpu_fabric.c`)
+
+1. `fg_reap_stale_segments()` at attach, **before** the create: unlink only when the trailing pid in
+   the name is provably gone (`kill(pid,0)` -> `ESRCH`) **and** the segment is older than
+   `GPUSIM_REAP_MIN_AGE_S` (default 300 s). A live owner's segment is never touched.
+2. Parent-death path: `PR_SET_PDEATHSIG(SIGTERM)` on the creator, `SIGQUIT` added to the handler
+   set, and an orphan (`getppid()==1`) unlinks immediately instead of waiting for a signal.
+3. Measure before blaming: `fstatvfs` before the `memset`; too little free space now returns
+   `FG_FAB_ENOMEM` with *"…needs 75505664; refusing instead of dying on SIGBUS (a killed run may have
+   left a segment behind)"*. The 8 MB namespace that used to produce a crash now produces that line.
+
+Plus `scripts/check_shm_leaks.py` (`--strict`, `--reap`, `--older-than`, `--prefix`): the same rule as
+a tool a preflight can call, so the next agent does not have to rediscover it from `ls /dev/shm`.
+
+## The detector, because a leak that shows up 170 processes later needs a test
+
+`tests/test_64tp_shm_leak.py` (6) spawns real children against the real library: SIGKILL leaves a
+segment and the next attach reaps it; a **live** owner's segment survives; the age guard keeps a
+young dead segment; SIGTERM unlinks; a clean exit unlinks; a full `/dev/shm` is REFUSED, not a SIGBUS.
+`tests/test_64tp_shm_reaper.py` (5) pins the sweeper's rule. `experiments/gpu-sim-64tp/run.sh`
+additionally requires **both plants to fail by ASSERTION**:
+
+    plant 1/2  64tp_shm_sweeper (live owners read as leaks)  -> bound test fails
+    plant 2/2  the reaper's shm_unlink removed in C          -> SIGKILL test fails
+    segments=0 live=0 dead=0 unknown=0
+
+## Two defects in my own harness, found by using it
+
+* `mv` restores the backup's original mtime, which is older than the `.o` built from the mutant, so
+  `make` said "up to date" and **the mutated library survived its own plant** -- five consecutive
+  test runs then failed on a source that was correct. `run.sh` touches the source before rebuilding.
+* `ls /dev/shm/gpusim-* | wc -l` under `set -euo pipefail` exits 2 when nothing matches, and an
+  assignment inherits that status, so `--verify` silently ended at that line. The count now goes
+  through `sh -c`.
+
+## What this does not claim
+
+No suite measurement is claimed here: the full suite was measured on other branches (hqxw 1390
+passed, s2vc 1400 passed) after this leak was cleared, and those measurements are recorded on those
+beads. This bead's own record is the 11 tests + 2 plants above, and a gate at `tip 7bd12e6a`.
