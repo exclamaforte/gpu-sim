@@ -6,7 +6,6 @@ a re-run either reproduces the file byte for byte or disagrees with the committe
 """
 import json
 import re
-import subprocess
 import sys
 from pathlib import Path
 
@@ -65,7 +64,6 @@ def doc(parsed):
 def main(argv):
     parsed = parse()
     body = json.dumps(doc(parsed), indent=2, sort_keys=True) + "\n"
-    out = LOG.read_text()
     if "--verify" in argv:
         ok = METRICS.exists() and METRICS.read_text() == body
         print("OK: metrics.json matches the committed output.log" if ok else
