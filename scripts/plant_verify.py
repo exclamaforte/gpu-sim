@@ -72,9 +72,16 @@ def non_assertion_failure(run):
     # qtd8_criterion3_properties: the mutation produced an uncompilable vdev.c, the test's build
     # step raised CalledProcessError, and the row was recorded as covering the criterion -- with no
     # assertion anywhere.  A build error is infrastructure, not an outcome: name it here.
-    if re.search(r"^E\s+subprocess\.CalledProcessError", text, re.M) or \
-            "returned non-zero exit status" in text or \
-            re.search(r"^E\s+.*(?:BUILD FAILED|build failed|compil\w* error|error:)", text, re.M):
+    #
+    # SCOPED TO COMPILERS on purpose.  A CalledProcessError from a NON-compiler command (a fixture
+    # whose `git` call fails, say) is not a build error; treating every such exception as one would
+    # trade this hole for its mirror image.  Scoping it means a git-level fixture explosion still
+    # passes a row of the shape it always did -- a question for the bead that owns that row, not a
+    # verdict this classifier should invent.
+    if re.search(r"^E\s+subprocess\.CalledProcessError: Command '\[[^\]]*\b(?:gcc|g\+\+|clang|"
+                 r"make|cmake|nvcc|c99)\b", text, re.M) \
+            or re.search(r"^\S+\.(?:c|cc|cpp|h):\d+:\d*:?\s*(?:fatal )?error:", text, re.M) \
+            or re.search(r"^E\s+.*(?:BUILD FAILED|make: \*\*\*)", text, re.M):
         return ("a BUILD error raised inside the bound test (the mutation did not compile, so no "
                 "assertion ran)")
     if run.returncode == 2:

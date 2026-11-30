@@ -32,7 +32,8 @@ class TestBuildErrorsAreNotOutcomes(unittest.TestCase):
         run = _Run(stdout=(
             "FAILED tests/test_x.py::test_y - subprocess.CalledProcessError: Command "
             "['gcc', '-shared', 'vdev.c'] returned non-zero exit status 1\n"
-            "E   subprocess.CalledProcessError: Command '['gcc']' returned non-zero exit status 1\n"))
+            "E   subprocess.CalledProcessError: Command '['gcc', '-shared', 'vdev.c']' "
+            "returned non-zero exit status 1\n"))
         msg = plant_verify.non_assertion_failure(run)
         self.assertIn("BUILD", msg, msg)
 
@@ -41,6 +42,19 @@ class TestBuildErrorsAreNotOutcomes(unittest.TestCase):
         run = _Run(stdout="vdev.c:12:1: error: expected expression before 'case'\n"
                           "E   AssertionError: build failed\n")
         self.assertIn("BUILD", plant_verify.non_assertion_failure(run))
+
+    def test_a_non_compiler_called_process_error_is_not_a_build_error(self):
+        """The classifier must not swing the other way: a fixture's `git` failure is not a build.
+
+        Measured on the ledger's rb66_ambient_init row, whose plant makes a throwaway repo's
+        `git checkout master` fail: that row's shape is a question for the bead that owns it, and a
+        classifier that called EVERY CalledProcessError a build error would have rewritten that
+        verdict from here.
+        """
+        run = _Run(stdout=(
+            "E   subprocess.CalledProcessError: Command '['git', 'checkout', 'master']' "
+            "returned non-zero exit status 1\n"))
+        self.assertEqual(plant_verify.non_assertion_failure(run), "")
 
     def test_an_assertion_failure_is_still_a_test_outcome(self):
         """The classifier must not swallow the case it exists to protect: a real assertion."""
