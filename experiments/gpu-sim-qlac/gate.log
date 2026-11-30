@@ -1,15 +1,17 @@
-GATE PREFLIGHT: /dev/shm at 61% (9809776K/15932244K)
+GATE PREFLIGHT: /dev/shm at 73% (11677704K/15932244K)
 no recorded append-only worktrees
-scratch-reap /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-qlac/.lab/tmp: 0 candidate(s), 0.00 GiB reclaimed, 0 kept, 0 failed
+  keep    /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-qlac/.lab/tmp/pycache/home/gabe/Documents/gpu-sim/.lab/tmp  [younger than 48.0h (2.8h)]
+  keep    /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-qlac/.lab/tmp/tmpyzo2zox9  [younger than 48.0h (3.0h)]
+scratch-reap /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-qlac/.lab/tmp: 0 candidate(s), 0.00 GiB reclaimed, 2 kept, 0 failed
 GATE TREE: /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-qlac
-GATE TIP: 87549ec624f8286bc4678fed4e292687297c2436
-GATE HEAD: 87549ec6 qlac: the guard enforces the QUEUE, not a timeout -
-GATE PID: 456667
-GATE START: 2026-11-30T09:14:14Z
+GATE TIP: 965b4c098d28bbc27d687a18bae9a54dde727294
+GATE HEAD: 965b4c09 qlac: the guard reads the shell scripts it always c
+GATE PID: 4021107
+GATE START: 2026-11-30T12:25:44Z
 GATE DIRTY-AT-START: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
 GATE DIRTY-AT-START PATHS: none
 GATE DIFFSTAT-AT-START:
-=== gpu-sim gates 2026-11-30T09:14Z ===
+=== gpu-sim gates 2026-11-30T12:25Z ===
 (fast mode: test suite skipped)
 docs section 0 vs model                    PASS
 append-only records                        PASS
@@ -51,10 +53,10 @@ byte reconciliation cp (advisory)          PASS
 
 SKIPPED: suite (pytest) -- fast mode
 hard: 15 passed, 0 failed, 1 skipped (suite) | advisory findings: 0
-gate logs: /home/gabe/Documents/gpu-sim/.lab/gate-logs/87549ec6-20261130T091414Z
+gate logs: /home/gabe/Documents/gpu-sim/.lab/gate-logs/965b4c09-20261130T122543Z
 GATE OK
-GATE END: 2026-11-30T09:19:16Z
+GATE END: 2026-11-30T12:30:25Z
 GATE DIRTY-AT-END: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
 GATE DIRTY-AT-END PATHS: none
 GATE DIFFSTAT-AT-END:
-gate logs: /home/gabe/Documents/gpu-sim/.lab/gate-logs/87549ec6-20261130T091414Z
+gate logs: /home/gabe/Documents/gpu-sim/.lab/gate-logs/965b4c09-20261130T122543Z
