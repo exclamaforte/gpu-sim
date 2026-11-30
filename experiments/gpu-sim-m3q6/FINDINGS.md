@@ -58,16 +58,22 @@ real walk over this repo's ledger, spawned as a subprocess, must report no loss 
 archived row is in the base, and the precondition is asserted on its own so the test cannot go
 vacuous if that archival leaves the base.
 
-All of it bites. With the pre-fix rule restored (`return path.endswith(".json")`):
+All of it bites. With the pre-fix rule restored (`return path.endswith(".json")`), 7 of the 8
+unit tests fail, e.g.
 
-    FAILED tests/test_m3q6_ledger_recursion.py::...  (all 4)
+    FAILED tests/test_m3q6_ledger_rows.py::...test_an_archived_row_is_in_neither_set
     E  AssertionError: the base side enumerated retired/b_archived/b_archived.json as a live row;
        the head side cannot see it, which is what turns a retirement into a loss
 
-    $ python3 scripts/check_append_only.py --no-ledger-replay   # with the old rule
-    FAIL: .../tests/fs2y_ledger.d lost ledger entry 'als2_fixture_shape' (base 769b8d65): ...
-
-With the fix: `OK: append-only check passed (no unretired losses)`.
+**And one measurement that must not be glossed over: on THIS tree the real walk does not go
+red under the plant.** It says `OK: append-only check passed (no unretired losses)` either way,
+because `tests/fs2y_ledger_meta.json` retires `als2_fixture_shape` and `check_ledger()` subtracts
+the retired set *before* comparing, so the recursive base read never reaches the comparison. The
+defect is what happens **without** that meta entry — which is exactly the state a reviewer is in
+when they archive a row (cvr5 step 3 hit it before the meta entry existed; the harness copy,
+which still reads retirements from the deleted `tests/fs2y_ledger.json`, hits it today). The
+scratch-repo tests are the red half for that reason, and `run.sh --measure` says so in its log
+rather than pretending the real tree supplies the red.
 
 ## Why the rule lives in `scripts/ledger_rows.py`
 
