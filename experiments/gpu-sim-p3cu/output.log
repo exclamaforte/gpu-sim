@@ -1,0 +1,25 @@
+.......                                                                  [100%]
+7 passed in 0.12s
+  plant p3cu_deferred_stage (p3cu_deferred_stage) bit; replaced span:
+--- before
++++ after
+@@ -157 +157 @@
+-  if [ "$stage_rc" -eq 3 ]; then
++  if false; then  # MUTANT: no third outcome
+verification tally: plants 85/101, positive 16, collect 0, exempt 3
+note: 14 positive-only ledger rows grandfathered (gpu-sim-55sb) -- they bind product tests with no mutation:
+  - 1q34_lab_clean: gpu-sim-1q34: binds a product test, no mutation recorded
+  - 4j4u_close_audit_skip: gpu-sim-4j4u: binds a product test, no mutation recorded
+  - bk9_gate_flop_aware: gpu-sim-ypdk: binds a product test, no mutation recorded
+  - cju4_manifest_dedup: gpu-sim-cju4: binds a product test, no mutation recorded
+  - dhfo_memory_check: gpu-sim-ypdk: binds a product test, no mutation recorded
+  - effective_cpu_capacity: gpu-sim-ypdk: binds a product test, no mutation recorded
+  - fs2y_mutations_tracked: gpu-sim-ypdk: binds a product test, no mutation recorded
+  - no_pycache_under_experiments: gpu-sim-ypdk: binds a product test, no mutation recorded
+  - no_unconditional_skips: gpu-sim-1486: binds a product test, no mutation recorded
+  - u5q0_stale_self_tests: gpu-sim-u5q0: binds a product test, no mutation recorded
+  - u6ih_ledger_dir: gpu-sim-u6ih: binds a product test, no mutation recorded
+  - wknt_error_budget_bounded: gpu-sim-wknt: binds a product test, mutation n/a shipped one land after the rule
+  - xv3c_close_audit_unchanged: gpu-sim-xv3c: binds a product test, no mutation recorded
+  - zsd3_janitor: gpu-sim-zsd3: binds a product test, no mutation recorded
+OK: append-only check passed (no unretired losses)

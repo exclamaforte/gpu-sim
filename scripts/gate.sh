@@ -117,7 +117,8 @@ end_report() {
 trap end_report EXIT
 
 pass=0; fail=0; advisory=0
-declare -a FAILED=() ADVISED=()
+declare -a FAILED=() ADVISED=() DEFERRED_STAGES=()
+deferred=0
 
 RAN=()
 EXECUTED=()
@@ -144,7 +145,27 @@ run_hard() {  # name, command...
   mkdir -p "$gate_root/.lab/gate-logs" 2>/dev/null || true
   local check_log="$gate_root/.lab/gate-logs/${slug}.log"
   local run_log="$GATE_RUN_LOG_DIR/${slug}.log"
-  if "$@" >"$GATE_LOG" 2>&1; then
+  # gpu-sim-p3cu: a stage may report DEFERRED as its OWN outcome -- a check that could not be
+  # judged because the machine took its subprocesses away (SIGBUS under memory pressure) is neither
+  # a pass nor a branch defect. Its checker exits 3 and prints a "DEFERRED (host memory)" headline;
+  # reported here as DEFERRED, counted apart from pass and fail, and the gate ends with
+  # "GATE DEFERRED: <stages>" and exit 3 so a reader can tell the three apart, and so scripts/
+  # ci_gates.py can name it instead of printing a generic GATE FAIL. Before this, the stage's careful
+  # message was buried inside "MANIFEST FAILED: 14 passed, expected 15", which reads as a branch red.
+  # (gpu-sim-p3cu B4: an earlier version of this comment claimed the pre-submit's environmental
+  # classifier keys on the marker. It does not -- the pre-submit does not run the gate at all -- and
+  # a comment that asserts a mechanism nobody measured is the same defect this bead is about.)
+  "$@" >"$GATE_LOG" 2>&1
+  local stage_rc=$?
+  if [ "$stage_rc" -eq 3 ]; then
+    cp "$GATE_LOG" "$check_log" 2>/dev/null || true
+    cp "$GATE_LOG" "$run_log" 2>/dev/null || true
+    echo "DEFERRED"
+    deferred=$((deferred+1)); DEFERRED_STAGES+=("$name")
+    grep -m1 -E 'DEFERRED \(host memory\)|DEFERRED:' "$GATE_LOG" 2>/dev/null | sed 's/^/    /' || true
+    return 0
+  fi
+  if [ "$stage_rc" -eq 0 ]; then
     cp "$GATE_LOG" "$check_log" 2>/dev/null || true
     cp "$GATE_LOG" "$run_log" 2>/dev/null || true
     echo "PASS"; pass=$((pass+1))
@@ -237,8 +258,14 @@ if ! python3 scripts/gate_manifest.py --declared "$declared_csv" --executed "$ex
   manifest_fail=1
 fi
 if [ "$pass" -ne "${#DECLARED[@]}" ]; then
-  echo "MANIFEST FAILED: $pass passed, expected ${#DECLARED[@]}"
-  manifest_fail=1
+  if [ $((pass + deferred)) -eq "${#DECLARED[@]}" ] && [ "$deferred" -gt 0 ]; then
+    echo "GATE DEFERRED: $deferred stage(s) could not be judged -- ${DEFERRED_STAGES[*]}"
+    echo "               (pass $pass + deferred $deferred = ${#DECLARED[@]} declared; a deferred"
+    echo "                stage is NOT a pass: it is a check the machine prevented. See gpu-sim-p3cu.)"
+  else
+    echo "MANIFEST FAILED: $pass passed, expected ${#DECLARED[@]}"
+    manifest_fail=1
+  fi
 fi
 if [ $manifest_fail -ne 0 ]; then
   printf 'ran: %s\n' "${RAN[*]}"
@@ -261,4 +288,10 @@ if [ $advisory -ne 0 ]; then
   printf 'advisory (pre-existing, tracked elsewhere): %s\n' "${ADVISED[*]}"
 fi
 echo "gate logs: $GATE_RUN_LOG_DIR"
+if [ "$deferred" -gt 0 ]; then
+  # Exit 3, not 0: the gate reached its end with stages it could NOT judge. Saying GATE OK here
+  # would report an unjudged check as a pass, which is the one thing the deferral rule forbids.
+  echo "GATE DEFERRED (not a pass): ${DEFERRED_STAGES[*]}"
+  exit 3
+fi
 echo "GATE OK"

@@ -1,4 +1,16 @@
 #!/usr/bin/env bash
+
+# gpu-sim-qlac, 2026-11-30: this script backgrounds GPU ranks, so its WHOLE BODY is submitted to
+# gpqueue instead of being started here.  A backgrounded rank is exactly the shape that leaked two
+# 942 MiB processes for 2.5 minutes on 2026-11-30 (the parent gave up, the children kept the card
+# at 100%, nothing reaped them).  Inside the queue the run has a job id, a wall clock and a
+# queue-side kill, and the ranks cannot outlive the box's interest in them.
+# GPUSIM_UNDER_QUEUE=1 marks the inner run, so the submission happens exactly once.
+if [ "${GPUSIM_UNDER_QUEUE:-0}" != "1" ]; then
+    _QLAC_W=$(cd "$(dirname "$0")/../.." && pwd)
+    exec bash "$_QLAC_W/scripts/gpu_run.sh" 10m -L "manual: $(basename "$0") ${*:-}" \
+        -- env GPUSIM_UNDER_QUEUE=1 bash "$0" "$@"
+fi
 # Run one 2-rank allreduce at size S (bytes) and capture the plugin trace.
 # Usage: run_measure.sh [mode] [hostid] [plugin] <S_bytes> <run_id> <trace_out_path>
 #   mode: uniform (default) or nu

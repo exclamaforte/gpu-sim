@@ -1,0 +1,32 @@
+{
+  "bead": "gpu-sim-p3cu",
+  "cpu_only": true,
+  "why_no_gpu": "the subject is how a check reports a subprocess the machine killed; needing a GPU to prove that would be the defect",
+  "jobs": [],
+  "gpu_jobs": [],
+  "cpu_runs": [
+    {
+      "job_id": "p3cu-tests",
+      "command": "python3 -m pytest -q tests/test_p3cu_signal_rows.py tests/test_p3cu_gate_deferred.py",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-p3cu/output.log"
+    },
+    {
+      "job_id": "p3cu-row",
+      "command": "python3 scripts/check_append_only.py --rows p3cu_deferred_stage",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-p3cu/output.log"
+    },
+    {
+      "job_id": "p3cu-gate",
+      "command": "scripts/gate.sh --fast",
+      "exit_code": 3,
+      "exit_code_note": "3 IS the measured outcome: one stage was DEFERRED (append-only records, three SIGBUS-killed rows), which is neither a pass nor a failure",
+      "log": ".lab/tmp/p3cu_gate4.txt"
+    }
+  ],
+  "notes": [
+    "the gate run cited was taken on this tree before the artifact commit; a gate log from an earlier tip cannot describe this one, so metrics.json declares its gate UNVERIFIABLE for the tip",
+    "the three SIGBUS rows named in the deferral are the box, not the branch: the same tips' real measurement jobs finished exit 0 minutes earlier"
+  ]
+}
