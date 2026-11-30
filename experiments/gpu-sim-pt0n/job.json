@@ -1,0 +1,15 @@
+{
+  "bead": "gpu-sim-pt0n",
+  "cpu_only": true,
+  "why_no_gpu": "the bead is a static rule about which command lines count as GPU spawns; the measurement runs the guard over synthetic trees plus this tree, and touches no GPU, fabric segment or queue job",
+  "jobs": [],
+  "cpu_runs": [
+    {
+      "job_id": "pt0n-guard-cases",
+      "what": "the four cases (false positive absent, real spawn caught, this tree clean, guard tests)",
+      "command": "./experiments/gpu-sim-pt0n/run.sh --measure",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-pt0n/output.log"
+    }
+  ]
+}

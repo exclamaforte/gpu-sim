@@ -230,19 +230,133 @@ def _expand_shell(tok, vals, depth=0):
     return _expand_shell(out, vals, depth + 1) if out != tok else out
 
 
+# gpu-sim-pt0n: a command line spawns something only if its COMMAND POSITION holds an executor.
+# Measured on main 1c6e05ee, in hqxw's run.sh: the guard read
+#     [ -x experiments/gpu-sim-m3d.8/build/allreduce_test_size ] || {
+#     echo "FAILED: ..." >&2
+# as two direct GPU spawns. Neither runs anything: the first is a POSIX test of a path, the second an
+# error message. A false positive here manufactures work -- the branch's only escapes are a waiver
+# (which teaches the guard to ignore a real pattern) or renaming a path so a text heuristic stops
+# noticing it -- and it is the same family as qlac's own two detection bugs.
+#
+# So: the first token decides. These are the non-executors seen in this repo's shell code (tests,
+# messages, file probes, stream tools). A line whose command position is one of them is not a spawn;
+# a line that merely MENTIONS a GPU binary inside quotes or arguments still is, if something executes.
+_NON_EXECUTORS = frozenset({
+    # tests and messages
+    "[", "[[", "test", "echo", "printf", ":", "true", "false", "return", "exit",
+    # lookups that do not execute the thing they look up
+    "command", "which", "type", "hash", "whereis",
+    # file inspection
+    "ls", "stat", "file", "cat", "head", "tail", "wc", "sha256sum", "md5sum", "sha1sum",
+    "readlink", "realpath", "basename", "dirname", "find", "du", "df", "touch", "mkdir", "rm",
+    "cp", "mv", "chmod", "chown", "ln",
+    # text tools
+    "grep", "egrep", "fgrep", "rg", "sed", "awk", "sort", "uniq", "tr", "cut", "diff", "cmp",
+    # BUILDERS: a compiler does not run its output. Measured in hqxw's run.sh:42, where
+    #     gcc -O2 ... allreduce_test_size.c -o .../build/allreduce_test_size
+    # was reported as a spawn of the binary it BUILDS -- the guard reading an output path as a
+    # command. The spawn site (measure.py -> gpu_run.sh) is where the routing rule applies.
+    "gcc", "cc", "g++", "c++", "clang", "clang++", "ld", "ar", "nm", "objdump", "readelf",
+    "make", "cmake", "ninja", "install", "tar", "zip", "unzip",
+    # shell structure keywords: the condition of an `if`/`while` is not a command level of its own
+    "if", "then", "else", "elif", "fi", "for", "while", "until", "do", "done", "case", "esac",
+    "function", "select", "time", "!", "{", "}",
+})
+
+# Executors that run their ARGUMENTS: `bash script`, `exec BIN`, `env A=1 BIN`, `nohup BIN &`. The
+# token after them is the real command position, so it is what decides.
+_EXECUTOR_WRAPPERS = frozenset({"bash", "sh", "zsh", "dash", "exec", "env", "nohup", "setsid",
+                                "stdbuf", "timeout", "xargs", "sudo", "nice", "ionice", "chrt"})
+
+
+def _strip_assignments(s):
+    """Drop leading NAME=value prefixes, and STOP AT THE CLOSING QUOTE of a quoted value.
+
+    pt0n, third defect: the previous regex (`NAME=\\S*\\s+`) split an assignment whose value
+    contained spaces -- SPAWN_LINE='GPUSIM_RANK=0 "$BIN" 0 2 ...' -- and handed the REST of the
+    string to the guard as if it were a command line, so a composed test fixture was reported as a
+    spawn. An assignment whose value is quoted executes nothing, however many spaces it contains.
+    """
+    i, n = 0, len(s)
+    while True:
+        m = re.match(r"(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)=", s[i:])
+        if not m:
+            return s[i:]
+        j = i + m.end()
+        if j < n and s[j] in "\"'":
+            q = s[j]
+            k = s.find(q, j + 1)
+            if k < 0:
+                return s[i:]
+            j = k + 1
+        else:
+            while j < n and not s[j].isspace():
+                j += 1
+        while j < n and s[j].isspace():
+            j += 1
+        i = j
+
+
+def _command_position(toks):
+    """The first token that is actually EXECUTED, or None when the line executes nothing.
+
+    `GPUSIM_RANK=0 "$BIN" 0 2 "$UID" &` -> "$BIN" (real spawn: assignment prefix already stripped).
+    `[ -x "$BIN" ]`                       -> None  (a test of a path)
+    `echo "missing $BIN"`                 -> None  (a message)
+    `bash "$W/scripts/gpu_run.sh" ...`    -> gpu_run.sh (an executor's argument)
+    `timeout 180 "$BIN"`                  -> "$BIN" (the timeout is not the spawn; it is the
+                                                     second line of defence qlac warns about)
+    """
+    if not toks:
+        return None
+    head = toks[0]
+    if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", head):
+        return None          # a bare assignment (`BIN=.../allreduce_test_size`): names a binary,
+                             # executes nothing -- it is the SPAWN SITE that gets judged
+    if head in _NON_EXECUTORS:
+        return None
+    if head in _EXECUTOR_WRAPPERS:
+        rest = toks[1:]
+        # skip the wrapper's own options (`-lc`), its duration (`180s`), and its env assignments
+        while rest and (rest[0].startswith("-") or re.fullmatch(r"\d+[smhd]?", rest[0])
+                        or re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", rest[0])):
+            rest = rest[1:]
+        if not rest:
+            return None
+        return rest[0]
+    return head
+
+
 def _shell_spawns(path):
     """Yield (line, argv) for command lines in a shell script that look like invocations."""
     text = Path(path).read_text(errors="replace")
     vals = _shell_vars(text)
+    # pt0n: JOIN BACKSLASH CONTINUATIONS FIRST. A multi-line command was being read as one command
+    # per fragment, so hqxw's run.sh:42 -- the `-o .../build/allreduce_test_size` line of a gcc
+    # invocation that starts on :40 -- looked like a command whose name was a GPU binary. A
+    # continuation is one command; judging fragments judges a sentence by its second word.
+    logical = []
+    buf, start = "", None
+    for n, raw in enumerate(text.splitlines(), 1):
+        if start is None:
+            start = n
+        if raw.rstrip().endswith("\\"):
+            buf += raw.rstrip()[:-1] + " "
+            continue
+        logical.append((start, buf + raw))
+        buf, start = "", None
+    if buf:
+        logical.append((start, buf))
     out = []
-    for i, line in enumerate(text.splitlines(), 1):
+    for i, line in logical:
         s = line.strip()
         if not s or s.startswith("#"):
             continue
         # A leading NAME=value prefix is not a spawn -- but `GPUSIM_RANK=0 "$BIN" 0 2 "$UID" &` IS
         # one, and the first version of this filter threw that line away with the assignment.  The
         # prefix is stripped and the REST of the line is scanned.
-        body = re.sub(r"^(?:export\s+)?(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)+", "", s)
+        body = _strip_assignments(s)
         if not body.strip():
             continue          # a pure assignment: recorded in vals, not a spawn
         s = body
@@ -255,6 +369,8 @@ def _shell_spawns(path):
                 continue
             t = t.strip('"\'`')
             toks.append(_expand_shell(t, vals))
+        if _command_position(toks) is None:
+            continue          # a test, a message, a file probe: nothing is executed here
         out.append((i, toks))
     return out
 

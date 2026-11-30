@@ -213,6 +213,79 @@ class TestQlacGpuSpawnGuard:
             bad = guard.check(td)
             assert len([b for b in bad if "run_2rank.sh" in b]) == 0, bad
 
+    def test_a_build_check_and_a_message_are_not_spawns(self):
+        """gpu-sim-pt0n: the FALSE-POSITIVE direction, measured on hqxw's run.sh at main 1c6e05ee.
+
+        The guard read these two lines as direct GPU spawns:
+
+            [ -x experiments/gpu-sim-m3d.8/build/allreduce_test_size ] || {
+            echo "FAILED: experiments/gpu-sim-m3d.8/build/allreduce_test_size is missing" >&2
+
+        Neither executes anything -- the first is a POSIX test of a path, the second an error message
+        -- and the cost of the false positive is real: the only ways past it are a waiver (which
+        teaches the guard to ignore a pattern that IS a defect elsewhere) or renaming a path so a
+        text heuristic stops noticing it. The control below proves the same FILE is still flagged
+        once a line actually spawns something, so this is a narrowing of the trigger, not of the rule.
+        """
+        import tempfile
+        run_sh = (
+            "#!/bin/bash\n"
+            'BIN=experiments/bead/build/allreduce_test_size\n'
+            'if [ -x "$BIN" ]; then :; fi\n'
+            '[ -x "$BIN" ] || {\n'
+            '    echo "FAILED: $BIN is missing" >&2\n'
+            "    exit 1\n"
+            "}\n"
+            'grep -q allreduce_test_size "$BIN" 2>/dev/null || true\n'
+            'printf "%s\\n" "allreduce_test_size missing"\n'
+            'stat -c %s "$BIN" >/dev/null 2>&1 || true\n')
+        with tempfile.TemporaryDirectory() as td:
+            _write(td, "experiments/bead/run.sh", run_sh)
+            bad = guard.check(td)
+            assert len([b for b in bad if "run.sh" in b]) == 0, (
+                "a build check, an error message and a file probe were reported as GPU spawns: %s"
+                % bad)
+            # CONTROL: same file, one real spawn -- the guard must still bite, or the narrowing
+            # above bought quiet by going blind.
+            _write(td, "experiments/bead/run.sh",
+                   run_sh + 'GPUSIM_RANK=0 "$BIN" 0 2 "$UID" > rank0.log 2>&1 &\nwait\n')
+            bad = guard.check(td)
+            caught = [b for b in bad if "run.sh" in b]
+            assert len(caught) >= 1, bad
+
+    def test_a_multiline_command_is_one_command_not_several(self):
+        """gpu-sim-pt0n, second half: a continuation was being read as its own command.
+
+        hqxw's run.sh builds the 2-rank binary with a gcc invocation split over five backslash-
+        continued lines; the third fragment is `-o experiments/gpu-sim-m3d.8/build/allreduce_test_size`,
+        so the guard saw a command whose NAME was a GPU binary and reported line 42 as a spawn. A
+        sentence is not judged by its second word: the continuations are joined before the command
+        position is read -- which also means a real spawn split across lines is still caught, as the
+        control below requires.
+        """
+        import tempfile
+        gcc_block = (
+            "#!/bin/bash\n"
+            'BIN=experiments/bead/build/allreduce_test_size\n'
+            'gcc -O2 -I"$I" \\\n'
+            "    experiments/bead/allreduce_test_size.c \\\n"
+            '    -o "$BIN" \\\n'
+            "    -lm || exit 1\n")
+        with tempfile.TemporaryDirectory() as td:
+            _write(td, "experiments/bead/run.sh", gcc_block)
+            bad = guard.check(td)
+            assert len([b for b in bad if "run.sh" in b]) == 0, (
+                "a compiler's own -o argument was read as a spawn: %s" % bad)
+            _write(td, "experiments/bead/run.sh", (
+                "#!/bin/bash\n"
+                'BIN=experiments/bead/build/allreduce_test_size\n'
+                'GPUSIM_RANK=0 "$BIN" 0 2 "$UID" \\\n'
+                "    > rank0.log 2>&1 &\n"
+                "wait\n"))
+            bad = guard.check(td)
+            assert len([b for b in bad if "run.sh" in b]) >= 1, (
+                "a spawn split across continuations escaped the guard: %s" % bad)
+
     def test_the_spawn_api_set_is_closed_not_curated(self):
         """B2: the reviewer showed two standard APIs walking past the first version.
 

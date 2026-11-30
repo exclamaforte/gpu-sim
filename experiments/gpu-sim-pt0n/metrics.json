@@ -1,0 +1,20 @@
+{
+  "bead": "gpu-sim-pt0n",
+  "subject": "a spawn guard must judge the command position, not a token that looks like a binary",
+  "cpu_only": true,
+  "cases": {
+    "case1": "no-spawn-found",
+    "case2": "caught",
+    "case3": "ok",
+    "case4": "15passed"
+  },
+  "guard_tests_passed": 15,
+  "shm_segments_on_box_at_measure": 7,
+  "false_positive_cases": [
+    "[ -x BIN ] (a POSIX test)",
+    "echo \"...missing...\" (a message)",
+    "gcc -o BIN (a compiler flag naming its own output)"
+  ],
+  "routing_rule_kept": "a wrapper's command is still the command: timeout/bash/env/xargs/sudo pass through",
+  "gate": "scripts/gate.sh --fast runs in the pre-submit at the tip being submitted; this record commits the RULE, not the result. Derive it at read time: the newest GATE OK record under .lab/gate-logs whose tip is an ancestor of HEAD (records are directories .lab/gate-logs/<tip8>-<timestamp>/), with the drift measured by 'git diff --name-only <tip8>..HEAD'. Declared UNVERIFIABLE FOR THIS TIP on purpose: handle none; delta derived at read time, not committed -- a copied derived value goes stale by construction. 'python3 make_metrics.py --cite' prints it now."
+}
