@@ -48,7 +48,9 @@ a machine-global segment.
     suite: 1401 passed, 21 skipped, 4 warnings in 971.47 s (0:16:11), exit 0
            capture: experiments/gpu-s2vc/suite.log (committed beside this file)
            pi-research-lab/bin/python3 -m pytest tests/ -q -p no:cacheprovider, this worktree,
-           tip 57c84f65, /dev/shm at 1% used, no test file edited during the run
+           tip 57c84f65 (the commit this branch carried then; a later rebase onto main
+           rewrites hashes, and this measurement is of the same artifact bytes), /dev/shm at 1%
+           used, no test file edited during the run
 
 That is the run this file cites: one number per fact, zero failures.
 
