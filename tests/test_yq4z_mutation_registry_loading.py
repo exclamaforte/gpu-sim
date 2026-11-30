@@ -65,7 +65,8 @@ def test_a_bare_exec_with_the_repo_as_cwd_loads_every_shard():
 def test_a_bare_exec_from_a_subdirectory_still_finds_the_shards():
     """cwd is not always the repo root -- walk up rather than guess."""
     count = _count(_exec_bare(ROOT / "tests"))
-    assert count is not None and count > 0, "a subdirectory cwd found no shards: %r" % (count,)
+    assert count is not None, "a subdirectory cwd did not load the module at all"
+    assert count > 0, "a subdirectory cwd found no shards"
 
 
 def test_a_bare_exec_that_cannot_find_the_shards_FAILS_loudly():
@@ -84,7 +85,8 @@ def test_a_bare_exec_that_cannot_find_the_shards_FAILS_loudly():
 def test_the_env_var_names_the_tree_explicitly(tmp_path):
     """A caller that knows the tree can say so, and the search is skipped."""
     count = _count(_exec_bare(tmp_path, {"GPUSIM_FS2Y_MUTATIONS_DIR": str(ROOT / "scripts")}))
-    assert count is not None and count > 0, "the env-named tree loaded nothing: %r" % (count,)
+    assert count is not None, "the env-named tree did not load the module at all"
+    assert count > 0, "the env-named tree loaded no shards"
 
 
 def test_zero_shards_in_the_named_directory_is_an_error_not_a_pass(tmp_path):
