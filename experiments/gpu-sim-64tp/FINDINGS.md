@@ -65,6 +65,19 @@ additionally requires **both plants to fail by ASSERTION**:
   assignment inherits that status, so `--verify` silently ended at that line. The count now goes
   through `sh -c`.
 
+## Independent reproduction at this tip (recorded, not assumed)
+
+The reviewer ran this artifact itself at 3d2b95a3, in a clean worktree, `make -j2` with the device
+visible: `bash experiments/gpu-sim-64tp/run.sh --verify` -> both plants bit by ASSERTION ('plant 2/2
+bit'; 'plant bit (pytest exit 1/1, as required)'), 'metrics.json matches output.log', rc=0, tree clean
+afterwards, and no `gpusim-*` segment left behind by the verify. That is the same outcome `run.sh
+--verify` produces here, from a tree the measurements above did not build in -- which is the point of
+keeping the reproduction path (`run.sh`, not a pytest helper) able to do it.
+
+The gate record cited in metrics.json is the honest one: no GATE OK record under `.lab/gate-logs` names
+a tip that is an ancestor of this commit with this artifact in its tree, so the citation says so and
+names the 7 files of drift rather than claiming a gate that did not run here (gpu-sim-64tp review, B1).
+
 ## What this does not claim
 
 No suite measurement is claimed here: the full suite was measured on other branches (hqxw 1390
