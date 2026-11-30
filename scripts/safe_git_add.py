@@ -89,7 +89,9 @@ def trunk_tracked(repo: Path = None) -> set[str]:
     repo = repo or current_repo()
     tr = trunk_ref(repo)
     if not tr:
-        raise RuntimeError("no integration branch found; cannot guard")
+        raise RuntimeError(
+            "no integration branch found (the resolved trunk is main); cannot guard -- "
+            "an unreadable trunk must not read as an empty one")
     p = subprocess.run(["git", "-C", str(repo), "ls-tree", "-r", "--name-only", tr],
                        capture_output=True, text=True)
     if p.returncode != 0:

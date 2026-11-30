@@ -17,7 +17,6 @@ Four properties, and the second is the one that keeps this honest:
      the path that once resolved the wrong tree with a green suite.
 """
 import importlib.util
-import json
 import shutil
 import subprocess
 import sys
@@ -211,10 +210,18 @@ class TestNoTrunkFailsClosed(unittest.TestCase):
         self.assertIn("no integration branch", (r.stdout + r.stderr).lower())
 
     def test_collisions_unavailable_raises(self):
+        """A failed trunk read RAISES; it must not read as 'the trunk owns nothing' (the fail-open).
+
+        The assertion is on the MESSAGE: an empty set and an unreadable set are indistinguishable
+        to every caller, so the refusal has to say which one happened.
+        """
         subprocess.run(["git", "-C", str(self.repo), "update-ref", "-d", "refs/heads/main"],
                        capture_output=True)
-        with self.assertRaises(Exception):
+        with self.assertRaises(Exception) as ctx:
             sga.collisions(self.repo)
+        msg = str(ctx.exception).lower()
+        self.assertIn("main", msg,
+                      f"the refusal must name the trunk it could not read: {ctx.exception!r}")
 
     def test_unreadable_index_refuses_with_message(self):
         idx = self.repo / ".git" / "index"
