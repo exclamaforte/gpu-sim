@@ -1,0 +1,15 @@
+{
+  "bead": "gpu-sim-en2g",
+  "cpu_only": true,
+  "why_no_gpu": "the bead is a mtime-vs-content question about a build artifact plus one gate stage line; nothing here touches a GPU, a fabric segment or a queue job",
+  "jobs": [],
+  "cpu_runs": [
+    {
+      "job_id": "en2g-freshness-cases",
+      "what": "cases A-F: fresh / land-style rewrite / real edit / after make / restored / guard tests",
+      "command": "./experiments/gpu-sim-en2g/run.sh --measure",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-en2g/output.log"
+    }
+  ]
+}
