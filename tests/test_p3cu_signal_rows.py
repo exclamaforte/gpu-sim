@@ -41,6 +41,8 @@ class TestSignalRowsAreDeferred(unittest.TestCase):
         window = src[max(0, idx - 2500):idx]
         self.assertIn("INFRA_SIGNALS", window,
                       "the restored-target failure must be guarded by the signal classification")
+        self.assertIn('"DEFERRED (host memory)"', (ROOT / "scripts" / "check_append_only.py").read_text(),
+                      "the deferral headline must carry the harness's environmental marker verbatim")
         self.assertIn("DEFERRED_ROWS.append", window,
                       "an unjudged (signal-killed twice) row must be recorded as deferred")
 

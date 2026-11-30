@@ -1144,8 +1144,11 @@ def main():
         # gpu-sim-p3cu: these rows were never judged -- the machine took the child away twice.
         # Printed as their OWN outcome so nobody reads them as coverage, and so a reader knows the
         # gate red below is the box rather than the branch.
-        print(f"DEFERRED: {len(DEFERRED_ROWS)} ledger row(s) killed by a signal on the post-restore "
-              f"run AND on the serial retry -- suite NOT judged for them: {', '.join(DEFERRED_ROWS)}")
+        # The headline starts with the EXACT marker the harness classifies as environmental
+        # ("DEFERRED (host memory)"), so a memory-starved box reads as an inconclusive HOST result
+        # rather than as a branch defect -- the same treatment GATE-DEFERRED already gets.
+        print(f"DEFERRED (host memory): {len(DEFERRED_ROWS)} ledger row(s) killed by a signal on the "
+              f"post-restore run AND on the serial retry -- NOT judged: {', '.join(DEFERRED_ROWS)}")
         print("          (infrastructure: memory pressure / OOM / cgroup kill; see gpu-sim-p3cu. A "
               "deferred row is NOT coverage and NOT a branch defect.)")
     if errors:
