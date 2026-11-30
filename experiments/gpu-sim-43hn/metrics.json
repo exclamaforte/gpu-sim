@@ -1,9 +1,9 @@
 {
-  "regime": "single-collective, contention-free",
   "contention_observed": false,
-  "rows": 72,
-  "max_delta_pct": 0.0033,
   "decision": "documented regime boundary: fg_nccl_predict prices a single collective; cross-rank contention is unexercised by the ncclAllReduce path (one collective records one trace line), so no contention term is fitted. Fabric-level serialization is proven separately by tests/test_3v6d2_contention.py.",
-  "gate": "scripts/gate.sh --fast PASS at tip 2b9d9f67 (log .lab/gate-logs/2b9d9f67-20261129T121809Z: 15 hard stages, 0 failed, 1 skipped; DIRTY-AT-START PATHS: none); UNVERIFIABLE FOR THIS TIP: handle none; the fast gate does not run the pytest suite, so no suite run handle exists for it; delta unavailable for that reason. The commits after 2b9d9f67 change only this citation and the pkb payload-table rows, and the pre-submit harness gates the tip it submits.",
-  "four_mib_rows": "NOT COLLECTED: the net plugin refuses a chunk above the documented 1 MiB FG_FAB_MAX_PAYLOAD cap with EINVAL (both ranks, 143-line trace, no isend); chunking contract filed as gpu-sim-hqxw by PI ruling 2026-11-29"
+  "four_mib_rows": "NOT COLLECTED: the net plugin refuses a chunk above the documented 1 MiB FG_FAB_MAX_PAYLOAD cap with EINVAL (both ranks, 143-line trace, no isend); chunking contract filed as gpu-sim-hqxw by PI ruling 2026-11-29",
+  "gate": "scripts/gate.sh --fast PASS at tip 574d8382 (log .lab/gate-logs/574d8382-20261130T074101Z: 15 hard stages, 0 failed, 1 skipped; DIRTY-AT-START PATHS: none); UNVERIFIABLE FOR THIS TIP: handle none; the fast gate does not run the pytest suite, so no suite run handle exists for it; delta unavailable for that reason. The commit that carries this citation changes nothing but this field, and the pre-submit harness gates the tip it submits.",
+  "max_delta_pct": 0.0033,
+  "regime": "single-collective, contention-free",
+  "rows": 72
 }
