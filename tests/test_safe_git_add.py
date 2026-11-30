@@ -294,7 +294,10 @@ class TestTheFixtureNamesItsBranch(unittest.TestCase):
                     probe.setUp()
                 except subprocess.CalledProcessError as exc:
                     built = False
-                    why = "the fixture's own git command failed: %s" % exc
+                    # no machine paths in a message that ends up in a committed artifact: the
+                    # fixture's repo lives under a temp dir, so name it, not its path.
+                    why = ("the fixture's own git command failed: %s"
+                           % str(exc).replace(str(probe.repo), "<repo>"))
                 else:
                     names = git(probe.repo, "branch", "--list",
                                 "--format=%(refname:short)").stdout.split()

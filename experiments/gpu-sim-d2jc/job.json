@@ -1,0 +1,14 @@
+{
+  "bead": "gpu-sim-d2jc",
+  "cpu_only": true,
+  "why_no_gpu": "a ledger plant's failure mode in tests/test_safe_git_add.py; no device is involved",
+  "jobs": [],
+  "cpu_runs": [
+    {
+      "command": "bash experiments/gpu-sim-d2jc/run.sh --measure",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-d2jc/output.log",
+      "what": "the file unmutated, the new plant (assertion), the pre-fix plant shape (fixture exception), and the restore"
+    }
+  ]
+}

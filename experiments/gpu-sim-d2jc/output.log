@@ -1,0 +1,16 @@
+== A: unmutated -- the whole file passes, including the new fixture test
+caseA=16 passed in 1.20s
+== B: the PLANT (init -q, no explicit branch) -- the bound test must fail by ASSERTION
+caseB_assertion=1
+caseB_assertion_error=2
+caseB_exception_failures=0
+E       AssertionError: the hazard fixture did not build a master/side pair when the ambient init.defaultBranch was 'main': the fixture's own git command failed: Command '['git', '-C', '<repo>', 'checkout', '-q', 'master']' returned non-zero exit status 1.
+E       assert False is True
+== C: the PRE-FIX plant shape (init -b main) -- how the row used to fail
+caseC_failed=11
+caseC_calledprocess=41
+caseC_assertion=2
+== D: restored -- the file passes again, so the measurement left nothing behind
+caseD=16 passed in 1.10s
+ 1 file changed, 4 insertions(+), 1 deletion(-)
+wrote metrics.json
