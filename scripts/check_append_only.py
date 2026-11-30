@@ -237,6 +237,12 @@ ROW_TIMEOUTS = {
     # timeout says "slow box", not "broken node", so the bound stays -- at the same 300s the
     # other known-slow rows already carry.
     "ledger_node_ids_validated": 300,
+    # gpu-sim-hqxw/gpu-sim-qlac: this row's bound test is an END-TO-END 2-rank collective that now
+    # goes through scripts/gpu_run.sh, i.e. through gpqueue -- a submission, a wait, the job, the
+    # log copy, and then the same again with the plant applied. Measured on this box: the pair
+    # exceeded 180s while the queue held other labs' work. The bound is still bounded, and the
+    # timeout path still names itself rather than reading as a broken node.
+    "hqxw_link_table": 600,
 }
 
 # gpu-sim-94pp: collect-only resolution runs a real pytest subprocess per ledger row. Under a

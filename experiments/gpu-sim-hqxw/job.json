@@ -1,0 +1,50 @@
+{
+  "bead": "gpu-sim-hqxw",
+  "cpu_only": false,
+  "cpu_runs": [
+    {
+      "command": "bash experiments/gpu-sim-hqxw/run.sh --measure",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-hqxw/output.log",
+      "n_rows": 4,
+      "transfer_failures": 0,
+      "what": "4 sizes from 1048576 to 8388608 bytes, 2 ranks, per-link delay accounted"
+    }
+  ],
+  "gpu_used": true,
+  "jobs": [
+    {
+      "command": "bash experiments/gpu-sim-hqxw/run.sh --measure",
+      "exit_code": 0,
+      "job_id": "20261130t182301-1d49dadb",
+      "log": "experiments/gpu-sim-hqxw/output.log",
+      "queue_state": "finished",
+      "what": "1048576 bytes, 2 ranks, one gpqueue submission"
+    },
+    {
+      "command": "bash experiments/gpu-sim-hqxw/run.sh --measure",
+      "exit_code": 0,
+      "job_id": "20261130t182313-143a8372",
+      "log": "experiments/gpu-sim-hqxw/output.log",
+      "queue_state": "finished",
+      "what": "2097152 bytes, 2 ranks, one gpqueue submission"
+    },
+    {
+      "command": "bash experiments/gpu-sim-hqxw/run.sh --measure",
+      "exit_code": 0,
+      "job_id": "20261130t182322-c06aa98b",
+      "log": "experiments/gpu-sim-hqxw/output.log",
+      "queue_state": "finished",
+      "what": "4194304 bytes, 2 ranks, one gpqueue submission"
+    },
+    {
+      "command": "bash experiments/gpu-sim-hqxw/run.sh --measure",
+      "exit_code": 0,
+      "job_id": "20261130t182331-8a2ac529",
+      "log": "experiments/gpu-sim-hqxw/output.log",
+      "queue_state": "finished",
+      "what": "8388608 bytes, 2 ranks, one gpqueue submission"
+    }
+  ],
+  "why_gpu": "the WIRE is modelled (m3d.8 net plugin + fabric calendar) but the collective is real NCCL on the real device, so every size is a gpqueue submission through scripts/gpu_run.sh and the ranks run under run_ranks.py"
+}

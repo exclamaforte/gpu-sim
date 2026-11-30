@@ -12,8 +12,8 @@ isends per rank, distinct isend byte sizes, distinct digests (= phases).
 | 131072 | 524288    | 0/1  | 16     | 32768          | 2                        |
 | 262144 | 1048576   | 0/1  | 16     | 65536          | 2                        |
 | 524288 | 2097152   | 0/1  | 16     | 131072         | 2                        |
-| 1048576| 4194304   | -    | -      | -              | segfault (not collected)  |
-| 2097152| 8388608   | -    | -      | -              | segfault (not collected)  |
+| 1048576| 4194304   | 0/1  | 16     | 262144         | 3                        |
+| 2097152| 8388608   | 0/1  | 16     | 524288         | 3                        |
 
 Observation: exactly 2 distinct digests at every size that ran -> two phases at all
 sizes (input phase + summed-result phase), so the per-phase payload is total_bytes/2
@@ -40,10 +40,22 @@ device 0 (the runtime interposer (libfakegpu) does not control NCCL's device enu
 at the versioned cuda* boundary; see 6kp bead). The n=4 pieces-per-phase is therefore
 unmeasured and the model refuses (ValueError) for n>=3 rather than deriving from the cap.
 
-Segfault diagnosis: earlier 4MiB/8MiB segfaults were environmental (transient), not a
-registration leak -- 4MiB runs now succeed. The reg_pool leak (fetch_add before bounds
-check) was real and is fixed (rollback on overflow). The registration failure path now
-returns 0 (error) loudly; no silent use of a failed offset.
+4MiB/8MiB rows: COLLECTED 2026-11-29 (gpu-sim-hqxw). The rows above replace "segfault (not
+collected)", and the two explanations that preceded them were both wrong:
+
+  * "segfault" was the symptom of a plugin that never loaded: run_measure.sh resolved
+    NCCL_NET_PLUGIN from a deleted worktree path, NCCL fell back silently, and the header-only
+    trace was recorded as a crash (fixed in gpu-sim-43hn: the script resolves the plugin
+    relative to itself and exits 3 if it is missing).
+  * the refusal that replaced it -- "plugin: transfer failed: EINVAL" -- was NOT a 1 MiB payload
+    cap. The plugin never called fg_fab_links_init(), so the fabric's link table was empty and
+    fg_fab_transfer_ex() rejected every per-link transfer with EINVAL at EVERY size, 1 MiB
+    included. Fixed in gpu-sim-hqxw.
+
+Collected after that fix: 16 isends per rank, chunk = S/16, 3 distinct digests, and a per-isend
+delay equal to chunk/(bw_gbps*125) + latency_us exactly (see experiments/gpu-sim-hqxw/rows.json).
+The reg_pool leak (fetch_add before bounds check) was real and is fixed (rollback on overflow),
+and the registration failure path now returns 0 (error) loudly; no silent use of a failed offset.
 
 Raw traces: /tmp/scratchpad/trace_*.log (not committed; regenerable via run_forcenet.sh
 with GPUSIM_COUNT set).
