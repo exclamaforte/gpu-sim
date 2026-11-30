@@ -1,0 +1,39 @@
+........................................................................ [  5%]
+....................................................................s... [ 10%]
+.....................................................................s.. [ 15%]
+........................................................................ [ 20%]
+........................................................................ [ 25%]
+........................................................................ [ 30%]
+......................................................s.......s..ss..... [ 35%]
+........................................................................ [ 40%]
+........................................................................ [ 45%]
+........................................................................ [ 50%]
+........................................................................ [ 55%]
+........................................................................ [ 60%]
+........................................................................ [ 65%]
+........................................................................ [ 70%]
+.......................................................................s [ 75%]
+.s.....s................................................................ [ 81%]
+sss..................................................................... [ 86%]
+....................................ss.....................ssss.....ss.. [ 91%]
+..........s............................................................. [ 96%]
+......................................................                   [100%]
+=============================== warnings summary ===============================
+tests/test_9ei.py::Test9ei::test_clamp_high
+  /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-s2vc/tests/test_9ei.py:53: UserWarning: op_latency: relu size out of calibrated range (above); prediction is clamped to the table edge and may be inaccurate.
+    self.assertEqual(latency_ms_for("relu", last * 2), entry["sizes"][sizes[-1]])
+
+tests/test_9ei.py::Test9ei::test_clamp_low
+  /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-s2vc/tests/test_9ei.py:47: UserWarning: op_latency: relu size out of calibrated range (below); prediction is clamped to the table edge and may be inaccurate.
+    self.assertEqual(latency_ms_for("relu", first // 2), entry["sizes"][sizes[0]])
+
+tests/test_w4v.py::TestW4v::test_fp16_within_25
+  /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-s2vc/tests/test_w4v.py:27: UserWarning: op_latency: sigmoid size out of calibrated range (below); prediction is clamped to the table edge and may be inaccurate.
+    pred = latency_ms_for(c["op"], n, dtype_bytes=2) / 1000.0  # ms? latency_ms_for returns ms? Wait table device_ms_median is ms, normalized ms. latency_ms_for returns ms. Convert to ms? Let's keep ms.
+
+tests/test_w4v.py::TestW4v::test_fp16_within_25
+  /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-s2vc/tests/test_w4v.py:27: UserWarning: op_latency: tanh size out of calibrated range (below); prediction is clamped to the table edge and may be inaccurate.
+    pred = latency_ms_for(c["op"], n, dtype_bytes=2) / 1000.0  # ms? latency_ms_for returns ms? Wait table device_ms_median is ms, normalized ms. latency_ms_for returns ms. Convert to ms? Let's keep ms.
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+1401 passed, 21 skipped, 4 warnings in 971.47s (0:16:11)

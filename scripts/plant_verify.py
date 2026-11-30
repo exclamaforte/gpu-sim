@@ -67,6 +67,23 @@ def non_assertion_failure(run):
                    r"StopIteration|RuntimeError)\b", text, re.M)
     if m2:
         return f"a {m2.group(1)} raised inside the bound test (an exception, not an assertion)"
+    # gpu-sim-s2vc review: a plant that BREAKS THE BUILD also makes the bound test exit nonzero,
+    # and the caller used to accept that as "the plant bit".  Measured on
+    # qtd8_criterion3_properties: the mutation produced an uncompilable vdev.c, the test's build
+    # step raised CalledProcessError, and the row was recorded as covering the criterion -- with no
+    # assertion anywhere.  A build error is infrastructure, not an outcome: name it here.
+    #
+    # SCOPED TO COMPILERS on purpose.  A CalledProcessError from a NON-compiler command (a fixture
+    # whose `git` call fails, say) is not a build error; treating every such exception as one would
+    # trade this hole for its mirror image.  Scoping it means a git-level fixture explosion still
+    # passes a row of the shape it always did -- a question for the bead that owns that row, not a
+    # verdict this classifier should invent.
+    if re.search(r"^E\s+subprocess\.CalledProcessError: Command '\[[^\]]*\b(?:gcc|g\+\+|clang|"
+                 r"make|cmake|nvcc|c99)\b", text, re.M) \
+            or re.search(r"^\S+\.(?:c|cc|cpp|h):\d+:\d*:?\s*(?:fatal )?error:", text, re.M) \
+            or re.search(r"^E\s+.*(?:BUILD FAILED|make: \*\*\*)", text, re.M):
+        return ("a BUILD error raised inside the bound test (the mutation did not compile, so no "
+                "assertion ran)")
     if run.returncode == 2:
         return "a pytest usage/interrupt error (rc=2)"
     if run.returncode == 4:

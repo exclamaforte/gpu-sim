@@ -16,6 +16,7 @@ comes back wrong, and torch's own kernel launches are the ones executing.
 import argparse
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -111,6 +112,7 @@ def build():
     subprocess.run([sys.executable, str(SHIM / "gen_spec.py"), str(BUILD)], check=True)
     subprocess.run([sys.executable, str(SHIM / "gen_forwarders.py"), str(BUILD)], check=True)
     subprocess.run([sys.executable, str(SHIM / "gen_nvml_forwarders.py"), str(BUILD)], check=True)
+    subprocess.run([sys.executable, str(SHIM / "gen_cudart_forwarders.py"), str(BUILD)], check=True)
     # DT_SONAME deliberately NOT libcuda.so.1: our file is reached through a
     # symlink of that name, and if its soname were the same, glibc's dlopen of the
     # real driver would match the already-loaded map by soname and hand back OURSELF
@@ -124,12 +126,9 @@ def build():
                     "-DNVML_NO_UNVERSIONED_FUNC_DEFS", "-I" + str(inc),
                     "-I" + str(BUILD), "-Wl,-soname,libnvidia-ml.so.1",
                     "-o", str(BUILD / "libnvidia-ml.so.1"),
-                    str(SHIM / "nvml.c"), str(BUILD / "nvml_forwarders.c"),
+                    str(SHIM / "nvml.c"), str(SHIM / "audit.c"),
+                    str(BUILD / "nvml_forwarders.c"),
                     str(BUILD / "nvml_forwarders.S"), "-ldl"], check=True)
-    subprocess.run(["gcc", "-shared", "-fPIC", "-O1", "-I" + str(inc),
-                    "-I" + str(BUILD), "-Wl,-soname,libcudart-vdev.so.1",
-                    "-o", str(BUILD / "libcudart-vdev.so.1"),
-                    str(SHIM / "cudart.c"), "-ldl"], check=True)
     # The driver shim's soname deliberately differs from libcuda.so.1 (it is
     # reached through a symlink; a matching soname made cuInit recurse).  The
     # NVML shim is the opposite: torch opens "libnvidia-ml.so.1" itself, so
@@ -138,7 +137,30 @@ def build():
     if link.is_symlink() or link.exists():
         link.unlink()
     link.symlink_to("libcuda-vdev.so.1")
+    # s2vc: NO version script.  Two experiments settled it: exporting only the
+    # overrides under "libcudart.so.13" and hiding the rest made torch fail at
+    # import (missing symbols, because we occupy the wheel's file); exporting all
+    # 452 under that node crashed inside dlsym during lazy init; and ld refuses to
+    # mix an anonymous node with a named one.  Plain unversioned definitions do
+    # satisfy versioned references, which is how set_device(8) worked before any
+    # map existed -- so the map is gone and every symbol stays global.
+    # s2vc: same construction as libcuda above, for the same measured reason.  If
+    # our soname IS libcudart.so.13, the forwarders' dlopen(real) is matched by
+    # soname to the already-loaded map and hands back OURSELVES: dlsym returns our
+    # own cudaGetDeviceCount, which calls itself, and the process dies with a core
+    # dump (measured).  Distinct soname + a symlink named libcudart.so.13 keeps
+    # NEEDED resolution working while leaving dlopen(real) pointing at the wheel.
+    subprocess.run(["gcc", "-shared", "-fPIC", "-O1", "-I" + str(inc),
+                    "-I" + str(BUILD), "-Wl,-soname,libcudart-vdev.so.1",
+                    "-o", str(BUILD / "libcudart-vdev.so.1"),
+                    str(SHIM / "cudart.c"), str(BUILD / "cudart_forwarders.c"),
+                    str(BUILD / "cudart_forwarders.S"), "-ldl"], check=True)
+    cu13 = BUILD / "libcudart.so.13"
+    if cu13.is_symlink() or cu13.exists():
+        cu13.unlink()
+    cu13.symlink_to(BUILD / "libcudart-vdev.so.1")
     return BUILD
+
 
 
 def main():

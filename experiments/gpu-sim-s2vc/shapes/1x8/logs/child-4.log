@@ -1,0 +1,141 @@
+CHILD-DBG rank 4 {"drv": {"count": 8, "count_rc": 0, "init": {"count": 8, "count_rc": 0, "init_rc": 0}}, "env": {"CUDA_VISIBLE_DEVICES": "0", "LD_LIBRARY_PATH": "vdev-build", "LD_PRELOAD": "sysfs_spoof.so:libnvidia-ml.so.1:libcudart-vdev.so.1", "VDEV_LOCAL_DEV": "4", "VDEV_VIEW_NODE": "0"}, "rt": {"count": 8, "count_rc": 0}}
+VDEV_RUNTIME_BUSID dev=4 -> 0000:0f:00.0
+VDEV_DRIVER_BUSID dev=4 -> 0000:0f:00.0
+PROBE {"driver": {"rc": 0, "value": "0000:0f:00.0"}, "mapped": ["libcuda-real.so.1", "libcuda-vdev.so.1", "libcudart-real.so.13", "libcudart-vdev.so.1", "libnccl.so.2", "libnvidia-ml-real.so.1", "libnvidia-ml.so.1"], "runtime": {"rc": 0, "value": "0000:0f:00.0"}, "uid": "4"}
+VDEV_PROPS dev=0 pciBusID=11 name=NVIDIA B300
+VDEV_PROPS dev=1 pciBusID=12 name=NVIDIA B300
+VDEV_PROPS dev=2 pciBusID=13 name=NVIDIA B300
+VDEV_PROPS dev=3 pciBusID=14 name=NVIDIA B300
+VDEV_PROPS dev=4 pciBusID=15 name=NVIDIA B300
+VDEV_PROPS dev=5 pciBusID=16 name=NVIDIA B300
+VDEV_PROPS dev=6 pciBusID=17 name=NVIDIA B300
+VDEV_PROPS dev=7 pciBusID=18 name=NVIDIA B300
+VDEV_PROPS dev=0 pciBusID=11 name=NVIDIA B300
+VDEV_PROPS dev=1 pciBusID=12 name=NVIDIA B300
+VDEV_PROPS dev=2 pciBusID=13 name=NVIDIA B300
+VDEV_PROPS dev=3 pciBusID=14 name=NVIDIA B300
+VDEV_PROPS dev=4 pciBusID=15 name=NVIDIA B300
+VDEV_PROPS dev=5 pciBusID=16 name=NVIDIA B300
+VDEV_PROPS dev=6 pciBusID=17 name=NVIDIA B300
+VDEV_PROPS dev=7 pciBusID=18 name=NVIDIA B300
+VDEV_RUNTIME_BUSID dev=4 -> 0000:0f:00.0
+VDEV_DRIVER_BUSID dev=4 -> 0000:0f:00.0
+PROBE {"driver": {"rc": 0, "value": "0000:0f:00.0"}, "mapped": ["libcuda-real.so.1", "libcuda-vdev.so.1", "libcudart-real.so.13", "libcudart-vdev.so.1", "libnccl.so.2", "libnvidia-ml-real.so.1", "libnvidia-ml.so.1"], "runtime": {"rc": 0, "value": "0000:0f:00.0"}, "uid": "4"}
+NCCL_VERSION [2, 29, 7]
+s2vc-node0:2849265:2849265 [0] NCCL INFO ENV/Plugin: Could not find: libnccl-env.so
+s2vc-node0:2849265:2849265 [0] NCCL INFO cudaDriverVersion 13040
+s2vc-node0:2849265:2849265 [0] NCCL INFO Bootstrap: Using <host-if-1>:<host-ip-1><0>
+s2vc-node0:2849265:2849265 [0] NCCL INFO NCCL version 2.32.3+cuda13.4
+s2vc-node0:2849265:2849265 [0] NCCL INFO NCCL git version unknown unknown
+s2vc-node0:2849265:2849265 [0] NCCL INFO Comm config Blocking set to 1
+s2vc-node0:2849265:2849265 [0] NCCL INFO NET/Plugin: Could not find: libnccl-net.so
+s2vc-node0:2849265:2849265 [0] NCCL INFO NCCL_IB_DISABLE set by environment to 0.
+s2vc-node0:2849265:2849265 [0] NCCL INFO Failed to open libmlx5.so[.1]
+s2vc-node0:2849265:2849265 [0] NCCL INFO NCCL_IB_HCA set to mlx5_0
+s2vc-node0:2849265:2849265 [0] NCCL INFO NET/IB : Using [0]mlx5_0:1/IB [RO]; OOB <host-if-1>:<host-ip-1><0>
+s2vc-node0:2849265:2849265 [0] NCCL INFO Initialized NET plugin IB
+s2vc-node0:2849265:2849265 [0] NCCL INFO Assigned NET plugin IB to comm
+s2vc-node0:2849265:2849265 [0] NCCL INFO RMA/Plugin: Could not find: libnccl-rma.so
+s2vc-node0:2849265:2849265 [0] NCCL INFO RMA/Plugin: Initialized plugin 
+s2vc-node0:2849265:2849265 [0] NCCL INFO RMA/Plugin: Assigned plugin RMA_IB_PROXY to comm
+s2vc-node0:2849265:2849265 [0] NCCL INFO GIN/Plugin: Could not find: libnccl-gin.so
+s2vc-node0:2849265:2849265 [0] NCCL INFO Using network IB
+s2vc-node0:2849265:2849265 [0] NCCL INFO Loaded NVML from libnvidia-ml.so.1
+VDEV_PCI_SUBSTITUTE '0000:01:00.0' -> device 4 (this process's modelled device)
+s2vc-node0:2849265:2849265 [0] NCCL INFO [Rank 4] ncclCommInitRankConfig comm 0x55a775c9fdb0 rank 4 nranks 8 cudaDev 0 nvmlDev 4 busId 1000 commId 0x7823ab1db7ebd652 - Init START
+s2vc-node0:2849265:2849265 [0] NCCL INFO Socket handshake magic 0x564ab9f2fc4b9d6c (built-in default)
+s2vc-node0:2849265:2849265 [0] NCCL INFO RAS client listening socket at ::1<28028>
+s2vc-node0:2849265:2849265 [0] NCCL INFO Bootstrap timings total 0.015831 (create 0.000015, send 0.000056, recv 0.004520, ring 0.000137, delay 0.000000)
+VDEV_PCI_SUBSTITUTE '0000:01:00.0' -> device 4 (this process's modelled device)
+s2vc-node0:2849265:2849265 [0] NCCL INFO NCCL_MULTI_RANK_GPU_ENABLE set by environment to 1.
+VDEV_PCI_SUBSTITUTE '0000:01:00.0' -> device 4 (this process's modelled device)
+VDEV_NVML_PCIINFO idx=4 -> '00000000:0F:00.0'
+VDEV_NVML_PCIINFO idx=4 -> '00000000:0F:00.0'
+VDEV_NVML_PCIINFO idx=4 -> '00000000:0F:00.0'
+VDEV_NVML_PCIINFO idx=4 -> '00000000:0F:00.0'
+VDEV_PCI_SUBSTITUTE '0000:01:00.0' -> device 4 (this process's modelled device)
+s2vc-node0:2849265:2849265 [0] NCCL INFO NCCL_TOPO_DUMP_FILE_RANK set by environment to 4.
+s2vc-node0:2849265:2849265 [0] NCCL INFO NCCL_TOPO_DUMP_FILE set by environment to experiments/gpu-sim-s2vc/shapes/1x8/logs/topo-rank4.xml
+VDEV_PCI_SUBSTITUTE '0000:01:00.0' -> device 4 (this process's modelled device)
+VDEV_NVML_PCIINFO idx=4 -> '00000000:0F:00.0'
+VDEV_NVML_PCIINFO idx=4 -> '00000000:0F:00.0'
+VDEV_NVML_PCIINFO idx=4 -> '00000000:0F:00.0'
+VDEV_NVML_PCIINFO idx=4 -> '00000000:0F:00.0'
+VDEV_PCI_SUBSTITUTE '0000:01:00.0' -> device 4 (this process's modelled device)
+s2vc-node0:2849265:2849265 [0] NCCL INFO ncclTopoGetCpuAffinity: Affinity for GPU 4 is empty, ignoring. (GPU affinity =  ; CPU affinity = 0-31).
+s2vc-node0:2849265:2849265 [0] NCCL INFO NVLS multicast support is not available on dev 0, transport disabled, symmetric multimem disabled
+s2vc-node0:2849265:2849265 [0] NCCL INFO Rank 4: 1 Net devices
+s2vc-node0:2849265:2849265 [0] NCCL INFO Rank 4: 0 CollNet devices
+s2vc-node0:2849265:2849265 [0] NCCL INFO comm 0x55a775c9fdb0 rank 4 nRanks 8 nNodes 1 localRanks 8 localRank 4 MNNVL 0
+s2vc-node0:2849265:2849265 [0] NCCL INFO Trees [0] 5/-1/-1->4->3 [1] 5/-1/-1->4->3 [2] 5/-1/-1->4->3 [3] 5/-1/-1->4->3 [4] 5/-1/-1->4->3 [5] 5/-1/-1->4->3 [6] 5/-1/-1->4->3 [7] 5/-1/-1->4->3 [8] 5/-1/-1->4->3 [9] 5/-1/-1->4->3 [10] 5/-1/-1->4->3 [11] 5/-1/-1->4->3 [12] 5/-1/-1->4->3 [13] 5/-1/-1->4->3 [14] 5/-1/-1->4->3 [15] 5/-1/-1->4->3 [16] 5/-1/-1->4->3 [17] 5/-1/-1->4->3 [18] 5/-1/-1->4->3 [19] 5/-1/-1->4->3 [20] 5/-1/-1->4->3 [21] 5/-1/-1->4->3 [22] 5/-1/-1->4->3 [23] 5/-1/-1->4->3 [24] 5/-1/-1->4->3 [25] 5/-1/-1->4->3 [26] 5/-1/-1->4->3 [27] 5/-1/-1->4->3 [28] 5/-1/-1->4->3 [29] 5/-1/-1->4->3 [30] 5/-1/-1->4->3 [31] 5/-1/-1->4->3 [32] 5/-1/-1->4->3 [33] 5/-1/-1->4->3 [34] 5/-1/-1->4->3 [35] 5/-1/-1->4->3 [36] 5/-1/-1->4->3 [37] 5/-1/-1->4->3 [38] 5/-1/-1->4->3 [39] 5/-1/-1->4->3 [40] 5/-1/-1->4->3 [41] 5/-1/-1->4->3 [42] 5/-1/-1->4->3 [43] 5/-1/-1->4->3 [44] 5/-1/-1->4->3 [45] 5/-1/-1->4->3 [46] 5/-1/-1->4->3 [47] 5/-1/-1->4->3 [48] 5/-1/-1->4->3 [49] 5/-1/-1->4->3 [50] 5/-1/-1->4->3 [51] 5/-1/-1->4->3 [52] 5/-1/-1->4->3 [53] 5/-1/-1->4->3 [54] 
+s2vc-node0:2849265:2849265 [0] NCCL INFO P2P Chunksize set to 524288
+s2vc-node0:2849265:2849265 [0] NCCL INFO PROFILER/Plugin: Could not find: libnccl-profiler.so
+s2vc-node0:2849265:2849265 [0] NCCL INFO Check P2P Type isAllDirectP2p 1 directMode 0 isAllCudaP2p 1
+s2vc-node0:2849265:2850307 [0] NCCL INFO [Proxy Service] Device 0 CPU core 13
+s2vc-node0:2849265:2850309 [0] NCCL INFO [Proxy Service UDS] Device 0 CPU core 9
+s2vc-node0:2849265:2850307 [0] NCCL INFO proxy listening socket at <host-ip-1><49059>
+s2vc-node0:2849265:2849265 [0] NCCL INFO TUNER/Plugin: Could not find: libnccl-tuner.so
+s2vc-node0:2849265:2849265 [0] NCCL INFO threadThresholds 8/8/64 | 64/8/64 | 512 | 512
+s2vc-node0:2849265:2849265 [0] NCCL INFO 56 coll channels, 56 collnet channels, 0 nvls channels, 64 p2p channels, 2 p2p channels per peer
+s2vc-node0:2849265:2849265 [0] NCCL INFO symmetricSupport 1, cuMemEnable 1, globalGinSupport 0, cuMemGdrSupport 0, contiguousRanksPerHost 8, crossNicSupport 1
+s2vc-node0:2849265:2849265 [0] NCCL INFO ncclCommInitRankConfig comm 0x55a775c9fdb0 rank 4 nranks 8 cudaDev 0 nvmlDev 4 busId 1000 commId 0x7823ab1db7ebd652 - Init COMPLETE
+s2vc-node0:2849265:2849265 [0] NCCL INFO Init timings - ncclCommInitRankConfig: rank 4 nranks 8 total 1.19 (kernels 0.78, alloc 0.03, bootstrap 0.02, allgathers 0.00, topo 0.10, graphs 0.00, connections 0.04, rest 0.21)
+s2vc-node0:2849265:2849265 [0] NCCL INFO Symmetric VA size=32GB
+s2vc-node0:2849265:2849265 [0] NCCL INFO Channel 00/0 : 4[4] -> 5[5] via P2P/CUMEM
+s2vc-node0:2849265:2849265 [0] NCCL INFO Channel 01/0 : 4[4] -> 5[5] via P2P/CUMEM
+s2vc-node0:2849265:2849265 [0] NCCL INFO Channel 02/0 : 4[4] -> 5[5] via P2P/CUMEM
+s2vc-node0:2849265:2849265 [0] NCCL INFO Channel 03/0 : 4[4] -> 5[5] via P2P/CUMEM
+s2vc-node0:2849265:2849265 [0] NCCL INFO Channel 04/0 : 4[4] -> 5[5] via P2P/CUMEM
+s2vc-node0:2849265:2849265 [0] NCCL INFO Channel 05/0 : 4[4] -> 5[5] via P2P/CUMEM
+s2vc-node0:2849265:2849265 [0] NCCL INFO Channel 06/0 : 4[4] -> 5[5] via P2P/CUMEM
+s2vc-node0:2849265:2849265 [0] NCCL INFO Channel 07/0 : 4[4] -> 5[5] via P2P/CUMEM
+s2vc-node0:2849265:2849265 [0] NCCL INFO Channel 08/0 : 4[4] -> 5[5] via P2P/CUMEM
+s2vc-node0:2849265:2849265 [0] NCCL INFO Channel 09/0 : 4[4] -> 5[5] via P2P/CUMEM
+s2vc-node0:2849265:2849265 [0] NCCL INFO Channel 10/0 : 4[4] -> 5[5] via P2P/CUMEM
+s2vc-node0:2849265:2849265 [0] NCCL INFO Channel 11/0 : 4[4] -> 5[5] via P2P/CUMEM
+s2vc-node0:2849265:2849265 [0] NCCL INFO Channel 12/0 : 4[4] -> 5[5] via P2P/CUMEM
+s2vc-node0:2849265:2849265 [0] NCCL INFO Channel 13/0 : 4[4] -> 5[5] via P2P/CUMEM
+s2vc-node0:2849265:2849265 [0] NCCL INFO Channel 14/0 : 4[4] -> 5[5] via P2P/CUMEM
+s2vc-node0:2849265:2849265 [0] NCCL INFO Channel 15/0 : 4[4] -> 5[5] via P2P/CUMEM
+s2vc-node0:2849265:2849265 [0] NCCL INFO Channel 16/0 : 4[4] -> 5[5] via P2P/CUMEM
+s2vc-node0:2849265:2849265 [0] NCCL INFO Channel 17/0 : 4[4] -> 5[5] via P2P/CUMEM
+s2vc-node0:2849265:2849265 [0] NCCL INFO Channel 18/0 : 4[4] -> 5[5] via P2P/CUMEM
+s2vc-node0:2849265:2849265 [0] NCCL INFO Channel 19/0 : 4[4] -> 5[5] via P2P/CUMEM
+s2vc-node0:2849265:2849265 [0] NCCL INFO Channel 20/0 : 4[4] -> 5[5] via P2P/CUMEM
+s2vc-node0:2849265:2849265 [0] NCCL INFO Channel 21/0 : 4[4] -> 5[5] via P2P/CUMEM
+s2vc-node0:2849265:2849265 [0] NCCL INFO Channel 22/0 : 4[4] -> 5[5] via P2P/CUMEM
+s2vc-node0:2849265:2849265 [0] NCCL INFO Channel 23/0 : 4[4] -> 5[5] via P2P/CUMEM
+s2vc-node0:2849265:2849265 [0] NCCL INFO Channel 24/0 : 4[4] -> 5[5] via P2P/CUMEM
+s2vc-node0:2849265:2849265 [0] NCCL INFO Channel 25/0 : 4[4] -> 5[5] via P2P/CUMEM
+s2vc-node0:2849265:2849265 [0] NCCL INFO Channel 26/0 : 4[4] -> 5[5] via P2P/CUMEM
+s2vc-node0:2849265:2849265 [0] NCCL INFO Channel 27/0 : 4[4] -> 5[5] via P2P/CUMEM
+s2vc-node0:2849265:2849265 [0] NCCL INFO Channel 28/0 : 4[4] -> 5[5] via P2P/CUMEM
+s2vc-node0:2849265:2849265 [0] NCCL INFO Channel 29/0 : 4[4] -> 5[5] via P2P/CUMEM
+s2vc-node0:2849265:2849265 [0] NCCL INFO Channel 30/0 : 4[4] -> 5[5] via P2P/CUMEM
+s2vc-node0:2849265:2849265 [0] NCCL INFO Channel 31/0 : 4[4] -> 5[5] via P2P/CUMEM
+s2vc-node0:2849265:2849265 [0] NCCL INFO Channel 32/0 : 4[4] -> 5[5] via P2P/CUMEM
+s2vc-node0:2849265:2849265 [0] NCCL INFO Channel 33/0 : 4[4] -> 5[5] via P2P/CUMEM
+s2vc-node0:2849265:2849265 [0] NCCL INFO Channel 34/0 : 4[4] -> 5[5] via P2P/CUMEM
+s2vc-node0:2849265:2849265 [0] NCCL INFO Channel 35/0 : 4[4] -> 5[5] via P2P/CUMEM
+s2vc-node0:2849265:2849265 [0] NCCL INFO Channel 36/0 : 4[4] -> 5[5] via P2P/CUMEM
+s2vc-node0:2849265:2849265 [0] NCCL INFO Channel 37/0 : 4[4] -> 5[5] via P2P/CUMEM
+s2vc-node0:2849265:2849265 [0] NCCL INFO Channel 38/0 : 4[4] -> 5[5] via P2P/CUMEM
+s2vc-node0:2849265:2849265 [0] NCCL INFO Channel 39/0 : 4[4] -> 5[5] via P2P/CUMEM
+s2vc-node0:2849265:2849265 [0] NCCL INFO Channel 40/0 : 4[4] -> 5[5] via P2P/CUMEM
+s2vc-node0:2849265:2849265 [0] NCCL INFO Channel 41/0 : 4[4] -> 5[5] via P2P/CUMEM
+s2vc-node0:2849265:2849265 [0] NCCL INFO Channel 42/0 : 4[4] -> 5[5] via P2P/CUMEM
+s2vc-node0:2849265:2849265 [0] NCCL INFO Channel 43/0 : 4[4] -> 5[5] via P2P/CUMEM
+s2vc-node0:2849265:2849265 [0] NCCL INFO Channel 44/0 : 4[4] -> 5[5] via P2P/CUMEM
+s2vc-node0:2849265:2849265 [0] NCCL INFO Channel 45/0 : 4[4] -> 5[5] via P2P/CUMEM
+s2vc-node0:2849265:2849265 [0] NCCL INFO Channel 46/0 : 4[4] -> 5[5] via P2P/CUMEM
+s2vc-node0:2849265:2849265 [0] NCCL INFO Channel 47/0 : 4[4] -> 5[5] via P2P/CUMEM
+s2vc-node0:2849265:2849265 [0] NCCL INFO Channel 48/0 : 4[4] -> 5[5] via P2P/CUMEM
+s2vc-node0:2849265:2849265 [0] NCCL INFO Channel 49/0 : 4[4] -> 5[5] via P2P/CUMEM
+s2vc-node0:2849265:2849265 [0] NCCL INFO Channel 50/0 : 4[4] -> 5[5] via P2P/CUMEM
+s2vc-node0:2849265:2849265 [0] NCCL INFO Channel 51/0 : 4[4] -> 5[5] via P2P/CUMEM
+s2vc-node0:2849265:2849265 [0] NCCL INFO Channel 52/0 : 4[4] -> 5[5] via P2P/CUMEM
+s2vc-node0:2849265:2849265 [0] NCCL INFO Channel 53/0 : 4[4] -> 5[5] via P2P/CUMEM
+s2vc-node0:2849265:2849265 [0] NCCL INFO Channel 54/0 : 4[4] -> 5[5] via P2P/CUMEM
+s2vc-node0:2849265:2849265 [0] NCCL INFO Channel 55/0 : 4[4] -> 5[5] via P2P/CUMEM
+s2vc-node0:2849265:2849265 [0] NCCL INFO Connected all rings, use ring PXN 0 GDR 1
+RESULT {"rank": 4, "dev": 4, "world": 8, "name": "NVIDIA B300", "value": 8.0, "peak_rss_kib": 1285488, "hostname": "s2vc-node0"}

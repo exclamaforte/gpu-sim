@@ -1,0 +1,151 @@
+{
+  "acceptance_scope": {
+    "intra_node_nvlink": "EXPLICITLY UNMEASURED",
+    "not_the_end_state": "the mechanism that would put modelled GPUs into NCCL's own graph is committed work under gpu-sim-qtd8 (filed by the PI; the cheap hypothesis first: our libcuda shim is already interposed, so the refusal may be an inconsistent answer of OURS rather than a check inside NCCL)",
+    "ruling": "RULE A, WITH A BINDING CONDITION. Land the identity-layer two-shape demo, with the intra-node NVLink criterion recorded as EXPLICITLY UNMEASURED and the reason stated as a MEASUREMENT, not as impossibility: ... a modelled PCI bus is refused by the CUDA runtime with cudaErrorSoftwareValidityNotEstablished; forwarding the real bus on both surfaces makes NCCL log busId 1000 and init succeed. ... The bead may NOT close on a summary: the unmeasured clause must appear in the artifact and in the close reason. ... B is committed work, not an option I am declining. ... Do not describe A as the end state.",
+    "ruling_source": "PI comment on gpu-sim-s2vc, 2026-11-29 05:18 (quoted; ... marks omitted text)",
+    "why_unmeasured": [
+      "NCCL's own topo dump per rank = ONE pci busid 0000:01:00.0 class 0x03 dev 0 sm 120 (the physical card, aliased N times); topo_ours.xml is OUR document and is not consumed (USE_TOPO_FILE=1 breaks the graph)",
+      "a modelled PCI bus is refused by the CUDA runtime with cudaErrorSoftwareValidityNotEstablished; forwarding the real bus on both surfaces makes NCCL log busId 1000 and init succeed"
+    ],
+    "withdrawn_claims": [
+      "the 8-rank / {NET/IB/0: 112} / 8 distinct buses / [8.0] x 8 claim belongs to tip 347bf1a9, whose record is not this one; it is WITHDRAWN here",
+      "the bus ids this record asserts (e.g. [11, 43]) are OUR identity surfaces (driver + NVML + runtime views), not NCCL's busId, which stays 1000 for the aliased card"
+    ]
+  },
+  "assertions": {
+    "ok": true,
+    "problems": []
+  },
+  "bead": "gpu-sim-s2vc",
+  "captured_at_utc": "2026-11-29T08:45:12Z",
+  "evidence": {
+    "cross_node": true,
+    "cuda_visible_devices": "0",
+    "devices": [
+      0,
+      4
+    ],
+    "host_tokens_redacted": {
+      "addresses": 2,
+      "interfaces": 2,
+      "why": "NCCL's debug output names the real host's interfaces and IPv4 addresses even when the modelled links are NVLink/IB; placeholders keep the trace structure without the host identity"
+    },
+    "hostnames": [
+      "s2vc-node0",
+      "s2vc-node1"
+    ],
+    "knob_meaning": {
+      "NCCL_MULTI_RANK_GPU_ENABLE": "workaround: NCCL's licence for several ranks on one physical GPU -- every modelled device aliases the one card",
+      "NCCL_P2P_DISABLE": "workaround for the alias; keeping it on for an intra-node shape is what would be needed for a P2P/NVLink edge"
+    },
+    "knob_source": "the env dict handed to the children by this process, not this process's os.environ (which has them unset)",
+    "knobs": {
+      "NCCL_IB_DISABLE": "1",
+      "NCCL_IB_HCA": "mlx5_0",
+      "NCCL_MULTI_RANK_GPU_ENABLE": "1",
+      "NCCL_P2P_DISABLE": "0",
+      "USE_TOPO_FILE": null,
+      "VIEW_PER_NODE": null
+    },
+    "nccl_topo_dump": "omitted from the record: in the IB-disabled control NCCL uses this HOST's real socket network, and its dump names the host's real interfaces and addresses (an environment leak); the file is under .lab/tmp/s2vc-host-topo and the transport counts it produced are in evidence.transport",
+    "rank_identity": [
+      {
+        "local": 0,
+        "node": 0,
+        "nvml_bus": "00000000:0B:00.0",
+        "nvml_idx": 0,
+        "props_bus": 11,
+        "props_dev": 0,
+        "rank": 0
+      },
+      {
+        "local": 0,
+        "node": 1,
+        "nvml_bus": "00000000:2B:00.0",
+        "nvml_idx": 0,
+        "props_bus": 43,
+        "props_dev": 0,
+        "rank": 1
+      }
+    ],
+    "ranks": 2,
+    "transport": {
+      "NET/Socket/1": 8
+    },
+    "transport_net": {
+      "NET/Socket/1": 8
+    },
+    "values": [
+      {
+        "dev": 0,
+        "hostname": "s2vc-node0",
+        "name": "NVIDIA B300",
+        "peak_rss_kib": 1349852,
+        "rank": 0,
+        "value": 2.0,
+        "world": 2
+      },
+      {
+        "dev": 0,
+        "hostname": "s2vc-node1",
+        "name": "NVIDIA B300",
+        "peak_rss_kib": 1367604,
+        "rank": 1,
+        "value": 2.0,
+        "world": 2
+      }
+    ]
+  },
+  "gate": "UNVERIFIABLE FOR THIS TIP: handle none, this metrics.json is written by the run that measures and the gate for the submitted tip does not exist yet; delta none: run.sh cannot name the tip it will be committed under",
+  "identity": {
+    "driver_busid": {
+      "0": {
+        "rc": 0,
+        "value": "0000:0b:00.0"
+      },
+      "4": {
+        "rc": 0,
+        "value": "0000:2b:00.0"
+      },
+      "7": {
+        "rc": 0,
+        "value": "0000:2e:00.0"
+      }
+    },
+    "mapped": [
+      "libcudart-real.so.13",
+      "libcudart-vdev.so.1",
+      "libnvidia-ml-real.so.1",
+      "libnvidia-ml.so.1"
+    ],
+    "nvml": {
+      "count": 8,
+      "init_rc": 0
+    },
+    "runtime_busid": {
+      "0": {
+        "rc": 0,
+        "value": "0000:0b:00.0"
+      },
+      "4": {
+        "rc": 0,
+        "value": "0000:2b:00.0"
+      },
+      "7": {
+        "rc": 0,
+        "value": "0000:2e:00.0"
+      }
+    },
+    "runtime_count": {
+      "rc": 0,
+      "value": 8
+    }
+  },
+  "shape_chosen": "b300_2x4.json",
+  "spec": {
+    "devices": 8,
+    "devices_per_node": 4,
+    "nodes": 2
+  }
+}

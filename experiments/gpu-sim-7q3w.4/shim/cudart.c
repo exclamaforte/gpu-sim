@@ -23,6 +23,27 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+
+/* s2vc PER-NODE VIEW: a process on one machine must see that machine's devices,
+ * not the whole cluster.  NCCL refuses more than 32 devices per process
+ * (ncclNvmlMaxDevices), so an 8x8 model can only be presented one node at a time;
+ * this is also what a real cluster looks like from inside a process.  Unset means
+ * the whole cluster (the earlier behaviour). */
+static unsigned vdev_view_node(void) {
+    const char *e = getenv("VDEV_VIEW_NODE");
+    if (!e) return 0;
+    int n = atoi(e);
+    return (n < 0 || n >= B300_NODES) ? 0u : (unsigned)n;
+}
+static int vdev_per_node_view(void) { return getenv("VDEV_VIEW_NODE") != NULL; }
+static unsigned vdev_view_count(void) {
+    return vdev_per_node_view() ? (unsigned)B300_NVDEV : (unsigned)B300_NVDEV_TOTAL;
+}
+/* a view index -> the global index the spec defines */
+static unsigned vdev_global(unsigned i) {
+    return vdev_per_node_view() ? vdev_view_node() * (unsigned)B300_NVDEV + i : i;
+}
+
 #include <string.h>
 
 /* gpu-sim-qtd8: when this library stands in AS libcudart.so.13 -- torch's DT_NEEDED names
@@ -49,8 +70,19 @@ static void *real_cudart(void) {
     if (ns) return ns;
     static void *h = NULL;
     if (!h) {
-        h = dlopen("libcudart.so.13", RTLD_NOW | RTLD_LOCAL | RTLD_NOLOAD);
-        if (!h) h = dlopen("libcudart.so.13", RTLD_NOW | RTLD_LOCAL);
+        /* s2vc: NEVER resolve the real runtime by name once this shim occupies
+         * that name -- dlopen("libcudart.so.13") then returns OURSELVES, so every
+         * override called itself and died of stack exhaustion inside dlsym.
+         * CUDA_REAL_LIB is an absolute path to an untouched (soname-rewritten)
+         * copy of the wheel's library.  RTLD_DEEPBIND keeps the real runtime's
+         * own internal calls bound to itself. */
+        const char *p = getenv("CUDA_REAL_LIB");
+        h = dlopen(p ? p : "libcudart.so.13",
+                   RTLD_NOW | RTLD_LOCAL | RTLD_DEEPBIND);
+        if (!h) {
+            fprintf(stderr, "cudart shim: cannot load the real runtime (%s): %s\n",
+                    p ? p : "libcudart.so.13", dlerror());
+        }
     }
     return h;
 }
@@ -64,16 +96,23 @@ static unsigned vdev_node(void) {
     if (n < 0 || n >= B300_NODES) n = 0;
     return (unsigned)n;
 }
-#define VDEV_BUS_BASE (B300_PCI_BUS_BASE + vdev_node() * B300_PCI_BUS_NODE_STRIDE)
+/* One formula for every runtime surface.  It used to be flat (VDEV_BUS_BASE +
+ * device, with VDEV_BUS_BASE reading VDEV_NODE -- which the harness never sets),
+ * so cudaGetDeviceProperties and cudaDeviceGetAttribute reported NODE 0's bus for
+ * every device while cudaDeviceGetPCIBusId was view-aware: the runtime surface
+ * disagreed with itself inside one rank (reviewer, 6d01b647). */
+#define VDEV_BUS_OF(i) (B300_PCI_BUS_BASE + \
+                        VDEV_NODE_OF(vdev_global((unsigned)(i))) * B300_PCI_BUS_NODE_STRIDE + \
+                        VDEV_LOCAL_OF(vdev_global((unsigned)(i))))
 
 cudaError_t cudaGetDeviceCount(int *count) {
     if (!count) return cudaErrorInvalidValue;
-    *count = B300_NVDEV;
+    *count = vdev_view_count();
     return cudaSuccess;
 }
 
 cudaError_t cudaSetDevice(int device) {
-    if (device < 0 || device >= B300_NVDEV) return cudaErrorInvalidDevice;
+    if (device < 0 || device >= vdev_view_count()) return cudaErrorInvalidDevice;
     typedef cudaError_t (*F)(int);
     F f = (F)REAL("cudaSetDevice");
     if (!f) return cudaErrorUnknown;
@@ -90,7 +129,7 @@ cudaError_t cudaGetDevice(int *device) {
 
 cudaError_t cudaGetDeviceProperties(struct cudaDeviceProp *prop, int device) {
     if (!prop) return cudaErrorInvalidValue;
-    if (device < 0 || device >= B300_NVDEV) return cudaErrorInvalidDevice;
+    if (device < 0 || device >= vdev_view_count()) return cudaErrorInvalidDevice;
     typedef cudaError_t (*F)(struct cudaDeviceProp *, int);
     F f = (F)REAL("cudaGetDeviceProperties");
     if (!f) return cudaErrorUnknown;
@@ -100,36 +139,49 @@ cudaError_t cudaGetDeviceProperties(struct cudaDeviceProp *prop, int device) {
     prop->totalGlobalMem = (size_t)B300_TOTAL_MEM_BYTES;
     prop->multiProcessorCount = B300_SM_COUNT;
     prop->pciDomainID = 0;
-    prop->pciBusID = (int)(VDEV_BUS_BASE + (unsigned)device);
+    prop->pciBusID = (int)VDEV_BUS_OF(device);
     prop->pciDeviceID = 0;
     /* distinct UUID per virtual device, as the driver shim does, so consumers
      * that dedupe by UUID do not collapse the eight devices into one. */
     memset(&prop->uuid, 0, sizeof prop->uuid);
     snprintf((char *)prop->uuid.bytes, sizeof prop->uuid.bytes,
-             "%s-N%u-D%02u", B300_UUID_PREFIX, vdev_node(), (unsigned)device);
+             "%s-N%u-D%02u", B300_UUID_PREFIX,
+             VDEV_NODE_OF(vdev_global((unsigned)device)),
+             VDEV_LOCAL_OF(vdev_global((unsigned)device)));
+    if (getenv("VDEV_DEBUG_PCI"))
+        fprintf(stderr, "VDEV_PROPS dev=%d pciBusID=%d name=%s\n",
+                device, prop->pciBusID, prop->name);
     return cudaSuccess;
 }
 
 cudaError_t cudaDeviceGetAttribute(int *value, enum cudaDeviceAttr attr, int device) {
     if (!value) return cudaErrorInvalidValue;
-    if (device < 0 || device >= B300_NVDEV) return cudaErrorInvalidDevice;
+    if (device < 0 || device >= vdev_view_count()) return cudaErrorInvalidDevice;
     switch (attr) {
         case cudaDevAttrMultiProcessorCount: *value = B300_SM_COUNT; return cudaSuccess;
         case cudaDevAttrPciDomainId: *value = 0; return cudaSuccess;
-        case cudaDevAttrPciBusId: *value = (int)(VDEV_BUS_BASE + (unsigned)device); return cudaSuccess;
+        case cudaDevAttrPciBusId: *value = (int)VDEV_BUS_OF(device); return cudaSuccess;
         case cudaDevAttrPciDeviceId: *value = 0; return cudaSuccess;
         default: break;
     }
     typedef cudaError_t (*F)(int *, enum cudaDeviceAttr, int);
     F f = (F)REAL("cudaDeviceGetAttribute");
-    return f ? f(value, attr, 0) : cudaErrorUnknown;
+    cudaError_t rc = f ? f(value, attr, 0) : cudaErrorUnknown;
+    if (getenv("VDEV_DEBUG_ATTR"))
+        fprintf(stderr, "VDEV_RT_ATTR dev=%d attr=%d rc=%d value=%d\n",
+                device, (int)attr, (int)rc, (int)*value);
+    return rc;
 }
 
 cudaError_t cudaDeviceGetPCIBusId(char *pciBusId, int len, int device) {
     if (!pciBusId || len <= 0) return cudaErrorInvalidValue;
-    if (device < 0 || device >= B300_NVDEV) return cudaErrorInvalidDevice;
-    snprintf(pciBusId, (size_t)len, "%04X:%02X:%02X.%X",
-             0u, (unsigned)(VDEV_BUS_BASE + (unsigned)device), 0u, 0u);
+    if (device < 0 || device >= vdev_view_count()) return cudaErrorInvalidDevice;
+    /* s2vc: node stride + local index, exactly like nvml's fill_pci and the
+     * driver API -- a flat BASE+device disagreed with NVML and made NCCL's
+     * nvmlDeviceGetHandleByPciBusId miss. */
+    snprintf(pciBusId, (size_t)len, "0000:%02x:00.0", (unsigned)VDEV_BUS_OF(device));
+    if (getenv("VDEV_DEBUG_PCI"))
+        fprintf(stderr, "VDEV_RUNTIME_BUSID dev=%d -> %s\n", device, pciBusId);
     return cudaSuccess;
 }
 

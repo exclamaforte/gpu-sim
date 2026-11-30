@@ -1,0 +1,136 @@
+{
+  "bead": "gpu-sim-s2vc",
+  "what": "PER-ATTRIBUTE policy of the modelled cluster: what the shim MAKES UP and what it FORWARDS to the real card, one row per surface the CUDA and NVML layers actually query (no NCCL row: NCCL makes ZERO NVML calls of its own here -- measured, the id it used came from the CUDA attribute query, traced through ncclCommInitRankFunc -> commAlloc -> ncclNvmlDeviceGetHandleByPciBusId, where the runtime's, the driver's and NVML's own pci-bus-id calls were all at zero). There is no global sentence, because the two halves are decided surface by surface and a global claim would be false for one of them.",
+  "amendment": {
+    "amends": "gpu-sim-qtd8, criterion 3 (\"the properties describe the modelled device\")",
+    "by": "PI judgement 2026-11-30 on gpu-sim-s2vc, recorded on both beads",
+    "text": "Criterion 3 holds for the device's IDENTITY (PCI bus, domain, UUID) and NOT for its CAPACITY attributes. qtd8 measured its criterion when the shim modelled every property; gpu-sim-s2vc then measured that a modelled SM count sitting next to the real card's other attributes is rejected by the CUDA runtime with cudaErrorSoftwareValidityNotEstablished. The criterion is therefore amended on the record: identity is modelled, MEASURED capacity (SM count, clocks, compute capability, free memory) is forwarded, and the model still PUBLISHES what its node claims to be -- its name, its total memory and its PCIe identity -- because those are the wires of the claim itself, not measurements of the card. Every row below says which, and the bound test parses the shim."
+  },
+  "rows": [
+    {
+      "surface": "cuDeviceGetAttribute",
+      "attribute": "CU_DEVICE_ATTRIBUTE_PCI_BUS_ID",
+      "policy": "modelled",
+      "value": "B300_PCI_BUS_BASE + node*B300_PCI_BUS_NODE_STRIDE + local",
+      "reason": "the identity of the modelled device. Forwarding it returned the real card's bus, and NCCL copied THAT into its graph (traced: ncclCommInitRankFunc -> commAlloc -> ncclNvmlDeviceGetHandleByPciBusId, with the runtime's own PCI-bus-id call, the driver's, and NVML's PciInfo all at ZERO calls)."
+    },
+    {
+      "surface": "cuDeviceGetAttribute",
+      "attribute": "CU_DEVICE_ATTRIBUTE_PCI_DOMAIN_ID",
+      "policy": "modelled",
+      "value": "0",
+      "reason": "part of the same identity string the model publishes; a domain that disagreed with the bus would make the two surfaces contradict each other."
+    },
+    {
+      "surface": "cuDeviceGetAttribute",
+      "attribute": "CU_DEVICE_ATTRIBUTE_MULTIPROCESSOR_COUNT",
+      "policy": "forwarded",
+      "value": "170 on this host (RTX 5090); the spec's B300 value is 160 and is NOT reported",
+      "reason": "MEASURED: a modelled count next to the real card's other measured attributes made the CUDA runtime answer cudaErrorSoftwareValidityNotEstablished and the whole cluster refused to initialise. This is the row qtd8's criterion 3 is amended for.",
+      "measurement": "cudaErrorSoftwareValidityNotEstablished at CUDA init with the SM count modelled (gpu-sim-s2vc); 170 observed as the forwarded value on this host, and tests/test_qtd8_shim_consistency.py compares the shim's answer against the real driver's answer IN THE SAME VIEW rather than against the literal 170"
+    },
+    {
+      "surface": "cuDeviceGetAttribute",
+      "attribute": "* (every other attribute: compute capability, memory clocks, PCI_DEVICE_ID, ...)",
+      "policy": "forwarded",
+      "value": "the real card's own answer (aliased device 0)",
+      "reason": "only the identity differs in this model; inventing capacity values is what the runtime rejected (a made-up PCI_DEVICE_ID of 0 failed its integrity checks too)."
+    },
+    {
+      "surface": "cuDeviceGetPCIBusId (+ the _v2 spelling)",
+      "attribute": "device bus id string",
+      "policy": "modelled",
+      "value": "0000:<bus>:00.0, the same formula as the attribute above",
+      "reason": "same identity, different surface; leaving the _v2 spelling to the generated forwarder returned the REAL bus and made the runtime see two different buses for one device."
+    },
+    {
+      "surface": "cuDeviceGetByPCIBusId",
+      "attribute": "reverse lookup",
+      "policy": "modelled",
+      "value": "the view index whose published bus matches, long or domain-less spelling",
+      "reason": "gpu-sim-qtd8: a lookup that only knows the long form contradicts its own published id for a caller that round-trips it in the short form; and forwarding it asked the real driver for a bus that does not exist here."
+    },
+    {
+      "surface": "cuDeviceGetUuid (+ the _v2 spelling)",
+      "attribute": "device UUID",
+      "policy": "modelled-derived",
+      "value": "the real card's UUID with two bytes varied per modelled device",
+      "reason": "the runtime validates UUID structure (an invented ASCII UUID failed its integrity checks), and distinctness is all this model needs."
+    },
+    {
+      "surface": "cuDeviceGetName",
+      "attribute": "device name",
+      "policy": "modelled",
+      "value": "the spec's device model string",
+      "reason": "identity; every layer that logs a device name should log the one the run claims to be."
+    },
+    {
+      "surface": "cuDeviceTotalMem / cuDeviceTotalMem_v2",
+      "attribute": "total memory",
+      "policy": "modelled",
+      "value": "B300_TOTAL_MEM_BYTES",
+      "reason": "the capacity claim of the modelled node; both spellings (cuDeviceTotalMem and _v2) answer from the spec, so every layer that sizes a buffer sees the same card. Free memory stays the allocator's business, not this surface's."
+    },
+    {
+      "surface": "nvmlDeviceGetCount (+ _v2)",
+      "attribute": "device count",
+      "policy": "modelled",
+      "value": "the view count (8 per node x 8 nodes)",
+      "reason": "MEASURED (PI, 2026-11-22): torch's pre-init device_count() is decided by NVML, not by libcuda and not by cudart -- torch.cuda._device_count_nvml() returned 1 while the runtime answered 8, and the visible count was 1. The count layer has to answer NVML."
+    },
+    {
+      "surface": "nvmlDeviceGetPciInfo (+ _v2)",
+      "attribute": "PCI bus id",
+      "policy": "modelled",
+      "value": "the same base + node*stride + local formula as the CUDA attribute",
+      "reason": "identity, and it must agree with the CUDA surface byte for byte: the reviewer's identity test compares the two (`props_bus` vs `nvml_bus`) precisely because a shim that answered two different buses for one device is invalid."
+    },
+    {
+      "surface": "nvmlDeviceGetMemoryInfo",
+      "attribute": "total / free memory",
+      "policy": "modelled (total) / forwarded (free)",
+      "value": "HBM capacity from the spec for total; the real card's free bytes",
+      "reason": "the allocator must not over-commit against the real device, so FREE is measured; TOTAL is the claim."
+    },
+    {
+      "surface": "nvmlDeviceGetPcieLinkGen / nvmlDeviceGetPcieLinkWidth (+ _v2)",
+      "attribute": "PCIe identity",
+      "policy": "modelled",
+      "value": "the spec's link generation and width",
+      "reason": "identity of the modelled node's upstream port; a forwarded value would advertise the host card's slot instead."
+    },
+    {
+      "surface": "nvmlDeviceGetCudaComputeCapability",
+      "attribute": "compute capability",
+      "policy": "forwarded",
+      "value": "the real card's (a modelled sm_103 would build kernels it cannot run)",
+      "reason": "capacity, and the reason is operational: the kernels must execute on the real device."
+    },
+    {
+      "surface": "nvmlSystemGetDriverVersion / every unmodified nvml* entry",
+      "attribute": "driver version and the rest",
+      "policy": "forwarded",
+      "value": "the real library's answer (generated trampolines)",
+      "reason": "nothing in the model depends on it, and inventing a driver version only invites a version check to disagree with the runtime that is really loaded."
+    },
+    {
+      "surface": "nvmlDeviceGetName",
+      "attribute": "device name",
+      "policy": "modelled",
+      "value": "the spec's device model string",
+      "reason": "identity: every layer that logs a device name should log the one the run claims to be (the same string the CUDA surface publishes)."
+    },
+    {
+      "surface": "nvmlDeviceGetUUID",
+      "attribute": "device UUID",
+      "policy": "modelled-derived",
+      "value": "the real card's UUID with two bytes varied per modelled device",
+      "reason": "identity, distinct per device so NCCL and torch cannot dedupe the modelled views; derived from the real UUID because the runtime validates its structure."
+    }
+  ],
+  "nvml": {
+    "source": "experiments/gpu-sim-7q3w.4/shim/nvml.c",
+    "claim": "WHAT IS MODELLED: count, name, UUID, PCI bus id, HBM capacity, PCIe identity. WHAT IS FORWARDED: free memory, compute capability, driver version, and every unmodified nvml* entry point.",
+    "bound_test": "tests/test_s2vc_attribute_table.py::TestAttributeTable::test_the_nvml_rows_match_nvml_c_header"
+  }
+}

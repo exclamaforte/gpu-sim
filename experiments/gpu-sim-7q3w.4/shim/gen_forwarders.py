@@ -26,8 +26,11 @@ REAL = "/usr/lib/libcuda.so.1"
 # Functions vdev.c implements itself; the generator must not also emit them.
 OVERRIDES = {
     "cuInit", "cuDeviceGetCount", "cuDeviceGet", "cuDeviceGetName",
-    "cuDeviceGetUuid", "cuDeviceGetPCIBusId", "cuDeviceGetByPCIBusId",
-    "cuDeviceGetAttribute",
+    "cuDeviceGetUuid", "cuDeviceGetUuid_v2", "cuDeviceGetPCIBusId",
+    "cuDeviceGetPCIBusId_v2", "cuDeviceGetAttribute",
+    # s2vc: reverse PCI lookup must answer from the model too -- forwarding it
+    # asked the real driver for a bus that does not exist here.
+    "cuDeviceGetByPCIBusId", "cuDeviceGetByPCIBusId_v2",
     "cuDeviceTotalMem_v2", "cuDeviceTotalMem", "cuMemGetInfo_v2", "cuMemGetInfo",
     "cuDevicePrimaryCtxRetain", "cuDevicePrimaryCtxRelease_v2",
     "cuDevicePrimaryCtxRelease", "cuDevicePrimaryCtxGetState",

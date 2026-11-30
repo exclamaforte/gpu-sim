@@ -14,14 +14,35 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
-SPEC = os.path.join(REPO, "specs", "b300_8x8.json")
+# s2vc: the SHAPE is a knob. Any spec in specs/ can be presented; the B300 8x8
+# instance is the default, not a constant. A missing field in the chosen spec
+# must fail in here, not be defaulted (D1).
+SPEC = os.path.join(REPO, "specs", os.environ.get("LAB_SPEC", "b300_8x8.json"))
 
 
 def main():
     out = sys.argv[1] if len(sys.argv) > 1 else "."
+    # D1 inverted is the dangerous direction: a spec that cannot be resolved must
+    # FAIL, naming the path it tried and the repo it believed it was in, rather
+    # than let a wrong shape be presented. Measured: a CWD-relative import made
+    # this resolve to another tree's specs/ and build 8x8 while LAB_SPEC said 4x8.
+    if not os.path.exists(SPEC):
+        sys.exit(f"gen_spec: no spec at {SPEC} (REPO={REPO}, LAB_SPEC="
+                 f"{os.environ.get('LAB_SPEC', '(unset -> default)')}); refusing to guess")
+    print(f"gen_spec: REPO={REPO} SPEC={SPEC}")
     with open(SPEC) as f:
         s = json.load(f)
-    m = s["models"]["b300_sxm"]
+    # s2vc: the MODEL is chosen by the spec, never by a name written here.
+    models = s.get("models") or {}
+    key = s.get("default_model")
+    if not key:
+        if len(models) != 1:
+            raise SystemExit(f"spec names no default_model and has {len(models)} models: "
+                             f"{sorted(models)} -- refusing to guess (D1)")
+        key = next(iter(models))
+    if key not in models:
+        raise SystemExit(f"spec default_model {key!r} is not in models {sorted(models)}")
+    m = models[key]
     n_nodes = len(s["nodes"])
     n_dev = max(len(n["devices"]) for n in s["nodes"]) if n_nodes else 0
     cc = m["compute_capability"]
@@ -33,6 +54,13 @@ def main():
         f'#define B300_UUID_PREFIX "{m["uuid_prefix"]}"',
         f"#define B300_NVDEV {n_dev}",
         f"#define B300_NODES {n_nodes}",
+        # s2vc: TOTAL is derived from the spec, never written by hand -- the shim
+        # presents nodes x per-node devices to NVML/CUDA/NCCL.
+        f"#define B300_NVDEV_TOTAL ({n_nodes} * {n_dev})",
+        # s2vc: node membership of a device index, in the ONE header every shim
+        # includes. Identity is per device, not per process.
+        "#define VDEV_NODE_OF(i)  ((unsigned)(i) / (B300_NVDEV))",
+        "#define VDEV_LOCAL_OF(i) ((unsigned)(i) % (B300_NVDEV))",
         f"#define B300_TOTAL_MEM_BYTES ({m['mem_bytes']}ull)",
         f"#define B300_SM_COUNT {m['sm_count']}",
         f"#define B300_CC_MAJOR {cc[0]}",
