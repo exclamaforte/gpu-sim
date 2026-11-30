@@ -4,7 +4,7 @@
   "leak_tests": {
     "passed": 11,
     "failed": 0,
-    "seconds": 0.78
+    "seconds": 0.85
   },
   "segments_left_behind_after_tests": 0,
   "plants": [
@@ -17,5 +17,5 @@
       "bound_test_failed": true
     }
   ],
-  "gate": "scripts/gate.sh --fast GATE OK (tip 7bd12e6a, handle rmx3fb1okn, 2026-11-30T15:33:46Z); UNVERIFIABLE FOR THIS TIP: handle rmx3fb1okn, delta 1 file (experiments/gpu-sim-64tp/metrics.json) -- the citation commit follows the gated tip and touches only this artifact"
+  "gate": "scripts/gate.sh --fast GATE OK (tip 7bd12e6a, record 7bd12e6a-20261130T152855Z); UNVERIFIABLE FOR THIS TIP: handle none, delta 7 file(s) after the gated tip: experiments/gpu-sim-64tp/FINDINGS.md, experiments/gpu-sim-64tp/make_metrics.py, experiments/gpu-sim-64tp/metrics.json, experiments/gpu-sim-64tp/output.log, experiments/gpu-sim-64tp/run.sh, tests/test_64tp_shm_leak.py, tests/test_64tp_shm_reaper.py"
 }

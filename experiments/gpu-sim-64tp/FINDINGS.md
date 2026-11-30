@@ -3,7 +3,8 @@
 ## What was measured, before any fix
 
     /dev/shm          16 GiB tmpfs, 13 GB used (80%)
-    segments          170 files named gpusim-<run_id>, 75,505,664 B each = 16.86 GB
+    segments          170 files named gpusim-<run_id>, 75,505,664 B each
+                      = 12,835,962,880 B = 12.84 GB = 11.95 GiB (the ~13 GB of a 16 GiB tmpfs)
     live owners       ZERO of the 170 (every owning pid was gone)
     crash frame       Fatal Python error: Bus error at tests/test_3v6d2_contention.py:41 in _run
     code path         ftruncate(tsz) + mmap(MAP_SHARED) + memset(hdr, 0, tsz) in fg_fab_attach()

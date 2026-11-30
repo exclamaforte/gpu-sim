@@ -17,6 +17,51 @@ METRICS = HERE / "metrics.json"
 LEAK_TESTS = re.compile(r"^(\d+) passed in ([\d.]+)s", re.M)
 
 
+def _gate_citation():
+    """Derive the gate citation from git and the gate logs -- never hardcode a tip.
+
+    A hardcoded citation goes stale the moment a commit lands after it: the previous version of this
+    file said 'delta 1 file' at a tip whose real delta was seven. So find the newest GATE OK record
+    under .lab/gate-logs whose tip is an ANCESTOR of HEAD, and measure the delta with git itself.
+    """
+    import subprocess
+
+    repo = HERE.parents[1]
+    # The per-TIP gate records live in the MAIN checkout's .lab/gate-logs (a worktree's own
+    # .lab/gate-logs holds only per-stage .log files), so ask git for the common dir and look in both.
+    common = subprocess.run(["git", "-C", str(repo), "rev-parse", "--path-format=absolute",
+                             "--git-common-dir"], capture_output=True, text=True).stdout.strip()
+    roots = [repo / ".lab" / "gate-logs"]
+    if common:
+        roots.append(Path(common).parent / ".lab" / "gate-logs")
+    dirs = []
+    for logs in roots:
+        if logs.is_dir():
+            dirs.extend(d for d in logs.iterdir() if d.is_dir())
+    candidates = []
+    if dirs:
+        for d in dirs:
+            sha, _, stamp = d.name.partition("-2026")
+            if len(sha) < 7 or not stamp:
+                continue
+            anc = subprocess.run(["git", "-C", str(repo), "merge-base", "--is-ancestor", sha, "HEAD"],
+                                 capture_output=True).returncode == 0
+            if anc:
+                candidates.append((d.stat().st_mtime, sha, d.name))
+    if not candidates:
+        return ("UNVERIFIABLE FOR THIS TIP: handle none, delta: no GATE OK record under "
+                ".lab/gate-logs is an ancestor of this tip")
+    _, sha, name = max(candidates)
+    files = subprocess.run(["git", "-C", str(repo), "diff", "--name-only", "%s..HEAD" % sha],
+                           capture_output=True, text=True).stdout.split()
+    if not files:
+        return "scripts/gate.sh --fast GATE OK (tip %s, record %s): this tip IS the gated tip" % (
+            sha[:8], name)
+    return ("scripts/gate.sh --fast GATE OK (tip %s, record %s); UNVERIFIABLE FOR THIS TIP: handle "
+            "none, delta %d file(s) after the gated tip: %s"
+            % (sha[:8], name, len(files), ", ".join(files)))
+
+
 def build():
     text = LOG.read_text()
     if "== leak tests (6) + sweeper tests (5)" not in text:
@@ -44,10 +89,7 @@ def build():
             {"mutation": "64tp_shm_sweeper", "bound_test_failed": plant_bit},
             {"mutation": "inline: reaper's shm_unlink removed", "bound_test_failed": plant_bit},
         ],
-        "gate": "scripts/gate.sh --fast GATE OK (tip 7bd12e6a, handle rmx3fb1okn, "
-                "2026-11-30T15:33:46Z); UNVERIFIABLE FOR THIS TIP: handle rmx3fb1okn, delta 1 file "
-                "(experiments/gpu-sim-64tp/metrics.json) -- the citation commit follows the gated "
-                "tip and touches only this artifact",
+        "gate": _gate_citation(),
     }
 
 
