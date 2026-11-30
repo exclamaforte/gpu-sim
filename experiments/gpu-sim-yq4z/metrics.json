@@ -1,0 +1,17 @@
+{
+  "bead": "gpu-sim-yq4z",
+  "subject": "the mutation registry must never load EMPTY under the pre-submit's bare exec",
+  "cpu_only": true,
+  "shards_on_disk": 110,
+  "bare_exec_repo_root_loaded": 110,
+  "bare_exec_subdir_loaded": 110,
+  "refuses_without_a_tree": true,
+  "refuses_on_a_zero_shard_directory": true,
+  "tests_passed": 5,
+  "registry_via_normal_import": 110,
+  "acceptance": {
+    "bare_exec_loads_the_real_registry": true,
+    "no_silent_empty_registry": true
+  },
+  "gate": "scripts/gate.sh --fast runs in the pre-submit at the tip being submitted; this record commits the RULE, not the result. Derive it at read time: the newest GATE OK record under .lab/gate-logs whose tip is an ancestor of HEAD (records are directories .lab/gate-logs/<tip8>-<timestamp>/), with drift measured by 'git diff --name-only <tip8>..HEAD'. UNVERIFIABLE FOR THIS TIP by design: handle none; delta derived at read time, not committed."
+}
