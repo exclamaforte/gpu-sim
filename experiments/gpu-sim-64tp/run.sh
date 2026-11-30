@@ -65,21 +65,11 @@ run_all() {
     make -j4 libfakegpu.so 2>&1 | tail -2
     echo "== leak tests (6) + sweeper tests (5)"
     "$PY" -m pytest -q tests/test_64tp_shm_leak.py tests/test_64tp_shm_reaper.py -p no:cacheprovider
-    echo "== shm state after the tests (must be empty)"
-    n=1
-    for _ in 1 2 3 4 5; do
-        # sh -c, not a bare pipeline: under `set -euo pipefail` an ls with no match exits 2 and
-        # pipefail makes the assignment lethal -- which silently ended --verify at this very line.
-        n=$(sh -c 'ls /dev/shm/gpusim-* 2>/dev/null | wc -l')
-        [ "$n" -eq 0 ] && break
-        sleep 1
-    done
-    echo "segments left: $n"
-    if [ "$n" -ne 0 ]; then
-        ls -la /dev/shm/gpusim-*
-        echo "FAILED: $n segment(s) left behind by the tests above"
-        return 1
-    fi
+    echo "== /dev/shm: the segments THESE tests create must not survive them"
+    # Only this bead's own namespace: a concurrent suite legitimately holds gpusim-chain-* and
+    # friends, and counting every gpusim-* file here made this check fail on somebody else's run
+    # (measured: 3 segments from another session's chain and contract tests).
+    "$PY" scripts/check_shm_leaks.py --strict --prefix 64tp
     echo "== row: 64tp_shm_reap is checked by the gate on the committed tree (not here: the tree is dirty"
     echo "   until the artifact commit, and check_append_only REFUSES a dirty tree by design)"
     echo "== plant 1/2: sweeper counts live owners as leaks -> the bound row test must FAIL by assertion"

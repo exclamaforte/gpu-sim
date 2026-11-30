@@ -27,10 +27,10 @@ def build():
         raise SystemExit("output.log: the leak tests produced no pytest summary line")
     passed, seconds = int(m.group(1)), float(m.group(2))
 
-    empty = re.search(r"^segments left: (\d+)$", after, re.M)
+    empty = re.search(r"^segments=(\d+) live=(\d+) dead=(\d+) unknown=(\d+)$", after, re.M)
     if not empty:
         raise SystemExit("output.log: the shm-state line is missing")
-    left_behind = int(empty.group(1))
+    left_behind = int(empty.group(3))
     if left_behind != 0:
         raise SystemExit("output.log records %d segment(s) left behind" % left_behind)
 
@@ -45,7 +45,7 @@ def build():
             {"mutation": "inline: reaper's shm_unlink removed", "bound_test_failed": plant_bit},
         ],
         "gate": {
-            "status": "UNVERIFIABLE",
+            "status": "UNVERIFIABLE FOR THIS TIP",
             "why": "a gate log from an earlier tip cannot describe this one; the citation is the "
                    "human-readable run in output.log, not a fabricated GATE OK",
         },

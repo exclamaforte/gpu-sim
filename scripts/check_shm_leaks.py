@@ -53,8 +53,8 @@ def pid_alive(pid):
     return True
 
 
-def scan(directory=DEFAULT_DIR, now=None):
-    """Every gpusim-* segment, with the owner's liveness and the segment's age in seconds."""
+def scan(directory=DEFAULT_DIR, now=None, prefix=""):
+    """Every gpusim-* segment (optionally only names containing `prefix`), with owner liveness."""
     now = time.time() if now is None else now
     out = []
     try:
@@ -63,6 +63,8 @@ def scan(directory=DEFAULT_DIR, now=None):
         return out
     for name in names:
         if not name.startswith(PREFIX):
+            continue
+        if prefix and prefix not in name:
             continue
         path = os.path.join(directory, name)
         pid = parse_owner(name)
@@ -110,12 +112,14 @@ def main(argv=None):
                     help="seconds a dead owner's segment must age before it is reaped")
     ap.add_argument("--reap", action="store_true", help="unlink what qualifies")
     ap.add_argument("--strict", action="store_true", help="exit 1 when a dead owner's segment exists")
+    ap.add_argument("--prefix", default="",
+                    help="only names containing this substring (e.g. a bead's own test namespace)")
     args = ap.parse_args(argv)
-    entries = scan(args.dir)
+    entries = scan(args.dir, prefix=args.prefix)
     if args.reap:
         for name in reap(entries, args.older_than):
             print("reaped %s" % name)
-        entries = scan(args.dir)
+        entries = scan(args.dir, prefix=args.prefix)
     dead = leaks(entries)
     unknown = [e for e in entries if e["pid"] is None]
     live = [e for e in entries if e["pid"] is not None and e["alive"]]
