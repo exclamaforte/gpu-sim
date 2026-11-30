@@ -38,8 +38,13 @@ PY
     # the restored half below, not by the failures this mode deliberately provokes)
     { echo "== pre-fix rule restored: the tests must FAIL =="
       python3 -m pytest tests/test_m3q6_ledger_recursion.py tests/test_m3q6_ledger_rows.py -q 2>&1 | tail -8 || true
-      echo "== and the real walk must report the archived row as LOST =="
-      python3 scripts/check_append_only.py --no-ledger-replay --dirty-ok 2>&1 | tail -2 || true
+      echo "== the REAL walk is INSENSITIVE to this defect, and the point is worth stating: =="
+      echo "== tests/fs2y_ledger_meta.json retires als2_fixture_shape, and check_ledger()     =="
+      echo "== subtracts the retired set BEFORE comparing, so on this tree the recursive      =="
+      echo "== base read never reaches the comparison.  The red half above is the scratch     =="
+      echo "== repo, where the archived row has no meta entry -- which is the state every     =="
+      echo "== reviewer's first attempt at a retirement is in.                                =="
+      python3 scripts/check_append_only.py --no-ledger-replay --dirty-ok 2>&1 | tail -1 || true
     } | tee "$HERE/plant.log"
     cp "$HERE/.backup.py" scripts/ledger_rows.py
     rm -f "$HERE/.backup.py"
