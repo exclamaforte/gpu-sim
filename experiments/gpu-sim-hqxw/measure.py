@@ -11,7 +11,6 @@ import os
 import re
 import subprocess
 import sys
-import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -80,10 +79,10 @@ def run_one(size, topo):
     # a group kill on every failure path.
     env_pairs = [f"{k}={v}" for k, v in sorted(env.items()) if k.startswith(("GPUSIM_", "NCCL_"))]
     jobs_file = SCRATCH / "gpu_jobs.txt"
-    cmd = [sys.executable, str(REPO / "scripts" / "gpu_run.sh"), "180s",
+    cmd = [os.environ.get("BASH", "/bin/bash"), str(ROOT / "scripts" / "gpu_run.sh"), "180s",
            "--job-file", str(jobs_file),
            "-L", f"hqxw: {size} bytes, 2-rank collective through the m3d.8 net plugin",
-           "--", sys.executable, str(EXP / "run_ranks.py"),
+           "--", sys.executable, str(ROOT / "experiments" / "gpu-sim-hqxw" / "run_ranks.py"),
            "--bin", str(bin_), "--uid", str(uid), "--size-bytes", str(size),
            "--trace", str(SCRATCH / tag), "--log", str(SCRATCH / tag)]
     for kv in env_pairs:
@@ -99,7 +98,13 @@ def run_one(size, topo):
     delays = sorted({round(float(m.group(1)), 3) for l in isends
                      if (m := re.search(r"delay_us=([0-9.]+)", l))})
     digests = {m.group(1) for l in isends if (m := re.search(r"digest=([0-9a-f]+)", l))}
-    ids = [ln.strip() for ln in jobs_file.read_text().splitlines() if ln.strip()]
+    if run.returncode != 0:
+        print(f"measure: size {size}: gpu_run.sh exited {run.returncode}; it did NOT produce a "
+              f"queue job, so this row is not recorded\n{(run.stdout + run.stderr)[-1500:]}",
+              file=sys.stderr)
+        raise SystemExit(f"size {size}: no queue job (gpu_run.sh rc={run.returncode})")
+    ids = [ln.strip() for ln in jobs_file.read_text().splitlines() if ln.strip()] \
+        if jobs_file.exists() else []
     return {
         "size_bytes": size,
         # gpu-sim-qlac rule C: the queue record this row came from.  A row without one is GPU

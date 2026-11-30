@@ -13,7 +13,6 @@ The tests are behavioural: the first documents the fabric's contract, the second
 initialised.  CPU only: the fabric and the plugin are simulated, no CUDA context is created.
 """
 import ctypes
-import json
 import os
 import re
 import subprocess
@@ -131,16 +130,20 @@ class TestTwoRankCollectiveWithTopology(unittest.TestCase):
         cls.topo = emit_topo(SCRATCH / "topo.bin")
 
     def run_collective(self, size_bytes, tag):
+        """One 2-rank collective, submitted to gpqueue -- never spawned here (gpu-sim-qlac).
+
+        Replacing the direct Popen pair is the point: `p.wait(timeout=...)` raises and kills
+        nothing, which is how two ranks held the GPU for 2.5 minutes with no queue record. The
+        ranks now live in run_ranks.py (own session + PDEATHSIG + group kill) and the whole
+        collective is one scripts/gpu_run.sh submission.
+        """
         bin_ = M3D8 / "build" / "allreduce_test_size"
         self.assertTrue(bin_.exists(), "the size-flexible test binary was not built")
-        env = dict(os.environ)
         nccl_lib = Path.home() / ".local" / "lib" / "python3.14" / "site-packages" / \
             "nvidia" / "nccl" / "lib"
-        env["LD_LIBRARY_PATH"] = f"{nccl_lib}:{env.get('LD_LIBRARY_PATH', '')}"
         import uuid
-        env.update({
-            # unique per run: the fabric segment is keyed by run id, and a reused id
-            # reattaches to a segment whose link table an earlier run already set.
+        dic = {
+            "LD_LIBRARY_PATH": f"{nccl_lib}:{os.environ.get('LD_LIBRARY_PATH', '')}",
             "GPUSIM_RUN_ID": f"hqxw-{tag}-{uuid.uuid4().hex[:10]}", "GPUSIM_NRANKS": "2",
             "GPUSIM_TIMEOUT_NS": "5000000", "GPUSIM_ATTACH_TIMEOUT_NS": "5000000000",
             "GPUSIM_FAB_DELAY_US": "0", "GPUSIM_TOPOLOGY": str(self.topo),
@@ -148,29 +151,27 @@ class TestTwoRankCollectiveWithTopology(unittest.TestCase):
             "NCCL_P2P_DISABLE": "1", "NCCL_SHM_DISABLE": "1",
             "NCCL_MIN_NCHANNELS": "4", "NCCL_MAX_NCHANNELS": "4", "NCCL_DEBUG": "WARN",
             "GPUSIM_DTYPE": "float32",
-        })
-        uid = SCRATCH / "uid"
-        for p in (uid,):
-            p.unlink(missing_ok=True)
-        traces = {1: SCRATCH / f"{tag}.r1", 0: SCRATCH / f"{tag}.r0"}
-        logs = {}
-        procs = {}
-        for rank in (1, 0):                      # the waiting rank starts first (PI fix)
-            t = traces[rank]
-            t.write_text("")
-            e = dict(env, GPUSIM_RANK=str(rank), GPUSIM_TRACE=str(t),
-                     NCCL_HOSTID=f"node{rank}")
-            logs[rank] = SCRATCH / f"{tag}.r{rank}.log"
-            procs[rank] = subprocess.Popen(
-                [str(bin_), str(rank), "2", str(uid), str(size_bytes // 4)],
-                cwd=ROOT, env=e, stdout=open(logs[rank], "w"), stderr=subprocess.STDOUT)
-            if rank == 1:
-                import time
-                time.sleep(1)
-        rcs = {rank: p.wait(timeout=45) for rank, p in procs.items()}
-        trace = "".join(traces[r].read_text() for r in (0, 1))
-        for r in (0, 1):                     # the segments are ours: leave nothing behind
-            seg = ROOT.parent  # noqa: F841  (kept explicit for the comment below)
+        }
+        uid = SCRATCH / f"uid-{tag}"
+        uid.unlink(missing_ok=True)
+        cmd = [os.environ.get("BASH", "/bin/bash"), str(ROOT / "scripts" / "gpu_run.sh"), "180s",
+               "--job-file", str(SCRATCH / f"{tag}.jobs"),
+               "-L", f"hqxw pytest: {size_bytes} B 2-rank collective",
+               "--", sys.executable, str(ROOT / "experiments" / "gpu-sim-hqxw" / "run_ranks.py"),
+               "--bin", str(bin_), "--uid", str(uid), "--size-bytes", str(size_bytes),
+               "--trace", str(SCRATCH / tag), "--log", str(SCRATCH / tag)]
+        for k, v in sorted(dic.items()):
+            cmd += ["--env", f"{k}={v}"]
+        run = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True, timeout=600)
+        out = run.stdout + run.stderr
+        rcs = {}
+        if "ranks exited" in out:
+            frag = out.split("ranks exited", 1)[1].split("}", 1)[0] + "}"
+            for part in frag.strip("{} ").split(","):
+                k, _, v = part.partition(":")
+                rcs[int(k.strip())] = int(v.strip())
+        trace = "".join((SCRATCH / f"{tag}.r{r}").read_text() for r in (0, 1))
+        logs = {r: SCRATCH / f"{tag}.r{r}.log" for r in (0, 1)}
         return rcs, trace, logs
 
     def test_four_mib_collects_without_a_transfer_failure(self):

@@ -28,7 +28,11 @@ case "${1:-}" in
     mkdir -p "$SCRATCH"
     set +e
     collect 2>&1 | tee "$EXP/output.log"
-    rc=${PIPESTATUS[1]}
+    # PIPESTATUS[0] is the COLLECTION's status; [1] is tee's, which is always 0.  Reading the
+    # wrong index made a crashing collection look like a successful measurement (measured:
+    # a NameError in run_one still printed 'metrics+job: 4 rows, failures=0' from the
+    # PREVIOUS rows).  The record must never be rewritten from a run that did not run.
+    rc=${PIPESTATUS[0]}
     set -e
     if [ "$rc" -ne 0 ]; then
         echo "FAILED: collection exit $rc (the record was NOT written)" >&2
@@ -54,6 +58,9 @@ ms = {
     "delay_model_us": {str(r["size_bytes"]): r["expected_delay_us"] for r in rows},
     "delay_matches_model": all(abs(r["delay_us"] - r["expected_delay_us"]) < 0.01 for r in rows),
     "transfer_failures": sum(r["transfer_failures"] for r in rows),
+    # gpu-sim-qlac rule C: the queue records these rows came from.  GPU work without a job id is
+    # unverifiable, and scripts/check_gpu_spawns.py refuses an artifact that does not cite them.
+    "gpu_jobs": {str(r["size_bytes"]): r.get("gpu_job") for r in rows},
     "rows_with_failures": len(bad),
     "gate": ("UNVERIFIABLE FOR THIS TIP: handle none; this metrics.json is written by the "
              "measurement that produced rows.json and cannot name the tip it will be committed "

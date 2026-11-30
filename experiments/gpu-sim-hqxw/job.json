@@ -12,5 +12,39 @@
     }
   ],
   "gpu_used": false,
+  "jobs": [
+    {
+      "command": "bash experiments/gpu-sim-hqxw/run.sh --measure",
+      "exit_code": 0,
+      "job_id": "20261130t095910-78ddee06",
+      "log": "experiments/gpu-sim-hqxw/output.log",
+      "queue_state": "finished",
+      "what": "1048576 bytes, 2 ranks, submitted through scripts/gpu_run.sh"
+    },
+    {
+      "command": "bash experiments/gpu-sim-hqxw/run.sh --measure",
+      "exit_code": 0,
+      "job_id": "20261130t095919-67c0df14",
+      "log": "experiments/gpu-sim-hqxw/output.log",
+      "queue_state": "finished",
+      "what": "2097152 bytes, 2 ranks, submitted through scripts/gpu_run.sh"
+    },
+    {
+      "command": "bash experiments/gpu-sim-hqxw/run.sh --measure",
+      "exit_code": 0,
+      "job_id": "20261130t095927-aaf4b885",
+      "log": "experiments/gpu-sim-hqxw/output.log",
+      "queue_state": "finished",
+      "what": "4194304 bytes, 2 ranks, submitted through scripts/gpu_run.sh"
+    },
+    {
+      "command": "bash experiments/gpu-sim-hqxw/run.sh --measure",
+      "exit_code": 0,
+      "job_id": "20261130t095936-7783d6a7",
+      "log": "experiments/gpu-sim-hqxw/output.log",
+      "queue_state": "finished",
+      "what": "8388608 bytes, 2 ranks, submitted through scripts/gpu_run.sh"
+    }
+  ],
   "why_no_gpu": "the hardware measured is the MODELLED fabric: the plugin's per-link path, the fabric calendar and NCCL's own chunking. No CUDA context is created and no kernel runs."
 }
