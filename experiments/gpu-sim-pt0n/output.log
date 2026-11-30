@@ -1,0 +1,13 @@
+== case 1: the measured false-positive file (hqxw run.sh:31-32 shape) -- no spawn may be found
+case1=no-spawn-found
+case1-vacuity-refusal=honoured
+== case 2: the SAME file plus one real backgrounded spawn -- must be caught
+case2=caught
+== case 3: this tree, with the allowlist entry deleted -- must be OK
+case3=ok
+== case 4: the guard's own tests -- must be 15 passed
+15 passed in 1.27s
+case4=15passed
+== /dev/shm: measured, not interpreted (this artifact creates none)
+shm_segments=5
+wrote /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-pt0n/experiments/gpu-sim-pt0n/metrics.json

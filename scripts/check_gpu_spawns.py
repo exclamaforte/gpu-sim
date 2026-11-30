@@ -270,6 +270,34 @@ _EXECUTOR_WRAPPERS = frozenset({"bash", "sh", "zsh", "dash", "exec", "env", "noh
                                 "stdbuf", "timeout", "xargs", "sudo", "nice", "ionice", "chrt"})
 
 
+def _strip_assignments(s):
+    """Drop leading NAME=value prefixes, and STOP AT THE CLOSING QUOTE of a quoted value.
+
+    pt0n, third defect: the previous regex (`NAME=\\S*\\s+`) split an assignment whose value
+    contained spaces -- SPAWN_LINE='GPUSIM_RANK=0 "$BIN" 0 2 ...' -- and handed the REST of the
+    string to the guard as if it were a command line, so a composed test fixture was reported as a
+    spawn. An assignment whose value is quoted executes nothing, however many spaces it contains.
+    """
+    i, n = 0, len(s)
+    while True:
+        m = re.match(r"(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)=", s[i:])
+        if not m:
+            return s[i:]
+        j = i + m.end()
+        if j < n and s[j] in "\"'":
+            q = s[j]
+            k = s.find(q, j + 1)
+            if k < 0:
+                return s[i:]
+            j = k + 1
+        else:
+            while j < n and not s[j].isspace():
+                j += 1
+        while j < n and s[j].isspace():
+            j += 1
+        i = j
+
+
 def _command_position(toks):
     """The first token that is actually EXECUTED, or None when the line executes nothing.
 
@@ -328,7 +356,7 @@ def _shell_spawns(path):
         # A leading NAME=value prefix is not a spawn -- but `GPUSIM_RANK=0 "$BIN" 0 2 "$UID" &` IS
         # one, and the first version of this filter threw that line away with the assignment.  The
         # prefix is stripped and the REST of the line is scanned.
-        body = re.sub(r"^(?:export\s+)?(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)+", "", s)
+        body = _strip_assignments(s)
         if not body.strip():
             continue          # a pure assignment: recorded in vals, not a spawn
         s = body
