@@ -26,7 +26,12 @@ CFLAGS  = -O2 -g -fPIC -Wall -Wextra -Wno-unused-parameter -fvisibility=default 
 # showed the miss test PASSING on the broken code -- rax residue luck). The
 # flag makes the class a build failure instead. Verified clean on all SRCS.
 LDFLAGS = -shared -lm -lpthread
-INCLUDES = -Iinclude -Ishim -I/home/gabe/.local/cuda-sysroot/opt/cuda/targets/x86_64-linux/include
+# gpu-sim-en2g: GENERATED, and generated only when the sources change, because the library carries the
+# hash of the sources it was built from. A -D on the command line put the old hash inside whatever object
+# happened not to be recompiled (measured: relinking after an edit still embedded the previous hash), so
+# the value lives in a header that depends on SRCS.
+SRCS_SHA_H = build/srcs_sha.h
+INCLUDES = -Iinclude -Ishim -Ibuild -I/home/gabe/.local/cuda-sysroot/opt/cuda/targets/x86_64-linux/include
 
 LIB = libfakegpu.so
 SRCS = src/fakegpu_config.c src/fakegpu_random.c src/fakegpu_pool.c \
@@ -37,6 +42,13 @@ SRCS = src/fakegpu_config.c src/fakegpu_random.c src/fakegpu_pool.c \
 # to be absent here, so the shipped library could predict a collective but never
 # enforce or serialise one: the fabric lived only in test binaries and in
 # experiments/gpu-sim-m3d.8 (gpu-sim-3v6d.1).
+# gpu-sim-en2g: SLEEP-FREE FRESHNESS. The library carries the hash of the sources it was built from,
+# so "is libfakegpu.so fresh" is a CONTENT question, not an mtime one. Merging a branch -- or a land
+# that fails and resets -- rewrites a source file without changing it; mtime alone calls that stale and
+# NO action can fix it (measured: every land of a fabric-touching branch refused, and the refusal left
+# main stale for every later land). A real edit changes the hash, so the property the check defends is
+# exactly the same -- it is now the property that is measured.
+SRCS_SHA := $(shell cat $(SRCS) | sha256sum | cut -d' ' -f1)
 OBJS = $(SRCS:.c=.o)
 
 TEST_BIN = build/fake_client
@@ -62,7 +74,11 @@ libfakenccl.so: $(OBJS) shim/exports_nccl.map
 $(LIB): $(OBJS)
 	$(CC) $(LDFLAGS) -o $@ $(OBJS) -ldl -lpthread
 
-src/%.o: src/%.c include/fakegpu.h shim/cuda_runtime.h shim/nccl.h
+$(SRCS_SHA_H): $(SRCS) Makefile
+	@mkdir -p build
+	@printf '#define GPUSIM_SRCS_SHA "%s"\n' '$(SRCS_SHA)' > $@
+
+src/%.o: src/%.c include/fakegpu.h shim/cuda_runtime.h shim/nccl.h $(SRCS_SHA_H)
 	$(CC) $(CFLAGS) $(INCLUDES) -c -o $@ $<
 
 build/%: tests/%.c $(LIB) shim/cuda_runtime.h shim/nccl.h

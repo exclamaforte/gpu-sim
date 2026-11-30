@@ -232,7 +232,11 @@ run_hard "append-only records" bash scripts/run_append_only_stage.sh
 run_hard "close_audit unchanged" python3 scripts/check_close_audit_unchanged.py
 run_hard "close audit (concrete artifacts)" python3 scripts/close_requires_artifact.py
 run_hard "interposer guard uniqueness" python3 scripts/check_guard_uniqueness.py
-run_hard "libfakegpu freshness" python3 scripts/check_libfakegpu_fresh.py
+# gpu-sim-en2g: SATISFY the check at the stage rather than weakening it. A land merges the branch into
+# main and then runs this stage in that just-merged tree; the merge writes the sources, so the library
+# is out of date through no fault of the branch, and the stage's own message told the operator to run
+# `make` -- something a human could not do for the NEXT land. The stage builds its own subject first.
+run_hard "libfakegpu freshness" bash -c 'make -q libfakegpu.so || make libfakegpu.so; python3 scripts/check_libfakegpu_fresh.py'
 run_hard "prose-number provenance" python3 scripts/check_prose_numbers.py
 run_hard "claims register" python3 scripts/gen_claims_register.py --check
 run_hard "radius prose" python3 scripts/render_radius_prose.py --check
