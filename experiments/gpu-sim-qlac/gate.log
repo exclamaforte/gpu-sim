@@ -1,17 +1,17 @@
-GATE PREFLIGHT: /dev/shm at 73% (11677704K/15932244K)
+GATE PREFLIGHT: /dev/shm at 73% (11677736K/15932244K)
 no recorded append-only worktrees
   keep    /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-qlac/.lab/tmp/pycache/home/gabe/Documents/gpu-sim/.lab/tmp  [younger than 48.0h (2.8h)]
-  keep    /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-qlac/.lab/tmp/tmpyzo2zox9  [younger than 48.0h (3.0h)]
+  keep    /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-qlac/.lab/tmp/tmpyzo2zox9  [younger than 48.0h (3.1h)]
 scratch-reap /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-qlac/.lab/tmp: 0 candidate(s), 0.00 GiB reclaimed, 2 kept, 0 failed
 GATE TREE: /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-qlac
-GATE TIP: 965b4c098d28bbc27d687a18bae9a54dde727294
-GATE HEAD: 965b4c09 qlac: the guard reads the shell scripts it always c
-GATE PID: 4021107
-GATE START: 2026-11-30T12:25:44Z
+GATE TIP: cb8f47955826a8234b7882ef29e6c5a4fb9b20b0
+GATE HEAD: cb8f4795 qlac: the committed gate.log is THIS tip's gate (N2
+GATE PID: 113931
+GATE START: 2026-11-30T12:31:03Z
 GATE DIRTY-AT-START: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
 GATE DIRTY-AT-START PATHS: none
 GATE DIFFSTAT-AT-START:
-=== gpu-sim gates 2026-11-30T12:25Z ===
+=== gpu-sim gates 2026-11-30T12:31Z ===
 (fast mode: test suite skipped)
 docs section 0 vs model                    PASS
 append-only records                        PASS
@@ -21,7 +21,7 @@ append-only records                        PASS
     replay skipped (exempt): 8zqr_generalization -- replays stageD experiment (~74s); artifact byte-verified by append-only half
     replay skipped (exempt): bch9_fabric_band -- replays fabric-band measurement (~55s); artifact byte-verified by append-only half
     replay skipped (exempt): lcnu_spawn_fix -- fork->spawn context change; plant cannot reproduce full-suite flakiness in isolation
-    verification tally: plants 84/100, positive 16, collect 0, exempt 3
+    verification tally: plants 85/101, positive 16, collect 0, exempt 3
     note: 14 positive-only ledger rows grandfathered (gpu-sim-55sb) -- they bind product tests with no mutation:
 close_audit unchanged                      PASS
 close audit (concrete artifacts)           PASS
@@ -53,10 +53,10 @@ byte reconciliation cp (advisory)          PASS
 
 SKIPPED: suite (pytest) -- fast mode
 hard: 15 passed, 0 failed, 1 skipped (suite) | advisory findings: 0
-gate logs: /home/gabe/Documents/gpu-sim/.lab/gate-logs/965b4c09-20261130T122543Z
+gate logs: /home/gabe/Documents/gpu-sim/.lab/gate-logs/cb8f4795-20261130T123103Z
 GATE OK
-GATE END: 2026-11-30T12:30:25Z
+GATE END: 2026-11-30T12:36:00Z
 GATE DIRTY-AT-END: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
 GATE DIRTY-AT-END PATHS: none
 GATE DIFFSTAT-AT-END:
-gate logs: /home/gabe/Documents/gpu-sim/.lab/gate-logs/965b4c09-20261130T122543Z
+gate logs: /home/gabe/Documents/gpu-sim/.lab/gate-logs/cb8f4795-20261130T123103Z
