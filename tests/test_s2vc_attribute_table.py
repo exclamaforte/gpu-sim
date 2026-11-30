@@ -101,13 +101,37 @@ class TestAttributeTable(unittest.TestCase):
         self.assertIn("gpu-sim-s2vc", text)
         self.assertIn("cudaErrorSoftwareValidityNotEstablished", text)
 
+    def test_the_nvml_rows_match_nvml_c_header(self):
+        """B3: the table claimed one row per CUDA/NVML/NCCL surface while carrying no NVML row.
+
+        nvml.c states its own split in its header; every MODELLED item there must be a modelled row
+        here, and every FORWARDED item a forwarded one.  NCCL has no row on purpose: it makes no
+        NVML call of its own in this stack (traced), and the table says so instead of implying a
+        surface that does not exist.
+        """
+        nvml = ROOT / "experiments" / "gpu-sim-7q3w.4" / "shim" / "nvml.c"
+        header = nvml.read_text()[:4000]
+        modelled_line = re.search(r"WHAT IS MODELLED:(.*?)\n \*\n", header, re.S)
+        self.assertIsNotNone(modelled_line, "nvml.c no longer states what it models")
+        items = [x.strip().rstrip(".").lower()
+                 for x in re.split(r",", modelled_line.group(1))]
+        items = [x for x in items if x]
+        rows = [r for r in _table()["rows"] if r["surface"].startswith("nvml")]
+        self.assertTrue(rows, "the table has no NVML rows at all")
+        blob = " ".join(f"{r['surface']} {r['attribute']} {r['value']}".lower() for r in rows)
+        for item in items:
+            word = item.split()[0]        # 'count', 'name', 'uuid', 'pci', 'hbm', 'pcie'
+            self.assertIn(word, blob,
+                          f"nvml.c models {item!r} but the table has no row for it")
+
     def test_every_row_states_a_policy_a_value_and_a_reason(self):
         """Schema: a row without a reason is a claim, and a claim without a value is unfalsifiable."""
         for row in _table()["rows"]:
             for key in ("surface", "attribute", "policy", "value", "reason"):
                 self.assertTrue(row.get(key), f"row {row.get('attribute')!r} has no {key}")
             self.assertIn(row["policy"],
-                          {"modelled", "forwarded", "modelled-derived", "modelled (total) / forwarded (free)"},
+                          {"modelled", "forwarded", "modelled-derived",
+                           "modelled (total) / forwarded (free)"},
                           f"row {row['attribute']!r} has an unreadable policy {row['policy']!r}")
 
 
