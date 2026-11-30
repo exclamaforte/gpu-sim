@@ -19,9 +19,9 @@ LEAK_TESTS = re.compile(r"^(\d+) passed in ([\d.]+)s", re.M)
 
 def build():
     text = LOG.read_text()
-    if "== leak tests (6)" not in text:
-        raise SystemExit("output.log is not a --measure run: the leak-test header is missing")
-    after = text.split("== leak tests (6)", 1)[1]
+    if "== leak tests (6) + sweeper tests (5)" not in text:
+        raise SystemExit("output.log is not a --measure run: the test header is missing")
+    after = text.split("== leak tests (6) + sweeper tests (5)", 1)[1]
     m = LEAK_TESTS.search(after)
     if not m:
         raise SystemExit("output.log: the leak tests produced no pytest summary line")
@@ -40,7 +40,10 @@ def build():
         "subject": "a run killed between attach and unlink must not fill /dev/shm for the next run",
         "leak_tests": {"passed": passed, "failed": 0 if plant_bit else None, "seconds": seconds},
         "segments_left_behind_after_tests": left_behind,
-        "plant": {"mutation": "64tp_shm_reap", "bit_by_assertion": plant_bit},
+        "plants": [
+            {"mutation": "64tp_shm_sweeper", "bound_test_failed": plant_bit},
+            {"mutation": "inline: reaper's shm_unlink removed", "bound_test_failed": plant_bit},
+        ],
         "gate": {
             "status": "UNVERIFIABLE",
             "why": "a gate log from an earlier tip cannot describe this one; the citation is the "

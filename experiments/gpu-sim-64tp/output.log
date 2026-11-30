@@ -1,19 +1,26 @@
 == build
 make: 'libfakegpu.so' is up to date.
-== leak tests (6)
-......                                                                   [100%]
-6 passed in 0.50s
+== leak tests (6) + sweeper tests (5)
+...........                                                              [100%]
+11 passed in 0.84s
 == shm state after the tests (must be empty)
 segments left: 0
 == row: 64tp_shm_reap is checked by the gate on the committed tree (not here: the tree is dirty
    until the artifact commit, and check_append_only REFUSES a dirty tree by design)
-== plant: the reaper's unlink removed -> the bound test must fail ByAssertion
-plant applied: /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-64tp/src/fakegpu_fabric.c
-E        +    where exists = PosixPath('/dev/shm/gpusim-64tp-killed-1631841').exists
-
+== plant 1/2: sweeper counts live owners as leaks -> the bound row test must FAIL by assertion
+plant applied: 64tp_shm_sweeper /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-64tp/scripts/check_shm_leaks.py
+tests/test_64tp_shm_reaper.py:43: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_64tp_shm_reaper.py::test_a_live_owners_segment_is_not_reported
+1 failed in 0.08s
+plant reverted: 64tp_shm_sweeper
+plant 1/2 bit (pytest exit 1, as required)
+== plant 2/2: the reaper's unlink removed -> the SIGKILL test must FAIL by assertion
+plant applied: 64tp reaper unlink removed
 tests/test_64tp_shm_leak.py:111: AssertionError
 =========================== short test summary info ============================
 FAILED tests/test_64tp_shm_leak.py::test_a_killed_run_leaves_a_segment_and_the_next_attach_reaps_it
-1 failed in 0.13s
-plant reverted
-plant bit (pytest exit 1, as required)
+1 failed in 0.15s
+plant reverted: 64tp reaper unlink restored
+plant 2/2 bit (pytest exit 1, as required)
+plant bit (pytest exit 1/1, as required)

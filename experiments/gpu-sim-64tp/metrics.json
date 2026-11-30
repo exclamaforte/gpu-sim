@@ -2,15 +2,21 @@
   "bead": "gpu-sim-64tp",
   "subject": "a run killed between attach and unlink must not fill /dev/shm for the next run",
   "leak_tests": {
-    "passed": 6,
+    "passed": 11,
     "failed": 0,
-    "seconds": 0.5
+    "seconds": 0.84
   },
   "segments_left_behind_after_tests": 0,
-  "plant": {
-    "mutation": "64tp_shm_reap",
-    "bit_by_assertion": true
-  },
+  "plants": [
+    {
+      "mutation": "64tp_shm_sweeper",
+      "bound_test_failed": true
+    },
+    {
+      "mutation": "inline: reaper's shm_unlink removed",
+      "bound_test_failed": true
+    }
+  ],
   "gate": {
     "status": "UNVERIFIABLE",
     "why": "a gate log from an earlier tip cannot describe this one; the citation is the human-readable run in output.log, not a fabricated GATE OK"
