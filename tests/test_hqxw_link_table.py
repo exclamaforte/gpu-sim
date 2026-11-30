@@ -159,7 +159,8 @@ class TestTwoRankCollectiveWithTopology(unittest.TestCase):
                "-L", f"hqxw pytest: {size_bytes} B 2-rank collective",
                "--", sys.executable, str(ROOT / "experiments" / "gpu-sim-hqxw" / "run_ranks.py"),
                "--bin", str(bin_), "--uid", str(uid), "--size-bytes", str(size_bytes),
-               "--trace", str(SCRATCH / tag), "--log", str(SCRATCH / tag)]
+               "--trace", str(SCRATCH / tag), "--log", str(SCRATCH / tag),
+               "--timeout", "60"]
         for k, v in sorted(dic.items()):
             cmd += ["--env", f"{k}={v}"]
         run = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True, timeout=600)

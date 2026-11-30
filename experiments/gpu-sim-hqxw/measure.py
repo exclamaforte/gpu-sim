@@ -84,7 +84,8 @@ def run_one(size, topo):
            "-L", f"hqxw: {size} bytes, 2-rank collective through the m3d.8 net plugin",
            "--", sys.executable, str(ROOT / "experiments" / "gpu-sim-hqxw" / "run_ranks.py"),
            "--bin", str(bin_), "--uid", str(uid), "--size-bytes", str(size),
-           "--trace", str(SCRATCH / tag), "--log", str(SCRATCH / tag)]
+           "--trace", str(SCRATCH / tag), "--log", str(SCRATCH / tag),
+           "--timeout", "60"]
     for kv in env_pairs:
         cmd += ["--env", kv]
     run = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True, timeout=600)
