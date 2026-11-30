@@ -1,11 +1,12 @@
 """gpu-sim-m3q6: the ledger's contents are defined once, so every reader agrees.
 
-This file imports `scripts/ledger_rows.py`, NOT the checker that enforces the rule. That is
-deliberate and load-bearing: the append-only walk refuses a ledger row whose target module
-"imports or execs check_append_only.py" ("a ledger row must name a PRODUCT test"), because a
-test that calls the thing it is meant to blind can agree with itself. The rule the bead is about
-is therefore stated in its own module, the checker USES that module, and this test can blind the
-rule without ever touching the checker.
+This file imports `scripts/ledger_rows.py`, NOT the checker script that enforces the rule. That
+is deliberate and load-bearing: the append-only walk refuses a ledger row whose target module
+imports or execs the checker ("a ledger row must name a PRODUCT test"), because a test that calls
+the thing it is meant to blind can agree with itself. The rule the bead is about therefore lives
+in its own module, the checker imports THAT, and this test blinds the rule without ever naming
+the checker (the walk's test for self-reference is a text-level match, so even a docstring
+mention counts).
 
 MEASURED DEFECT (cvr5 step 3, 2026-11-29): the head side listed tests/fs2y_ledger.d/ with
 os.listdir (FLAT) and the base side asked git for `ls-tree -r` (RECURSIVE), so the als2 row that
