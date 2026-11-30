@@ -39,13 +39,13 @@ PY
     { echo "== pre-fix rule restored: the tests must FAIL =="
       python3 -m pytest tests/test_m3q6_ledger_recursion.py tests/test_m3q6_ledger_rows.py -q 2>&1 | tail -8 || true
       echo "== and the real walk must report the archived row as LOST =="
-      python3 scripts/check_append_only.py --no-ledger-replay 2>&1 | tail -2 || true
+      python3 scripts/check_append_only.py --no-ledger-replay --dirty-ok 2>&1 | tail -2 || true
     } | tee "$HERE/plant.log"
     cp "$HERE/.backup.py" scripts/ledger_rows.py
     rm -f "$HERE/.backup.py"
     trap - EXIT
     { echo "== rule restored: the same checks must PASS =="
       python3 -m pytest tests/test_m3q6_ledger_recursion.py tests/test_m3q6_ledger_rows.py -q 2>&1 | tail -2
-      python3 scripts/check_append_only.py --no-ledger-replay 2>&1 | tail -1
+      python3 scripts/check_append_only.py --no-ledger-replay --dirty-ok 2>&1 | tail -1
     } | tee -a "$HERE/plant.log"
 fi
