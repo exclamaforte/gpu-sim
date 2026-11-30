@@ -1,0 +1,38 @@
+{
+  "bead": "gpu-sim-qlac",
+  "cpu_only": true,
+  "why_no_gpu": "the guard is static analysis and the wrapper is proven fail-closed with a fake `ts`; a check for GPU spawning must never need a GPU",
+  "jobs": [],
+  "gpu_jobs": [
+    "20261130t090446-7d8909af",
+    "20261130t090529-21d569d1"
+  ],
+  "gpu_job_notes": {
+    "20261130t090446-7d8909af": "probe: ts returns the id and preserves the command's exit 7 (direct ts submission, to learn the output format)",
+    "20261130t090529-21d569d1": "probe: scripts/gpu_run.sh submit -> wait -> copy log -> exit 0 (the wrapper's queue path, echo command: no GPU touched)"
+  },
+  "cpu_runs": [
+    {
+      "job_id": "guard-scan",
+      "command": "python3 scripts/check_gpu_spawns.py",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-qlac/output.log"
+    },
+    {
+      "job_id": "guard-tests",
+      "command": "python3 -m pytest tests/test_qlac_gpu_spawn_guard.py -q",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-qlac/output.log"
+    },
+    {
+      "job_id": "gate-fast",
+      "command": "scripts/gate.sh --fast",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-qlac/gate.log"
+    }
+  ],
+  "notes": [
+    "the two gpu_jobs are queue records that exist in ~/.local/state/gpqueue/jobs and are echo-only: this bead touches no GPU",
+    "the leak this bead was filed for is experiments/gpu-sim-hqxw/measure.py:67 (direct Popen of allreduce_test_size); the fix lands in that branch, routed through scripts/gpu_run.sh"
+  ]
+}
