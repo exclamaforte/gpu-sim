@@ -69,6 +69,13 @@ def document(m):
                     "is the scratch repository, which is the state a reviewer is in before the meta "
                     "entry exists, and the harness copy of the check reads retirements from the "
                     "deleted tests/fs2y_ledger.json, so it hits the defect on every submission."),
+        # gpu-sim-dliz: every artifact must cite the gate that covers it.  This file cannot
+        # name its own tip (the tip is created after the file), so it declares that plainly
+        # rather than citing a hash that would be a lie by the time anyone reads it.
+        "gate": ("UNVERIFIABLE FOR THIS TIP: handle none; the gate that covers this change is "
+                 "the one this commit is submitted under, so this file cannot name its own tip; "
+                 "delta unavailable for that reason. The gate's own log for the last code tip is "
+                 "committed beside this file as gate.log (GATE OK, DIRTY-AT-START none)."),
         "reading_order": ["plant.log", "FINDINGS.md"],
     }
 

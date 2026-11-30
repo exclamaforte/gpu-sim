@@ -36,6 +36,13 @@ def _mini_repo(td, delete_key=False, row_nodes=()):
         (ROOT / "scripts" / "fs2y_mutations.py").read_text())
     (repo / "scripts" / "resolve_trunk.py").write_text(
         (ROOT / "scripts" / "resolve_trunk.py").read_text())
+    # gpu-sim-m3q6: the checker imports the ledger's row rule from scripts/ (so that the
+    # head side and the base side of the loss check enumerate the ledger identically), so the
+    # module must sit beside the copy or the import dies before any row runs.  Same shape as
+    # als2's plant_verify below, and the same reason: a fixture that copies the checker has to
+    # copy what the checker imports.
+    (repo / "scripts" / "ledger_rows.py").write_text(
+        (ROOT / "scripts" / "ledger_rows.py").read_text())
     # gpu-sim-als2: check_append_only.py imports plant_verify from scripts/ to
     # decide whether a plant failed as a TEST OUTCOME (gpu-sim-vuoq), so this
     # module must sit beside the copy or the import dies before any row runs.
