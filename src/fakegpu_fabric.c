@@ -1,6 +1,8 @@
 #define _GNU_SOURCE
 #include "fakegpu_fabric.h"
 
+#include <ctype.h>
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <signal.h>
@@ -12,7 +14,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
+#include <sys/prctl.h>
 #include <sys/stat.h>
+#include <sys/statvfs.h>
 #include <time.h>
 #include <unistd.h>
 #include <sched.h>
@@ -133,6 +137,77 @@ static void fg_signal_handler(int sig) {
     _exit(128 + sig);
 }
 
+/* --- stale-segment reaping (gpu-sim-64tp) ---------------------------------
+   A process killed between shm_open and shm_unlink leaves /dev/shm/gpusim-<id>
+   behind: 75,505,664 bytes each. Nothing can unlink under SIGKILL, and SIGSEGV
+   cannot be handled either, so those deaths leak by construction; 170 such
+   segments filled a 16 GiB tmpfs to 80% and the next attach died on SIGBUS in
+   its memset. The reaper is the recovery the unlink paths cannot give: at init,
+   a segment whose name ends in a pid that is GONE, and which is older than
+   FG_REAP_MIN_AGE_S (default 300s), is unlinked. A live owner's segment is never
+   touched -- that is the difference between this and a glob delete. */
+
+#define FG_REAP_PREFIX "gpusim-"
+#define FG_REAP_DEFAULT_AGE_S 300L
+
+static long fg_reap_min_age_s(void) {
+    const char *e = getenv("GPUSIM_REAP_MIN_AGE_S");
+    if (e && *e) {
+        char *end = NULL;
+        long v = strtol(e, &end, 10);
+        if (end != e && v >= 0) return v;
+    }
+    return FG_REAP_DEFAULT_AGE_S;
+}
+
+/* name ends in "-<digits>": the owner pid is that number (run ids are
+   "<tag>-<pid>" by convention); anything else is not ours to judge. */
+static int fg_trailing_pid(const char *name, pid_t *out) {
+    size_t n = strlen(name), i = n;
+    while (i > 0 && isdigit((unsigned char)name[i - 1])) i--;
+    if (i == n || i < 2 || name[i - 1] != '-') return 0;
+    errno = 0;
+    long v = strtol(name + i, NULL, 10);
+    if (errno != 0 || v <= 0 || v > 0x7fffffffL) return 0;
+    *out = (pid_t)v;
+    return 1;
+}
+
+static void fg_reap_stale_segments(void) {
+    static int done = 0;
+    if (done) return;
+    done = 1;
+    const char *dir = getenv("GPUSIM_SHM_DIR");
+    if (!dir || !*dir) dir = "/dev/shm";
+    DIR *d = opendir(dir);
+    if (!d) return;                      /* no shm dir: nothing to reap */
+    long min_age = fg_reap_min_age_s();
+    pid_t self = getpid();
+    struct dirent *de;
+    while ((de = readdir(d)) != NULL) {
+        if (strncmp(de->d_name, FG_REAP_PREFIX, strlen(FG_REAP_PREFIX)) != 0) continue;
+        pid_t pid;
+        if (!fg_trailing_pid(de->d_name, &pid)) continue;
+        if (pid == self) continue;
+        errno = 0;
+        if (kill(pid, 0) == 0) continue;             /* live owner: keep */
+        if (errno != ESRCH) continue;                /* EPERM/other: keep */
+        char nm[300];
+        snprintf(nm, sizeof nm, "%s", de->d_name);
+        int fd = shm_open(nm, O_RDWR, 0);
+        if (fd < 0) continue;
+        struct stat st;
+        if (fstat(fd, &st) == 0) {
+            time_t now = time(NULL);
+            if (min_age == 0 || (now - st.st_mtime) >= min_age) {
+                shm_unlink(nm);   /* fd stays open: a racer's mapping survives */
+            }
+        }
+        close(fd);
+    }
+    closedir(d);
+}
+
 static void fg_install_signal_handlers(void) {
     struct sigaction sa;
     memset(&sa, 0, sizeof(sa));
@@ -142,6 +217,7 @@ static void fg_install_signal_handlers(void) {
     sigaction(SIGTERM, &sa, NULL);
     sigaction(SIGINT, &sa, NULL);
     sigaction(SIGHUP, &sa, NULL);
+    sigaction(SIGQUIT, &sa, NULL);   /* 64tp: every catchable death unlinks */
 }
 
 fg_fab_t *fg_fab_attach(const char *run_id, uint64_t epoch, int rank, int nranks,
@@ -169,6 +245,11 @@ fg_fab_t *fg_fab_attach(const char *run_id, uint64_t epoch, int rank, int nranks
     f->partition_after = 0;
     shm_name(f->name, sizeof(f->name), run_id);
 
+    /* 64tp: before creating, reclaim what a DEAD run left behind. Order matters:
+       reaping first is what keeps a full tmpfs from turning this attach's memset
+       into SIGBUS. */
+    fg_reap_stale_segments();
+
     /* try create */
     int fd = shm_open(f->name, O_CREAT | O_EXCL | O_RDWR, 0666);
     int created = (fd >= 0);
@@ -195,6 +276,15 @@ fg_fab_t *fg_fab_attach(const char *run_id, uint64_t epoch, int rank, int nranks
         if (fg_atexit_count == 1) {
             atexit(fg_atexit_unlink);
             fg_install_signal_handlers();
+            /* 64tp: the parent-death path. SIGKILL on the child cannot be caught,
+               but a child whose LAUNCHER dies is the common leak: PDEATHSIG makes
+               that a SIGTERM, which the handler above turns into an unlink. */
+            prctl(PR_SET_PDEATHSIG, SIGTERM, 0, 0, 0);
+            if (getppid() == 1) {
+                /* orphaned before the request could take effect: do now what the
+                   signal would have done, so the segment is not left behind. */
+                fg_signal_handler(SIGTERM);
+            }
         }
     }
 
@@ -207,6 +297,26 @@ fg_fab_t *fg_fab_attach(const char *run_id, uint64_t epoch, int rank, int nranks
             free(f);
             if (err) *err = FG_FAB_EIO;
             return NULL;
+        }
+        /* 64tp: refuse cleanly instead of dying in the memset below. On tmpfs the
+           pages are allocated as they are touched, and a touch that cannot be
+           allocated raises SIGBUS -- which is how a leaked-out /dev/shm turned
+           into 'host memory pressure'. Measure first, name the cause, return. */
+        struct statvfs sv;
+        if (fstatvfs(fd, &sv) == 0 && sv.f_frsize > 0) {
+            unsigned long long avail = (unsigned long long)sv.f_bavail * (unsigned long long)sv.f_frsize;
+            if (avail < (unsigned long long)tsz) {
+                fprintf(stderr,
+                        "fg_fab_attach: /dev/shm has %llu bytes free but this segment needs %zu; "
+                        "refusing instead of dying on SIGBUS (a killed run may have left a "
+                        "segment behind -- see gpu-sim-64tp)\n",
+                        avail, tsz);
+                close(fd);
+                shm_unlink(f->name);
+                free(f);
+                if (err) *err = FG_FAB_ENOMEM;
+                return NULL;
+            }
         }
         void *base = mmap(NULL, tsz, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
         if (base == MAP_FAILED) {

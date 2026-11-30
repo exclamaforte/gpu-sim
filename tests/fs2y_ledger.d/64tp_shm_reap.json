@@ -1,0 +1,11 @@
+{
+  "name": "64tp_shm_reap",
+  "beads": [
+    "gpu-sim-64tp"
+  ],
+  "state": "passing",
+  "test": "test_64tp_shm_leak.test_a_killed_run_leaves_a_segment_and_the_next_attach_reaps_it",
+  "bound_calls": 1,
+  "mutation": "64tp_shm_reap",
+  "verification": "mutation_plant"
+}
