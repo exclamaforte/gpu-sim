@@ -17,32 +17,32 @@ export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
        VECLIB_MAXIMUM_THREADS=1 NUMEXPR_NUM_THREADS=1
 
 mode="${1:-}"
-python3 -m pytest tests/test_m3q6_ledger_recursion.py tests/test_m3q6_ledger_walk.py -q
+python3 -m pytest tests/test_m3q6_ledger_rows.py tests/test_m3q6_ledger_recursion.py tests/test_m3q6_ledger_walk.py -q
 python3 scripts/check_append_only.py --no-ledger-replay | tail -1
 
 if [ "$mode" = "--measure" ]; then
-    cp scripts/check_append_only.py "$HERE/.backup.py"
-    trap 'cp "$HERE/.backup.py" scripts/check_append_only.py; rm -f "$HERE/.backup.py"' EXIT
+    cp scripts/ledger_rows.py "$HERE/.backup.py"
+    trap 'cp "$HERE/.backup.py" scripts/ledger_rows.py; rm -f "$HERE/.backup.py"' EXIT
     python3 - <<'PY'
 import pathlib
-p = pathlib.Path("scripts/check_append_only.py")
+p = pathlib.Path("scripts/ledger_rows.py")
 s = p.read_text()
 old = ('    parts = path.split("/")\n'
        '    return (len(parts) == 3 and parts[0] == "tests" and parts[1] == "fs2y_ledger.d"\n'
        '            and parts[2].endswith(".json"))')
-assert old in s, "the row-path rule moved; the plant below is stale"
+assert old in s, "the row rule moved; the plant below is stale"
 p.write_text(s.replace(old, '    return path.endswith(".json")   # PRE-FIX', 1))
 PY
     { echo "== pre-fix rule restored: the tests must FAIL =="
-      python3 -m pytest tests/test_m3q6_ledger_recursion.py -q 2>&1 | tail -6
+      python3 -m pytest tests/test_m3q6_ledger_recursion.py tests/test_m3q6_ledger_rows.py -q 2>&1 | tail -8
       echo "== and the real walk must report the archived row as LOST =="
       python3 scripts/check_append_only.py --no-ledger-replay 2>&1 | tail -2
     } | tee "$HERE/plant.log"
-    cp "$HERE/.backup.py" scripts/check_append_only.py
+    cp "$HERE/.backup.py" scripts/ledger_rows.py
     rm -f "$HERE/.backup.py"
     trap - EXIT
     { echo "== rule restored: the same checks must PASS =="
-      python3 -m pytest tests/test_m3q6_ledger_recursion.py -q 2>&1 | tail -2
+      python3 -m pytest tests/test_m3q6_ledger_recursion.py tests/test_m3q6_ledger_rows.py -q 2>&1 | tail -2
       python3 scripts/check_append_only.py --no-ledger-replay 2>&1 | tail -1
     } | tee -a "$HERE/plant.log"
 fi
