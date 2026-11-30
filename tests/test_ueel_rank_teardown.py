@@ -45,16 +45,6 @@ def _segments(run_id):
     return sorted(Path("/dev/shm").glob("gpusim-%s*" % run_id))
 
 
-def _alive(pid):
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
-    return True
-
-
 def _run(tmp, run_id, bin_, timeout):
     trace = tmp / "tr"
     return subprocess.run(

@@ -7,7 +7,10 @@
       "job_id": "20261130t231529-3cbe70d9",
       "label": "hqxw pytest: 4194304 B 2-rank collective",
       "exit_code": 0,
-      "what": "case C: the real collective through gpu_run.sh, after which zero rank processes and zero hqxw segments remain"
+      "what": "case C: the real 2-rank collective through gpu_run.sh; zero rank processes and zero gpusim-hqxw segments remain",
+      "command": "bash experiments/gpu-sim-ueel/run.sh --measure",
+      "log": "experiments/gpu-sim-ueel/output.log",
+      "queue_state": "finished"
     }
   ],
   "cpu_runs": [
@@ -15,7 +18,8 @@
       "job_id": "ueel-cases-a-b",
       "command": "./experiments/gpu-sim-ueel/run.sh --measure",
       "exit_code": 0,
-      "log": "experiments/gpu-sim-ueel/output.log"
+      "log": "experiments/gpu-sim-ueel/output.log",
+      "what": "cases A and B: teardown tests (3) and the reproduced overrun with a 3 s bound"
     }
   ]
 }
