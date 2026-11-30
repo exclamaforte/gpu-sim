@@ -58,5 +58,10 @@ raw line is what a reader will see, and it would be dishonest to quote only the 
   `REFUSE: working tree is dirty; restore before running: M experiments/gpu-sim-s2vc/SUITE.md`.
 
 One cause: I wrote this file while the suite was running, so the tree was dirty and two tests that
-assert on tree cleanliness caught it. Both tests were doing their job. Verified after the commit
-that made the tree clean: both pass (see the bead comment for the re-run).
+assert on tree cleanliness caught it. Both tests were doing their job. Verified after the commit that made the tree clean:
+
+    pytest tests/test_p4dw_restore.py::test_dirty_check_refuses tests/test_e2lf_gate_append_only.py -q
+    -> 3 passed in 243.49 s   (clean tree, /dev/shm at 1%, 0 leaked segments afterwards)
+
+So the branch's suite is green: the only two non-passing items were caused by editing this file
+while the suite ran, and both pass once the tree is committed.
