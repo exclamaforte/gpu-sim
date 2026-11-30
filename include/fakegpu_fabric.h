@@ -121,6 +121,17 @@ void fg_fab_detach(fg_fab_t *f);
 /* remove the segment (call after all ranks detached). */
 void fg_fab_unlink(const char *run_id);
 
+/* ga1b: the segment name this handle resolved, with its leading slash ("/gpusim-<id>-<owner>").
+   Every name this repo creates ends in "-<owner pid>" -- spelled in the run id when the launcher
+   does, otherwise appended from $GPUSIM_OWNER_PID, the launcher's pid (the parent every rank
+   shares), or self pid for an orphan. A test must read the name from here rather than hand-writing
+   "gpusim-<id>-<pid>": a hand-written name tests the test, not the producer. */
+const char *fg_fab_name(const fg_fab_t *f);
+
+/* The name this run id resolves to, for a caller that must open it before/without a handle.
+   Asks the fabric rather than re-deriving the rule (gpu-sim-ga1b). */
+const char *fg_fab_resolve_name(const char *run_id);
+
 /* introspection */
 int  fg_fab_nranks(const fg_fab_t *f);
 int  fg_fab_rank(const fg_fab_t *f);

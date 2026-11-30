@@ -1,0 +1,21 @@
+{
+  "bead": "gpu-sim-64tp",
+  "subject": "a run killed between attach and unlink must not fill /dev/shm for the next run",
+  "leak_tests": {
+    "passed": 12,
+    "failed": 0,
+    "seconds": 1.18
+  },
+  "segments_left_behind_after_tests": 0,
+  "plants": [
+    {
+      "mutation": "64tp_shm_sweeper",
+      "bound_test_failed": true
+    },
+    {
+      "mutation": "inline: reaper's shm_unlink removed",
+      "bound_test_failed": true
+    }
+  ],
+  "gate": "scripts/gate.sh --fast runs in the pre-submit at the tip being submitted; this record commits the RULE and not the result. Derive it at read time: take the newest GATE OK record under .lab/gate-logs whose tip is an ancestor of HEAD (records are directories named .lab/gate-logs/<tip8>-<timestamp>/), and measure the drift with 'git diff --name-only <tip8>..HEAD'. The field is deliberately UNVERIFIABLE FOR THIS TIP: handle none; delta derived at read time, not committed -- a copied derived value goes stale by construction the moment anything is committed or rebased (measured: the same field said 'delta 1 file' where the real delta was seven, and after a rebase it named a tip the branch no longer contained). 'python3 make_metrics.py --cite' prints the derived answer now."
+}

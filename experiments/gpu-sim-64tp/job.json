@@ -1,0 +1,27 @@
+{
+  "bead": "gpu-sim-64tp",
+  "cpu_only": true,
+  "why_no_gpu": "the subject is a shared-memory file and the SIGBUS a full tmpfs raises on page touch; a GPU cannot make that measurement and must not be asked for",
+  "jobs": [],
+  "gpu_jobs": [],
+  "cpu_runs": [
+    {
+      "job_id": "64tp-leak-tests",
+      "command": "python3 -m pytest -q tests/test_64tp_shm_leak.py -p no:cacheprovider",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-64tp/output.log"
+    },
+    {
+      "job_id": "64tp-plant",
+      "command": "apply scripts/fs2y_mutations.d/64tp_shm_reap.py, rebuild, pytest the bound test",
+      "exit_code": 1,
+      "exit_code_note": "1 IS the required outcome: with the reaper's unlink removed the bound test must fail by ASSERTION (AssertionError at tests/test_64tp_shm_leak.py:111), not pass and not fail by exception",
+      "log": "experiments/gpu-sim-64tp/output.log"
+    }
+  ],
+  "notes": [
+    "the /dev/shm measurements that motivated the bead were taken on the real box and are quoted in the bead comments: 170 segments, 75,505,664 B each (16.86 GB), zero live owners, /dev/shm at 80%",
+    "the 8 MB private-namespace reproduction (same SIGBUS, host untouched) is the test test_a_full_dev_shm_is_REFUSED_not_a_SIGBUS, which now asserts the REFUSAL instead",
+    "the plant run leaves the tree's library rebuilt from the correct source: mv restores the old mtime, so run.sh touches the source before rebuilding -- without that, the MUTATED library survived its own plant and five consecutive test runs failed on a correct tree"
+  ]
+}
