@@ -33,7 +33,15 @@ def _switch_arms():
     arms = {}
     for m in re.finditer(r"case (CU_DEVICE_ATTRIBUTE_[A-Z0-9_]+):(.*?)(?=\n\s*(?:case |default:))",
                          body, re.S):
-        arms[m.group(1)] = "modelled" if re.search(r"return CUDA_SUCCESS;", m.group(2)) else "forwarded"
+        arm = m.group(2)
+        # Comments and the escape hatch's CONDITIONAL break are not the arm's decision; only an
+        # UNCONDITIONAL `break;` as the arm's first statement hands the value to the shared forward
+        # call.  This distinction is the plant for qtd8_criterion3_properties: it inserts exactly
+        # that break, and a detector without the rule read the mutilated arm as still modelled and
+        # reported "did not fail" (measured).
+        stmt = re.sub(r"/\*.*?\*/", "", arm, flags=re.S)
+        stmt = re.sub(r"//[^\n]*", "", stmt).strip().lstrip("{").strip()
+        arms[m.group(1)] = ("forwarded" if stmt.startswith("break;") else "modelled")
     return arms
 
 
