@@ -84,6 +84,40 @@ print(f"metrics+job: {len(rows)} rows, failures={ms['transfer_failures']}, "
 PY
     ;;
 ""|--verify)
+    if [ "${CUDA_VISIBLE_DEVICES-__unset__}" = "" ]; then
+        # The pre-submit forces CUDA_VISIBLE_DEVICES="" as its CPU-side marker.  The collection
+        # drives REAL NCCL (the collective needs a device even though the wire is modelled), so
+        # re-collecting under that env yields zero isends and would report a mismatch that is the
+        # environment, not the record.  Verify what the record CLAIMS instead -- its arithmetic
+        # and its invariants -- and say which check ran.
+        python3 - "$EXP" <<'PY'
+import json, sys, pathlib
+exp = pathlib.Path(sys.argv[1])
+d = json.loads((exp / "rows.json").read_text())
+rows = d["rows"]
+link = d["link"]
+assert len(rows) == 4, f"expected 4 sizes, record has {len(rows)}"
+for r in rows:
+    assert r["transfer_failures"] == 0, f"size {r['size_bytes']}: {r['transfer_failures']} failures"
+    assert r["exit_codes"] == [0, 0], f"size {r['size_bytes']}: exit codes {r['exit_codes']}"
+    assert r["isends_per_rank"] == 16, (
+        f"size {r['size_bytes']}: {r['isends_per_rank']} isends per rank")
+    chunk = r["chunk_bytes"]
+    assert r["isends"] * chunk >= r["size_bytes"], (
+        f"size {r['size_bytes']}: {r['isends']} isends of {chunk} bytes cannot carry it")
+    # 1 Gbit/s is 125 bytes/us, so the wire time of one chunk is
+    # chunk / (bw_gbps * 125) microseconds.
+    model = chunk / (link["bw_gbps"] * 125.0) + link["latency_us"]
+    assert abs(model - r["expected_delay_us"]) < 0.01, (
+        f"size {r['size_bytes']}: the record's own model says {model} us, it records "
+        f"{r['expected_delay_us']} us")
+    assert abs(r["delay_us"] - model) < 0.01, (
+        f"size {r['size_bytes']}: measured {r['delay_us']} us != chunk/(bw*125)+latency {model}")
+print("OK: record self-consistent (4 sizes, 16 isends/rank, delay == chunk/(bw*125)+latency); "
+      "re-collection NOT run: CUDA_VISIBLE_DEVICES is empty, the pre-submit's CPU-side marker")
+PY
+        exit 0
+    fi
     mkdir -p "$SCRATCH"
     collect >/dev/null
     diff -u "$EXP/rows.json" "$SCRATCH/rows.json"
