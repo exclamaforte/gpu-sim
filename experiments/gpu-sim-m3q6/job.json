@@ -5,28 +5,32 @@
   "jobs": [],
   "cpu_runs": [
     {
-      "what": "pytest tests/test_m3q6_ledger_rows.py tests/test_m3q6_ledger_recursion.py tests/test_m3q6_ledger_walk.py",
+      "job_id": "pytest-m3q6-in-place",
+      "what": "the three test files, rule in place",
+      "command": "python3 -m pytest tests/test_m3q6_ledger_rows.py tests/test_m3q6_ledger_recursion.py tests/test_m3q6_ledger_walk.py -q",
       "exit_code": 0,
-      "seconds": 2.99,
-      "log": "<worktree>/experiments/gpu-sim-m3q6/output.log"
+      "log": "experiments/gpu-sim-m3q6/output.log"
     },
     {
-      "what": "python3 scripts/check_append_only.py --no-ledger-replay",
-      "exit_code": 0
-    },
-    {
-      "what": "python3 scripts/check_append_only.py --rows m3q6_ledger_rows",
-      "exit_code": 0
-    },
-    {
-      "what": "bash experiments/gpu-sim-m3q6/run.sh --measure (pre-fix rule restored, then restored)",
+      "job_id": "append-only-walk-in-place",
+      "what": "the real walk over this tree (cheap mode)",
+      "command": "python3 scripts/check_append_only.py --no-ledger-replay",
       "exit_code": 0,
-      "log": "<worktree>/experiments/gpu-sim-m3q6/plant.log"
+      "log": "experiments/gpu-sim-m3q6/append_only.log"
     },
     {
-      "what": "scripts/gate.sh --fast",
+      "job_id": "plant-pair",
+      "what": "run.sh --measure: pre-fix rule restored (7 failed, the bound test among them), then restored (8 passed)",
+      "command": "bash experiments/gpu-sim-m3q6/run.sh --measure",
       "exit_code": 0,
-      "log": "<worktree>/.lab/tmp/m3q6_gate4.txt"
+      "log": "experiments/gpu-sim-m3q6/plant.log"
+    },
+    {
+      "job_id": "gate-fast",
+      "what": "scripts/gate.sh --fast (GATE OK, DIRTY-AT-START none)",
+      "command": "scripts/gate.sh --fast",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-m3q6/gate.log"
     }
   ],
   "notes": [

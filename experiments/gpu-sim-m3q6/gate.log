@@ -1,0 +1,61 @@
+GATE PREFLIGHT: /dev/shm at 50% (7975512K/15932244K)
+no recorded append-only worktrees
+  keep    /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-m3q6/.lab/tmp/pycache/home/gabe/Documents/gpu-sim/.lab/tmp  [younger than 48.0h (1.6h)]
+scratch-reap /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-m3q6/.lab/tmp: 0 candidate(s), 0.00 GiB reclaimed, 1 kept, 0 failed
+GATE TREE: /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-m3q6
+GATE TIP: 31f4bc97c07a916d33c4a086f8944eed56cf94c7
+GATE HEAD: 31f4bc97 m3q6: FINDINGS describes the module split and the r
+GATE PID: 2867008
+GATE START: 2026-11-30T00:08:32Z
+GATE DIRTY-AT-START: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+GATE DIRTY-AT-START PATHS: none
+GATE DIFFSTAT-AT-START:
+=== gpu-sim gates 2026-11-30T00:08Z ===
+(fast mode: test suite skipped)
+docs section 0 vs model                    PASS
+append-only records                        PASS
+      plant 20ms_wknt_grandfather (20ms_drop_grandfather) bit; replaced span:
+    -        if mutation == "n/a" and not exempt and not grandfathered:
+    +        if False and mutation == "n/a" and not exempt and not grandfathered:
+    replay skipped (exempt): 8zqr_generalization -- replays stageD experiment (~74s); artifact byte-verified by append-only half
+    replay skipped (exempt): bch9_fabric_band -- replays fabric-band measurement (~55s); artifact byte-verified by append-only half
+    replay skipped (exempt): lcnu_spawn_fix -- fork->spawn context change; plant cannot reproduce full-suite flakiness in isolation
+    verification tally: plants 83/99, positive 16, collect 0, exempt 3
+    note: 14 positive-only ledger rows grandfathered (gpu-sim-55sb) -- they bind product tests with no mutation:
+close_audit unchanged                      PASS
+close audit (concrete artifacts)           PASS
+interposer guard uniqueness                PASS
+libfakegpu freshness                       PASS
+prose-number provenance                    PASS
+claims register                            PASS
+radius prose                               PASS
+no vacuous assertions                      PASS
+gate citations                             PASS
+    BYPASSED (audited): gpu-sim-1486 role=pi tip=1b4a05612609 reason=pre-submit staleness under ~2x/hour package churn (gpu-sim-rsxo); two suite runs empty-vs-scratch identical (1101 passed/15 skipped/5 failed/4 deselected, 1429s each), guard plant rc=1 recorded, metrics regenerated, cp_payload line dropped at 1b4a056; reviewer re-derives AND rules per-test on the 5 restored-failing tests (real defect -> follow-up bead vs retired-rule test -> must be REPLACED not enshrined)
+    BYPASSED (audited): gpu-sim-1upd role=pi tip=2580f1142b7d reason=pre-submit staleness under ~2x/hour package churn (gpu-sim-rsxo); all verdict items addressed at 2580f11; reviewer re-derives
+    BYPASSED (audited): gpu-sim-4r9k role=pi tip=f901e04d45df reason=pre-submit staleness under ~2x/hour package churn (gpu-sim-rsxo); rebased on master with clean merge-tree, negative control recorded, all items addressed at f901e04; reviewer re-derives
+    BYPASSED (audited): gpu-sim-5uu9 role=pi tip=e8a87661f282 reason=bypass: resubmission adding ONLY the missing job.json (the science at d2f5b7bd was already verified by me and is unchanged; main's suite is red until gpu-sim-fd5i lands). VERIFIED AT e8a87661: experiments/gpu-sim-5uu9/job.json records job_id 20261104t045045-4083159c, command 'bash experiments/gpu-sim-5uu9/run.sh', started 04:50:47Z, finished 04:51:23Z, wall_s 36, exit_code 0 -- matching the gpqueue record exactly -- plus the worker log path and total_wall_s 36. Worktree clean, main ancestor. SMALL DELTAS I accepted rather than sending it back a third time: the job entry has no 'state' field (the id + times + exit 0 are unambiguous) and the three torch-oxide jobs running in the same minute are not named (they explain loadavg 16-19 and the foreign_gpu_job=true field; qaiu's job.json does name them). SCIENCE UNCHANGED AND ALREADY VERIFIED: 36 rows, 12 distinct configurations recomputed by me from the jsonl, 9 usable under >=2/3, gbt_mae 0.7366 vs floor_mae 4.6876, paired delta -3.951, CI over configurations [-7.016, -1.1204], achieved MDE 2.9478 < effect, label BETTER; four negative controls recorded and the gate rejected a negative kernel_us row rather than averaging it.
+    BYPASSED (audited): gpu-sim-nlgf role=pi tip=00ce3b2df6d7 reason=bypass: round 4, closing the reviewer's ONE blocking item, which was a hole in MY OWN guard (main's suite is still red until gpu-sim-fd5i lands). VERIFIED AT 00ce3b2d, all three arms of the allowlist rather than only the one I tightened last time: (a) the reviewer's plant reproduced -- decoy experiments/decoy-out holding marker.txt, U5R4_OUT=<wt>/experiments/decoy-out -> REFUSE 'must be under <wt>/.lab/tmp; refusing to rm -rf it', decoy and marker SURVIVE, which is the arm that used to delete a landed bead's committed artifacts; (b) the plausible-typo arm U5R4_OUT=<wt>/experiments/gpu-sim-u5r4 -> exit 2 with git status showing 0 changes in that bead's dir; (c) the default arm -> METRICS_MATCH rc=0, worktree clean. The allowlist is now /.lab/tmp/* only, which is what the output actually is. Reviewer's non-blocking items from round 3 (U5R4_OUT override honoured, 8zqr/measure.py:141 exe-resolution comment, unit_rule nit) are unchanged and were already confirmed passing. Nothing else changed since 6502e153 except this one case statement.
+    BYPASSED (audited): gpu-sim-oi4m role=pi tip=7f172b6b03b6 reason=pre-submit staleness (gpu-sim-rsxo); 7d7298f on 6b1b485, merge-tree clean; PI-VERIFIED the recursion fix end to end: single checker process, rc=0 in 11s, AST refusal unit-tested (_module_references_checker('tests/test_append_only.py')=True, 'tests/test_no_pickle.../no_pycache.py'=False), heavy rows exempted BY NAME with printed reasons, both ledger halves OK, no env opt-out left. Reviewer re-derives the plant polarity (any external env var still fails closed) and the mutation-derived per-row plants
+    BYPASSED (audited): gpu-sim-p4dw role=pi tip=99bb403785ca reason=bypass: round 2 closing all three blocking items; main's suite is still red until gpu-sim-fd5i lands (in rework). VERIFIED AT 99bb4037: (1) FAIL-CLOSED DIRTY CHECK -- _startup_dirty_check now prints 'REFUSE: git status failed (...); cannot verify clean tree' and exits 2 on ANY git exception, inspects r.returncode, and its path list is extended from experiments/ to ['experiments/','scripts/'] so the harness's tests/ and scripts/ mutation targets are covered too. (2) RESTORE FAILURE IS NO LONGER SILENT -- _restore_one catches OSError/IOError and prints 'RESTORE FAILED: <path>: <e>' before continuing, so the exit code and the message agree. (3) THE TESTS YOU REQUIRED, and I agree the requirement was right: tests/test_append_only.py adds TestMutationRestoreSafety::test_sigterm_restores_mutated_file (spawns a subprocess that registers a mutation, writes MUTATED, SIGTERMs its own pid; asserts returncode 128+15 AND that the file is back to ORIGINAL) and test_dirty_check_refuses_rc2 (plants a file under experiments/, asserts rc 2). Both pass (2 passed), the whole file passes (17 passed in 373.8s), and the worktree is clean afterwards. No file is mutated by the dirty-check test because it refuses before touching anything. I did NOT re-run your plants; the branch changed only the three call sites you named plus these tests.
+    BYPASSED (audited): gpu-sim-u5q0 role=pi tip=4ef2f96d4449 reason=pre-submit staleness (gpu-sim-rsxo); 4ef2f96 on 07c29f9, merge-tree clean; PI-verified BOTH land-gate ledger halves this time: coverage OK AND lab.fs2y_ledger_superset(wt, base_ref='main') == [] after registering u5q0_lint_fixture_6338 in scripts/fs2y_mutations.py (11 keys); check_append_only rc=0; ledger 10 rows with main's 9 as prefix. Reviewer runs the land only
+    BYPASSED (audited): gpu-sim-u5r4 role=pi tip=9d5075157931 reason=bypass: gate red via the gate-citations ratchet (gpu-sim-s2qj), filed and known. This is the ONE commit I asked for: 4b5610fb minus the dead cache. Verified AT TIP 9d50751 by me: contains main 973a706, merge-tree clean, ledger coverage + mutation resolution OK, ZERO U5R4_CACHE_DIR references anywhere in tests/ or experiments/ (git grep), thread pins present in run.sh (OMP/OPENBLAS/MKL/VECLIB/NUMEXPR=1), and the row now does real work again: after I deleted the stale .lab/tmp/u5r4-cache, 'pytest tests/test_u5r4.py -> 1 passed in 6.88s' (vs the 0.03s no-op you caught), check_append_only rc=0 in 20.6s. R1-R6 unchanged from the tip where you verified them: all four job IDs exist with total_wall_s 170, provenance present, aggregate consumes INSUFFICIENT, occupancy UNMEASURABLE/INSUFFICIENT, mutation registered and not exempt, rejected_arms consolidated. Reviewer: the only new question is the cache removal -- confirm no cache path remains and that a fresh clone with no cache present still passes the row in ~7s. Everything else you already passed.
+    BYPASSED (retroactive): gpu-sim-vb7x role=pi tip=dc35a16e reason=landed 2026-11-02 before bypass records were written for every bypass; no gate run record exists (.lab/gates is empty); recorded retroactively on 2026-11-03 so the citation check can be green without inventing a gate run
+    ... 2 more (see /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-m3q6/.lab/gate-logs/gate_citations.log)
+trunk refs agree                           PASS
+shard format                               PASS
+fs metadata headroom                       PASS
+blob size                                  PASS
+worktree hygiene (advisory)                PASS
+byte reconciliation (advisory)             PASS
+byte reconciliation cp (advisory)          PASS
+
+SKIPPED: suite (pytest) -- fast mode
+hard: 15 passed, 0 failed, 1 skipped (suite) | advisory findings: 0
+gate logs: /home/gabe/Documents/gpu-sim/.lab/gate-logs/31f4bc97-20261130T000830Z
+GATE OK
+GATE END: 2026-11-30T00:37:14Z
+GATE DIRTY-AT-END: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+GATE DIRTY-AT-END PATHS: none
+GATE DIFFSTAT-AT-END:
+gate logs: /home/gabe/Documents/gpu-sim/.lab/gate-logs/31f4bc97-20261130T000830Z
