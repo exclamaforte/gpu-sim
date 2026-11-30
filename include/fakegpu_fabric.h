@@ -128,6 +128,10 @@ void fg_fab_unlink(const char *run_id);
    "gpusim-<id>-<pid>": a hand-written name tests the test, not the producer. */
 const char *fg_fab_name(const fg_fab_t *f);
 
+/* The name this run id resolves to, for a caller that must open it before/without a handle.
+   Asks the fabric rather than re-deriving the rule (gpu-sim-ga1b). */
+const char *fg_fab_resolve_name(const char *run_id);
+
 /* introspection */
 int  fg_fab_nranks(const fg_fab_t *f);
 int  fg_fab_rank(const fg_fab_t *f);

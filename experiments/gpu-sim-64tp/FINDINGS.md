@@ -137,3 +137,33 @@ it, so an unownable name stays unownable by construction rather than by conventi
 Measured after the change: 12 tests pass (6 leak + 6 sweeper, up from 11), both plants still bite by
 ASSERTION, `/dev/shm` left with `segments=0 live=0 dead=0 unknown=0`, and
 `python3 scripts/check_gate_citations.py` exits 0.
+
+## The contract caught a consumer that guessed the name -- and the guess was the next leak
+
+Changing the name meant changing who may COMPUTE it. `tests/test_3v6d3_nccl_enforce.py` (landed, main)
+built the run id `corpus-<pid>-<N>-<uuid8>` and then
+
+    fd = libc.shm_open(b'/gpusim-' + rid.encode(), ...)      # to pre-set busy_until
+    libc.shm_unlink(b'/gpusim-' + rid.encode())              # to reclaim
+
+i.e. it re-derived the name from the rule. Once the fabric appended the owner pid, both calls addressed
+a file that did not exist: the `shm_open` failed (fd = -1, so the contention test could not even set up)
+and the `shm_unlink` silently reclaimed nothing.
+
+Measured, and this is why it matters: one pre-submit run of that file left **46 segments of 604,012,544
+bytes -- 13 GB, 80% of /dev/shm** -- and the suite process died with **SIGBUS (exit -7)** at scipy import,
+which is the same failure mode this bead was opened for, produced by our own fix. Nothing was hand-fixed:
+the sweeper reaped 46 dead-owner segments (`--reap --older-than 0 --prefix corpus`) and /dev/shm returned
+to 1%.
+
+The fix is the same rule applied to consumers: **ask the fabric, do not re-derive**. Two exported
+helpers, both tested through the real producer:
+
+* `fg_fab_name(handle)` -- the name this handle got (tests assert on it);
+* `fg_fab_resolve_name(run_id)` -- the name this run id resolves to, for a caller that needs the
+  segment before a handle exists (the contention test pre-sets `busy_until` through it);
+* `fg_fab_unlink(run_id)` -- reclaim by the same resolution instead of by hand-built string.
+
+After the change: `tests/test_3v6d3_nccl_enforce.py` 4 passed, 0 segments left behind, /dev/shm at 1%.
+The lesson generalises past this bead: when a name becomes derived, every consumer of the OLD rule is a
+latent leak, and the compiler will not tell you.

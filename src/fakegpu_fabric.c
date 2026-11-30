@@ -1038,6 +1038,15 @@ const char *fg_fab_name(const fg_fab_t *f) {
     return f ? f->name : NULL;
 }
 
+const char *fg_fab_resolve_name(const char *run_id) {
+    /* ga1b: the name shm_name() would use, so a caller that needs the segment (a test pre-setting
+       busy_until, say) asks instead of re-deriving "gpusim-<id>-<pid>" and quietly opening the
+       wrong file -- or, worse, shm_unlink()ing the wrong one and leaking 604 MB per call. */
+    static char resolved[256];
+    shm_name(resolved, sizeof(resolved), run_id);
+    return resolved;
+}
+
 void fg_fab_unlink(const char *run_id) {
     char name[256];
     shm_name(name, sizeof(name), run_id);
