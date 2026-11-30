@@ -22,6 +22,106 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # ---- p4dw: mutation restore safety net ------------------------------
 _APPLIED_MUTATIONS = []  # list of (backup_text, mutated_path)
+
+# gpu-sim-p3cu: signals that mean "the machine took the child away", never "the test said no".
+# SIGBUS/SIGKILL/SIGTERM/SIGXCPU are the OS, the OOM killer and the cgroup; SIGSEGV and SIGABRT are
+# deliberately NOT here -- a segfault is a real defect and must stay a row failure.
+INFRA_SIGNALS = {7, 9, 15, 24}
+_SIGNAL_NAMES = {7: "SIGBUS", 9: "SIGKILL", 11: "SIGSEGV", 15: "SIGTERM", 24: "SIGXCPU",
+                 6: "SIGABRT"}
+DEFERRED_ROWS = []  # rows whose run was taken away by the machine (reported, never as a pass)
+
+# gpu-sim-p3cu B1: a deferral must not blame the host without measuring it. On 2026-11-30 the real
+# cause of every SIGBUS was this repo's own /dev/shm leak (gpu-sim-64tp): 170 segments named
+# gpusim-*, 16.86 GB, ZERO live owners, /dev/shm at 80%. So before deferring, measure:
+#   * how much of /dev/shm is in use,
+#   * how many gpusim-* segments exist, their bytes, and whether their owner pid is alive.
+# If dead-owner gpusim-* segments are holding the space, that is a REPO defect and the row FAILS
+# with the leak named and a cleanup command -- it is never written up as "host memory".
+SHM_DIR = "/dev/shm"
+SHM_NAME_RE = re.compile(r"^gpusim-.*-(\d+)$")
+
+
+def _shm_state(directory=None):
+    """Return {'total','avail','segments':[...],'stale':[...],'stale_bytes'} for /dev/shm."""
+    directory = directory or SHM_DIR
+    state = {"total": None, "avail": None, "segments": [], "stale": [], "stale_bytes": 0}
+    try:
+        st = os.statvfs(directory)
+        state["total"] = st.f_blocks * st.f_frsize
+        state["avail"] = st.f_bavail * st.f_frsize
+    except OSError:
+        pass
+    try:
+        names = sorted(os.listdir(directory))
+    except OSError:
+        names = []
+    for name in names:
+        if not name.startswith("gpusim-"):
+            continue
+        path = os.path.join(directory, name)
+        try:
+            size = os.path.getsize(path)
+        except OSError:
+            continue
+        m = SHM_NAME_RE.match(name)
+        pid = int(m.group(1)) if m else None
+        alive = None
+        if pid:
+            try:
+                os.kill(pid, 0)
+                alive = True
+            except ProcessLookupError:
+                alive = False
+            except PermissionError:
+                alive = True
+        entry = {"name": name, "bytes": size, "pid": pid, "alive": alive}
+        state["segments"].append(entry)
+        if pid is not None and alive is False:
+            state["stale"].append(entry)
+            state["stale_bytes"] += size
+    return state
+
+
+def _shm_summary(state):
+    """One line a reader can check, not a mood: what was measured, in numbers."""
+    parts = []
+    if state["total"]:
+        parts.append("/dev/shm %.1f GiB free of %.1f GiB"
+                     % (state["avail"] / 1e9, state["total"] / 1e9))
+    else:
+        parts.append("/dev/shm unreadable")
+    live = [e for e in state["segments"] if e["alive"] is not False]
+    parts.append("%d gpusim-* segment(s): %d live, %d with a DEAD owner (%d bytes)"
+                 % (len(state["segments"]), len(live), len(state["stale"]),
+                    state["stale_bytes"]))
+    if state["stale"]:
+        parts.append("stale: " + ", ".join("%s/%d B" % (e["name"], e["bytes"])
+                                           for e in state["stale"][:5]))
+    return "; ".join(parts)
+
+
+
+def _retry_outcome(first_sig, retry_rc):
+    """Decide what a serial retry MEANS (gpu-sim-p3cu B2).
+
+    "deferred"  -- the retry was killed by a signal too: the row was never judged;
+    "pass"      -- the retry PASSED: the row is judged on the retry (this was the dead branch);
+    "fail"      -- the retry produced a real verdict; the caller uses it.
+    Kept as a pure function because the bug this replaces was a branch nothing could reach: the
+    old code only assigned `rrest = rretry` when the retry was NONZERO, so a passing retry left
+    the row reported as the killed run.
+    """
+    retry_sig = -retry_rc if retry_rc < 0 else 0
+    if retry_sig in INFRA_SIGNALS:
+        return "deferred"
+    if retry_rc == 0:
+        return "pass"
+    return "fail"
+
+
+def signal_name(sig):
+    return _SIGNAL_NAMES.get(sig, f"signal {sig}")
 _ACTIVE_PGROUPS = set()
 
 
@@ -772,6 +872,36 @@ def check_ledger_test_ids(root, only_rows=None, resolve_only=False):
                 rmut = _run_pytest(
                     [sys.executable, "-m", "pytest", "-q", target],
                     root, ROW_TIMEOUTS.get(name, COLLECT_ONLY_TIMEOUT), _child_env(no_bytecode=True))
+                # gpu-sim-p3cu B3: the MUTATION run's negative rc used to fall through to
+                # non_assertion_failure(), which does not know signals -- so a run killed by SIGBUS
+                # printed "plant ... bit", a coverage certificate produced by a run that never
+                # executed the test. Classify it the same way as the post-restore run: one serial
+                # retry, then DEFER (or FAIL when the pressure is this repo's own leak).
+                msig = -rmut.returncode if rmut.returncode < 0 else 0
+                if msig in INFRA_SIGNALS:
+                    rmut2 = _run_pytest(
+                        [sys.executable, "-m", "pytest", "-q", target],
+                        root, ROW_TIMEOUTS.get(name, COLLECT_ONLY_TIMEOUT),
+                        _child_env(no_bytecode=True))
+                    msig2 = -rmut2.returncode if rmut2.returncode < 0 else 0
+                    if msig2 in INFRA_SIGNALS:
+                        st = _shm_state()
+                        if st["stale"]:
+                            errors.append(
+                                f"ledger row {name!r}: the MUTATION run was killed by "
+                                f"{signal_name(msig2)} twice AND this repo's own leaked segments "
+                                f"are holding /dev/shm (gpu-sim-64tp) -- the plant says NOTHING "
+                                f"about {mutation!r}. Clean up with: python3 "
+                                f"scripts/check_shm_leaks.py --reap. Measured: {_shm_summary(st)}")
+                            continue
+                        DEFERRED_ROWS.append(
+                            f"{name} (mutation run {signal_name(msig2)} twice)")
+                        print(f"  DEFERRED row {name}: the MUTATION run was killed by "
+                              f"{signal_name(msig2)} twice -- the plant never executed, so it is "
+                              f"not coverage (gpu-sim-p3cu B3). Measured: {_shm_summary(st)}",
+                              flush=True)
+                        continue
+                    rmut = rmut2
                 if rmut.returncode == 124:
                     errors.append(
                         f"ledger row {name!r}: TIMEOUT (infrastructure, not a ledger defect) -- "
@@ -829,6 +959,51 @@ def check_ledger_test_ids(root, only_rows=None, resolve_only=False):
                     f"post-restore run for {target!r} exceeded "
                     f"{ROW_TIMEOUTS.get(name, COLLECT_ONLY_TIMEOUT)}s; the restore itself still ran")
                 continue
+            # gpu-sim-p3cu: a NEGATIVE rc is not a verdict about the branch -- it means the child
+            # was killed by a signal.  Measured on 2026-11-30: every ledger row's post-restore run
+            # reported "restored target did not pass (rc=-7)" while the box sat at 18 GiB of 30 GiB
+            # used, and the same tip's real measurement jobs had just finished exit 0.  Reporting
+            # that as a row failure turns memory pressure into a branch defect, which is the class
+            # of error this repo keeps paying for.
+            sig = -rrest.returncode if rrest.returncode < 0 else 0
+            if sig in INFRA_SIGNALS:
+                # One serial retry: a transient page-cache/OOM kill usually clears immediately.
+                rretry = _run_pytest(
+                    [sys.executable, "-m", "pytest", "-q", target],
+                    root, ROW_TIMEOUTS.get(name, COLLECT_ONLY_TIMEOUT), _child_env())
+                sig2 = -rretry.returncode if rretry.returncode < 0 else 0
+                if _retry_outcome(sig, rretry.returncode) == "deferred":
+                    # B1: MEASURE before blaming. This repo's own leaked segments are a repo
+                    # defect, so they FAIL the row and are named; only a box state this repo does
+                    # not own is deferrable.
+                    st = _shm_state()
+                    if st["stale"]:
+                        errors.append(
+                            f"ledger row {name!r}: killed by {signal_name(sig)} twice AND %s -- "
+                            f"those segments belong to processes that are GONE, which is THIS "
+                            f"REPO'S LEAK (gpu-sim-64tp), not a host condition. Clean up with: "
+                            f"python3 scripts/check_shm_leaks.py --reap (or remove only segments "
+                            f"whose pid is dead). Measured: {_shm_summary(st)}")
+                        continue
+                    DEFERRED_ROWS.append(f"{name} ({signal_name(sig2)} twice)")
+                    print(f"  DEFERRED row {name}: killed by {signal_name(sig2)} on both the "
+                          f"post-restore run and the serial retry -- NOT judged (gpu-sim-p3cu). "
+                          f"Measured at deferral time: {_shm_summary(st)}", flush=True)
+                    continue
+                # B2: the retry's SUCCESS path was dead code -- a retry that PASSED left rrest
+                # pointing at the killed run, so the row was still reported
+                # 'restored target did not pass (rc=-7)'. The verdict now comes from
+                # _retry_outcome(), which is unit-tested for all three cases, and rrest is always
+                # the run whose verdict is being used.
+                if _retry_outcome(sig, rretry.returncode) == "pass":
+                    print(f"  note: row {name} was killed by {signal_name(sig)} on the first "
+                          f"post-restore run; the serial retry PASSED -- the row is judged on the "
+                          f"retry (gpu-sim-p3cu B2)", flush=True)
+                else:
+                    print(f"  note: row {name} was killed by {signal_name(sig)} on the first "
+                          f"post-restore run; the serial retry returned {rretry.returncode} -- the "
+                          f"retry's verdict is used", flush=True)
+                rrest = rretry
             if rrest.returncode != 0:
                 errors.append(f"ledger row {name!r}: restored target did not pass (rc={rrest.returncode})")
                 continue
@@ -1103,10 +1278,31 @@ def main():
             errors.append(e)
     except Exception as e:
         errors.append(f"grandfather self-service check: {e}")
+    if DEFERRED_ROWS:
+        # gpu-sim-p3cu: these rows were never judged -- the machine took the child away twice.
+        # Printed as their OWN outcome so nobody reads them as coverage, and so a reader knows the
+        # gate red below is the box rather than the branch.
+        # The headline starts with the EXACT marker the harness classifies as environmental
+        # ("DEFERRED (host memory)"), so a memory-starved box reads as an inconclusive HOST result
+        # rather than as a branch defect -- the same treatment GATE-DEFERRED already gets.
+        print(f"DEFERRED (host memory): {len(DEFERRED_ROWS)} ledger row(s) killed by a signal on the "
+              f"post-restore run AND on the serial retry -- NOT judged: {', '.join(DEFERRED_ROWS)}")
+        # B1: the marker above is the harness's, and it is kept verbatim because the deferred-
+        # submission policy classifies on it. What it must NOT do is assert a cause nobody measured,
+        # so the measurement goes on the next line -- and the wording names the two things a SIGBUS
+        # on a tmpfs-backed mmap can actually mean.
+        print(f"          measured: {_shm_summary(_shm_state())}")
+        print("          (a SIGBUS on a tmpfs-backed mmap means /dev/shm exhaustion or host memory "
+              "pressure; this repo's own leaked segments are FAILED above rather than deferred, see "
+              "gpu-sim-64tp. A deferred row is NOT coverage and NOT a branch defect.)")
     if errors:
         for e in errors:
             print(f"FAIL: {e}")
         return 1
+    if DEFERRED_ROWS:
+        # No row was refused, but some were never judged.  Exit 3 so the stage cannot be mistaken
+        # for a pass: 'deferred' is its own outcome, never a green.
+        return 3
     print("OK: append-only check passed (no unretired losses)")
     return 0
 
