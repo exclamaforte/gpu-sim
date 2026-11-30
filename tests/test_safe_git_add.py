@@ -17,6 +17,7 @@ Four properties, and the second is the one that keeps this honest:
      the path that once resolved the wrong tree with a green suite.
 """
 import importlib.util
+import os
 import shutil
 import subprocess
 import sys
@@ -265,3 +266,46 @@ class TestMessageAsserted(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+class TestTheFixtureNamesItsBranch(unittest.TestCase):
+    """gpu-sim-d2jc: the row that pins this fixture must fail by ASSERTION.
+
+    rb66's real subject is the FIXTURE, not the guard: a hazard repo whose branch is
+    whatever `init.defaultBranch` happens to be is a fixture that reproduces nothing on
+    this machine (gpu-sim-rb66). The old plant pointed init at 'main' instead of 'master',
+    so the next `git checkout master` raised CalledProcessError and every test ERRORED --
+    an exception out of the fixture, which certifies nothing (vuoq rule).
+
+    This test asks the fixture the question directly, under a HOSTILE ambient config, and
+    answers with an assertion: build the same repo the fixture builds, and assert it has a
+    master/side pair. A fixture that leans on the ambient default branch fails here, by
+    assertion, naming what happened instead of leaking a traceback.
+    """
+
+    def test_it_names_master_whatever_the_ambient_default_branch_says(self):
+        saved = os.environ.get("GIT_CONFIG_GLOBAL")
+        probe = Fixture("run")
+        try:
+            with tempfile.TemporaryDirectory() as cfg_dir:
+                cfg = Path(cfg_dir) / "gitconfig"
+                cfg.write_text("[init]\n\tdefaultBranch = main\n")
+                os.environ["GIT_CONFIG_GLOBAL"] = str(cfg)
+                try:
+                    probe.setUp()
+                except subprocess.CalledProcessError as exc:
+                    built = False
+                    why = "the fixture's own git command failed: %s" % exc
+                else:
+                    names = git(probe.repo, "branch", "--list",
+                                "--format=%(refname:short)").stdout.split()
+                    built = "master" in names and "side" in names
+                    why = "branches were %r" % (sorted(names),)
+        finally:
+            probe.tearDown()
+            if saved is None:
+                os.environ.pop("GIT_CONFIG_GLOBAL", None)
+            else:
+                os.environ["GIT_CONFIG_GLOBAL"] = saved
+        assert built is True, (
+            "the hazard fixture did not build a master/side pair when the ambient "
+            "init.defaultBranch was 'main': " + why)
