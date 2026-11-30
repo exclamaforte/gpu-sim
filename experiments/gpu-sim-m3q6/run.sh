@@ -19,6 +19,7 @@ export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
 mode="${1:-}"
 python3 -m pytest tests/test_m3q6_ledger_rows.py tests/test_m3q6_ledger_recursion.py tests/test_m3q6_ledger_walk.py -q
 python3 scripts/check_append_only.py --no-ledger-replay | tail -1
+python3 "$HERE/make_metrics.py" --verify
 
 if [ "$mode" = "--measure" ]; then
     cp scripts/ledger_rows.py "$HERE/.backup.py"

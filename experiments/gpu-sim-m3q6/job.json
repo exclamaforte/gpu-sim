@@ -1,0 +1,40 @@
+{
+  "bead": "gpu-sim-m3q6",
+  "cpu_only": true,
+  "why_no_gpu": "the bead is a static rule about which files are ledger rows; nothing here touches a GPU, a fabric segment or a queue job",
+  "jobs": [
+    {
+      "job_id": "rmx2h8fr9a",
+      "what": "scripts/gate.sh --fast at f841a722 (red: v5l3_pin_coverage, 300s-bound rider not yet applied)",
+      "command": "scripts/gate.sh --fast",
+      "exit_code": 1,
+      "queue_state": "finished",
+      "log": "<worktree>/.lab/tmp/m3q6_gate3.txt"
+    },
+    {
+      "job_id": "rmx2h8fr9a-final",
+      "what": "scripts/gate.sh --fast at 31f4bc97 (GATE OK, DIRTY-AT-START none)",
+      "command": "scripts/gate.sh --fast",
+      "exit_code": 0,
+      "queue_state": "finished",
+      "log": "<worktree>/.lab/tmp/m3q6_gate4.txt"
+    },
+    {
+      "job_id": "plant-pair",
+      "what": "run.sh --measure: pre-fix rule restored (7 failed, bound test among them), then restored (8 passed)",
+      "command": "bash experiments/gpu-sim-m3q6/run.sh --measure",
+      "exit_code": 0,
+      "queue_state": "finished",
+      "log": "<worktree>/experiments/gpu-sim-m3q6/plant.log"
+    }
+  ],
+  "cpu_runs": [
+    {"what": "pytest tests/test_m3q6_ledger_rows.py tests/test_m3q6_ledger_recursion.py tests/test_m3q6_ledger_walk.py", "exit_code": 0, "seconds": 2.79},
+    {"what": "python3 scripts/check_append_only.py --no-ledger-replay", "exit_code": 0},
+    {"what": "python3 scripts/check_append_only.py --rows m3q6_ledger_rows", "exit_code": 0}
+  ],
+  "notes": [
+    "the gate and the artifact runs are CPU-only; nothing here is submitted to the ts/gpqueue",
+    "paths are normalised: <worktree> for the checkout root"
+  ]
+}

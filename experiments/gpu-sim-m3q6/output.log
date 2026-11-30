@@ -1,0 +1,20 @@
+== pre-fix rule restored: the tests must FAIL ==
+FAILED tests/test_m3q6_ledger_recursion.py::TestM3q6LedgerRecursion::test_a_row_one_directory_down_is_invisible_to_both_sides
+FAILED tests/test_m3q6_ledger_recursion.py::TestM3q6LedgerRecursion::test_the_two_readers_enumerate_the_same_set
+FAILED tests/test_m3q6_ledger_recursion.py::TestM3q6LedgerRecursion::test_a_deleted_flat_row_is_still_lost
+FAILED tests/test_m3q6_ledger_recursion.py::TestM3q6LedgerRecursion::test_a_retired_row_is_not_lost_and_the_message_names_its_inputs
+FAILED tests/test_m3q6_ledger_rows.py::TestM3q6LedgerRows::test_an_archived_row_is_in_neither_set
+FAILED tests/test_m3q6_ledger_rows.py::TestM3q6LedgerRows::test_the_two_enumerations_are_equal_on_an_unchanged_tree
+FAILED tests/test_m3q6_ledger_rows.py::TestM3q6LedgerRows::test_the_row_rule_is_exactly_one_level
+7 failed, 1 passed in 1.78s
+== the REAL walk is INSENSITIVE to this defect, and the point is worth stating: ==
+== tests/fs2y_ledger_meta.json retires als2_fixture_shape, and check_ledger()     ==
+== subtracts the retired set BEFORE comparing, so on this tree the recursive      ==
+== base read never reaches the comparison.  The red half above is the scratch     ==
+== repo, where the archived row has no meta entry -- which is the state every     ==
+== reviewer's first attempt at a retirement is in.                                ==
+OK: append-only check passed (no unretired losses)
+== rule restored: the same checks must PASS ==
+........                                                                 [100%]
+8 passed in 1.69s
+OK: append-only check passed (no unretired losses)
