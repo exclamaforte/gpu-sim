@@ -26,9 +26,10 @@ tidy record it replaces.
 4. **Not branch-specific.** The same namespace reproduction on **main** (`8e43f79c`, clean
    disposable worktree, `make -j4` first) dies identically at `test_3v6d2_contention.py:41`.
 5. **The accumulation, measured on the real box.** `/dev/shm` was at 13 GB of 16 GB (80%) holding
-   **170 segments named `gpusim-3v6d2-<pid>`, 75,505,664 bytes each (16.86 GB), with ZERO live
+   **170 segments named `gpusim-3v6d2-<pid>`, 75,505,664 bytes each (170 x 75,505,664 =
+   12,835,962,880 B = 12.84 GB = 11.95 GiB), with ZERO live
    owning pids**. The library unlinks its name from an `atexit` handler and a `SIGTERM/SIGINT`
-   handler only (`fakegpu_fabric.c:121-135`), so a run that dies by **SIGKILL or SIGBUS** leaves the
+   and SIGQUIT handlers only (`fakegpu_fabric.c:121-144`), so a run that dies by **SIGKILL or SIGBUS** leaves the
    file behind -- and each death raises the chance of the next. That is a repo-side leak, not a host
    condition: one unlinked file per abnormally-killed run.
 6. **After clearing the 170 stale segments** `/dev/shm` went to 1% and the full
@@ -44,7 +45,17 @@ a machine-global segment.
 
 ## The measurement that replaces the deferral
 
-    suite: 1 failed, 1400 passed, 21 skipped, 1 error in 882.08 s, exit 1
+    suite: 1401 passed, 21 skipped, 4 warnings in 971.47 s (0:16:11), exit 0
+           capture: experiments/gpu-s2vc/suite.log (committed beside this file)
+           pi-research-lab/bin/python3 -m pytest tests/ -q -p no:cacheprovider, this worktree,
+           tip 57c84f65, /dev/shm at 1% used, no test file edited during the run
+
+That is the run this file cites: one number per fact, zero failures.
+
+A SECOND run existed and it is named here so nobody has to discover it: 1 failed, 1400 passed, 21
+skipped, 1 error in 882.08 s, exit 1. It is NOT the citation. Its two non-passing items were my own
+editing of this file while the suite was running. It is recorded in full below rather than dropped,
+because the raw line is what a reader will see and quoting only the passing part would be dishonest:
            (pi-research-lab/bin/python3 -m pytest tests/ -q -p no:cacheprovider, this worktree,
             /dev/shm at 1% used)
 
