@@ -64,7 +64,7 @@ unplant_c() {
 run_all() {
     echo "== build"
     make -j4 libfakegpu.so 2>&1 | tail -2
-    echo "== leak tests (6) + sweeper tests (5)"
+    echo "== leak tests + sweeper tests"
     "$PY" -m pytest -q tests/test_64tp_shm_leak.py tests/test_64tp_shm_reaper.py -p no:cacheprovider
     echo "== /dev/shm: the segments THESE tests create must not survive them"
     # Only this bead's own namespace: a concurrent suite legitimately holds gpusim-chain-* and

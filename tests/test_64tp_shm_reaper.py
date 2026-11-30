@@ -56,12 +56,75 @@ def test_the_age_guard_keeps_a_young_dead_segment(tmp_path):
 
 
 def test_a_name_without_a_pid_is_reported_unknown_and_kept(tmp_path):
+    """A DEFENSIVE rule, not a shape this repo's producer can make any more (gpu-sim-ga1b).
+
+    The fabric now appends an owner to a pid-less run id, so every name it creates ends in "-<pid>";
+    this fixture exists so the sweeper keeps its promise about names it cannot read -- report, never
+    guess. The real-name test below is the one that covers the producer.
+    """
     seg = tmp_path / "gpusim-nopidhere"
     seg.write_bytes(b"x")
     r = _run(tmp_path, "--strict", "--reap", "--older-than", "0")
     assert r.returncode == 0, r.stdout + r.stderr
     assert seg.exists() is True, "an unreadable name is not a licence to delete it"
     assert "unknown=1" in r.stdout
+
+
+def test_the_sweeper_reaps_a_name_the_fabric_made():
+    """The contract end to end, with no hand-written name anywhere (gpu-sim-ga1b).
+
+    A child attaches to a PID-LESS run id while GPUSIM_OWNER_PID names a launcher that has exited --
+    the state every one of the 170 real leaks was in. The sweeper must recognise the name the FABRIC
+    chose (not one this test invented), call it a leak, and reap it.
+    """
+    tag = "64tp-realname"
+    d = subprocess.Popen(["/bin/true"])
+    d.wait(timeout=10)
+    dead = d.pid
+    code = (
+        "import ctypes, sys;"
+        "lib = ctypes.CDLL(sys.argv[1]);"
+        "lib.fg_fab_attach.restype = ctypes.c_void_p;"
+        "lib.fg_fab_attach.argtypes = [ctypes.c_char_p, ctypes.c_uint64, ctypes.c_int,"
+        " ctypes.c_int, ctypes.c_uint64, ctypes.POINTER(ctypes.c_int)];"
+        "lib.fg_fab_name.restype = ctypes.c_char_p;"
+        "lib.fg_fab_name.argtypes = [ctypes.c_void_p];"
+        "e = ctypes.c_int(0);"
+        "f = lib.fg_fab_attach(sys.argv[2].encode(), 1, 0, 1, 10**10, ctypes.byref(e));"
+        "print(lib.fg_fab_name(f).decode(), flush=True);"
+        "sys.exit(0 if f else 3)"
+    )
+    env = dict(os.environ, GPUSIM_OWNER_PID=str(dead))
+    # Hold the child open and kill it: a clean exit would run the atexit unlink, and this test is
+    # about a run that never got that far (a SIGKILL is how the 170 real segments were left).
+    child = subprocess.Popen([sys.executable, "-c", code, str(REPO / "libfakegpu.so"), tag],
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env)
+    name = ""
+    while True:
+        line = child.stdout.readline()
+        if not line:
+            break
+        name = line.strip().lstrip("/")
+        break
+    if not name:
+        err = child.communicate(timeout=30)[1]
+        raise AssertionError("the child never named a segment: %r" % err)
+    child.kill()
+    child.wait(timeout=30)
+    seg = Path("/dev/shm") / name
+    try:
+        assert name.endswith("-%d" % dead), "the fabric did not carry the owner into the name: %r" % name
+        assert (seg.exists(), seg.stat().st_size) == (True, 75505664), "not a real fabric segment"
+        strict = _run(Path("/dev/shm"), "--strict", "--prefix", tag)
+        assert "LEAK %s" % name in strict.stdout, strict.stdout + strict.stderr
+        reap = _run(Path("/dev/shm"), "--reap", "--older-than", "0", "--prefix", tag)
+        assert "reaped %s" % name in reap.stdout, reap.stdout + reap.stderr
+        assert seg.exists() is False, "the sweeper left a name the fabric itself created"
+    finally:
+        try:
+            seg.unlink()
+        except OSError:
+            pass
 
 
 def test_the_real_dev_shm_is_clean_after_the_fabric_tests():

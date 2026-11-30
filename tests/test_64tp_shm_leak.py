@@ -31,13 +31,19 @@ lib = ctypes.CDLL(sys.argv[1])
 lib.fg_fab_attach.restype = ctypes.c_void_p
 lib.fg_fab_attach.argtypes = [ctypes.c_char_p, ctypes.c_uint64, ctypes.c_int,
                               ctypes.c_int, ctypes.c_uint64, ctypes.POINTER(ctypes.c_int)]
-run_id = "%s-%d" % (sys.argv[2], os.getpid())
+lib.fg_fab_name.restype = ctypes.c_char_p
+lib.fg_fab_name.argtypes = [ctypes.c_void_p]
+# ga1b: the run id is PID-LESS and the name is READ BACK from the producer. A hand-written
+# "tag-<pid>" tests the test, not the fabric: it would keep passing if the producer stopped
+# appending an owner, which is the defect this file exists to catch.
+run_id = sys.argv[2]
 print("RUNID %s" % run_id, flush=True)
 err = ctypes.c_int(0)
 f = lib.fg_fab_attach(run_id.encode(), 1, 0, 1, 10_000_000_000, ctypes.byref(err))
 if not f or err.value != 0:
     print("ATTACH-FAILED %d" % err.value, flush=True)
     sys.exit(3)
+print("SEGNAME %s" % lib.fg_fab_name(f).decode(), flush=True)
 print("ATTACHED", flush=True)
 if len(sys.argv) > 3 and sys.argv[3] == "exit":
     sys.exit(0)
@@ -46,39 +52,53 @@ while True:
 '''
 
 
-def _seg_path(tag, pid):
-    return SHM / ("gpusim-%s-%d" % (tag, pid))
+def _dead_pid():
+    """A pid that is provably gone: the owner of a run that ended, as the reaper sees it."""
+    d = subprocess.Popen(["/bin/true"])
+    d.wait(timeout=10)
+    return d.pid
 
 
-def _env(min_age=None):
+def _env(min_age=None, owner_pid=None):
     env = dict(os.environ)
     if min_age is not None:
         env["GPUSIM_REAP_MIN_AGE_S"] = str(min_age)
+    if owner_pid is not None:
+        env["GPUSIM_OWNER_PID"] = str(owner_pid)
     return env
 
 
-def _spawn(tag, mode="hold", min_age=None, timeout=30.0):
-    """Start a child that attaches under `<tag>-<childpid>`; wait for its ATTACHED line."""
+def _spawn(tag, mode="hold", min_age=None, timeout=30.0, owner_pid=None):
+    """Start a child that attaches to a PID-LESS run id; return (proc, the name the FABRIC made).
+
+    The name comes from `fg_fab_name()`, not from this file: a hand-written "gpusim-<tag>-<pid>"
+    would keep passing if the producer stopped appending an owner (gpu-sim-ga1b).
+    """
     p = subprocess.Popen([sys.executable, "-c", CHILD, str(LIB), tag, mode],
                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-                         env=_env(min_age))
+                         env=_env(min_age, owner_pid))
     deadline = time.time() + timeout
+    seg = None
     while time.time() < deadline:
         line = p.stdout.readline()
         if not line:
             break
+        if line.startswith("SEGNAME "):
+            seg = SHM / line.split(None, 1)[1].strip().lstrip("/")
         if line.startswith("ATTACHED"):
-            return p
+            if seg is None:
+                pytest.fail("the child attached but the fabric returned no name")
+            return p, seg
         if line.startswith("ATTACH-FAILED"):
             break
     out, err = p.communicate(timeout=5)
     pytest.fail("child did not attach: rc=%s out=%r err=%r" % (p.returncode, out, err))
 
 
-def _attach_once(tag, min_age):
+def _attach_once(tag, min_age, owner_pid=None):
     """Run one attach-and-exit in its own process: the reaper runs once per process."""
     p = subprocess.run([sys.executable, "-c", CHILD, str(LIB), tag, "exit"],
-                       capture_output=True, text=True, env=_env(min_age), timeout=60)
+                       capture_output=True, text=True, env=_env(min_age, owner_pid), timeout=60)
     assert p.returncode == 0, p.stderr
 
 
@@ -107,8 +127,11 @@ def owned():
 
 def test_a_killed_run_leaves_a_segment_and_the_next_attach_reaps_it(owned):
     """THE LEAK, measured: kill a run, see the file, prove the next attach removes it."""
-    p = _spawn("64tp-killed")
-    seg = _seg_path("64tp-killed", p.pid)
+    # The owner is the run's launcher, and a killed rank whose launcher is STILL ALIVE is not a
+    # leak the reaper may touch -- so the run has to be over. GPUSIM_OWNER_PID names a launcher that
+    # has provably exited, which is exactly the state the 170 real leaks were in.
+    owner = _dead_pid()
+    p, seg = _spawn("64tp-killed", owner_pid=owner)
     owned.append(seg)
     _kill(p)
     assert seg.exists() is True, "a SIGKILLed run must leave its segment (the defect)"
@@ -118,8 +141,7 @@ def test_a_killed_run_leaves_a_segment_and_the_next_attach_reaps_it(owned):
 
 def test_a_live_owners_segment_is_never_reaped(owned):
     """The reaper must not be a glob delete: a running run's segment survives."""
-    p = _spawn("64tp-live")
-    seg = _seg_path("64tp-live", p.pid)
+    p, seg = _spawn("64tp-live")
     owned.append(seg)
     try:
         assert seg.exists() is True
@@ -133,20 +155,21 @@ def test_a_live_owners_segment_is_never_reaped(owned):
 
 def test_the_age_guard_keeps_a_young_dead_segment(owned):
     """A dead pid alone is not enough: a segment younger than the guard is left alone."""
-    dead = subprocess.Popen(["/bin/true"])
-    dead.wait(timeout=10)
-    seg = _seg_path("64tp-young", dead.pid)
-    seg.write_bytes(b"x")
+    # A REAL segment from the producer, with a dead owner and a young file: the two conditions the
+    # guard has to weigh. Nothing here is hand-written -- the name and the size are the fabric's.
+    dead = _dead_pid()
+    p, seg = _spawn("64tp-young", owner_pid=dead)
     owned.append(seg)
+    size_before = seg.stat().st_size
+    _kill(p)
     _attach_once("64tp-ageguard", 3600)
-    assert (seg.exists(), seg.stat().st_size) == (True, 1), \
+    assert (seg.exists(), seg.stat().st_size) == (True, size_before), \
         "age guard ignored: a just-killed run's segment was reaped on the spot"
 
 
 def test_sigterm_unlinks_the_segment(owned):
     """The handler path: a launcher's SIGTERM must not leak."""
-    p = _spawn("64tp-term")
-    seg = _seg_path("64tp-term", p.pid)
+    p, seg = _spawn("64tp-term")
     owned.append(seg)
     _kill(p, signal.SIGTERM)
     assert seg.exists() is False, "SIGTERM left the segment behind"
@@ -154,8 +177,7 @@ def test_sigterm_unlinks_the_segment(owned):
 
 def test_a_clean_exit_unlinks_the_segment(owned):
     """The atexit path."""
-    p = _spawn("64tp-exit", mode="exit")
-    seg = _seg_path("64tp-exit", p.pid)
+    p, seg = _spawn("64tp-exit", mode="exit")
     owned.append(seg)
     p.wait(timeout=30)
     assert seg.exists() is False, "atexit path left the segment behind"

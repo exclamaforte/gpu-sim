@@ -88,3 +88,52 @@ beads. This bead's own record is the 11 tests + 2 plants above. The gate never r
 GATE OK record for this artifact names a tip that the rebase onto main rewrote, so the citation in
 metrics.json names the most recent gate record that IS an ancestor of this commit and measures the
 delta to here rather than claiming otherwise.
+
+## The gate citation commits the RULE, not a derived value (PI ruling)
+
+An earlier version of this artifact DERIVED the gate citation in `make_metrics.py` and committed the
+result. That is stale by construction: the committed text named tip 3a9d9883 and, one rebase later,
+the same code derived tip 41a32fc9 -- a record asserting a provenance it did not have, which is the
+class of defect this whole day was spent removing. Deriving at write time is not the fix; deriving at
+READ time is.
+
+So `metrics.json` now carries `GATE_RULE`: the rule, the record's *path* shape
+(`.lab/gate-logs/<tip8>-<timestamp>/`), and the command that measures the drift. It is deliberately
+declared unverifiable, with `handle none` and a delta clause -- `scripts/check_gate_citations.py`
+classifies it as UNVERIFIABLE (exit 0), not as a pass, and not as a failure. A reader who wants the
+answer now runs:
+
+    python3 experiments/gpu-sim-64tp/make_metrics.py --cite
+
+which prints the newest ancestor record and the file drift measured *at that moment*.
+
+## One naming contract: every segment carries an owner (PI ruling, gpu-sim-ga1b)
+
+The fabric used to name segments exactly `/gpusim-<run id>`. A launcher that passed a hex id
+(`hqxw-2x4-ab12cd34ef`, which gpu-sim-hqxw's measure.py does) therefore produced a name with no pid in
+it -- unownable: the reaper could never prove its owner was gone, so "measure before blaming" would
+keep deferring on exactly the leak this bead exists to reap.
+
+The contract is now: a name ends in `-<owner pid>`, always, and the owner is resolved in the fabric:
+
+1. the run id already ends in `-<pid>` (the launchers that spell one out: `dump-$$`, `3v6d2-<pid>`) --
+   used as given;
+2. else `$GPUSIM_OWNER_PID`, for a launcher that wants to name the owning process explicitly;
+3. else the LAUNCHER's pid, `getppid()` -- not `getpid()`, because every rank of one run must compute
+   the SAME name or the rendezvous breaks (measured: ranks are separate processes, `Popen`);
+4. else self pid, for an orphan.
+
+`fg_fab_name()` exposes the resolved name (with the leading slash) so a test can read what the
+producer chose. The tests no longer hand-write `gpusim-<tag>-<pid>`: they pass a PID-LESS run id and
+assert on `fg_fab_name()`, because a hand-written name tests the test -- it would keep passing if the
+fabric stopped appending an owner. The sweeper gained the matching end-to-end test: a real child, a
+real producer name, a real SIGKILL, and the sweeper reaping the name the FABRIC made.
+
+Both parsers keep the same pattern and needed no loosening: this file's `fg_trailing_pid` and the
+landed `SHM_NAME_RE` in `scripts/check_append_only.py` both read `-<digits>` at the end, and the
+producer now guarantees one is there. Nothing was taught to accept a hex id -- a hex id has no pid in
+it, so an unownable name stays unownable by construction rather than by convention.
+
+Measured after the change: 12 tests pass (6 leak + 6 sweeper, up from 11), both plants still bite by
+ASSERTION, `/dev/shm` left with `segments=0 live=0 dead=0 unknown=0`, and
+`python3 scripts/check_gate_citations.py` exits 0.

@@ -103,8 +103,33 @@ static uint64_t now_ns(void) {
     return (uint64_t)ts.tv_sec * 1000000000ULL + (uint64_t)ts.tv_nsec;
 }
 
+static int fg_trailing_pid(const char *name, pid_t *out);
+
+/* ga1b: ONE contract -- every segment name this repo creates carries an owner pid, so the reaper
+   can always tell a leak from a live job. The run id may already end in "-<pid>" (the launchers
+   that spell one out: "dump-$$", "3v6d2-<pid>"); otherwise the owner is the LAUNCHER, not the
+   rank, because every rank of one run must compute the SAME name or the rendezvous breaks:
+     $GPUSIM_OWNER_PID if the launcher sets it, else getppid() (all ranks share their parent),
+     else getpid() for an orphan. If the run id is PID-LESS and this process has no useful parent,
+     self-pid is the only owner left -- and a single-process run makes that exactly right. */
 static void shm_name(char *out, size_t outsz, const char *run_id) {
-    snprintf(out, outsz, "/gpusim-%s", run_id);
+    pid_t in_id = 0;
+    if (fg_trailing_pid(run_id, &in_id) && in_id > 0) {
+        snprintf(out, outsz, "/gpusim-%s", run_id);
+        return;
+    }
+    const char *owner = getenv("GPUSIM_OWNER_PID");
+    pid_t pid = 0;
+    if (owner && *owner) {
+        errno = 0;
+        long v = strtol(owner, NULL, 10);
+        if (errno == 0 && v > 0 && v <= 0x7fffffffL) pid = (pid_t)v;
+    }
+    if (pid <= 0) {
+        pid = getppid();
+        if (pid <= 1) pid = getpid();
+    }
+    snprintf(out, outsz, "/gpusim-%s-%d", run_id, (int)pid);
 }
 
 static size_t total_size_for(int nranks) {
@@ -1007,6 +1032,10 @@ void fg_fab_detach(fg_fab_t *f) {
     if (f->base && f->base != MAP_FAILED) munmap(f->base, f->total_size);
     if (f->shm_fd >= 0) close(f->shm_fd);
     free(f);
+}
+
+const char *fg_fab_name(const fg_fab_t *f) {
+    return f ? f->name : NULL;
 }
 
 void fg_fab_unlink(const char *run_id) {

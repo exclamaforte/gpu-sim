@@ -17,13 +17,35 @@ METRICS = HERE / "metrics.json"
 LEAK_TESTS = re.compile(r"^(\d+) passed in ([\d.]+)s", re.M)
 
 
-def _gate_citation():
-    """Derive the gate citation from git and the gate logs -- never hardcode a tip.
+HEADER = "== leak tests + sweeper tests"
 
-    A hardcoded citation goes stale the moment a commit lands after it: the previous version of this
-    file said 'delta 1 file' at a tip whose real delta was seven. So find the newest GATE OK record
-    under .lab/gate-logs whose tip is an ANCESTOR of HEAD, and measure the delta with git itself.
+
+GATE_RULE = (
+    "scripts/gate.sh --fast runs in the pre-submit at the tip being submitted; this record commits "
+    "the RULE and not the result. Derive it at read time: take the newest GATE OK record under "
+    ".lab/gate-logs whose tip is an ancestor of HEAD (records are directories named "
+    ".lab/gate-logs/<tip8>-<timestamp>/), and measure the drift with "
+    "'git diff --name-only <tip8>..HEAD'. The field is deliberately UNVERIFIABLE FOR THIS TIP: "
+    "handle none; delta derived at read time, not committed -- a copied derived value goes stale by "
+    "construction the moment anything is committed or rebased (measured: the same field said "
+    "'delta 1 file' where the real delta was seven, and after a rebase it named a tip the branch no "
+    "longer contained). 'python3 make_metrics.py --cite' prints the derived answer now."
+)
+
+
+def _gate_citation():
+    """Commit the RULE, not a derived value (PI ruling on gpu-sim-64tp).
+
+    A derived value committed as a fact is stale by construction: the previous version of this
+    function pinned "the newest ancestor record" into metrics.json, and after a rebase that text
+    named a tip the branch no longer contained. build() therefore emits GATE_RULE, and
+    _derive_citation() answers the question at read time.
     """
+    return GATE_RULE
+
+
+def _derive_citation():
+    """Derive the citation NOW (read time): what --cite prints and a human runs."""
     import subprocess
 
     repo = HERE.parents[1]
@@ -39,15 +61,14 @@ def _gate_citation():
         if logs.is_dir():
             dirs.extend(d for d in logs.iterdir() if d.is_dir())
     candidates = []
-    if dirs:
-        for d in dirs:
-            sha, _, stamp = d.name.partition("-2026")
-            if len(sha) < 7 or not stamp:
-                continue
-            anc = subprocess.run(["git", "-C", str(repo), "merge-base", "--is-ancestor", sha, "HEAD"],
-                                 capture_output=True).returncode == 0
-            if anc:
-                candidates.append((d.stat().st_mtime, sha, d.name))
+    for d in dirs:
+        sha, _, stamp = d.name.partition("-2026")
+        if len(sha) < 7 or not stamp:
+            continue
+        anc = subprocess.run(["git", "-C", str(repo), "merge-base", "--is-ancestor", sha, "HEAD"],
+                             capture_output=True).returncode == 0
+        if anc:
+            candidates.append((d.stat().st_mtime, sha, d.name))
     if not candidates:
         return ("UNVERIFIABLE FOR THIS TIP: handle none, delta: no GATE OK record under "
                 ".lab/gate-logs is an ancestor of this tip")
@@ -64,9 +85,9 @@ def _gate_citation():
 
 def build():
     text = LOG.read_text()
-    if "== leak tests (6) + sweeper tests (5)" not in text:
+    if HEADER not in text:
         raise SystemExit("output.log is not a --measure run: the test header is missing")
-    after = text.split("== leak tests (6) + sweeper tests (5)", 1)[1]
+    after = text.split(HEADER, 1)[1]
     m = LEAK_TESTS.search(after)
     if not m:
         raise SystemExit("output.log: the leak tests produced no pytest summary line")
@@ -96,7 +117,12 @@ def build():
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--verify", action="store_true")
+    ap.add_argument("--cite", action="store_true",
+                    help="print the gate citation derived NOW (read time)")
     args = ap.parse_args()
+    if args.cite:
+        print(_derive_citation())
+        return 0
     want = build()
     if args.verify:
         have = json.loads(METRICS.read_text())
