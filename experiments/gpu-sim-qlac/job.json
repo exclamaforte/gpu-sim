@@ -33,6 +33,7 @@
   ],
   "notes": [
     "the two gpu_jobs are queue records that exist in ~/.local/state/gpqueue/jobs and are echo-only: this bead touches no GPU",
-    "the leak this bead was filed for is experiments/gpu-sim-hqxw/measure.py:67 (direct Popen of allreduce_test_size); the fix lands in that branch, routed through scripts/gpu_run.sh"
+    "the leak this bead was filed for is experiments/gpu-sim-hqxw/measure.py:67 (direct Popen of allreduce_test_size); the fix lands in that branch, routed through scripts/gpu_run.sh",
+    "the two gpu_jobs records carry job_id: null inside the JSON (the id is the filename); nothing reads that field -- rule C reads artifact citations and resolves them against the store, and both probes resolve"
   ]
 }

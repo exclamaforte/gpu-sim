@@ -184,6 +184,92 @@ class TestQlacGpuSpawnGuard:
             session_named = [b for b in bad if "own session" in b]
             assert len(session_named) == 0, bad
 
+    def test_a_backgrounded_gpu_rank_in_a_shell_script_is_caught(self):
+        """B1: the leak shape lives in .sh files, and the first version of this guard never read one.
+
+        Measured shape (experiments/gpu-sim-m3d.8/run_2rank.sh before this bead):
+            GPUSIM_RANK=0 "$HERE/build/allreduce_test" 0 2 "$UIDFILE" > rank0.log 2>&1 &
+        no timeout, no session, no queue -- a rank that runs until a human notices.  The pattern
+        below is that line and nothing else, in a script the old scan never opened.
+        """
+        import tempfile
+        with tempfile.TemporaryDirectory() as td:
+            _write(td, "experiments/bead/run_2rank.sh", (
+                "#!/bin/bash\n"
+                'GPUSIM_RANK=0 "$HERE/build/allreduce_test" 0 2 "$UID" > "$HERE/rank0.log" 2>&1 &\n'
+                'GPUSIM_RANK=1 "$HERE/build/allreduce_test" 1 2 "$UID" > "$HERE/rank1.log" 2>&1 &\n'
+                "wait\n"))
+            bad = guard.check(td)
+            caught = [b for b in bad if "run_2rank.sh" in b]
+            assert len(caught) >= 1, bad
+            assert any("own session" in b for b in caught), bad
+            # ... and the queue preamble is what clears it
+            _write(td, "experiments/bead/run_2rank.sh", (
+                "#!/bin/bash\n"
+                'exec bash "$W/scripts/gpu_run.sh" 10m -L manual -- env GPUSIM_UNDER_QUEUE=1 '
+                'bash "$0" "$@"\n'
+                'GPUSIM_RANK=0 "$HERE/build/allreduce_test" 0 2 "$UID" > rank0.log 2>&1 &\n'
+                "wait\n"))
+            bad = guard.check(td)
+            assert len([b for b in bad if "run_2rank.sh" in b]) == 0, bad
+
+    def test_the_spawn_api_set_is_closed_not_curated(self):
+        """B2: the reviewer showed two standard APIs walking past the first version.
+
+        asyncio.create_subprocess_exec and os.posix_spawn both spawn a child; a detector that only
+        knows run/Popen/call is a detector for last week's leak.
+        """
+        import tempfile
+        shapes = {
+            "asyncio": ("import asyncio\n"
+                        "BIN = '/opt/x/allreduce_test_size'\n"
+                        "async def go():\n"
+                        "    return await asyncio.create_subprocess_exec(BIN, '0', '2')\n"),
+            "posix_spawn": ("import os\n"
+                            "BIN = '/opt/x/allreduce_test_size'\n"
+                            "def go():\n"
+                            "    return os.posix_spawn(BIN, [BIN, '0', '2'], os.environ)\n"),
+            "pty": ("import pty\n"
+                    "BIN = '/opt/x/allreduce_test_size'\n"
+                    "def go():\n"
+                    "    return pty.spawn([BIN, '0'])\n"),
+        }
+        for name, src in shapes.items():
+            with tempfile.TemporaryDirectory() as td:
+                _write(td, "experiments/bead/measure.py", src)
+                bad = guard.check(td)
+                assert len([b for b in bad if "allreduce_test_size" in b]) >= 1, (name, bad)
+
+    def test_an_allowlist_exemption_needs_a_reason_and_must_stay_live(self):
+        """An allowlist is how a check admits what it cannot fix yet -- with a reason, and no rot.
+
+        A reasonless entry is refused outright (it is a hole with paperwork), and an entry that no
+        longer matches a live spawn is a violation too, so the list cannot become a permanent
+        licence for a script that was deleted three beads ago.
+        """
+        import json
+        import tempfile
+        with tempfile.TemporaryDirectory() as td:
+            _write(td, "experiments/bead/run_legacy.sh",
+                   '#!/bin/bash\n"$HERE/build/allreduce_test" 0 2 "$UID" &\nwait\n')
+            # 1. no reason -> refused
+            _write(td, f"experiments/{guard.ALLOWLIST_NAME}", json.dumps({"experiments/bead/run_legacy.sh": ""}))
+            try:
+                guard.check(td)
+                raise AssertionError("a reasonless allowlist entry was accepted")
+            except SystemExit as exc:
+                assert "no reason" in str(exc), exc
+            # 2. reasoned -> the spawn is allowed
+            _write(td, f"experiments/{guard.ALLOWLIST_NAME}",
+                   json.dumps({"experiments/bead/run_legacy.sh": "kept for a historical replay, reviewed"}))
+            bad = [b for b in guard.check(td) if "run_legacy.sh" in b]
+            assert len(bad) == 0, bad
+            # 3. stale -> a violation rather than silent permission
+            _write(td, f"experiments/{guard.ALLOWLIST_NAME}",
+                   json.dumps({"experiments/bead/run_gone.sh": "deleted long ago"}))
+            bad = guard.check(td)
+            assert any("run_gone.sh" in b and "matches no live GPU spawn" in b for b in bad), bad
+
     def test_gpu_run_fails_closed_without_a_job_id(self):
         """No queue, no run: if submission cannot produce a job id, the command must NOT run.
 

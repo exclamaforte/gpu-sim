@@ -53,7 +53,22 @@ def doc(parsed):
             "leak_shape": ("experiments/gpu-sim-hqxw/measure.py:67 spawns allreduce_test_size "
                            "outside gpu_run.sh; the guard names it, and hqxw is fixed in its own "
                            "branch (routed through the wrapper) before it lands"),
+            "scope": ("measured on this tree before the rework: the first version reported OK while "
+                      "eight .sh scripts under experiments/ (m3d.8 x5, pkb x3) backgrounded GPU "
+                      "ranks outside the queue, three with no timeout at all. They are now ROUTED "
+                      "-- each submits its own body through gpu_run.sh and marks the inner run -- "
+                      "and the scan covers every .sh and .py under experiments/ plus tests/*.py"),
+            "allowlist": ("experiments/.gpu_spawn_allowlist.json is the only escape: every entry "
+                          "needs a non-empty reason, and an entry that matches no live spawn is "
+                          "itself a violation, so the list cannot rot into a licence"),
         },
+        "notes": [
+            "N2: gate.log is re-captured at the submitted tip; a gate log from an earlier tip "
+            "cannot describe this one",
+            "N4: the two probe records carry job_id: null inside the JSON (the id is the "
+            "filename); rule C reads ids from ARTIFACTS and resolves them against the store, so "
+            "nothing depends on that field",
+        ],
         "gate": ("UNVERIFIABLE FOR THIS TIP: handle none; the gate that covers this change is the "
                  "one this commit is submitted under, so this file cannot name its own tip; delta "
                  "unavailable for that reason"),

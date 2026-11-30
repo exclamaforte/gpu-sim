@@ -86,6 +86,10 @@ case "$TIMEOUT" in
 esac
 [ -n "${LABEL:-}" ] || LABEL="$(basename "$1"): $(echo "$*" | cut -c1-80)"
 
+# ATTRIBUTION: if the caller sets no GPQUEUE_AGENT_KEY every submission is attributed to
+# lab-gpu-sim-implementer, NOT to whoever ran the wrapper (N3).  That is deliberate -- an
+# artifact run from a worktree must have a stable agent -- but it means the queue record
+# names the role, not the person, and should be read that way.
 export GPQUEUE_AGENT_KEY="${GPQUEUE_AGENT_KEY:-lab-gpu-sim-implementer}"
 
 # Submit.  `ts` prints the job id on stdout; anything else is a submission error and this

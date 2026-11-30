@@ -70,8 +70,20 @@ def _links_gpu(path):
     return any(lib in text for lib in GPU_LIBS)
 
 
+NON_BINARY_SUFFIXES = (".c", ".h", ".cc", ".cpp", ".md", ".json", ".txt", ".log", ".csv",
+                       ".py", ".sh", ".so", ".o", ".a", ".yaml", ".yml")
+
+
 def _is_gpu_token(tok, root):
+    """True for a token that NAMES or LINKS a GPU binary -- not for a path that mentions one.
+
+    The first version of this predicate matched "allreduce_test_nu.c" (the SOURCE of the binary)
+    and so reported a compile line as a direct GPU spawn.  A guard that cries wolf on a filename
+    teaches its readers to ignore it, which is the same as being blind.
+    """
     if not isinstance(tok, str) or not tok or tok.startswith("-"):
+        return False
+    if tok.lower().endswith(NON_BINARY_SUFFIXES):
         return False
     base = os.path.basename(tok)
     if GPU_NAME_RE.search(base):
@@ -125,6 +137,21 @@ def _argv_strings(node, consts):
 
 TIMEOUT_TOKENS = ("timeout", "gtimeout", "timeout.exe")
 
+# gpu-sim-qlac B2: the spawn surface, not the spawn surface I happened to think of.  The reviewer
+# measured two standard APIs walking past the first version (asyncio.create_subprocess_exec and
+# os.posix_spawn), and a detector that only knows the calls it was written against is a detector
+# for last week's leak.  A false positive costs one gpu_run.sh prefix; a false negative costs a
+# hung GPU, so the set is deliberately closed rather than curated.
+SPAWN_CALLS = frozenset({
+    "run", "Popen", "call", "check_output", "check_call", "system",
+    "create_subprocess_exec", "create_subprocess_shell", "posix_spawn", "posix_spawnp",
+    "spawn", "fork_exec",
+    "spawnl", "spawnle", "spawnlp", "spawnlpe", "spawnv", "spawnve", "spawnvp", "spawnvpe",
+    "execv", "execve", "execvp", "execvpe", "execl", "execle", "execlp", "execlpe",
+})
+
+ALLOWLIST_NAME = ".gpu_spawn_allowlist.json"
+
 
 def _timeout_wrapped(argv):
     return any(os.path.basename(a) in TIMEOUT_TOKENS for a in argv)
@@ -167,111 +194,212 @@ def _python_spawns(path, root):
             continue
         fn = node.func
         name = fn.attr if isinstance(fn, ast.Attribute) else getattr(fn, "id", "")
-        if name not in ("run", "Popen", "call", "check_output", "check_call", "system",
-                        "spawnv", "spawnvp", "execv", "execvp", "execve"):
+        if name not in SPAWN_CALLS:
             continue
         found.append((node.lineno, _argv_strings(node, consts)))
     return found
 
 
-def _shell_spawns(path):
-    """Yield (line, argv) for command lines in a shell script that look like invocations."""
-    out = []
-    for i, line in enumerate(Path(path).read_text(errors="replace").splitlines(), 1):
+def _shell_vars(text):
+    """NAME -> value for simple assignments, so `timeout 120s "$TEST_BIN"` resolves to a binary.
+
+    The reviewer measured the first version reporting OK on eight scripts that spawn GPU ranks;
+    part of the reason is that the interesting command lines name their binary through a variable
+    (`"$TEST_BIN"`, `"$HERE/build/allreduce_test"`), and a scanner that only matches literal paths
+    sees neither.
+    """
+    vals = {}
+    for line in text.splitlines():
         s = line.strip()
         if not s or s.startswith("#"):
             continue
+        m = re.match(r"(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)=(.*)$", s)
+        if m:
+            vals[m.group(1)] = m.group(2).strip().strip('"\'')
+    return vals
+
+
+def _expand_shell(tok, vals, depth=0):
+    """Expand $VAR / ${VAR} / ${VAR:-default} one level at a time (depth-limited)."""
+    if depth > 4 or "$" not in tok:
+        return tok
+    def sub(m):
+        name = m.group(1) or m.group(2)
+        return vals.get(name, "")
+    out = re.sub(r"\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-[^}]*)?\}|\$([A-Za-z_][A-Za-z0-9_]*)", sub, tok)
+    return _expand_shell(out, vals, depth + 1) if out != tok else out
+
+
+def _shell_spawns(path):
+    """Yield (line, argv) for command lines in a shell script that look like invocations."""
+    text = Path(path).read_text(errors="replace")
+    vals = _shell_vars(text)
+    out = []
+    for i, line in enumerate(text.splitlines(), 1):
+        s = line.strip()
+        if not s or s.startswith("#"):
+            continue
+        # A leading NAME=value prefix is not a spawn -- but `GPUSIM_RANK=0 "$BIN" 0 2 "$UID" &` IS
+        # one, and the first version of this filter threw that line away with the assignment.  The
+        # prefix is stripped and the REST of the line is scanned.
+        body = re.sub(r"^(?:export\s+)?(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)+", "", s)
+        if not body.strip():
+            continue          # a pure assignment: recorded in vals, not a spawn
+        s = body
         # a command line, or a token list inside a $(...) / pipeline; keep it crude and
         # over-inclusive: this check must be hard to slip past, and a false positive is one
         # explicit gpu_run.sh prefix away.
-        toks = [t.strip('"\'`') for t in re.split(r"[\s|;&]+", s) if t]
+        toks = []
+        for t in re.split(r"[\s|;&]+", s):
+            if not t:
+                continue
+            t = t.strip('"\'`')
+            toks.append(_expand_shell(t, vals))
         out.append((i, toks))
     return out
 
 
+def _allowlist(root):
+    """{relpath: reason} from experiments/.gpu_spawn_allowlist.json (reviewed exemptions).
+
+    An allowlist is how a check admits a case it cannot yet fix; it is NOT how a check admits the
+    class of case it was filed for.  Every entry needs a non-empty reason, and an entry that no
+    longer matches a live spawn is reported so the list cannot rot into a licence.
+    """
+    path = os.path.join(root, "experiments", ALLOWLIST_NAME)
+    if not os.path.isfile(path):
+        return {}
+    import json
+    try:
+        data = json.loads(Path(path).read_text())
+    except ValueError as exc:
+        raise SystemExit(f"{path}: not valid JSON ({exc})")
+    out = {}
+    for k, v in (data or {}).items():
+        if not isinstance(v, str) or not v.strip():
+            raise SystemExit(f"{path}: entry {k!r} has no reason; an unexplained exemption is a "
+                             f"hole with paperwork")
+        out[k] = v
+    return out
+
+
+def _scan_targets(root):
+    """Every .sh and .py under experiments/, plus tests/*.py (N1: the directive names tests)."""
+    for path in _iter_experiment_files(root):
+        yield path
+    tests = os.path.join(root, "tests")
+    if os.path.isdir(tests):
+        for dirpath, dirnames, filenames in os.walk(tests):
+            dirnames[:] = [x for x in dirnames if x not in SKIP_DIRS]
+            for fn in sorted(filenames):
+                if fn.endswith(".py"):
+                    yield os.path.join(dirpath, fn)
+
+
 def check(root):
-    """Return a list of human-readable violations (empty == clean)."""
+    """Return a list of human-readable violations (empty == clean).
+
+    RULE A (queue, not a timeout): a GPU binary is reached through scripts/gpu_run.sh, which
+    SUBMITS to gpqueue.  Rule B (no orphans): where a helper must spawn for itself -- gpu_run.sh's
+    -- command is a helper, and a test may drive one -- it starts the child in its own session and
+    kills the GROUP.  An un-timeouted spawn is not a substitute for either, and a timeout is not a
+    queue: it bounds one child and records nothing.
+    """
     root = os.path.abspath(root)
     violations = []
     exp = os.path.join(root, "experiments")
     if not os.path.isdir(exp):
         return [f"{exp}: no experiments directory; refusing to pass vacuously"]
+    allowed = _allowlist(root)
+    seen_allow = set()
     scanned = 0
-    for bead in sorted(os.listdir(exp)):
-        d = os.path.join(exp, bead)
-        if not os.path.isdir(d):
-            continue
-        for name in ("measure.py", "run.sh"):
-            path = os.path.join(d, name)
-            if not os.path.isfile(path):
-                continue
-            scanned += 1
-            sites = _python_spawns(path, root) if name.endswith(".py") else _shell_spawns(path)
-            for lineno, argv in sites:
-                wrapped = any(WRAPPER in a for a in argv)
-                gpu = [a for a in argv if _is_gpu_token(a, root)]
-                if gpu and not wrapped:
-                    if _timeout_wrapped(argv):
-                        violations.append(
-                            f"{os.path.relpath(path, root)}:{lineno}: spawns GPU binary "
-                            f"{os.path.basename(gpu[0])!r} under a TIMEOUT WRAPPER but not "
-                            f"through {WRAPPER} -- a timeout bounds the child, it does not "
-                            f"submit to gpqueue or bound the process group, and it records no "
-                            f"job id (gpu-sim-qlac)")
-                    else:
-                        violations.append(
-                            f"{os.path.relpath(path, root)}:{lineno}: spawns GPU binary "
-                            f"{os.path.basename(gpu[0])!r} outside {WRAPPER} (gpu-sim-qlac: GPU "
-                            f"work must go through the queue; a direct spawn leaves no job id "
-                            f"and leaks the device if the parent dies)")
-    vacuous = None
-    if scanned == 0:
-        # Keep going: a tree with only helpers still has to satisfy B and C, and the vacuity
-        # note is REPORTED alongside them rather than short-circuiting the scan.
-        vacuous = f"{exp}: scanned no measure.py/run.sh; refusing to pass vacuously"
+    routed_files = 0
 
-    # B: a GPU binary spawned elsewhere under experiments/ must not be able to outlive its parent.
-    for path in _iter_experiment_files(root):
-        if os.path.basename(path) in ("measure.py", "run.sh"):
-            continue
-        if not path.endswith(".py"):
-            continue
-        sites = _python_spawns(path, root)
-        gpu_sites = [(ln, argv) for ln, argv in sites
-                     if any(_is_gpu_token(a, root) for a in argv)]
+    for path in _scan_targets(root):
+        rel = os.path.relpath(path, root)
+        sites = _python_spawns(path, root) if path.endswith(".py") else _shell_spawns(path)
+        text = Path(path).read_text(errors="replace")
+        routes_through_queue = WRAPPER in text
+        gpu_sites = [(ln, argv, [a for a in argv if _is_gpu_token(a, root)])
+                     for ln, argv in sites]
+        gpu_sites = [(ln, argv, gpu) for ln, argv, gpu in gpu_sites if gpu]
         if not gpu_sites:
             continue
-        has_session, has_kill = _session_and_kill(path)
-        if not (has_session and has_kill):
-            violations.append(
-                f"{os.path.relpath(path, root)}:{gpu_sites[0][0]}: spawns a GPU binary without "
-                f"its own session and a group kill "
-                f"({'' if has_session else 'no start_new_session/os.setsid/PR_SET_PDEATHSIG; '}"
-                f"{'' if has_kill else 'no os.killpg'}) -- a child that outlives its parent holds "
-                f"the device at 100% with nothing to reap it (gpu-sim-qlac)")
+        scanned += 1
+        if routes_through_queue:
+            routed_files += 1
+            continue
+        if rel in allowed:
+            seen_allow.add(rel)
+            continue
+        # Not routed: rule B.  The file must start its children in their own session and kill the
+        # group on every exit path; only then may it spawn for itself.
+        has_session = any(m in text for m in SESSION_MARKERS)
+        has_kill = any(m in text for m in KILL_MARKERS)
+        for ln, argv, gpu in gpu_sites:
+            if _timeout_wrapped(argv):
+                violations.append(
+                    f"{rel}:{ln}: spawns GPU binary {os.path.basename(gpu[0])!r} under a TIMEOUT "
+                    f"WRAPPER but not through {WRAPPER} -- a timeout bounds the child, it does "
+                    f"not submit to gpqueue or bound the process group, and it records no job id "
+                    f"(gpu-sim-qlac)")
+            elif has_session and has_kill:
+                violations.append(
+                    f"{rel}:{ln}: spawns GPU binary {os.path.basename(gpu[0])!r} outside "
+                    f"{WRAPPER}, with its own session and a group kill")
+                # ^ reported at --verbose only; it satisfies rule B, so not a violation
+                violations.pop()
+            else:
+                violations.append(
+                    f"{rel}:{ln}: spawns GPU binary {os.path.basename(gpu[0])!r} outside "
+                    f"{WRAPPER} and without its own session + group kill "
+                    f"({'' if has_session else 'no start_new_session/setsid/PR_SET_PDEATHSIG; '}"
+                    f"{'' if has_kill else 'no killpg'}) -- the 2026-11-30 leak shape: a child "
+                    f"that outlives its parent holds the device at 100% with nothing to reap it "
+                    f"(gpu-sim-qlac)")
+
+    for rel in sorted(set(allowed) - seen_allow):
+        violations.append(f"experiments/{ALLOWLIST_NAME}: entry {rel!r} matches no live GPU spawn "
+                          f"any more; drop it rather than leave a licence lying around "
+                          f"(gpu-sim-qlac)")
+
+    vacuous = None
+    if scanned == 0:
+        vacuous = (f"{exp} and tests/: scanned no file that spawns a GPU binary; refusing to pass "
+                   f"vacuously")
 
     # C: an experiment that spawns GPU work must record the job id its queue submission produced.
     for bead in sorted(os.listdir(exp)):
         d = os.path.join(exp, bead)
         if not os.path.isdir(d):
             continue
+        # Rule C is about the RECORD: the entry point a reader runs to reproduce the artifact
+        # (measure.py / run.sh).  A manual helper script that submits its own job prints the id
+        # to its stdout; requiring it to rewrite job.json would make helpers the record.
+        entry_points = [os.path.join(d, n) for n in ("measure.py", "run.sh")
+                        if os.path.isfile(os.path.join(d, n))]
+        if not any(WRAPPER in Path(ep).read_text(errors="replace") for ep in entry_points):
+            continue
         spawns_gpu = False
         job_file_used = False
-        for name in ("measure.py", "run.sh"):
-            path = os.path.join(d, name)
-            if not os.path.isfile(path):
-                continue
-            sites = _python_spawns(path, root) if name.endswith(".py") else _shell_spawns(path)
-            for _ln, argv in sites:
-                if any(_is_gpu_token(a, root) for a in argv):
-                    spawns_gpu = True
-                    if "--job-file" in argv or any("job_file" in a for a in argv):
+        for dirpath, dirnames, filenames in os.walk(d):
+            dirnames[:] = [x for x in dirnames if x not in SKIP_DIRS]
+            for fn in sorted(filenames):
+                if not (fn.endswith(".py") or fn.endswith(".sh")):
+                    continue
+                path = os.path.join(dirpath, fn)
+                sites = (_python_spawns(path, root) if fn.endswith(".py")
+                         else _shell_spawns(path))
+                for _ln, argv in sites:
+                    if any(_is_gpu_token(a, root) for a in argv):
+                        spawns_gpu = True
+                        if "--job-file" in argv or any("job_file" in a for a in argv):
+                            job_file_used = True
+                try:
+                    if "--job-file" in Path(path).read_text(errors="replace"):
                         job_file_used = True
-            try:
-                if "--job-file" in Path(path).read_text(errors="replace"):
-                    job_file_used = True
-            except OSError:
-                pass
+                except OSError:
+                    pass
         if not spawns_gpu:
             continue
         ids = _artifact_job_ids(d)
@@ -344,7 +472,8 @@ def main(argv=None):
     if bad:
         print(f"gpu-spawn guard: {len(bad)} direct GPU spawn(s) outside {WRAPPER}")
         return 1
-    print(f"OK: every GPU spawn in experiments/*/{{measure.py,run.sh}} goes through {WRAPPER}")
+    print(f"OK: every GPU spawn under experiments/ and tests/ is either submitted through "
+          f"{WRAPPER} or starts its child in its own session and kills the group")
     return 0
 
 
