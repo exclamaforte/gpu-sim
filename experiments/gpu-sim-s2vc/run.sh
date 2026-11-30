@@ -16,7 +16,7 @@
 #
 # Why the submission is CODE here and not a comment elsewhere: the pre-submit gate
 # executes any run.sh it cannot recognise as GPU work, with CUDA_VISIBLE_DEVICES=.
-# It did exactly that at tip 1346d6d6 and the CPU-side re-execution rewrote the
+# It did exactly that at tip 704e2e96 and the CPU-side re-execution rewrote the
 # committed record (invocation.json, logs/, and it deleted queue/ and job.json
 # through present.py's clean_previous_run), so the gate refused the submission for
 # "uncommitted changes appeared during gate execution".  This file is the GPU
@@ -54,7 +54,7 @@ fi
 # BLAS/OpenMP thread pools so a measurement is not contaminated by whatever load
 # the box happens to be under.  run_one.sh pins them again INSIDE the queue job;
 # this copy is what the lint reads and it covers the submission as well.  (Without
-# it the append-only row v5l3_pin_coverage went red at tip c8d9aef5 -- measured.)
+# it the append-only row v5l3_pin_coverage went red at tip 3702ed6e -- measured.)
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
        VECLIB_MAXIMUM_THREADS=1 NUMEXPR_NUM_THREADS=1
 
@@ -67,7 +67,7 @@ LABEL="s2vc: 2x4 + 1x8 + IB-disabled control, one job"
 # work by matching its text against a small pattern whose FIRST alternative is
 # the submitter followed by its label flag.  "ts --max-runtime ... -L" does not
 # match, and the gate then ran the whole two-minute queue round CPU-side,
-# rewriting the record (measured: the pre-submit at a9120e8e submitted job
+# rewriting the record (measured: the pre-submit at e67fe2ef submitted job
 # 20261129t013301-b60616ad from inside the gate and dirtied all three
 # directories).  With -L first the submission line itself is recognised.
 JOB=$(ts -L "$LABEL" --max-runtime 10m -- bash experiments/gpu-sim-s2vc/run_all.sh)
