@@ -67,7 +67,9 @@ additionally requires **both plants to fail by ASSERTION**:
 
 ## Independent reproduction at this tip (recorded, not assumed)
 
-The reviewer ran this artifact itself at 3d2b95a3, in a clean worktree, `make -j2` with the device
+The reviewer ran this artifact itself at the tip it reviewed (the commit this branch carried before it
+was rebased onto main; the artifact bytes are identical after the rebase), in a clean worktree,
+`make -j2` with the device
 visible: `bash experiments/gpu-sim-64tp/run.sh --verify` -> both plants bit by ASSERTION ('plant 2/2
 bit'; 'plant bit (pytest exit 1/1, as required)'), 'metrics.json matches output.log', rc=0, tree clean
 afterwards, and no `gpusim-*` segment left behind by the verify. That is the same outcome `run.sh
@@ -82,4 +84,7 @@ names the 7 files of drift rather than claiming a gate that did not run here (gp
 
 No suite measurement is claimed here: the full suite was measured on other branches (hqxw 1390
 passed, s2vc 1400 passed) after this leak was cleared, and those measurements are recorded on those
-beads. This bead's own record is the 11 tests + 2 plants above, and a gate at `tip 7bd12e6a`.
+beads. This bead's own record is the 11 tests + 2 plants above. The gate never ran on this tree: the
+GATE OK record for this artifact names a tip that the rebase onto main rewrote, so the citation in
+metrics.json names the most recent gate record that IS an ancestor of this commit and measures the
+delta to here rather than claiming otherwise.
