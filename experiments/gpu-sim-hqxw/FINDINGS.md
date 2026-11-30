@@ -99,7 +99,8 @@ on a busy box. The queue's own `--max-runtime` is the backstop; `run_ranks.py` k
 ## Item 4: the suite -- the GATED run is the headline, and one number per fact
 
     GATED branch run (.lab/runs/gpu-sim-hqxw/unit-suite.log, cited by the paired artifact
-    .lab/gates/gpu-sim-hqxw.paired.json at head d86eb5ce):
+    .lab/gates/gpu-sim-hqxw.paired.json, taken at the reviewed head before the rebase onto
+    qlac's land; the rebase is content-preserving and this file is byte-identical across it):
 
         1 failed, 1392 passed, 16 skipped, 4 deselected in 954.91 s
         FAILED tests/test_vuoq_collect_guard.py::test_checker_refuses_syntax_breaking_plant
