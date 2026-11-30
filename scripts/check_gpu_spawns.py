@@ -10,9 +10,20 @@ anything. The ranks kept the shared device at 100% for 2.5 minutes, 942 MiB each
 record and no parent -- killed by hand, twice in one evening. `scripts/gpu_run.sh` already existed
 and documented exactly this failure; the spawn simply never went through it.
 
-WHAT THIS CHECK ENFORCES: every GPU binary spawned by an experiment's measure.py or run.sh is
-spawned THROUGH scripts/gpu_run.sh, which submits it to gpqueue (so the job id, wall time, exit
-code and GPU utilisation are recorded) and bounds it with --max-runtime.
+WHAT THIS CHECK ENFORCES (gpu-sim-qlac, tightened after the PI's correction):
+
+  A. QUEUE, NOT A TIMEOUT.  A GPU binary spawned by an experiment's measure.py or run.sh must be
+     spawned THROUGH scripts/gpu_run.sh, which SUBMITS it to gpqueue.  A spawn wrapped in
+     `timeout 180 ...` is a VIOLATION, named as such: the timeout is the second line of defence,
+     it records nothing, and it is what the leaked ranks had (a Python wait that raised and killed
+     nothing).  An artifact claiming GPU work with no job id is unverifiable.
+  B. NO ORPHANS.  A GPU binary spawned anywhere else under experiments/ (a helper invoked by the
+     job, say) must be spawned into its OWN SESSION and killed as a group -- `start_new_session`,
+     `os.setsid`, or a `PR_SET_PDEATHSIG` preexec -- plus an `os.killpg`.  Tonight's leaks were
+     exactly children outliving their parent; a bound on the child is not a bound on the group.
+  C. A JOB ID IN THE ARTIFACT.  An experiment that spawns a GPU binary must record at least one
+     gpqueue job id (job.json jobs[].job_id, or a gpu_jobs list) and pass --job-file to
+     gpu_run.sh; when the queue store is present the id must resolve to a record.
 
 HOW A SPAWN IS RECOGNISED
   * a command token naming a known GPU test binary (allreduce_test_size, nccl*_test, *_bench),
@@ -112,6 +123,36 @@ def _argv_strings(node, consts):
     return out
 
 
+TIMEOUT_TOKENS = ("timeout", "gtimeout", "timeout.exe")
+
+
+def _timeout_wrapped(argv):
+    return any(os.path.basename(a) in TIMEOUT_TOKENS for a in argv)
+
+
+SESSION_MARKERS = ("start_new_session", "os.setsid", "setsid", "PR_SET_PDEATHSIG", "prctl")
+KILL_MARKERS = ("killpg", "kill_process_group", "os.killpg")
+
+
+def _session_and_kill(path):
+    """(has_session_marker, has_kill_marker) for a Python file that spawns children."""
+    text = Path(path).read_text(errors="replace")
+    return (any(m in text for m in SESSION_MARKERS), any(m in text for m in KILL_MARKERS))
+
+
+def _iter_experiment_files(root):
+    exp = os.path.join(root, "experiments")
+    for bead in sorted(os.listdir(exp)):
+        d = os.path.join(exp, bead)
+        if not os.path.isdir(d):
+            continue
+        for dirpath, dirnames, filenames in os.walk(d):
+            dirnames[:] = [x for x in dirnames if x not in SKIP_DIRS]
+            for fn in sorted(filenames):
+                if fn.endswith(".py") or fn.endswith(".sh"):
+                    yield os.path.join(dirpath, fn)
+
+
 def _python_spawns(path, root):
     """Yield (line, argv) for every spawn-ish call in a Python file."""
     src = Path(path).read_text(errors="replace")
@@ -170,14 +211,127 @@ def check(root):
                 wrapped = any(WRAPPER in a for a in argv)
                 gpu = [a for a in argv if _is_gpu_token(a, root)]
                 if gpu and not wrapped:
-                    violations.append(
-                        f"{os.path.relpath(path, root)}:{lineno}: spawns GPU binary "
-                        f"{os.path.basename(gpu[0])!r} outside {WRAPPER} (gpu-sim-qlac: GPU work "
-                        f"must go through the queue; a direct spawn leaves no job id and leaks "
-                        f"the device if the parent dies)")
+                    if _timeout_wrapped(argv):
+                        violations.append(
+                            f"{os.path.relpath(path, root)}:{lineno}: spawns GPU binary "
+                            f"{os.path.basename(gpu[0])!r} under a TIMEOUT WRAPPER but not "
+                            f"through {WRAPPER} -- a timeout bounds the child, it does not "
+                            f"submit to gpqueue or bound the process group, and it records no "
+                            f"job id (gpu-sim-qlac)")
+                    else:
+                        violations.append(
+                            f"{os.path.relpath(path, root)}:{lineno}: spawns GPU binary "
+                            f"{os.path.basename(gpu[0])!r} outside {WRAPPER} (gpu-sim-qlac: GPU "
+                            f"work must go through the queue; a direct spawn leaves no job id "
+                            f"and leaks the device if the parent dies)")
+    vacuous = None
     if scanned == 0:
-        return [f"{exp}: scanned no measure.py/run.sh; refusing to pass vacuously"]
+        # Keep going: a tree with only helpers still has to satisfy B and C, and the vacuity
+        # note is REPORTED alongside them rather than short-circuiting the scan.
+        vacuous = f"{exp}: scanned no measure.py/run.sh; refusing to pass vacuously"
+
+    # B: a GPU binary spawned elsewhere under experiments/ must not be able to outlive its parent.
+    for path in _iter_experiment_files(root):
+        if os.path.basename(path) in ("measure.py", "run.sh"):
+            continue
+        if not path.endswith(".py"):
+            continue
+        sites = _python_spawns(path, root)
+        gpu_sites = [(ln, argv) for ln, argv in sites
+                     if any(_is_gpu_token(a, root) for a in argv)]
+        if not gpu_sites:
+            continue
+        has_session, has_kill = _session_and_kill(path)
+        if not (has_session and has_kill):
+            violations.append(
+                f"{os.path.relpath(path, root)}:{gpu_sites[0][0]}: spawns a GPU binary without "
+                f"its own session and a group kill "
+                f"({'' if has_session else 'no start_new_session/os.setsid/PR_SET_PDEATHSIG; '}"
+                f"{'' if has_kill else 'no os.killpg'}) -- a child that outlives its parent holds "
+                f"the device at 100% with nothing to reap it (gpu-sim-qlac)")
+
+    # C: an experiment that spawns GPU work must record the job id its queue submission produced.
+    for bead in sorted(os.listdir(exp)):
+        d = os.path.join(exp, bead)
+        if not os.path.isdir(d):
+            continue
+        spawns_gpu = False
+        job_file_used = False
+        for name in ("measure.py", "run.sh"):
+            path = os.path.join(d, name)
+            if not os.path.isfile(path):
+                continue
+            sites = _python_spawns(path, root) if name.endswith(".py") else _shell_spawns(path)
+            for _ln, argv in sites:
+                if any(_is_gpu_token(a, root) for a in argv):
+                    spawns_gpu = True
+                    if "--job-file" in argv or any("job_file" in a for a in argv):
+                        job_file_used = True
+            try:
+                if "--job-file" in Path(path).read_text(errors="replace"):
+                    job_file_used = True
+            except OSError:
+                pass
+        if not spawns_gpu:
+            continue
+        ids = _artifact_job_ids(d)
+        if not ids:
+            violations.append(
+                f"experiments/{bead}: spawns GPU work but records no gpqueue job id in its "
+                f"artifact (job.json jobs[].job_id or a gpu_jobs list) -- GPU work without a job "
+                f"id is unverifiable (gpu-sim-qlac)")
+        elif not job_file_used:
+            violations.append(
+                f"experiments/{bead}: cites job ids but does not pass --job-file to gpu_run.sh, "
+                f"so the artifact cannot be the source of the citation (gpu-sim-qlac)")
+        else:
+            unknown = [j for j in ids if not JOB_ID_RE.match(j)]
+            if unknown:
+                violations.append(
+                    f"experiments/{bead}: artifact job id(s) {unknown} are not gpqueue ids "
+                    f"(gpu-sim-qlac)")
+            store = os.path.expanduser("~/.local/state/gpqueue/jobs")
+            if os.path.isdir(store):
+                missing = [j for j in ids if not os.path.exists(os.path.join(store, j + ".json"))]
+                if missing:
+                    violations.append(
+                        f"experiments/{bead}: artifact cites job id(s) {missing} with no record in "
+                        f"{store} -- a job id that does not resolve is not provenance "
+                        f"(gpu-sim-qlac)")
+    if vacuous and not violations:
+        violations.append(vacuous)
     return violations
+
+
+JOB_ID_RE = re.compile(r"^[0-9]{8}t[0-9]{6}-[0-9a-f]{8}$")
+
+
+def _artifact_job_ids(bead_dir):
+    """gpqueue ids an experiment's artifact records, wherever the artifact puts them."""
+    import json as _json
+    ids = []
+    for rel in ("job.json", "metrics.json", "rows.json"):
+        path = os.path.join(bead_dir, rel)
+        if not os.path.isfile(path):
+            continue
+        try:
+            d = _json.load(open(path))
+        except (ValueError, OSError):
+            continue
+        stack = [d]
+        while stack:
+            cur = stack.pop()
+            if isinstance(cur, dict):
+                for k, v in cur.items():
+                    if k in ("job_id", "gpu_jobs", "job_ids") and isinstance(v, str):
+                        ids.append(v)
+                    elif k in ("gpu_jobs", "job_ids") and isinstance(v, list):
+                        ids.extend(x for x in v if isinstance(x, str))
+                    else:
+                        stack.append(v)
+            elif isinstance(cur, list):
+                stack.extend(cur)
+    return sorted(set(ids))
 
 
 def main(argv=None):

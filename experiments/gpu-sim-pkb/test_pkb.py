@@ -1,10 +1,31 @@
 #!/usr/bin/env python3
 """CPU-only tests for gpu-sim-pkb."""
-import os, sys, json, re
+import os, sys, json, re, signal, subprocess
 
 EXP = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(EXP, "..", ".."))
 M8 = os.path.join(REPO, "experiments", "gpu-sim-m3d.8")
+
+
+def _kill_group(p):
+    """Kill the WHOLE group of a GPU child (gpu-sim-qlac).
+
+    These ranks run REAL libcudart/libnccl and hold the shared device; `p.kill()` reaps the
+    process the Popen returned and nothing else, so a fork or a stuck NCCL thread can keep the
+    GPU at 100% with nothing left to reap it.  The children are spawned with
+    start_new_session=True, so their pid is their process-group id and one killpg takes the lot.
+    """
+    try:
+        os.killpg(os.getpgid(p.pid), signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        try:
+            p.kill()
+        except ProcessLookupError:
+            pass
+    try:
+        p.communicate(timeout=10)
+    except (subprocess.TimeoutExpired, ValueError):
+        pass
 
 def test_fabric_transfer_timing():
     nbytes = 1 << 20
@@ -244,7 +265,8 @@ def test_negative_control_missing_link():
             e["GPUSIM_RANK"] = str(i)
             p = subprocess.Popen(
                 [os.path.join(M8, "build", "allreduce_test"), str(i), "2", uidfile],
-                env=e, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+                env=e, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                start_new_session=True)
             procs.append(p)
         # wait for both
         outs = []
@@ -252,8 +274,8 @@ def test_negative_control_missing_link():
             try:
                 o, _ = p.communicate(timeout=30)
             except subprocess.TimeoutExpired:
-                p.kill()
-                o, _ = p.communicate()
+                _kill_group(p)
+                o = ""
             outs.append(o)
         combined = "\n".join(outs)
         # The plugin must fail loudly: named error string present, no silent OK.

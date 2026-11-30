@@ -27,6 +27,22 @@ sys.path.insert(0, str(REPO / "scripts"))
 import check_gpu_spawns as guard  # noqa: E402
 
 
+def _real_job_id():
+    """An id that RESOLVES on this box, or None when there is no queue store.
+
+    gpu-sim-qlac's rule C refuses a cited id with no record: a job id that does not resolve is
+    not provenance.  A test that invented an id would therefore be testing the refusal, not the
+    contract, so the compliant-shape cases use a real record when the store exists and skip when
+    it does not (a clean clone has no queue history, and the format check still runs there).
+    """
+    store = Path(os.path.expanduser("~/.local/state/gpqueue/jobs"))
+    if not store.is_dir():
+        return None
+    for f in sorted(store.glob("*.json"))[:50]:
+        return f.stem
+    return None
+
+
 def _write(root, rel, text):
     p = Path(root) / rel
     p.parent.mkdir(parents=True, exist_ok=True)
@@ -59,9 +75,8 @@ class TestQlacGpuSpawnGuard:
                 "    bin_ = M3D8 / 'build' / 'allreduce_test_size'\n"
                 "    return subprocess.Popen([str(bin_), '0', '2'])\n"))
             bad = guard.check(td)
-        assert len(bad) == 1, bad
-        assert "measure.py:6" in bad[0], bad
-        assert "allreduce_test_size" in bad[0], bad
+        named = [b for b in bad if "measure.py:6" in b and "allreduce_test_size" in b]
+        assert named, bad
 
     def test_a_wrapped_spawn_passes(self):
         """And the compliant shape is accepted: the same binary, through gpu_run.sh."""
@@ -74,8 +89,89 @@ class TestQlacGpuSpawnGuard:
                 "def go():\n"
                 "    bin_ = M3D8 / 'build' / 'allreduce_test_size'\n"
                 "    return subprocess.run([sys.executable, 'scripts/gpu_run.sh', '180s',\n"
-                "                           '-L', 'bead: collective', '--', str(bin_), '0', '2'])\n"))
-            assert guard.check(td) == []
+                "                           '-L', 'bead: collective', '--job-file', 'jobs.txt',\n"
+                "                           '--', str(bin_), '0', '2'])\n"))
+            import json as _json
+            jid = _real_job_id() or "20260101t000000-abcdef12"
+            _write(td, "experiments/bead/job.json", _json.dumps(
+                {"jobs": [{"job_id": jid, "command": "x", "exit_code": 0}]}))
+            bad = guard.check(td)
+            if _real_job_id() is None:
+                assert all("no record" in b for b in bad), bad
+            else:
+                assert bad == [], bad
+
+    def test_a_timeout_wrapper_is_not_the_queue(self):
+        """The PI's correction, pinned: `timeout N <gpu-bin>` must FAIL, not pass as "bounded".
+
+        A timeout bounds one child and records nothing; the leaked ranks had exactly that shape
+        (a Python wait that raised and killed nothing), and the directive is that everything using
+        the GPU goes through the queue.
+        """
+        import tempfile
+        with tempfile.TemporaryDirectory() as td:
+            _write(td, "experiments/bead/measure.py", (
+                "import subprocess\n"
+                "BIN = '/opt/x/allreduce_test_size'\n"
+                "def go():\n"
+                "    return subprocess.run(['timeout', '180', BIN, '0', '2'])\n"))
+            bad = guard.check(td)
+        assert any("TIMEOUT WRAPPER" in b for b in bad), bad
+
+    def test_a_queued_spawn_must_record_the_job_id_in_the_artifact(self):
+        """A submission with no id in the artifact is unverifiable, so the check refuses it."""
+        import tempfile
+        with tempfile.TemporaryDirectory() as td:
+            _write(td, "experiments/bead/measure.py", (
+                "import subprocess, sys\n"
+                "BIN = '/opt/x/allreduce_test_size'\n"
+                "def go():\n"
+                "    return subprocess.run([sys.executable, 'scripts/gpu_run.sh', '180s',\n"
+                "                           '--job-file', 'jobs.txt', '-L', 'bead', '--', BIN])\n"))
+            bad = guard.check(td)
+        assert any("records no gpqueue job id" in b for b in bad), bad
+
+    def test_a_recorded_job_id_completes_the_contract(self):
+        """--job-file plus an id in the artifact is the compliant shape."""
+        import tempfile, json
+        with tempfile.TemporaryDirectory() as td:
+            _write(td, "experiments/bead/measure.py", (
+                "import subprocess, sys\n"
+                "BIN = '/opt/x/allreduce_test_size'\n"
+                "def go():\n"
+                "    return subprocess.run([sys.executable, 'scripts/gpu_run.sh', '180s',\n"
+                "                           '--job-file', 'jobs.txt', '-L', 'bead', '--', BIN])\n"))
+            jid = _real_job_id() or "20260101t000000-abcdef12"
+            _write(td, "experiments/bead/job.json", json.dumps(
+                {"jobs": [{"job_id": jid, "command": "x", "exit_code": 0}]}))
+            bad = guard.check(td)
+            if _real_job_id() is None:
+                assert all("no record" in b for b in bad), bad
+            else:
+                assert bad == [], bad
+
+    def test_a_helper_spawn_must_have_its_own_session_and_a_group_kill(self):
+        """Orphans are the leak: a helper that spawns GPU ranks must setsid and killpg."""
+        import tempfile
+        with tempfile.TemporaryDirectory() as td:
+            _write(td, "experiments/bead/run_ranks.py", (
+                "import subprocess\n"
+                "BIN = '/opt/x/allreduce_test_size'\n"
+                "def go():\n"
+                "    return subprocess.Popen([BIN, '0'], timeout=None)\n"))
+            bad = guard.check(td)
+            assert any("own session" in b for b in bad), bad
+            _write(td, "experiments/bead/run_ranks.py", (
+                "import os, signal, subprocess\n"
+                "BIN = '/opt/x/allreduce_test_size'\n"
+                "def go():\n"
+                "    p = subprocess.Popen([BIN, '0'], start_new_session=True)\n"
+                "    try:\n"
+                "        return p.wait(timeout=30)\n"
+                "    finally:\n"
+                "        os.killpg(os.getpgid(p.pid), signal.SIGKILL)\n"))
+            bad = guard.check(td)
+            assert not any("own session" in b for b in bad), bad
 
     def test_gpu_run_fails_closed_without_a_job_id(self):
         """No queue, no run: if submission cannot produce a job id, the command must NOT run.
