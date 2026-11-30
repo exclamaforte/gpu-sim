@@ -39,6 +39,21 @@ def emit_topo(path):
     path.write_bytes(emit(spec))
 
 
+def _exit_codes_from_output(text):
+    """run_ranks.py prints 'run_ranks: ranks exited {0: 0, 1: 0}'; parse that into a dict."""
+    m = re.search(r"ranks exited \{(.*?)\}", text)
+    if not m:
+        return {0: -1, 1: -1}
+    out = {}
+    for part in m.group(1).split(","):
+        k, _, v = part.partition(":")
+        try:
+            out[int(k.strip())] = int(v.strip())
+        except ValueError:
+            pass
+    return out or {0: -1, 1: -1}
+
+
 def run_one(size, topo):
     bin_ = M3D8 / "build" / "allreduce_test_size"
     nccl_lib = Path.home() / ".local/lib/python3.14/site-packages/nvidia/nccl/lib"
@@ -57,19 +72,26 @@ def run_one(size, topo):
     SCRATCH.mkdir(parents=True, exist_ok=True)
     uid = SCRATCH / f"uid-{tag}"
     uid.unlink(missing_ok=True)
-    traces, logs, procs = {}, {}, {}
-    for rank in (1, 0):
-        t = SCRATCH / f"{tag}.r{rank}"
-        t.write_text("")
-        traces[rank] = t
-        logs[rank] = SCRATCH / f"{tag}.r{rank}.log"
-        e = dict(env, GPUSIM_RANK=str(rank), GPUSIM_TRACE=str(t), NCCL_HOSTID=f"node{rank}")
-        procs[rank] = subprocess.Popen([str(bin_), str(rank), "2", str(uid), str(size // 4)],
-                                       cwd=ROOT, env=e, stdout=open(logs[rank], "w"),
-                                       stderr=subprocess.STDOUT)
-        if rank == 1:
-            time.sleep(1)
-    rcs = {r: p.wait(timeout=180) for r, p in procs.items()}
+
+    # gpu-sim-qlac: the ranks are NOT spawned here.  A direct Popen pair is what leaked the GPU
+    # for 2.5 minutes (p.wait(timeout=...) raises and kills nothing), so the whole collective goes
+    # through scripts/gpu_run.sh, which SUBMITS it to gpqueue: the run has a job id, a wall clock
+    # and a queue-side kill, and the ranks are started in their own sessions by run_ranks.py with
+    # a group kill on every failure path.
+    env_pairs = [f"{k}={v}" for k, v in sorted(env.items()) if k.startswith(("GPUSIM_", "NCCL_"))]
+    jobs_file = SCRATCH / "gpu_jobs.txt"
+    cmd = [sys.executable, str(REPO / "scripts" / "gpu_run.sh"), "180s",
+           "--job-file", str(jobs_file),
+           "-L", f"hqxw: {size} bytes, 2-rank collective through the m3d.8 net plugin",
+           "--", sys.executable, str(EXP / "run_ranks.py"),
+           "--bin", str(bin_), "--uid", str(uid), "--size-bytes", str(size),
+           "--trace", str(SCRATCH / tag), "--log", str(SCRATCH / tag)]
+    for kv in env_pairs:
+        cmd += ["--env", kv]
+    run = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True, timeout=600)
+    rcs = _exit_codes_from_output(run.stdout + run.stderr)
+    traces = {r: SCRATCH / f"{tag}.r{r}" for r in (0, 1)}
+    logs = {r: SCRATCH / f"{tag}.r{r}.log" for r in (0, 1)}
     trace = "".join(traces[r].read_text() for r in (0, 1))
     err = "".join(logs[r].read_text() for r in (0, 1))
     isends = [l for l in trace.splitlines() if "isend" in l]
@@ -77,8 +99,12 @@ def run_one(size, topo):
     delays = sorted({round(float(m.group(1)), 3) for l in isends
                      if (m := re.search(r"delay_us=([0-9.]+)", l))})
     digests = {m.group(1) for l in isends if (m := re.search(r"digest=([0-9a-f]+)", l))}
+    ids = [ln.strip() for ln in jobs_file.read_text().splitlines() if ln.strip()]
     return {
         "size_bytes": size,
+        # gpu-sim-qlac rule C: the queue record this row came from.  A row without one is GPU
+        # work with no provenance, and scripts/check_gpu_spawns.py refuses the artifact for it.
+        "gpu_job": ids[-1] if ids else None,
         "exit_codes": [rcs[0], rcs[1]],
         "isends": len(isends),
         "isends_per_rank": len(isends) // 2,
