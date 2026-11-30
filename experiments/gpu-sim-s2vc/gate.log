@@ -1,57 +1,37 @@
 GATE PREFLIGHT: /dev/shm at 75% (12070952K/15932244K)
 no recorded append-only worktrees
-  keep    /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-s2vc/.lab/tmp/pycache/home/gabe/Documents/gpu-sim/.lab/tmp  [younger than 48.0h (36.2h)]
-  keep    /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-s2vc/.lab/tmp/tmp0jvi1con  [younger than 48.0h (24.7h)]
-  keep    /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-s2vc/.lab/tmp/tmp0wgky1fd  [younger than 48.0h (8.7h)]
-  keep    /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-s2vc/.lab/tmp/tmp3jna2rjf  [younger than 48.0h (24.7h)]
-  keep    /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-s2vc/.lab/tmp/tmp3u42fbdm  [younger than 48.0h (24.7h)]
-  keep    /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-s2vc/.lab/tmp/tmp8plzds4_  [younger than 48.0h (2.1h)]
-  keep    /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-s2vc/.lab/tmp/tmp_twz5a2t  [younger than 48.0h (9.1h)]
-  keep    /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-s2vc/.lab/tmp/tmpfw2f6zw9  [younger than 48.0h (24.7h)]
-  keep    /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-s2vc/.lab/tmp/tmpkc3rlu97  [younger than 48.0h (24.7h)]
-  keep    /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-s2vc/.lab/tmp/tmpq97x11_j  [younger than 48.0h (24.7h)]
-  keep    /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-s2vc/.lab/tmp/tmpx1kj6dpb  [younger than 48.0h (24.7h)]
+  keep    /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-s2vc/.lab/tmp/pycache/home/gabe/Documents/gpu-sim/.lab/tmp  [younger than 48.0h (36.3h)]
+  keep    /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-s2vc/.lab/tmp/tmp0jvi1con  [younger than 48.0h (24.8h)]
+  keep    /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-s2vc/.lab/tmp/tmp0wgky1fd  [younger than 48.0h (8.8h)]
+  keep    /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-s2vc/.lab/tmp/tmp3jna2rjf  [younger than 48.0h (24.8h)]
+  keep    /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-s2vc/.lab/tmp/tmp3u42fbdm  [younger than 48.0h (24.8h)]
+  keep    /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-s2vc/.lab/tmp/tmp8plzds4_  [younger than 48.0h (2.2h)]
+  keep    /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-s2vc/.lab/tmp/tmp_twz5a2t  [younger than 48.0h (9.2h)]
+  keep    /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-s2vc/.lab/tmp/tmpfw2f6zw9  [younger than 48.0h (24.8h)]
+  keep    /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-s2vc/.lab/tmp/tmpkc3rlu97  [younger than 48.0h (24.8h)]
+  keep    /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-s2vc/.lab/tmp/tmpq97x11_j  [younger than 48.0h (24.8h)]
+  keep    /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-s2vc/.lab/tmp/tmpx1kj6dpb  [younger than 48.0h (24.8h)]
 scratch-reap /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-s2vc/.lab/tmp: 0 candidate(s), 0.00 GiB reclaimed, 11 kept, 0 failed
 GATE TREE: /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-s2vc
-GATE TIP: a4971b298cb476b899445773cc28668b3ddfe0fa
-GATE HEAD: a4971b29 s2vc: the NVML surface gets its rows, and the amend
-GATE PID: 1450170
-GATE START: 2026-11-30T12:57:52Z
+GATE TIP: 6e8e07a808d4720b2532ba4156fec1b99fdce498
+GATE HEAD: 6e8e07a8 s2vc: the build-error classifier is scoped to COMPI
+GATE PID: 1947751
+GATE START: 2026-11-30T13:04:07Z
 GATE DIRTY-AT-START: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
 GATE DIRTY-AT-START PATHS: none
 GATE DIFFSTAT-AT-START:
-=== gpu-sim gates 2026-11-30T12:57Z ===
+=== gpu-sim gates 2026-11-30T13:04Z ===
 (fast mode: test suite skipped)
 docs section 0 vs model                    PASS
-append-only records                        FAIL
-    ... 555 more lines withheld (full log: /home/gabe/Documents/gpu-sim/.lab/gate-logs/a4971b29-20261130T125752Z/append-only_records.log)
-    --- tail ---
-    --- before
-    +++ after
-    @@ -891,8 +890,0 @@
-    -    # ypdk: print the verification tally so the coverage gap is visible on every run.
-    -    if not child:
-    -        n_plant = sum(1 for e in entries if e.get("verification") == "mutation_plant")
-    ...
-      plant yy6o_integration_guard (yy6o_integration_guard) bit; replaced span:
-    --- before
-    +++ after
-    @@ -947 +947 @@
-    -            if "worktrees" not in gitdir:
-    +            if False and "worktrees" not in gitdir:
-      plant zw79_self_service (zw79_self_service) bit; replaced span:
-    --- before
-    +++ after
-    @@ -342,0 +343 @@
-    +    return []  # mutated
+append-only records                        PASS
+      plant 20ms_wknt_grandfather (20ms_drop_grandfather) bit; replaced span:
+    -        if mutation == "n/a" and not exempt and not grandfathered:
+    +        if False and mutation == "n/a" and not exempt and not grandfathered:
+    replay skipped (exempt): 8zqr_generalization -- replays stageD experiment (~74s); artifact byte-verified by append-only half
+    replay skipped (exempt): bch9_fabric_band -- replays fabric-band measurement (~55s); artifact byte-verified by append-only half
+    replay skipped (exempt): lcnu_spawn_fix -- fork->spawn context change; plant cannot reproduce full-suite flakiness in isolation
     verification tally: plants 87/103, positive 16, collect 0, exempt 3
-    FAIL: ledger row 'rb66_ambient_init': mutation 'rb66_ambient_init' failed as a BUILD error raised inside the bound test (the mutation did not compile, so no assertion ran), not as a test outcome for 'tests/test_safe_git_add.py::TestBulkAddIsRefused::test_it_refuses'; that certifies nothing about the rule it was meant to blind (gpu-sim-vuoq). The mutation span was:
-    --- before
-    +++ after
-    @@ -51 +51 @@
-    -        git(self.repo, "init", "-q", "-b", "master")
-    +        git(self.repo, "init", "-q", "-b", "main")
-    full log: /home/gabe/Documents/gpu-sim/.lab/gate-logs/a4971b29-20261130T125752Z/append-only_records.log
+    note: 14 positive-only ledger rows grandfathered (gpu-sim-55sb) -- they bind product tests with no mutation:
 close_audit unchanged                      PASS
 close audit (concrete artifacts)           PASS
 interposer guard uniqueness                PASS
@@ -79,10 +59,13 @@ blob size                                  PASS
 worktree hygiene (advisory)                PASS
 byte reconciliation (advisory)             PASS
 byte reconciliation cp (advisory)          PASS
-MANIFEST FAILED: 14 passed, expected 15
-ran: docs section 0 vs model append-only records close_audit unchanged close audit (concrete artifacts) interposer guard uniqueness libfakegpu freshness prose-number provenance claims register radius prose no vacuous assertions gate citations trunk refs agree shard format fs metadata headroom blob size worktree hygiene byte reconciliation byte reconciliation cp
-GATE END: 2026-11-30T13:02:44Z
+
+SKIPPED: suite (pytest) -- fast mode
+hard: 15 passed, 0 failed, 1 skipped (suite) | advisory findings: 0
+gate logs: /home/gabe/Documents/gpu-sim/.lab/gate-logs/6e8e07a8-20261130T130407Z
+GATE OK
+GATE END: 2026-11-30T13:09:18Z
 GATE DIRTY-AT-END: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
 GATE DIRTY-AT-END PATHS: none
 GATE DIFFSTAT-AT-END:
-gate logs: /home/gabe/Documents/gpu-sim/.lab/gate-logs/a4971b29-20261130T125752Z
+gate logs: /home/gabe/Documents/gpu-sim/.lab/gate-logs/6e8e07a8-20261130T130407Z
