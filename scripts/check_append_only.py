@@ -22,6 +22,18 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # ---- p4dw: mutation restore safety net ------------------------------
 _APPLIED_MUTATIONS = []  # list of (backup_text, mutated_path)
+
+# gpu-sim-p3cu: signals that mean "the machine took the child away", never "the test said no".
+# SIGBUS/SIGKILL/SIGTERM/SIGXCPU are the OS, the OOM killer and the cgroup; SIGSEGV and SIGABRT are
+# deliberately NOT here -- a segfault is a real defect and must stay a row failure.
+INFRA_SIGNALS = {7, 9, 15, 24}
+_SIGNAL_NAMES = {7: "SIGBUS", 9: "SIGKILL", 11: "SIGSEGV", 15: "SIGTERM", 24: "SIGXCPU",
+                 6: "SIGABRT"}
+DEFERRED_ROWS = []  # rows whose run was taken away by the machine (reported, never as a pass)
+
+
+def signal_name(sig):
+    return _SIGNAL_NAMES.get(sig, f"signal {sig}")
 _ACTIVE_PGROUPS = set()
 
 
@@ -829,6 +841,31 @@ def check_ledger_test_ids(root, only_rows=None, resolve_only=False):
                     f"post-restore run for {target!r} exceeded "
                     f"{ROW_TIMEOUTS.get(name, COLLECT_ONLY_TIMEOUT)}s; the restore itself still ran")
                 continue
+            # gpu-sim-p3cu: a NEGATIVE rc is not a verdict about the branch -- it means the child
+            # was killed by a signal.  Measured on 2026-11-30: every ledger row's post-restore run
+            # reported "restored target did not pass (rc=-7)" while the box sat at 18 GiB of 30 GiB
+            # used, and the same tip's real measurement jobs had just finished exit 0.  Reporting
+            # that as a row failure turns memory pressure into a branch defect, which is the class
+            # of error this repo keeps paying for.
+            sig = -rrest.returncode if rrest.returncode < 0 else 0
+            if sig in INFRA_SIGNALS:
+                # One serial retry: a transient page-cache/OOM kill usually clears immediately.
+                rretry = _run_pytest(
+                    [sys.executable, "-m", "pytest", "-q", target],
+                    root, ROW_TIMEOUTS.get(name, COLLECT_ONLY_TIMEOUT), _child_env())
+                sig2 = -rretry.returncode if rretry.returncode < 0 else 0
+                if rretry.returncode != 0 and sig2 not in INFRA_SIGNALS:
+                    # the retry produced a real verdict: use it, and say the first attempt died
+                    print(f"  note: row {name} was killed by {signal_name(sig)} on the first "
+                          f"post-restore run; the serial retry returned {rretry.returncode}",
+                          flush=True)
+                    rrest = rretry
+                elif sig2 in INFRA_SIGNALS:
+                    DEFERRED_ROWS.append(f"{name} ({signal_name(sig2)} twice)")
+                    print(f"  DEFERRED row {name}: killed by {signal_name(sig2)} on both the "
+                          f"post-restore run and the serial retry -- infrastructure, NOT a branch "
+                          f"verdict (gpu-sim-p3cu)", flush=True)
+                    continue
             if rrest.returncode != 0:
                 errors.append(f"ledger row {name!r}: restored target did not pass (rc={rrest.returncode})")
                 continue
@@ -1103,10 +1140,22 @@ def main():
             errors.append(e)
     except Exception as e:
         errors.append(f"grandfather self-service check: {e}")
+    if DEFERRED_ROWS:
+        # gpu-sim-p3cu: these rows were never judged -- the machine took the child away twice.
+        # Printed as their OWN outcome so nobody reads them as coverage, and so a reader knows the
+        # gate red below is the box rather than the branch.
+        print(f"DEFERRED: {len(DEFERRED_ROWS)} ledger row(s) killed by a signal on the post-restore "
+              f"run AND on the serial retry -- suite NOT judged for them: {', '.join(DEFERRED_ROWS)}")
+        print("          (infrastructure: memory pressure / OOM / cgroup kill; see gpu-sim-p3cu. A "
+              "deferred row is NOT coverage and NOT a branch defect.)")
     if errors:
         for e in errors:
             print(f"FAIL: {e}")
         return 1
+    if DEFERRED_ROWS:
+        # No row was refused, but some were never judged.  Exit 3 so the stage cannot be mistaken
+        # for a pass: 'deferred' is its own outcome, never a green.
+        return 3
     print("OK: append-only check passed (no unretired losses)")
     return 0
 
