@@ -1,30 +1,42 @@
 #!/usr/bin/env bash
-# gpu_run.sh -- run a GPU/NCCL command with a MANDATORY wall-clock bound.
+# gpu_run.sh -- the ONLY path for GPU work in this repo: SUBMIT IT TO gpqueue.
 #
-# WHY THIS EXISTS: on 2026-08-22 twice, a pkb scenario was launched directly
-# from a shell with no timeout. The first ran 30:49 at 80% CPU holding 878 MiB
-# of the SHARED GPU and wedged its session; the second ran 26:21 the same way.
-# A run that can hang must never be started without the bound that ends it.
-# The bound belongs IN THE COMMAND, not in a comment -- that is why this
-# wrapper exists rather than a note in the README.
+# HUMAN DIRECTIVE, 2026-11-30, after two leaked GPU hangs in one night:
+#   1. everything that touches the GPU goes through the queue -- no direct spawns from
+#      measure.py, run.sh, tests, worktrees or shells;
+#   2. GPU work without a job id is unverifiable, so this wrapper records one;
+#   3. parent death kills children: the timeout is the SECOND line of defence, not the first.
 #
-# USAGE:
-#   scripts/gpu_run.sh <timeout> [--log FILE] -- <command> [args...]
+# Why a queue submission rather than a local `timeout`: a locally-run GPU command holds the
+# shared device with nothing recording who holds it, for how long, or what it consumed. On
+# 2026-11-30 two `allreduce_test_size` ranks ran for 2.5 minutes at 100% GPU and 942 MiB each
+# after the Python parent that spawned them had gone; they were invisible to the queue and had
+# to be killed by hand. `ts` writes ~/.local/state/gpqueue/jobs/<id>.json with the command, cwd,
+# exit code, wall time and GPU utilisation, and it kills the job at --max-runtime.
 #
-#   timeout   REQUIRED, e.g. 60s. There is no default: a default is a
-#             forgotten bound.
-#   --log     Optional file to write the command's combined output to.
-#   --        Everything after it is the command to run.
+# USAGE
+#   scripts/gpu_run.sh <timeout> [--log FILE] [--job-file FILE] [-L LABEL] -- <command> [args...]
 #
-# EXIT STATUS: the command's exit status, or 124 if the timeout fired (which
-# is how a HUNG run is distinguished from a failing one), or 2 on usage error.
+#   timeout      REQUIRED, e.g. 60s / 5m. There is no default: a default is a forgotten bound.
+#                It becomes the job's --max-runtime.
+#   --log FILE   Optional; the job's queue log is copied there after the wait.
+#   --job-file   Optional; the job id is appended to this file (one id per line) so an artifact
+#                can cite the queue record it came from.
+#   -L LABEL     Job description; defaults to the command's basename.
 #
-# REMINDER for real-GPU runs on this shared box: this wrapper bounds the run,
-# it does not SERIALISE it. A real-GPU run that another lab could collide
-# with must go through ts (gpqueue) with --max-runtime and record its job id;
-# use this wrapper for the bound, ts for the scheduling.
+# EXIT STATUS: the job's exit code, 124 if the queue killed it for running past --max-runtime,
+# or 2 on usage/submission error.  A submission that does not produce a job id FAILS CLOSED --
+# this script never falls back to running the command directly.
+#
+# REMINDER: >10m of wall time needs a trial pair (ts --trial ...); short smokes pass
+# --max-runtime 10m or less.
 
 set -uo pipefail
+
+usage() {
+    echo "usage: $0 <timeout> [--log FILE] [--job-file FILE] [-L LABEL] -- <command> [args...]" >&2
+    exit 2
+}
 
 # Quota preflight (gpu-sim-u6j5): refuse if the log/target dir has < 1 GiB free.
 gpu_run_preflight() {
@@ -37,19 +49,6 @@ gpu_run_preflight() {
     fi
 }
 
-usage() {
-    echo "usage: $0 <timeout> [--log FILE] -- <command> [args...]" >&2
-    exit 2
-}
-
-[ $# -ge 1 ] || usage
-case "$1" in
-    -h|--help) usage ;;
-esac
-
-TIMEOUT="$1"; shift
-LOGFILE=""
-gpu_run_preflight "."
 # /dev/shm preflight (gpu-sim-e5w2): refuse if tmpfs is exhausted.
 gpu_shm_preflight() {
     python3 scripts/shm_preflight.py --dir /dev/shm --threshold "${SHM_THRESHOLD_PCT:-80}" >/dev/null 2>&1
@@ -59,25 +58,68 @@ gpu_shm_preflight() {
         exit 2
     fi
 }
-gpu_shm_preflight
-if [ "${1:-}" = "--log" ]; then
-    LOGFILE="${2:-}"; shift 2
-fi
-[ "${1:-}" = "--" ] || usage
-shift
 
-case "$TIMEOUT" in
-    ''|*[!0-9smh.]*) echo "error: timeout must look like 60s / 5m" >&2; exit 2 ;;
+[ $# -ge 1 ] || usage
+case "$1" in
+    -h|--help) usage ;;
 esac
 
+TIMEOUT="$1"; shift
+LOGFILE=""
+JOBFILE=""
+LABEL=""
+gpu_run_preflight "."
+gpu_shm_preflight
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --log) LOGFILE="${2:-}"; shift 2 ;;
+        --job-file) JOBFILE="${2:-}"; shift 2 ;;
+        -L|--description) LABEL="${2:-}"; shift 2 ;;
+        --) shift; break ;;
+        *) break ;;
+    esac
+done
+[ $# -ge 1 ] || usage
+
+case "$TIMEOUT" in
+    ''|*[!0-9smh.]*) echo "gpu_run: error: timeout must look like 60s / 5m" >&2; exit 2 ;;
+esac
+[ -n "${LABEL:-}" ] || LABEL="$(basename "$1"): $(echo "$*" | cut -c1-80)"
+
+export GPQUEUE_AGENT_KEY="${GPQUEUE_AGENT_KEY:-lab-gpu-sim-implementer}"
+
+# Submit.  `ts` prints the job id on stdout; anything else is a submission error and this
+# script refuses rather than running the command locally behind the queue's back.
+SUBMIT_OUT="$(ts --max-runtime "$TIMEOUT" -L "$LABEL" -- "$@" 2>&1)"
+JOB="$(printf '%s\n' "$SUBMIT_OUT" | tail -1 | tr -d '[:space:]')"
+if ! printf '%s' "$JOB" | grep -Eq '^[0-9]{8}t[0-9]{6}-[0-9a-f]{8}$'; then
+    echo "gpu_run: SUBMISSION FAILED -- refusing to run a GPU command outside the queue." >&2
+    printf '%s\n' "$SUBMIT_OUT" >&2
+    exit 2
+fi
+
+echo "gpu_run: submitted $JOB (max-runtime $TIMEOUT): $LABEL"
+[ -n "$JOBFILE" ] && printf '%s\n' "$JOB" >> "$JOBFILE"
+
+ts -w "$JOB" >/dev/null 2>&1
+REC="$HOME/.local/state/gpqueue/jobs/$JOB.json"
+[ -f "$REC" ] || { echo "gpu_run: job $JOB finished but its record is missing: $REC" >&2; exit 2; }
+
+read -r RC KILLED LOGPATH < <(python3 - "$REC" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1]))
+print(d.get("exit_code"), 1 if d.get("kill_reason") else 0, d.get("log") or "")
+PY
+)
+LOG_ABS="${LOGPATH:-$HOME/.local/state/gpqueue/jobs/$JOB.log}"
 if [ -n "$LOGFILE" ]; then
-    # shellcheck disable=SC2086
-    timeout -k 10s "$TIMEOUT" "$@" > "$LOGFILE" 2>&1
+    cp -f "$LOG_ABS" "$LOGFILE" 2>/dev/null || echo "gpu_run: warning: could not copy $LOG_ABS to $LOGFILE" >&2
 else
-    timeout -k 10s "$TIMEOUT" "$@"
+    cat "$LOG_ABS" 2>/dev/null || true
 fi
-rc=$?
-if [ "$rc" -eq 124 ]; then
-    echo "gpu_run.sh: TIMEOUT after $TIMEOUT -- the command was killed (a hang, not a failure)" >&2
+
+if [ "$KILLED" = "1" ] && [ "$RC" = "124" ]; then
+    echo "gpu_run.sh: TIMEOUT after $TIMEOUT -- the queue killed job $JOB (a hang, not a failure)" >&2
 fi
-exit $rc
+echo "gpu_run: job $JOB exit $RC (record: $REC)"
+exit "${RC:-2}"
