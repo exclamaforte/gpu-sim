@@ -76,7 +76,7 @@ class TestQlacGpuSpawnGuard:
                 "    return subprocess.Popen([str(bin_), '0', '2'])\n"))
             bad = guard.check(td)
         named = [b for b in bad if "measure.py:6" in b and "allreduce_test_size" in b]
-        assert named, bad
+        assert len(named) == 1, bad
 
     def test_a_wrapped_spawn_passes(self):
         """And the compliant shape is accepted: the same binary, through gpu_run.sh."""
@@ -97,7 +97,7 @@ class TestQlacGpuSpawnGuard:
                 {"jobs": [{"job_id": jid, "command": "x", "exit_code": 0}]}))
             bad = guard.check(td)
             if _real_job_id() is None:
-                assert all("no record" in b for b in bad), bad
+                assert len([b for b in bad if "no record" in b]) == len(bad), bad
             else:
                 assert bad == [], bad
 
@@ -116,7 +116,8 @@ class TestQlacGpuSpawnGuard:
                 "def go():\n"
                 "    return subprocess.run(['timeout', '180', BIN, '0', '2'])\n"))
             bad = guard.check(td)
-        assert any("TIMEOUT WRAPPER" in b for b in bad), bad
+        timeout_named = [b for b in bad if "TIMEOUT WRAPPER" in b]
+        assert len(timeout_named) == 1, bad
 
     def test_a_queued_spawn_must_record_the_job_id_in_the_artifact(self):
         """A submission with no id in the artifact is unverifiable, so the check refuses it."""
@@ -129,7 +130,8 @@ class TestQlacGpuSpawnGuard:
                 "    return subprocess.run([sys.executable, 'scripts/gpu_run.sh', '180s',\n"
                 "                           '--job-file', 'jobs.txt', '-L', 'bead', '--', BIN])\n"))
             bad = guard.check(td)
-        assert any("records no gpqueue job id" in b for b in bad), bad
+        id_named = [b for b in bad if "records no gpqueue job id" in b]
+        assert len(id_named) == 1, bad
 
     def test_a_recorded_job_id_completes_the_contract(self):
         """--job-file plus an id in the artifact is the compliant shape."""
@@ -146,7 +148,7 @@ class TestQlacGpuSpawnGuard:
                 {"jobs": [{"job_id": jid, "command": "x", "exit_code": 0}]}))
             bad = guard.check(td)
             if _real_job_id() is None:
-                assert all("no record" in b for b in bad), bad
+                assert len([b for b in bad if "no record" in b]) == len(bad), bad
             else:
                 assert bad == [], bad
 
@@ -160,7 +162,8 @@ class TestQlacGpuSpawnGuard:
                 "def go():\n"
                 "    return subprocess.Popen([BIN, '0'], timeout=None)\n"))
             bad = guard.check(td)
-            assert any("own session" in b for b in bad), bad
+            session_named = [b for b in bad if "own session" in b]
+            assert len(session_named) == 1, bad
             _write(td, "experiments/bead/run_ranks.py", (
                 "import os, signal, subprocess\n"
                 "BIN = '/opt/x/allreduce_test_size'\n"
@@ -171,7 +174,8 @@ class TestQlacGpuSpawnGuard:
                 "    finally:\n"
                 "        os.killpg(os.getpgid(p.pid), signal.SIGKILL)\n"))
             bad = guard.check(td)
-            assert not any("own session" in b for b in bad), bad
+            session_named = [b for b in bad if "own session" in b]
+            assert len(session_named) == 0, bad
 
     def test_gpu_run_fails_closed_without_a_job_id(self):
         """No queue, no run: if submission cannot produce a job id, the command must NOT run.
