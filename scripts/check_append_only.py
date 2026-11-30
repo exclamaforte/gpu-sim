@@ -203,6 +203,9 @@ def check_model_facts(base_ref):
     return sorted(lost)
 
 
+sys.path.insert(0, os.path.join(ROOT, "scripts"))
+import ledger_rows  # noqa: E402  (gpu-sim-m3q6: the one definition of "what the ledger contains")
+
 LEDGER_DIR = os.path.join(ROOT, "tests", "fs2y_ledger.d")
 LEDGER_JSON = os.path.join(ROOT, "tests", "fs2y_ledger.json")
 
@@ -256,13 +259,11 @@ def _ledger_shard_paths(root=None):
 def _is_ledger_row_path(path):
     """True for 'tests/fs2y_ledger.d/<name>.json' and nothing deeper.
 
-    retired/<name>/<name>.json is EVIDENCE, not a row: the loader never sees it, and the
-    retirement bookkeeping in tests/fs2y_ledger_meta.json is what removes a row from the
-    live set. Keeping this rule in one place is what stops the two sides disagreeing.
+    The rule itself lives in scripts/ledger_rows.py, next to the enumerators that must obey
+    it, so the checker and any other reader share ONE definition (gpu-sim-m3q6) and the rule
+    can be tested without importing this file.
     """
-    parts = path.split("/")
-    return (len(parts) == 3 and parts[0] == "tests" and parts[1] == "fs2y_ledger.d"
-            and parts[2].endswith(".json"))
+    return ledger_rows.is_row_path(path)
 
 
 def _base_ledger_ids(base_ref, root=None):
