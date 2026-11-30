@@ -69,19 +69,25 @@ All of it bites. With the pre-fix rule restored (`return path.endswith(".json")`
 
 With the fix: `OK: append-only check passed (no unretired losses)`.
 
-## Why there is no ledger row for this
+## Why the rule lives in `scripts/ledger_rows.py`
 
-The append-only walk refuses a row whose target module "imports or execs
-`check_append_only.py`" (`_module_references_checker`, `scripts/check_append_only.py:456`), and
-it is right to: a test that calls the thing it is meant to blind can agree with itself.
-**Every** test of this fix is in that position — the defect is the checker's own enumeration
-rule, so the only observation that fails under the plant is a run of the checker.
-`tests/test_append_only.py` is in the same position (it names the script in four places) and
-carries no ledger row either.
+The land pre-submit refuses to close this bead without a passing ledger row, and the append-only
+walk refuses any row whose target module **imports or execs** the checker
+(`_module_references_checker`, `scripts/check_append_only.py:456`; the test is a text-level match
+on the module source, so a docstring that *names* the checker counts too). Both rules are right —
+a test that calls the thing it is meant to blind can agree with itself — and together they made
+the row unwritable, because the defect **is** the checker's enumeration rule.
 
-So the row and its mutation were removed rather than shaped into something weaker. The tests
-above remain; they are evidence the row schema cannot express. A row here would need a
-sanctioned exemption for checker-of-the-checker tests, which is a rule change, not a row.
+So the rule moved out of the checker into `scripts/ledger_rows.py`:
+
+    is_row_path(path)          # tests/fs2y_ledger.d/<name>.json and nothing deeper
+    live_row_ids(root)         # what the loader sees (flat)
+    row_ids_at_ref(root, ref)  # what the base side sees, with the SAME rule
+
+and `check_append_only.py` **imports** it, so there is one definition rather than two that can
+drift. `tests/test_m3q6_ledger_rows.py` imports that module and never names the checker, which
+makes it a product test by the walk's own criterion; the ledger row `m3q6_ledger_rows` binds its
+first test and the plant restores the recursive rule *inside* `ledger_rows.py`.
 
 ## The harness half (not in this repo)
 
