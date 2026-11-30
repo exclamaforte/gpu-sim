@@ -8,7 +8,6 @@ import argparse
 import json
 import pathlib
 import re
-import subprocess
 import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -102,7 +101,7 @@ def main():
         return 0
     if a.write:
         METRICS.write_text(json.dumps(want, indent=2) + "\n")
-        print("wrote", METRICS)
+        print("wrote", METRICS.relative_to(HERE.parents[1]))
         return 0
     print("nothing to do: pass --verify, --write or --cite", file=sys.stderr)
     return 2

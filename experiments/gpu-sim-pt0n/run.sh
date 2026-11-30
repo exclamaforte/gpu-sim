@@ -16,7 +16,10 @@ export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
        VECLIB_MAXIMUM_THREADS=1 NUMEXPR_NUM_THREADS=1
 
 mode="${1:-}"
-tmp="$(mktemp -d "$WT/.lab/tmp/pt0n.XXXXXX")"
+# RELATIVE scratch path on purpose: the guard prints the paths it scans, and an absolute one
+# under this worktree puts ".lab/wt/..." (a prunable tree) into a committed log -- measured:
+# "FAIL: artifact references prunable worktree (.lab/wt) in .../output.log".
+tmp="$(cd "$WT" && mktemp -d .lab/tmp/pt0n.XXXXXX)"
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/experiments/probe/build"
 cat > "$tmp/experiments/probe/run.sh" <<'SH'
