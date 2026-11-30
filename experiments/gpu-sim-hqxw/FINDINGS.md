@@ -102,18 +102,31 @@ on a busy box. The queue's own `--max-runtime` is the backstop; `run_ranks.py` k
            (`pi-research-lab/bin/python3 -m pytest tests/ -q -p no:cacheprovider`, this worktree,
             2026-11-30 06:47Z, box at 16 GiB of 30 GiB used and load 14)
 
-This REPLACES the earlier deferral (`suite: NOT RUN (box memory pressure; SIGBUS; serialized re-run
-pending)`), and the reason it could be replaced is worth recording, because the deferral's own
-diagnosis was wrong for a day:
+**THE EARLIER DEFERRAL REASON WAS WRONG AND IS WITHDRAWN.** It read
+
+    suite: NOT RUN (box memory pressure; SIGBUS; serialized re-run pending)
+
+and "box memory pressure" is not what was measured. The SIGBUS was **this repo's own shared-memory
+segment exhausting `/dev/shm`** -- a repo-side defect, which belongs in a bead and a fix, not in a
+"the host did it" file. The evidence, in the order that settles it:
 
 * the SIGBUS was **not RAM pressure**. `/dev/shm` was 80% full -- 13 GB of 16 GB -- with **170
   segments named `gpusim-3v6d2-<pid>`, 75,505,664 bytes each (16.86 GB) and ZERO live owners**. A
   write into a tmpfs-backed mmap with no space raises SIGBUS, not ENOMEM;
 * the crash site was `tests/test_3v6d2_contention.py:41` in `_run`, the test that calls
-  `fg_fab_attach('3v6d2-<pid>', ...)` -- the segment's creator. A killed run leaves its segment
-  behind: after clearing the 170 stale files, one clean suite run leaked **zero** (measured: 0
-  segments after the run above), so the leak accumulates from runs that die, and each death adds
-  ~75 MB that makes the next death more likely;
+  `fg_fab_attach('3v6d2-<pid>', ...)` -- the segment's creator, whose path is
+  `ftruncate(tsz)` + `mmap(MAP_SHARED)` + `memset(hdr, 0, tsz)`; a write into a tmpfs page with no
+  space faults with SIGBUS, not ENOMEM;
+* **REPRODUCED IN ISOLATION, host untouched**: in a private mount namespace,
+  `unshare -rm bash -c 'mount -t tmpfs -o size=8M tmpfs /dev/shm && pytest tests/test_3v6d2_contention.py'`
+  dies with `Fatal Python error: Bus error` at Line 41 in `_run`. Control: with a normal `/dev/shm`
+  the same test is 4 passed in 0.56 s and leaves 0 segments;
+* **NOT BRANCH-SPECIFIC**: the same namespace reproduction on **main** (`8e43f79c`, clean disposable
+  worktree) dies identically at line 41 -- the defect is in landed code, not in this branch;
+* the library unlinks only from `atexit` and a SIGTERM/SIGINT handler (`fakegpu_fabric.c:121-135`),
+  so a run killed by **SIGKILL or SIGBUS** leaves its 75 MB file behind; after clearing the 170
+  stale files, one clean suite run leaked **zero**, so the accumulation comes from runs that DIE,
+  and each death makes the next more likely;
 * filed as gpu-sim-64tp (the detach path should unlink the machine-global name; the /dev/shm
   preflight should refuse above a threshold and name the leaked segments).
 
