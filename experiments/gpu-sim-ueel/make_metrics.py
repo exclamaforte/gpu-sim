@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""gpu-sim-ueel metrics: derived from output.log only (one writer; --verify writes nothing)."""
+import argparse
+import json
+import pathlib
+import re
+import sys
+
+HERE = pathlib.Path(__file__).resolve().parent
+LOG, METRICS = HERE / "output.log", HERE / "metrics.json"
+
+GATE_RULE = (
+    "scripts/gate.sh --fast runs in the pre-submit at the tip being submitted; this record commits the "
+    "RULE, not the result. Derive it at read time: the newest GATE OK record under .lab/gate-logs whose "
+    "tip is an ancestor of HEAD (records are directories .lab/gate-logs/<tip8>-<timestamp>/), with drift "
+    "measured by 'git diff --name-only <tip8>..HEAD'. UNVERIFIABLE FOR THIS TIP by design: handle none; "
+    "delta derived at read time, not committed -- a copied derived value goes stale by construction."
+)
+
+
+def _num(text, key):
+    m = re.search(r"^%s=(\d+)$" % re.escape(key), text, re.M)
+    if not m:
+        raise SystemExit("output.log: %s not recorded" % key)
+    return int(m.group(1))
+
+
+def build():
+    text = LOG.read_text()
+    tests = re.search(r"^(\d+) passed", text, re.M)
+    return {
+        "bead": "gpu-sim-ueel",
+        "subject": "an overrunning rank must leave no process and no /dev/shm segment",
+        "cpu_only": True,
+        "overrun_reproduced": {
+            "hang_return_code": _num(text, "hang_rc"),
+            "stray_rank_processes_after": _num(text, "stray_procs"),
+            "segments_for_the_run_after": _num(text, "segments_after"),
+            "teardown_message_present": _num(text, "teardown_said"),
+        },
+        "real_collective_through_the_queue": {
+            "pytest": (tests.group(1) and "1 passed") if tests else None,
+            "rank_processes_before": _num(text, "procs_before_c"),
+            "rank_processes_after": _num(text, "procs_after_c"),
+            "segments_before": _num(text, "segments_before_c"),
+            "segments_after": _num(text, "segments_after_c"),
+            "newest_queue_job": (re.search(r"^newest_queue_job=(\S+)$", text, re.M) or [None, None])[1],
+        },
+        "teardown_tests_passed": (re.search(r"^(\d+) passed", text, re.M) or [None, None])[1],
+        "gate": GATE_RULE,
+    }
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--verify", action="store_true")
+    ap.add_argument("--write", action="store_true")
+    a = ap.parse_args()
+    want = build()
+    if a.verify:
+        have = json.loads(METRICS.read_text())
+        if have != want:
+            print("FAILED: metrics.json is not a function of output.log", file=sys.stderr)
+            return 1
+        print("metrics.json matches output.log")
+        return 0
+    METRICS.write_text(json.dumps(want, indent=2) + "\n")
+    print("wrote metrics.json")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

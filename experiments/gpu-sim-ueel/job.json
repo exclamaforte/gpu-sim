@@ -1,0 +1,21 @@
+{
+  "bead": "gpu-sim-ueel",
+  "cpu_only": false,
+  "why_no_gpu": "the teardown half is CPU-only by design (the ranks are a stand-in script); the real-path half uses one gpqueue job, recorded below",
+  "jobs": [
+    {
+      "job_id": "20261130t231529-3cbe70d9",
+      "label": "hqxw pytest: 4194304 B 2-rank collective",
+      "exit_code": 0,
+      "what": "case C: the real collective through gpu_run.sh, after which zero rank processes and zero hqxw segments remain"
+    }
+  ],
+  "cpu_runs": [
+    {
+      "job_id": "ueel-cases-a-b",
+      "command": "./experiments/gpu-sim-ueel/run.sh --measure",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-ueel/output.log"
+    }
+  ]
+}

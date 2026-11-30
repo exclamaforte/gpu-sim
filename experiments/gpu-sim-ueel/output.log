@@ -1,0 +1,17 @@
+== A: the teardown tests (CPU-only: the ranks are a script that makes the segment and hangs)
+3 passed in 6.24s
+== B: the measured defect, reproduced: fake ranks that overrun a 3 s bound
+segments_before=0
+hang_rc=2
+stray_procs=0
+segments_after=0
+teardown_said=1
+== C: one REAL collective through gpqueue (the subject this bead's acceptance names)
+segments_before_c=0
+procs_before_c=0
+1 passed, 2 deselected in 9.34s
+procs_after_c=0
+segments_after_c=0
+newest_queue_job=20261130t231618-3546d955.json
+pre_existing_leftovers_note=six segments from the 2026-11-29 runs were reaped AFTER an owner check (no live allreduce_test_size process, fuser silent); the counts above are this run's, and the test also asserts its own rid is empty
+wrote metrics.json
