@@ -50,7 +50,7 @@ LOGS.mkdir(parents=True, exist_ok=True)
 IB_VIEWS = Path(os.environ.get("S2VC_IB_VIEWS", str(REPO / ".lab" / "tmp" / "s2vc-ib-views")))
 # The control run (NCCL_IB_DISABLE=1) falls back to the HOST's own socket network:
 # its NCCL topology dump names this box's real interfaces and addresses, which is an
-# environment leak in a committed artifact (reviewer, verdict at c955ae5c).  Its dump
+# environment leak in a committed artifact (reviewer, verdict at 222446c7).  Its dump
 # therefore goes here, under .lab/tmp, and the record keeps only the transport counts.
 HOST_TOPO = Path(os.environ.get("S2VC_HOST_TOPO", str(REPO / ".lab" / "tmp" / "s2vc-host-topo")))
 RING_DIR = Path(os.environ.get("S2VC_RING_DIR", str(REPO / ".lab" / "tmp" / "s2vc-rings")))
@@ -330,7 +330,7 @@ run
 # NCCL's INIT/TOPO debug output names the interfaces and addresses of the box it runs
 # on ("via <host-if>:<ipv4>", "<host-if> ..."), even when every modelled link
 # is NVLink/IB.  A committed child log is an artifact, so those tokens are this host's
-# identity leaking into the record (reviewer, verdict at c955ae5c, named the same leak
+# identity leaking into the record (reviewer, verdict at 222446c7, named the same leak
 # in the control's topology dump).  They are redacted with stable placeholders AFTER
 # parsing -- the transport/value evidence is extracted from the raw text first -- and
 # the substitution is mechanical and counted, not selective.
@@ -407,7 +407,7 @@ SCOPE_RULING = {
     ],
     "withdrawn_claims": [
         ("the 8-rank / {NET/IB/0: 112} / 8 distinct buses / [8.0] x 8 claim belongs to "
-         "tip 9f751d6a, whose record is not this one; it is WITHDRAWN here"),
+         "tip 347bf1a9, whose record is not this one; it is WITHDRAWN here"),
         ("the bus ids this record asserts (e.g. [11, 43]) are OUR identity surfaces "
          "(driver + NVML + runtime views), not NCCL's busId, which stays 1000 for the "
          "aliased card"),
@@ -488,7 +488,7 @@ def main():
     # is supplied by the caller that ran the gate, never invented here.
     # The env the CHILDREN receive.  Built before the record on purpose: the record
     # used to read os.environ in this parent, where the knobs are unset, so metrics.json
-    # said null while NCCL's own transcript said 1 (reviewer, verdict at c955ae5c).
+    # said null while NCCL's own transcript said 1 (reviewer, verdict at 222446c7).
     env = dict(os.environ)
     env.update({
         # DEFAULTS THAT ARE MEASURED TO WORK, and named as workarounds in the record:
