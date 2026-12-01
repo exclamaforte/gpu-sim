@@ -26,11 +26,28 @@ import threading
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-# 900 s: --fast measured 377 s at 3687c985 (the append-only stage alone 304.3 s),
-# and that walk grows by one ledger row per land. MUST stay strictly below the
-# harness's outer timeout (lab.py _gate_check, 960 s): a shorter outer timeout
-# returns None and the land proceeds UNVERIFIED instead of refusing (gpu-sim-qpzu).
-TIMEOUT_S = 900
+# THE ORDERED PAIR (PI ruling 2026-12-01, second revision): the inner cap and the harness's outer
+# _gate_check budget move together, and the INNER MUST STAY STRICTLY BELOW THE OUTER so the outer can still
+# report a verdict instead of being killed first (a shorter outer timeout returns None and the land proceeds
+# UNVERIFIED instead of refusing -- gpu-sim-qpzu).
+#
+# DERIVED, not picked. Components, each with the file it came from:
+#   unit suite        1001.70 s  .lab/runs/gpu-sim-kme7/land-20261201T120431Z/unit-suite.log
+#                                ("1 failed, 1463 passed, 16 skipped, 4 deselected in 1001.70s")
+#   append-only walk   900 s     worst measured: the e2lf test's stage hit its own 902 s subprocess bound
+#                                while another project trained (gpu-sim-s11n records the queue waits:
+#                                1101-3014 s); 206.7 s warm with the build cache at 100 rows today
+#                                (.lab/tmp/oui0_stage_e2e.log)
+#   orchestration      300 s     the non-suite --fast stages (fs2y shard load, freshness, spawn guard,
+#                                isolation, ledger lints) -- observed at 180-260 s on recent gates
+#   ---------------------------------
+#   need              2201.70 s
+#   margin              25%  ->   2752 s
+# OUTER (lab.gate.json presubmit.timeout) = 3000 s. INNER = 2400 s, i.e. 600 s below the outer: it fires
+# first, names itself ("GATES NOT EVALUATED: ... exceeded 2400s cap"), and leaves the outer budget enough
+# room to record that verdict. Raising either without the other, or letting the inner reach the outer, is
+# the defect this pair exists to prevent.
+TIMEOUT_S = 2400
 
 
 def _pump(stream):
