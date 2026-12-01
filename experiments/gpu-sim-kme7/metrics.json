@@ -1,0 +1,40 @@
+{
+  "acceptance": {
+    "default_budget_unchanged": true,
+    "plant_ran_the_full_budget": true,
+    "plant_times_out": true,
+    "walk_not_cheaper": true,
+    "walk_test_passes_at_this_tip": true,
+    "with_margin_under_the_budget": true
+  },
+  "bead": "gpu-sim-kme7",
+  "budget": {
+    "default_s": 300,
+    "floor_rule": "at least twice the cold measurement (358 s at main 6f5c414a), and above the walk's own 900 s subprocess timeout so a stuck walk names itself",
+    "no_row_filter": true,
+    "rows_on_disk": 113,
+    "walk_test_name": "test_stage_fails_on_induced_violation_and_leaves_no_worktree",
+    "walk_test_s": 1200,
+    "walk_test_untouched": true,
+    "walker_untouched": true
+  },
+  "cpu_only": true,
+  "gate": "the e2lf walk test must PASS with margin at this tip under the budget it declares, and a stage that truly hangs must still time out and name the budget in force (gpu-sim-kme7)",
+  "measured_here": {
+    "budget_table_tests_passed": 6,
+    "walk_test_passed": 2,
+    "walk_test_under_budget": true
+  },
+  "old_budget_s": 300,
+  "plant": {
+    "exit_code": 1,
+    "failed_by_timeout_error": true,
+    "measured_once": true,
+    "named_the_budget": true,
+    "said_infrastructure": true,
+    "wall_s": 1200,
+    "what": "a stage that truly hangs, run at the budget the override puts in force (1200 s)",
+    "why_not_in_the_gate": "it costs the full 1200 s; the number cannot change unless the budget does, so it is committed as real_budget_plant.log and re-read here"
+  },
+  "subject": "the e2lf append-only walk's per-test budget, raised to a measured value"
+}

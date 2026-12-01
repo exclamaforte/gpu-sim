@@ -1,0 +1,32 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+________________________ test_a_stage_that_truly_hangs _________________________
+
+    def test_a_stage_that_truly_hangs():
+>       time.sleep(1500)
+
+.lab/tmp/kme7-realplant/test_hang.py:5: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+signum = 14
+frame = <frame at 0x7fb9379c9180, file '/home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-kme7/.lab/tmp/kme7-realplant/test_hang.py', line 5, code test_a_stage_that_truly_hangs>
+
+    def _handler(signum, frame):
+        # gpu-sim-mi5v: a budget hit must not read as a product defect. Without this
+        # marker the traceback of a slow test was indistinguishable from a real
+        # failure ("unretired deletion ... TimeoutError"), and main went red on a
+        # test that passes on an idle box.
+        budget = _CURRENT_BUDGET[0]
+        print(f"\nTEST TIMEOUT (infrastructure, not a product defect): "
+              f"per-test wall budget {budget}s exceeded", file=sys.stderr)
+>       raise TimeoutError("per-test wall budget exceeded (%ds)" % budget)
+E       TimeoutError: per-test wall budget exceeded (1200s)
+
+conftest.py:100: TimeoutError
+----------------------------- Captured stderr call -----------------------------
+
+TEST TIMEOUT (infrastructure, not a product defect): per-test wall budget 1200s exceeded
+=========================== short test summary info ============================
+FAILED .lab/tmp/kme7-realplant/test_hang.py::test_a_stage_that_truly_hangs - ...
+1 failed in 1200.10s (0:20:00)
+rc=1 wall=1200s

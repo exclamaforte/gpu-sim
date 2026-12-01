@@ -1,0 +1,7 @@
+{
+  "bead": "gpu-sim-kme7",
+  "cpu_only": true,
+  "why_no_gpu": "the subject is a pytest wall budget and the append-only walk; the walk\u2019s one GPU row runs through gpqueue inside the stage and is not what is measured here",
+  "jobs": [],
+  "run": "bash experiments/gpu-sim-kme7/run.sh --measure"
+}
