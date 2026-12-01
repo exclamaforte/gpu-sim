@@ -1,0 +1,23 @@
+== A: a DELIBERATELY STALE artifact -- committed 110 shards, this tree measures 112
+FAIL: bead1: the COMMITTED metrics.json is not what this tree measures. Re-run the measuring mode and commit the regenerated file. First lines only in the fresh measurement: ['{"shards": 112}']
+caseA_rc=1
+caseA_says_stale=1
+caseA_left_tree_clean=0
+== B: a MATCHING artifact -- committed 112, measures 112
+caseB_rc=0
+caseB_says_matches=2
+== C: an artifact that declares NO measuring mode -- the vacuous case, must FAIL
+caseC_rc=1
+caseC_says_no_declaration=1
+== D: the stage is in the gate the pre-submit runs
+caseD_stage_wired=1
+== E: the tests that pin all of it
+5 passed in 0.40s
+caseE_passed=5
+ASSERT ok: a stale record FAILS
+ASSERT ok: and it says the committed record is not this tree's
+ASSERT ok: the failed check left no dirty tree
+ASSERT ok: a matching record passes
+ASSERT ok: no declared measuring mode is a FAILURE, not a pass
+wrote metrics.json
+96L8 RUN OK
