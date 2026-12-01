@@ -47,3 +47,18 @@ success on this side.
 A third, smaller one: the artifact's own error text carried an absolute machine path (`.../yq4z_empty/...`)
 into `output.log`, which the lint refuses -- a message *explaining* a rule is still text in the artifact.
 `bare_exec.py` now prints the tree as `<tree>`.
+
+## Why the pre-submit still logs "fs2y mutation shard skipped"
+
+The skip line is about the BASE side, not this branch. The pre-submit measures main and the branch in the
+same window; the base side runs main's `scripts/fs2y_mutations.py`, which still computes its shard
+directory from `__file__`, and the harness execs it in a temp copy without the shard directory. That is the
+defect this branch fixes, so main keeps logging the skip until this lands; a base copy cannot be patched by
+the branch that fixes it. After the land, the same line read from a pre-submit log is a regression signal
+rather than the known shape.
+
+## Determinism of the record
+
+`output.log` is a function of the tree: the only run-variable token pytest produced was the duration
+(`5 passed in 0.21s`), which is stripped before the count is printed, and the count itself is asserted --
+a collection failure now fails the artifact instead of being recorded as `0`.
