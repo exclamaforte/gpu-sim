@@ -24,6 +24,10 @@ ROOT = Path(__file__).resolve().parents[1]
 M3D8 = ROOT / "experiments" / "gpu-sim-m3d.8"
 PLUGIN_SRC = M3D8 / "src" / "ncclnetsim_fabric.c"
 PKG = ROOT / "experiments" / "gpu-sim-hqxw"
+# gpu-sim-s11n: how long a 2-rank submission may wait for the queue before the test
+# reports a QUEUE fact by name instead of dying on an anonymous timeout. Measured
+# queue holds tonight: 1101-3014 s for this row, 169 s on an idle queue.
+QUEUE_WAIT_BOUND_S = 1800
 SCRATCH = ROOT / ".lab" / "tmp" / "hqxw"
 FG_FAB_OK = 0
 FG_FAB_EINVAL = 2   # include/fakegpu_fabric.h
@@ -203,8 +207,28 @@ class TestTwoRankCollectiveWithTopology(unittest.TestCase):
                "--timeout", "60"]
         for k, v in sorted(dic.items()):
             cmd += ["--env", f"{k}={v}"]
-        run = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True, timeout=600)
+        # gpu-sim-s11n (b): the wait is BOUNDED and NAMED. This test is the suite's strong
+        # evidence, not the append-only row (a row that needs a 50-minute queue wait cannot be a
+        # row), but it must still never die on an anonymous subprocess timeout: a busy queue held
+        # this very submission for 1101-3014 s tonight, so the failure a reader sees has to say
+        # WHICH submission and HOW LONG, not "TimeoutExpired after 600 s".
+        try:
+            run = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True,
+                                 timeout=QUEUE_WAIT_BOUND_S)
+        except subprocess.TimeoutExpired as exc:
+            self.fail(
+                "the 2-rank collective never started: the queue did not serve this submission "
+                "within %ds (submission: %s; job file: %s). This is a QUEUE fact, not a fabric "
+                "or plugin defect -- nothing was measured. Partial output: %r"
+                % (QUEUE_WAIT_BOUND_S, " ".join(cmd[:6]),
+                   str(SCRATCH / f"{tag}.jobs"), (exc.stdout or b"")[-400:]))
         out = run.stdout + run.stderr
+        if "gpqueue: working directory no longer exists" in out:
+            self.fail(
+                "this submission's cwd was removed while it was queued (exit 127, 'gpqueue: "
+                "working directory no longer exists') -- the tree/job lifetime invariant "
+                "(gpu-sim-s11n part c): a submission's cwd is a borrowed resource. Output: %r"
+                % out[-400:])
         rcs = {}
         if "ranks exited" in out:
             frag = out.split("ranks exited", 1)[1].split("}", 1)[0] + "}"
