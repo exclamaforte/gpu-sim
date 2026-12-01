@@ -133,6 +133,10 @@ def main(argv=None):
     print("s11n: teardown after settling  -> removed=%d" % td["settled_removed"])
 
     metrics = {
+        # The gate-citation record (gpu-sim-s2qj ratchet): this bead submits no GPU
+        # job and runs no gate of its own, so there is no tip to cite -- and saying
+        # that is a claim the checker can read, unlike a missing key (INVALID).
+        "gate": "none -- CPU-only test fix, no gate run",
         "job_lifecycle_tests_passed": lifecycle_passed,
         "row_bound_tests_passed_with_empty_cuda": row_passed,
         "row_bound_test_skips_itself_in_gate": 0,

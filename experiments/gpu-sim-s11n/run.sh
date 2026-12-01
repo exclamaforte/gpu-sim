@@ -12,6 +12,15 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
+# Pin the BLAS/OpenMP thread counts: the evidence is a CPU test count, and an
+# unpinned run lets a loaded host change its wall time and its oversubscription
+# (tests/test_pin_coverage.py refuses a run.sh without these).
+export OMP_NUM_THREADS=1
+export OPENBLAS_NUM_THREADS=1
+export MKL_NUM_THREADS=1
+export VECLIB_MAXIMUM_THREADS=1
+export NUMEXPR_NUM_THREADS=1
+
 CUDA_VISIBLE_DEVICES= python3 experiments/gpu-sim-s11n/gen_metrics.py --write \
   || { echo "s11n: metric generation failed" >&2; exit 1; }
 
