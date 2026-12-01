@@ -1,0 +1,165 @@
+#!/usr/bin/env python3
+"""A stale record must FAIL. This is the check that can see one (gpu-sim-96l8).
+
+WHY IT EXISTS: the gate's jeb.2 stage re-executes `bash experiments/<id>/run.sh` with NO ARGS and
+compares metrics.json before/after. Under this repo's `--measure`/`--verify` convention the default mode
+writes nothing, so the two are equal BY CONSTRUCTION and the stage reports "metrics.json bytes match
+fresh run.sh re-execution" for an artifact whose committed numbers are measured on someone else's tree.
+Measured: gpu-sim-yq4z at 7c05acfb committed "110 shards" while the tree had 112 and no commit of the
+branch ever had 110; `run.sh --measure` rewrote both files, and the stage passed anyway. pt0n, en2g and
+64tp use the same convention, so the hole was general.
+
+WHAT THIS CHECKS: the artifact's MEASURING mode, declared by the artifact itself in
+`experiments/<id>/measure.json`:
+
+    {"command": ["bash", "run.sh", "--measure"], "gpu": false, "wall_bound_s": 300}
+
+`command` runs with cwd = the artifact directory. After it runs, the artifact's `metrics.json` must
+equal the COMMITTED bytes; a difference means the record was not produced by this tree, which is exactly
+the stale-number class this repo keeps paying for. The committed bytes are restored afterwards, so the
+check leaves the tree as it found it.
+
+NO DECLARATION IS NOT A PASS: an artifact changed by a branch that declares no measuring mode FAILS with
+the remedy, because "there is nothing to re-run" is the vacuous case this bead is about.
+
+SCOPE: only artifacts a branch touches (default: git diff --name-only <base>...HEAD, base resolved by
+scripts/resolve_trunk.py). The whole tree is not re-measured -- that would be the device cost the
+queue exists to bound -- and a branch's own artifact is exactly what it is claiming about.
+"""
+import argparse
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+PINS = {
+    "OMP_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1", "MKL_NUM_THREADS": "1",
+    "VECLIB_MAXIMUM_THREADS": "1", "NUMEXPR_NUM_THREADS": "1",
+}
+
+
+def _trunk(root):
+    try:
+        out = subprocess.run([sys.executable, str(root / "scripts" / "resolve_trunk.py")],
+                             capture_output=True, text=True, cwd=str(root), timeout=60)
+        name = out.stdout.strip().splitlines()[-1].strip() if out.stdout.strip() else ""
+    except Exception:                                   # noqa: BLE001 - fall back, never crash
+        name = ""
+    return name or "main"
+
+
+def _changed_artifacts(root, base):
+    out = subprocess.run(["git", "-C", str(root), "diff", "--name-only", "%s...HEAD" % base],
+                         capture_output=True, text=True, timeout=300)
+    if out.returncode != 0:                              # shallow clone or no base commit
+        return None, out.stderr.strip()
+    seen = []
+    for line in out.stdout.splitlines():
+        parts = line.split("/")
+        if len(parts) >= 2 and parts[0] == "experiments":
+            if parts[1] not in seen:
+                seen.append(parts[1])
+    return [root / "experiments" / n for n in seen], ""
+
+
+def _committed(root, rel):
+    out = subprocess.run(["git", "-C", str(root), "show", "HEAD:%s" % rel],
+                         capture_output=True, timeout=120)
+    return out.stdout if out.returncode == 0 else None
+
+
+def _restore(root, rel, blob):
+    (root / rel).write_bytes(blob)
+
+
+def check(root, exp, verbose=False):
+    """Return (ok, messages) for one artifact directory."""
+    root = Path(root)
+    msgs = []
+    measure = exp / "measure.json"
+    metrics = exp / "metrics.json"
+    rel_metrics = "%s/%s" % (exp.relative_to(root), "metrics.json")
+    if not metrics.exists():
+        return True, ["skip (no metrics.json)"]           # nothing to stale
+    if not measure.exists():
+        return False, [
+            "%s: declares no measuring mode (%s/measure.json), so a stale record cannot be seen. "
+            "Declare the artifact's own measuring invocation, e.g. "
+            '{"command": ["bash", "run.sh", "--measure"], "gpu": false, "wall_bound_s": 300}'
+            % (exp.name, exp.relative_to(root))]
+    try:
+        decl = json.loads(measure.read_text())
+        cmd = decl["command"]
+        if isinstance(cmd, str):
+            cmd = ["bash", "-lc", cmd]
+        bound = float(decl.get("wall_bound_s", 600))
+    except Exception as exc:                             # noqa: BLE001
+        return False, ["%s: measure.json is unusable (%s)" % (exp.name, exc)]
+    committed = _committed(root, rel_metrics)
+    if committed is None:
+        return False, ["%s: metrics.json is not committed; there is nothing to compare against" % exp.name]
+    env = dict(os.environ, **PINS)
+    if not decl.get("gpu", False):
+        env["CUDA_VISIBLE_DEVICES"] = ""                 # a CPU-declared artifact must not touch a device
+    try:
+        run = subprocess.run(cmd, cwd=str(exp), env=env, capture_output=True, text=True, timeout=bound)
+    except subprocess.TimeoutExpired:
+        _restore(root, rel_metrics, committed)
+        return False, ["%s: measuring mode exceeded its declared wall bound (%ss)" % (exp.name, bound)]
+    after = metrics.read_bytes() if metrics.exists() else b""
+    same = after == committed
+    _restore(root, rel_metrics, committed)
+    if run.returncode != 0:
+        tail = ((run.stdout or "") + (run.stderr or ""))[-800:].strip()
+        return False, ["%s: measuring mode exited %d: %s" % (exp.name, run.returncode, tail)]
+    if not same:
+        before_lines = committed.decode("utf-8", "replace").splitlines()
+        after_lines = after.decode("utf-8", "replace").splitlines()
+        diffs = [l for l in after_lines if l not in before_lines][:6]
+        return False, [
+            "%s: the COMMITTED metrics.json is not what this tree measures. Re-run the measuring mode "
+            "and commit the regenerated file. First lines only in the fresh measurement: %s"
+            % (exp.name, diffs)]
+    if verbose:
+        msgs.append("%s: metrics.json matches a fresh measurement of this tree" % exp.name)
+    return True, msgs or ["%s: metrics.json matches a fresh measurement of this tree" % exp.name]
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--root", default=".")
+    ap.add_argument("--base", default=None, help="git base ref (default: the resolved trunk)")
+    ap.add_argument("paths", nargs="*", help="artifact directories to check (default: changed by the branch)")
+    ap.add_argument("--verbose", action="store_true")
+    a = ap.parse_args(argv)
+    root = Path(a.root).resolve()
+    if a.paths:
+        exps = [Path(p).resolve() for p in a.paths]
+    else:
+        base = a.base or _trunk(root)
+        exps, err = _changed_artifacts(root, base)
+        if exps is None:
+            print("UNVERIFIABLE: cannot diff against %r (%s); refusing to pass" % (base, err))
+            return 2
+    if not exps:
+        print("OK: no artifact is changed by this branch, so no record is being claimed")
+        return 0
+    bad = 0
+    for exp in exps:
+        if not exp.is_dir():
+            print("skip: %s is not a directory" % exp)
+            continue
+        ok, msgs = check(root, exp, a.verbose)
+        for m in msgs:
+            print(("PASS: " if ok else "FAIL: ") + m)
+        bad += 0 if ok else 1
+    if bad:
+        print("metrics staleness: %d artifact(s) carry a record this tree does not produce" % bad)
+        return 1
+    print("OK: every changed artifact's record matches a fresh measurement of this tree")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

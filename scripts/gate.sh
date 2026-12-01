@@ -241,6 +241,10 @@ run_hard "prose-number provenance" python3 scripts/check_prose_numbers.py
 run_hard "claims register" python3 scripts/gen_claims_register.py --check
 run_hard "radius prose" python3 scripts/render_radius_prose.py --check
 run_hard "no vacuous assertions" python3 scripts/check_no_vacuous_asserts.py
+# gpu-sim-96l8: the jeb.2 byte-diff compares metrics.json to itself when the artifact's default mode
+# writes nothing (--measure/--verify convention). This stage re-executes the artifact's OWN measuring
+# mode, declared in experiments/<id>/measure.json, and fails when the committed record differs.
+run_hard "metrics staleness (measured, not compared to itself)" python3 scripts/check_metrics_staleness.py
 run_hard "gate citations" python3 scripts/check_gate_citations.py
 run_hard "trunk refs agree" python3 scripts/check_trunk_refs.py
 run_hard "shard format" python3 scripts/check_shard_format.py
