@@ -1,0 +1,28 @@
+{
+  "bead": "gpu-sim-s11n",
+  "branch": "lab/gpu-sim-s11n",
+  "cpu_runs": [
+    {
+      "command": "bash experiments/gpu-sim-s11n/run.sh",
+      "env": {
+        "CUDA_VISIBLE_DEVICES": ""
+      },
+      "exit_code": 0,
+      "finished_at": "2026-12-01T16:17:18Z",
+      "log": "experiments/gpu-sim-s11n/output.log",
+      "name": "metrics",
+      "started_at": "2026-12-01T16:17:03Z"
+    },
+    {
+      "command": "bash scripts/run_append_only_stage.sh HEAD",
+      "exit_code": 0,
+      "finished_at": "2026-12-01T16:15:14Z",
+      "log": "experiments/gpu-sim-s11n/walk.log",
+      "name": "append-only walk on this tree (integration)",
+      "observed": "verification tally: plants 97/113, positive 16, collect 0, exempt 3; OK: append-only check passed (no unretired losses); job_lifecycle: 0 job(s) -- the walk submitted NOTHING to gpqueue, which is part (a)'s point; teardown removed its disposable tree after proving the (empty) registry settled",
+      "started_at": "2026-12-01T16:09:30Z"
+    }
+  ],
+  "gpu_jobs": [],
+  "gpu_note": "CPU-only fix (a walk stage, a test binding and their lifecycle owner). No phase of this bead submits GPU work: the queue interaction the bead is about is exercised against a fake queue client (a fake `ts` plus fake job records), so no verdict here depends on what another project is training."
+}

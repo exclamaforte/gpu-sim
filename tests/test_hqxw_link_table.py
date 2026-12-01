@@ -22,8 +22,21 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 M3D8 = ROOT / "experiments" / "gpu-sim-m3d.8"
+PLUGIN_SRC = M3D8 / "src" / "ncclnetsim_fabric.c"
 PKG = ROOT / "experiments" / "gpu-sim-hqxw"
+# gpu-sim-s11n: how long a 2-rank submission may wait for the queue before the test
+# reports a QUEUE fact by name instead of dying on an anonymous timeout. Measured
+# queue holds tonight: 1101-3014 s for this row, 169 s on an idle queue.
+QUEUE_WAIT_BOUND_S = 1800
+# gpu-sim-s11n (c): a submission that this test gives up on must not be left queued
+# against a cwd its walk is about to remove. Cancel, then prove the record terminal.
+CANCEL_GRACE_S = 60
 SCRATCH = ROOT / ".lab" / "tmp" / "hqxw"
+# job_lifecycle is the ONE owner of "is this submission still going to run?" (also
+# used by scripts/run_append_only_stage.sh's teardown), so the test and the stage
+# cannot disagree about what 'terminal' means.
+sys.path.insert(0, str(ROOT / "scripts"))
+import job_lifecycle  # noqa: E402
 FG_FAB_OK = 0
 FG_FAB_EINVAL = 2   # include/fakegpu_fabric.h
 
@@ -107,6 +120,64 @@ class TestFabricLinkContract(unittest.TestCase):
             lib.fg_fab_detach(f)
 
 
+    def test_source_binding_revert_guard_the_plugin_installs_the_link_table(self):
+        """SOURCE-BINDING REVERT GUARD for gpu-sim-hqxw -- a revert guard, NOT a behavioural
+        test (the name says so deliberately), CPU-only, no queue and no CUDA device.
+
+        This is a SOURCE-BINDING test on purpose, and it is deliberately weaker than a
+        behavioural one: it asserts that the net plugin hands the fabric the link count its
+        topology describes. It exists because the row that guards this bead must be able to
+        BITE, and the two tests above cannot: test_fabric_rejects_an_unknown_link pins the
+        fabric's semantics (n_links == 0 -> EINVAL) but never loads the plugin, so deleting the
+        plugin's init call leaves it green (measured at gpu-sim-s11n: 1 passed with the
+        hqxw_link_table mutation applied), and the 2-rank collective below SKIPS ITSELF inside
+        every gate run (setUpClass raises SkipTest when CUDA_VISIBLE_DEVICES is empty), which is
+        why the append-only walk's restored phase had nothing that passed for a whole evening.
+
+        The mutated text IS the text asserted here, so the guard bites by construction; the
+        fabric semantics it relies on are asserted separately, just above.
+        """
+        src = PLUGIN_SRC.read_text()
+        call = "fg_fab_links_init(FAB, nlinks > 0 ? nlinks : 1)"
+        self.assertEqual(src.count(call), 1, (
+            "the net plugin no longer installs the fabric link table from its topology "
+            "(%r appears %d times in %s). That call is the gpu-sim-hqxw fix: without it "
+            "n_links stays 0 and every per-link transfer is rejected with EINVAL."
+            % (call, src.count(call), PLUGIN_SRC)))
+
+    def test_source_binding_revert_guard_the_call_is_reachable_from_the_topology_parse(self):
+        """The guard above would still pass on a call that nothing reaches; this binds it to
+        the topology: `nlinks` must be computed from the file the plugin was given, in the same
+        function that installs the table."""
+        src = PLUGIN_SRC.read_text()
+        idx = src.index("fg_fab_links_init(FAB")
+        window = src[max(0, idx - 2000):idx]
+        self.assertIn("nlinks = (int)t->n_links", window,
+                      "nlinks is not computed from the topology immediately before the link "
+                      "table is installed")
+        self.assertIn("fg_topo_load", src,
+                      "the topology reader (fg_topo_load) the plugin derives nlinks from is gone")
+
+
+def classify_submission_output(out):
+    """Name a submission failure that is NOT a measurement (gpu-sim-s11n part c).
+
+    Returns None when the output says nothing about the submission boundary, else a
+    message naming the condition.  Kept module-level so the classification is testable
+    without a queue: the two shapes below were measured on 2026-12-01, and both mean
+    'nothing about the fabric was measured', which must never be reported as a row
+    defect (or as 'a failure the retry cannot explain').
+    """
+    if "gpqueue: working directory no longer exists" in (out or ""):
+        return (
+            "this submission's cwd was removed while it was queued (exit 127, 'gpqueue: "
+            "working directory no longer exists') -- the tree/job lifetime invariant "
+            "(gpu-sim-s11n part c): a submission's cwd is a borrowed resource, so the "
+            "submitting side must settle or cancel the job before removing the tree. "
+            "Output: %r" % (out or "")[-400:])
+    return None
+
+
 class TestTwoRankCollectiveWithTopology(unittest.TestCase):
     """End to end: 4 MiB, 2 ranks, a topology supplied -> no transfer failure at all."""
 
@@ -163,8 +234,32 @@ class TestTwoRankCollectiveWithTopology(unittest.TestCase):
                "--timeout", "60"]
         for k, v in sorted(dic.items()):
             cmd += ["--env", f"{k}={v}"]
-        run = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True, timeout=600)
+        # gpu-sim-s11n (b): the wait is BOUNDED and NAMED. This test is the suite's strong
+        # evidence, not the append-only row (a row that needs a 50-minute queue wait cannot be a
+        # row), but it must still never die on an anonymous subprocess timeout: a busy queue held
+        # this very submission for 1101-3014 s tonight, so the failure a reader sees has to say
+        # WHICH submission and HOW LONG, not "TimeoutExpired after 600 s".
+        try:
+            run = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True,
+                                 timeout=QUEUE_WAIT_BOUND_S)
+        except subprocess.TimeoutExpired as exc:
+            # gpu-sim-s11n (c): giving up on the WAIT is not permission to abandon the
+            # SUBMISSION -- its cwd is this tree, which the walk removes next.
+            jobs_file = SCRATCH / f"{tag}.jobs"
+            report = job_lifecycle.settle(
+                job_lifecycle.read_job_file(jobs_file), jobs_dir=None,
+                bound_s=0, grace_s=CANCEL_GRACE_S)
+            self.fail(
+                "the 2-rank collective never started: the queue did not serve this submission "
+                "within %ds (submission: %s; job file: %s). This is a QUEUE fact, not a fabric "
+                "or plugin defect -- nothing was measured. Submission cleanup: %s. "
+                "Partial output: %r"
+                % (QUEUE_WAIT_BOUND_S, " ".join(cmd[:6]), jobs_file,
+                   job_lifecycle.summarize(report), (exc.stdout or b"")[-400:]))
         out = run.stdout + run.stderr
+        failure = classify_submission_output(out)
+        if failure:
+            self.fail(failure)
         rcs = {}
         if "ranks exited" in out:
             frag = out.split("ranks exited", 1)[1].split("}", 1)[0] + "}"
