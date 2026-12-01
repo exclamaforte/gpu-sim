@@ -93,6 +93,16 @@ def scratch_repo(tmp_path):
         '    # statement, leaving a dangling continuation line\n'
         '    p.write_text("def test_bound():\\n    assert 1 + 1 == 2\\n        dangling\\n")\n'
         '    return backup, str(p)\n')
+    # The gate runs the suite with TMPDIR inside the tree, and a repo created there can
+    # pick up a harness-owned .lab/ directory at its root (measured 2026-12-01: this
+    # test failed the suite with '?? .lab/' and nothing else, while passing alone).  The
+    # property under test is that the MUTATED FILE is restored, so the fixture ignores the
+    # harness's own scratch root instead of blaming it on a mutation; every other
+    # untracked or modified path still fails the assertion below.
+    # __pycache__ is the same class: the checker imports the copied scripts, and whether
+    # that leaves .pyc files depends on the caller's PYTHONDONTWRITEBYTECODE, not on the
+    # plant.
+    (root / ".gitignore").write_text(".lab/\n__pycache__/\n*.pyc\n")
     subprocess.run(["git", "init", "-q", "-b", "main", str(root)], check=True)
     env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t",
            "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
