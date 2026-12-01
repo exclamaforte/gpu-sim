@@ -1,0 +1,698 @@
+  plant 05b3_skip_allowlist_keys (05b3_skip_allowlist_keys) bit; replaced span:
+--- before
++++ after
+@@ -2 +1,0 @@
+-  "test_64tp_shm_leak.py::test_a_full_dev_shm_is_REFUSED_not_a_SIGBUS:COND:'unshare not available'": "unshare not available",
+  plant 0fwg_tree_state_key (0fwg_tree_state_key) bit; replaced span:
+--- before
++++ after
+@@ -291 +291 @@
+-    if not sb.get("reachable_from_trunk", sb.get("reachable_from_master", True)):
++    if not sb.get("reachable_from_master", sb.get("reachable_from_master", True)):
+@@ -351 +351 @@
+...
+  plant 20ms_wknt_grandfather (20ms_drop_grandfather) bit; replaced span:
+--- before
++++ after
+@@ -210 +209,0 @@
+-    "wknt_error_budget_bounded": "gpu-sim-wknt: binds a product test, mutation n/a shipped one land after the rule",
+@@ -232 +230,0 @@
+-    "wknt_error_budget_bounded": 300,
+...
+  plant 328u_trunk_refs (328u_trunk_refs) bit; replaced span:
+--- before
++++ after
+@@ -41 +41 @@
+-        if sha != main_sha:
++        if False and sha != main_sha:
+  plant 3s8w_gate_log (3s8w_gate_log) bit; replaced span:
+--- before
++++ after
+@@ -26,3 +26 @@
+-        print("--- failing ids / summary ---")
+-        for ln in id_lines[-40:]:
+-            print("    " + ln)
+...
+  plant 3v6d2_link_calendar (3v6d2_link_calendar) bit; replaced span:
+--- before
++++ after
+@@ -935 +935 @@
+-            start = (busy > 0) ? busy : now;
++            start = now;  /* mutation: calendar removed -- no serialization */
+  plant 3v6d4_key_driven_schedule (3v6d4_key_driven_schedule) bit; replaced span:
+--- before
++++ after
+@@ -66,2 +65,0 @@
+-    "dp_reducescatter": ("reducescatter", "dp"),
+-    "dp_allgather":     ("allgather", "dp"),
+  plant 3v6d5_fabric_spec (3v6d5_fabric_spec) bit; replaced span:
+--- before
++++ after
+@@ -60 +60 @@
+-        result[kind] = {"alpha_s": alphas.pop(), "bw_gbps": bws.pop()}
++        result[kind] = {"alpha_s": alphas.pop() * 2.0, "bw_gbps": bws.pop()}
+  plant 4esz_missing_kind (4esz_missing_kind) bit; replaced span:
+--- before
++++ after
+@@ -270,4 +270 @@
+-    if kind not in ("oldest_add", "last_content_change"):
+-        errors.append(f"{path}: superseded_by.commit {stamp} has no declared "
+-                      f"commit_kind (must be 'oldest_add' or 'last_content_change')")
+...
+  plant 55sb_positive_only (55sb_na_rule_disabled) bit; replaced span:
+--- before
++++ after
+@@ -833 +833 @@
+-        if mutation == "n/a" and not exempt and not grandfathered:
++        if False and mutation == "n/a" and not exempt and not grandfathered:
+  plant 64tp_shm_sweeper (64tp_shm_sweeper) bit; replaced span:
+--- before
++++ after
+@@ -89 +89 @@
+-    return [e for e in entries if e["pid"] is not None and not e["alive"]]
++    return [e for e in entries if e["pid"] is not None]  # MUTATED
+  plant 6vc1_integration_tree (6vc1_integration_tree) bit; replaced span:
+--- before
++++ after
+@@ -448,0 +449 @@
++    return []  # mutated
+  plant 7m60_nonpositive_kernel (7m60_nonpositive_kernel) bit; replaced span:
+--- before
++++ after
+@@ -83 +83 @@
+-            rejection_reason = "non_positive_kernel"
++            rejection_reason = "nonpositive_kernel_us"
+  plant 7q3w3_dlvsym_versions (7q3w3_dlvsym_versions) bit; replaced span:
+--- before
++++ after
+@@ -32 +32 @@
+-        ibv_get_device_list;
++        /* MUTATION: entry removed */
+  plant 7q3w5_wedge_case (7q3w5_wedge_case) bit; replaced span:
+--- before
++++ after
+@@ -137,18 +137 @@
+-    """The wedge as a POSITIVE statement about both ends, not just an exit code.
+-
+-    Measured shape (run-20261122T170610 and every C/D run): the RECEIVER
+...
+  plant 7xo5_ypdk_verification (7xo5_strip_verification) bit; replaced span:
+--- before
++++ after
+@@ -11,2 +11 @@
+-  "mutation": "ypdk_tally",
+-  "verification": "mutation_plant"
++  "mutation": "ypdk_tally"
+...
+  plant 8nv5_manifest_count (8nv5_break_missing) bit; replaced span:
+--- before
++++ after
+@@ -14 +14 @@
+-    missing = sorted(set(declared) - set(executed))
++    missing = []
+  plant 8yb4_k_window (8yb4_k_window) bit; replaced span:
+--- before
++++ after
+@@ -1 +1 @@
+-{"n": 8388608, "block": 128, "grid": 65536, "k1_median_us": 33.6, "k40_median_us": 31.349, "ratio_k1_over_k40": 1.0718, "implied_fixed_cost_us": 2.251, "k1_trials_us": [40.992, 33.792, 34.624, 34.464, 32.928, 33.568, 33.728, 34.048, 33.472, 33.344, 34.08, 31.968, 32.448, 33.664, 32.832, 32.608, 33.632, 33.664, 32.8, 32.384], "k40_trials_us": [31.464, 31.67, 31.522, 31.326, 31.457, 31.303, 31.354, 31.338, 31.373, 31.286, 31.328, 31.351, 31.347, 31.374, 31.333, 31.345, 31.376, 31.339, 31.343, 31.399]}
++{"n": 8388608, "block": 128, "grid": 65536, "k1_median_us": 33.6, "k40_median_us": 31.349, "ratio_k1_over_k40": 40.0, "implied_fixed_cost_us": 2.251, "k1_trials_us": [40.992, 33.792, 34.624, 34.464, 32.928, 33.568, 33.728, 34.048, 33.472, 33.344, 34.08, 31.968, 32.448, 33.664, 32.832, 32.608, 33.632, 33.664, 32.8, 32.384], "k40_trials_us": [31.464, 31.67, 31.522, 31.326, 31.457, 31.303, 31.354, 31.338, 31.373, 31.286, 31.328, 31.351, 31.347, 31.374, 31.333, 31.345, 31.376, 31.339, 31.343, 31.399]}
+  plant 94pp_read_only_refused (94pp_read_only_refused) bit; replaced span:
+--- before
++++ after
+@@ -1236 +1236 @@
+-    if _is_integration_tree() and not args.force and not read_only:
++    if _is_integration_tree() and not args.force:
+  plant 9wza_tracked_bypass_records (9wza_tracked_bypass_records) bit; replaced span:
+--- before
++++ after
+@@ -195 +195 @@
+-        bypass_candidates.append(REPO / ".lab" / "gate-bypass" / f"{bead_id}.json")
++        # bypass_candidates.append(REPO / ".lab" / "gate-bypass" / f"{bead_id}.json")
+  plant ccw5_meta_parity (ccw5_meta_parity) bit; replaced span:
+--- before
++++ after
+@@ -22 +22 @@
+-META = ("loadavg_1_5_15", "foreign_gpu_job", "gate")
++META = ("loadavg_1_5_15", "foreign_gpu_job")
+  plant cywp_headroom_detect (cywp_headroom_detect) bit; replaced span:
+--- before
++++ after
+@@ -156 +156 @@
+-    if full or warm:
++    if False and (full or warm):  # MUTATION
+  plant e5w2_shm_preflight (e5w2_shm_preflight) bit; replaced span:
+--- before
++++ after
+@@ -43 +43 @@
+-        if not alive:
++        if False and not alive:
+  plant enjy_blob_size (enjy_blob_size) bit; replaced span:
+--- before
++++ after
+@@ -36 +36 @@
+-        if size > REMOTE_BLOB_LIMIT_BYTES:
++        if size < REMOTE_BLOB_LIMIT_BYTES:
+  plant fd5i_landing_commit_full_sha (fd5i_landing_commit_full_sha) bit; replaced span:
+--- before
++++ after
+@@ -163 +163 @@
+-        out = _git(repo, "log", "--format=%H", "--diff-filter=A", "--reverse",
++        out = _git(repo, "log", "--format=%h", "--diff-filter=A", "--reverse",
+@@ -393,0 +394 @@
+...
+  plant fu0h_reap (fu0h_reap) bit; replaced span:
+--- before
++++ after
+@@ -18,11 +18 @@
+-# fu0h-reaper-start
+-# Reap build dirs left by SIGKILLED runs (only when the owning PID is dead).
+-for _d in "$TMPROOT"/.lab/tmp/7q3w-build-*; do
+...
+  plant hsuv_manifest_relative (hsuv_manifest_relative) bit; replaced span:
+--- before
++++ after
+@@ -1 +1,3028 @@
+-{"specs": [{"kernel_name": "divergent_branch", "source": "__global__ void divergent_branch(const float* __restrict__ in, float* __restrict__ out, int n) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) {\n        float v = in[i];\n        if ((i & 1) == 0) out[i] = v * 2.0f + 1.0f;\n        else out[i] = v * 0.5f - 1.0f;\n    }\n}", "grid": [4096, 1, 1], "block": [256, 1, 1], "shared_mem_bytes": 0, "args": [{"name": "in", "type": "const float*", "ptr": true}, {"name": "out", "type": "float*", "ptr": true}, {"name": "n", "type": "int", "ptr": false}], "problem_size": 1048576, "op_type": "divergent_branch", "metadata": {"generator": "stage5_divergence_atomics", "op_type": "divergent_branch", "divergent": true, "uses_atomics": false, "uses_shared_memory": false, "nbins": 0}, "family": "divergent_branch", "exe": "bin/k_divergent_branch_0000.out", "build_idx": 0, "phys": {"n": 1048576, "block": 256, "bm": 8388608.0, "flops": 1048576, "ai": 0.125, "grid": 4096, "waves": 24.094117647058823}}, {"kernel_name": "divergent_branch", "source": "__global__ void divergent_branch(const float* __restrict__ in, float* __restrict__ out, int n) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) {\n        float v = in[i];\n        if ((i & 1) == 0) out[i] = v * 2.0f + 1.0f;\n        else out[i] = v * 0.5f - 1.0f;\n    }\n}", "grid": [8192, 1, 1], "block": [256, 1, 1], "shared_mem_bytes": 0, "args": [{"name": "in", "type": "const float*", "ptr": true}, {"name": "out", "type": "float*", "ptr": true}, {"name": "n", "type": "int", "ptr": false}], "problem_size": 2097152, "op_type": "divergent_branch", "metadata": {"generator": "stage5_divergence_atomics", "op_type": "divergent_branch", "divergent": true, "uses_atomics": false, "uses_shared_memory": false, "nbins": 0}, "family": "divergent_branch", "exe": "bin/k_divergent_branch_0001.out", "build_idx": 1, "phys": {"n": 2097152, "block": 256, "bm": 16777216.0, "flops": 2097152, "ai": 0.125, "grid": 8192, "waves": 48.188235294117646}}, {"kernel_name": "divergent_branch", "source": "__global__ void divergent_branch(const float* __restrict__ in, float* __restrict__ out, int n) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) {\n        float v = in[i];\n        if ((i & 1) == 0) out[i] = v * 2.0f + 1.0f;\n        else out[i] = v * 0.5f - 1.0f;\n    }\n}", "grid": [16384, 1, 1], "block": [256, 1, 1], "shared_mem_bytes": 0, "args": [{"name": "in", "type": "const float*", "ptr": true}, {"name": "out", "type": "float*", "ptr": true}, {"name": "n", "type": "int", "ptr": false}], "problem_size": 4194304, "op_type": "divergent_branch", "metadata": {"generator": "stage5_divergence_atomics", "op_type": "divergent_branch", "divergent": true, "uses_atomics": false, "uses_shared_memory": false, "nbins": 0}, "family": "divergent_branch", "exe": "bin/k_divergent_branch_0002.out", "build_idx": 2, "phys": {"n": 4194304, "block": 256, "bm": 33554432.0, "flops": 4194304, "ai": 0.125, "grid": 16384, "waves": 96.37647058823529}}, {"kernel_name": "divergent_branch", "source": "__global__ void divergent_branch(const float* __restrict__ in, float* __restrict__ out, int n) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) {\n        float v = in[i];\n        if ((i & 1) == 0) out[i] = v * 2.0f + 1.0f;\n        else out[i] = v * 0.5f - 1.0f;\n    }\n}", "grid": [32768, 1, 1], "block": [256, 1, 1], "shared_mem_bytes": 0, "args": [{"name": "in", "type": "const float*", "ptr": true}, {"name": "out", "type": "float*", "ptr": true}, {"name": "n", "type": "int", "ptr": false}], "problem_size": 8388608, "op_type": "divergent_branch", "metadata": {"generator": "stage5_divergence_atomics", "op_type": "divergent_branch", "divergent": true, "uses_atomics": false, "uses_shared_memory": false, "nbins": 0}, "family": "divergent_branch", "exe": "bin/k_divergent_branch_0003.out", "build_idx": 3, "phys": {"n": 8388608, "block": 256, "bm": 67108864.0, "flops": 8388608, "ai": 0.125, "grid": 32768, "waves": 192.75294117647059}}, {"kernel_name": "divergent_branch", "source": "__global__ void divergent_branch(const float* __restrict__ in, float* __restrict__ out, int n) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) {\n        float v = in[i];\n        if ((i & 1) == 0) out[i] = v * 2.0f + 1.0f;\n        else out[i] = v * 0.5f - 1.0f;\n    }\n}", "grid": [65536, 1, 1], "block": [256, 1, 1], "shared_mem_bytes": 0, "args": [{"name": "in", "type": "const float*", "ptr": true}, {"name": "out", "type": "float*", "ptr": true}, {"name": "n", "type": "int", "ptr": false}], "problem_size": 16777216, "op_type": "divergent_branch", "metadata": {"generator": "stage5_divergence_atomics", "op_type": "divergent_branch", "divergent": true, "uses_atomics": false, "uses_shared_memory": false, "nbins": 0}, "family": "divergent_branch", "exe": "bin/k_divergent_branch_0004.out", "build_idx": 4, "phys": {"n": 16777216, "block": 256, "bm": 134217728.0, "flops": 16777216, "ai": 0.125, "grid": 65536, "waves": 385.50588235294117}}, {"kernel_name": "divergent_branch", "source": "__global__ void divergent_branch(const float* __restrict__ in, float* __restrict__ out, int n) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) {\n        float v = in[i];\n        if ((i & 1) == 0) out[i] = v * 2.0f + 1.0f;\n        else out[i] = v * 0.5f - 1.0f;\n    }\n}", "grid": [4096, 1, 1], "block": [256, 1, 1], "shared_mem_bytes": 0, "args": [{"name": "in", "type": "const float*", "ptr": true}, {"name": "out", "type": "float*", "ptr": true}, {"name": "n", "type": "int", "ptr": false}], "problem_size": 1048576, "op_type": "divergent_branch", "metadata": {"generator": "stage5_divergence_atomics", "op_type": "divergent_branch", "divergent": true, "uses_atomics": false, "uses_shared_memory": false, "nbins": 0}, "family": "divergent_branch", "exe": "bin/k_divergent_branch_0005.out", "build_idx": 5, "phys": {"n": 1048576, "block": 256, "bm": 8388608.0, "flops": 1048576, "ai": 0.125, "grid": 4096, "waves": 24.094117647058823}}, {"kernel_name": "divergent_branch", "source": "__global__ void divergent_branch(const float* __restrict__ in, float* __restrict__ out, int n) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) {\n        float v = in[i];\n        if ((i & 1) == 0) out[i] = v * 2.0f + 1.0f;\n        else out[i] = v * 0.5f - 1.0f;\n    }\n}", "grid": [8192, 1, 1], "block": [256, 1, 1], "shared_mem_bytes": 0, "args": [{"name": "in", "type": "const float*", "ptr": true}, {"name": "out", "type": "float*", "ptr": true}, {"name": "n", "type": "int", "ptr": false}], "problem_size": 2097152, "op_type": "divergent_branch", "metadata": {"generator": "stage5_divergence_atomics", "op_type": "divergent_branch", "divergent": true, "uses_atomics": false, "uses_shared_memory": false, "nbins": 0}, "family": "divergent_branch", "exe": "bin/k_divergent_branch_0006.out", "build_idx": 6, "phys": {"n": 2097152, "block": 256, "bm": 16777216.0, "flops": 2097152, "ai": 0.125, "grid": 8192, "waves": 48.188235294117646}}, {"kernel_name": "divergent_branch", "source": "__global__ void divergent_branch(const float* __restrict__ in, float* __restrict__ out, int n) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) {\n        float v = in[i];\n        if ((i & 1) == 0) out[i] = v * 2.0f + 1.0f;\n        else out[i] = v * 0.5f - 1.0f;\n    }\n}", "grid": [16384, 1, 1], "block": [256, 1, 1], "shared_mem_bytes": 0, "args": [{"name": "in", "type": "const float*", "ptr": true}, {"name": "out", "type": "float*", "ptr": true}, {"name": "n", "type": "int", "ptr": false}], "problem_size": 4194304, "op_type": "divergent_branch", "metadata": {"generator": "stage5_divergence_atomics", "op_type": "divergent_branch", "divergent": true, "uses_atomics": false, "uses_shared_memory": false, "nbins": 0}, "family": "divergent_branch", "exe": "bin/k_divergent_branch_0007.out", "build_idx": 7, "phys": {"n": 4194304, "block": 256, "bm": 33554432.0, "flops": 4194304, "ai": 0.125, "grid": 16384, "waves": 96.37647058823529}}, {"kernel_name": "divergent_branch", "source": "__global__ void divergent_branch(const float* __restrict__ in, float* __restrict__ out, int n) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) {\n        float v = in[i];\n        if ((i & 1) == 0) out[i] = v * 2.0f + 1.0f;\n        else out[i] = v * 0.5f - 1.0f;\n    }\n}", "grid": [32768, 1, 1], "block": [256, 1, 1], "shared_mem_bytes": 0, "args": [{"name": "in", "type": "const float*", "ptr": true}, {"name": "out", "type": "float*", "ptr": true}, {"name": "n", "type": "int", "ptr": false}], "problem_size": 8388608, "op_type": "divergent_branch", "metadata": {"generator": "stage5_divergence_atomics", "op_type": "divergent_branch", "divergent": true, "uses_atomics": false, "uses_shared_memory": false, "nbins": 0}, "family": "divergent_branch", "exe": "bin/k_divergent_branch_0008.out", "build_idx": 8, "phys": {"n": 8388608, "block": 256, "bm": 67108864.0, "flops": 8388608, "ai": 0.125, "grid": 32768, "waves": 192.75294117647059}}, {"kernel_name": "divergent_branch", "source": "__global__ void divergent_branch(const float* __restrict__ in, float* __restrict__ out, int n) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) {\n        float v = in[i];\n        if ((i & 1) == 0) out[i] = v * 2.0f + 1.0f;\n        else out[i] = v * 0.5f - 1.0f;\n    }\n}", "grid": [65536, 1, 1], "block": [256, 1, 1], "shared_mem_bytes": 0, "args": [{"name": "in", "type": "const float*", "ptr": true}, {"name": "out", "type": "float*", "ptr": true}, {"name": "n", "type": "int", "ptr": false}], "problem_size": 16777216, "op_type": "divergent_branch", "metadata": {"generator": "stage5_divergence_atomics", "op_type": "divergent_branch", "divergent": true, "uses_atomics": false, "uses_shared_memory": false, "nbins": 0}, "family": "divergent_branch", "exe": "bin/k_divergent_branch_0009.out", "build_idx": 9, "phys": {"n": 16777216, "block": 256, "bm": 134217728.0, "flops": 16777216, "ai": 0.125, "grid": 65536, "waves": 385.50588235294117}}, {"kernel_name": "divergent_branch", "source": "__global__ void divergent_branch(const float* __restrict__ in, float* __restrict__ out, int n) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) {\n        float v = in[i];\n        if ((i & 1) == 0) out[i] = v * 2.0f + 1.0f;\n        else out[i] = v * 0.5f - 1.0f;\n    }\n}", "grid": [4096, 1, 1], "block": [256, 1, 1], "shared_mem_bytes": 0, "args": [{"name": "in", "type": "const float*", "ptr": true}, {"name": "out", "type": "float*", "ptr": true}, {"name": "n", "type": "int", "ptr": false}], "problem_size": 1048576, "op_type": "divergent_branch", "metadata": {"generator": "stage5_divergence_atomics", "op_type": "divergent_branch", "divergent": true, "uses_atomics": false, "uses_shared_memory": false, "nbins": 0}, "family": "divergent_branch", "exe": "bin/k_divergent_branch_0010.out", "build_idx": 10, "phys": {"n": 1048576, "block": 256, "bm": 8388608.0, "flops": 1048576, "ai": 0.125, "grid": 4096, "waves": 24.094117647058823}}, {"kernel_name": "divergent_branch", "source": "__global__ void divergent_branch(const float* __restrict__ in, float* __restrict__ out, int n) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) {\n        float v = in[i];\n        if ((i & 1) == 0) out[i] = v * 2.0f + 1.0f;\n        else out[i] = v * 0.5f - 1.0f;\n    }\n}", "grid": [8192, 1, 1], "block": [256, 1, 1], "shared_mem_bytes": 0, "args": [{"name": "in", "type": "const float*", "ptr": true}, {"name": "out", "type": "float*", "ptr": true}, {"name": "n", "type": "int", "ptr": false}], "problem_size": 2097152, "op_type": "divergent_branch", "metadata": {"generator": "stage5_divergence_atomics", "op_type": "divergent_branch", "divergent": true, "uses_atomics": false, "uses_shared_memory": false, "nbins": 0}, "family": "divergent_branch", "exe": "bin/k_divergent_branch_0011.out", "build_idx": 11, "phys": {"n": 2097152, "block": 256, "bm": 16777216.0, "flops": 2097152, "ai": 0.125, "grid": 8192, "waves": 48.188235294117646}}, {"kernel_name": "divergent_branch", "source": "__global__ void divergent_branch(const float* __restrict__ in, float* __restrict__ out, int n) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) {\n        float v = in[i];\n        if ((i & 1) == 0) out[i] = v * 2.0f + 1.0f;\n        else out[i] = v * 0.5f - 1.0f;\n    }\n}", "grid": [16384, 1, 1], "block": [256, 1, 1], "shared_mem_bytes": 0, "args": [{"name": "in", "type": "const float*", "ptr": true}, {"name": "out", "type": "float*", "ptr": true}, {"name": "n", "type": "int", "ptr": false}], "problem_size": 4194304, "op_type": "divergent_branch", "metadata": {"generator": "stage5_divergence_atomics", "op_type": "divergent_branch", "divergent": true, "uses_atomics": false, "uses_shared_memory": false, "nbins": 0}, "family": "divergent_branch", "exe": "bin/k_divergent_branch_0012.out", "build_idx": 12, "phys": {"n": 4194304, "block": 256, "bm": 33554432.0, "flops": 4194304, "ai": 0.125, "grid": 16384, "waves": 96.37647058823529}}, {"kernel_name": "divergent_branch", "source": "__global__ void divergent_branch(const float* __restrict__ in, float* __restrict__ out, int n) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) {\n        float v = in[i];\n        if ((i & 1) == 0) out[i] = v * 2.0f + 1.0f;\n        else out[i] = v * 0.5f - 1.0f;\n    }\n}", "grid": [32768, 1, 1], "block": [256, 1, 1], "shared_mem_bytes": 0, "args": [{"name": "in", "type": "const float*", "ptr": true}, {"name": "out", "type": "float*", "ptr": true}, {"name": "n", "type": "int", "ptr": false}], "problem_size": 8388608, "op_type": "divergent_branch", "metadata": {"generator": "stage5_divergence_atomics", "op_type": "divergent_branch", "divergent": true, "uses_atomics": false, "uses_shared_memory": false, "nbins": 0}, "family": "divergent_branch", "exe": "bin/k_divergent_branch_0013.out", "build_idx": 13, "phys": {"n": 8388608, "block": 256, "bm": 67108864.0, "flops": 8388608, "ai": 0.125, "grid": 32768, "waves": 192.75294117647059}}, {"kernel_name": "divergent_branch", "source": "__global__ void divergent_branch(const float* __restrict__ in, float* __restrict__ out, int n) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) {\n        float v = in[i];\n        if ((i & 1) == 0) out[i] = v * 2.0f + 1.0f;\n        else out[i] = v * 0.5f - 1.0f;\n    }\n}", "grid": [65536, 1, 1], "block": [256, 1, 1], "shared_mem_bytes": 0, "args": [{"name": "in", "type": "const float*", "ptr": true}, {"name": "out", "type": "float*", "ptr": true}, {"name": "n", "type": "int", "ptr": false}], "problem_size": 16777216, "op_type": "divergent_branch", "metadata": {"generator": "stage5_divergence_atomics", "op_type": "divergent_branch", "divergent": true, "uses_atomics": false, "uses_shared_memory": false, "nbins": 0}, "family": "divergent_branch", "exe": "bin/k_divergent_branch_0014.out", "build_idx": 14, "phys": {"n": 16777216, "block": 256, "bm": 134217728.0, "flops": 16777216, "ai": 0.125, "grid": 65536, "waves": 385.50588235294117}}, {"kernel_name": "divergent_branch", "source": "__global__ void divergent_branch(const float* __restrict__ in, float* __restrict__ out, int n) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) {\n        float v = in[i];\n        if ((i & 1) == 0) out[i] = v * 2.0f + 1.0f;\n        else out[i] = v * 0.5f - 1.0f;\n    }\n}", "grid": [4096, 1, 1], "block": [256, 1, 1], "shared_mem_bytes": 0, "args": [{"name": "in", "type": "const float*", "ptr": true}, {"name": "out", "type": "float*", "ptr": true}, {"name": "n", "type": "int", "ptr": false}], "problem_size": 1048576, "op_type": "divergent_branch", "metadata": {"generator": "stage5_divergence_atomics", "op_type": "divergent_branch", "divergent": true, "uses_atomics": false, "uses_shared_memory": false, "nbins": 0}, "family": "divergent_branch", "exe": "bin/k_divergent_branch_0015.out", "build_idx": 15, "phys": {"n": 1048576, "block": 256, "bm": 8388608.0, "flops": 1048576, "ai": 0.125, "grid": 4096, "waves": 24.094117647058823}}, {"kernel_name": "divergent_branch", "source": "__global__ void divergent_branch(const float* __restrict__ in, float* __restrict__ out, int n) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) {\n        float v = in[i];\n        if ((i & 1) == 0) out[i] = v * 2.0f + 1.0f;\n        else out[i] = v * 0.5f - 1.0f;\n    }\n}", "grid": [8192, 1, 1], "block": [256, 1, 1], "shared_mem_bytes": 0, "args": [{"name": "in", "type": "const float*", "ptr": true}, {"name": "out", "type": "float*", "ptr": true}, {"name": "n", "type": "int", "ptr": false}], "problem_size": 2097152, "op_type": "divergent_branch", "metadata": {"generator": "stage5_divergence_atomics", "op_type": "divergent_branch", "divergent": true, "uses_atomics": false, "uses_shared_memory": false, "nbins": 0}, "family": "divergent_branch", "exe": "bin/k_divergent_branch_0016.out", "build_idx": 16, "phys": {"n": 2097152, "block": 256, "bm": 16777216.0, "flops": 2097152, "ai": 0.125, "grid": 8192, "waves": 48.188235294117646}}, {"kernel_name": "divergent_branch", "source": "__global__ void divergent_branch(const float* __restrict__ in, float* __restrict__ out, int n) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) {\n        float v = in[i];\n        if ((i & 1) == 0) out[i] = v * 2.0f + 1.0f;\n        else out[i] = v * 0.5f - 1.0f;\n    }\n}", "grid": [16384, 1, 1], "block": [256, 1, 1], "shared_mem_bytes": 0, "args": [{"name": "in", "type": "const float*", "ptr": true}, {"name": "out", "type": "float*", "ptr": true}, {"name": "n", "type": "int", "ptr": false}], "problem_size": 4194304, "op_type": "divergent_branch", "metadata": {"generator": "stage5_divergence_atomics", "op_type": "divergent_branch", "divergent": true, "uses_atomics": false, "uses_shared_memory": false, "nbins": 0}, "family": "divergent_branch", "exe": "bin/k_divergent_branch_0017.out", "build_idx": 17, "phys": {"n": 4194304, "block": 256, "bm": 33554432.0, "flops": 4194304, "ai": 0.125, "grid": 16384, "waves": 96.37647058823529}}, {"kernel_name": "divergent_branch", "source": "__global__ void divergent_branch(const float* __restrict__ in, float* __restrict__ out, int n) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) {\n        float v = in[i];\n        if ((i & 1) == 0) out[i] = v * 2.0f + 1.0f;\n        else out[i] = v * 0.5f - 1.0f;\n    }\n}", "grid": [32768, 1, 1], "block": [256, 1, 1], "shared_mem_bytes": 0, "args": [{"name": "in", "type": "const float*", "ptr": true}, {"name": "out", "type": "float*", "ptr": true}, {"name": "n", "type": "int", "ptr": false}], "problem_size": 8388608, "op_type": "divergent_branch", "metadata": {"generator": "stage5_divergence_atomics", "op_type": "divergent_branch", "divergent": true, "uses_atomics": false, "uses_shared_memory": false, "nbins": 0}, "family": "divergent_branch", "exe": "bin/k_divergent_branch_0018.out", "build_idx": 18, "phys": {"n": 8388608, "block": 256, "bm": 67108864.0, "flops": 8388608, "ai": 0.125, "grid": 32768, "waves": 192.75294117647059}}, {"kernel_name": "divergent_branch", "source": "__global__ void divergent_branch(const float* __restrict__ in, float* __restrict__ out, int n) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) {\n        float v = in[i];\n        if ((i & 1) == 0) out[i] = v * 2.0f + 1.0f;\n        else out[i] = v * 0.5f - 1.0f;\n    }\n}", "grid": [65536, 1, 1], "block": [256, 1, 1], "shared_mem_bytes": 0, "args": [{"name": "in", "type": "const float*", "ptr": true}, {"name": "out", "type": "float*", "ptr": true}, {"name": "n", "type": "int", "ptr": false}], "problem_size": 16777216, "op_type": "divergent_branch", "metadata": {"generator": "stage5_divergence_atomics", "op_type": "divergent_branch", "divergent": true, "uses_atomics": false, "uses_shared_memory": false, "nbins": 0}, "family": "divergent_branch", "exe": "bin/k_divergent_branch_0019.out", "build_idx": 19, "phys": {"n": 16777216, "block": 256, "bm": 134217728.0, "flops": 16777216, "ai": 0.125, "grid": 65536, "waves": 385.50588235294117}}, {"kernel_name": "divergent_branch", "source": "__global__ void divergent_branch(const float* __restrict__ in, float* __restrict__ out, int n) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) {\n        float v = in[i];\n        if ((i & 1) == 0) out[i] = v * 2.0f + 1.0f;\n        else out[i] = v * 0.5f - 1.0f;\n    }\n}", "grid": [4096, 1, 1], "block": [256, 1, 1], "shared_mem_bytes": 0, "args": [{"name": "in", "type": "const float*", "ptr": true}, {"name": "out", "type": "float*", "ptr": true}, {"name": "n", "type": "int", "ptr": false}], "problem_size": 1048576, "op_type": "divergent_branch", "metadata": {"generator": "stage5_divergence_atomics", "op_type": "divergent_branch", "divergent": true, "uses_atomics": false, "uses_shared_memory": false, "nbins": 0}, "family": "divergent_branch", "exe": "bin/k_divergent_branch_0020.out", "build_idx": 20, "phys": {"n": 1048576, "block": 256, "bm": 8388608.0, "flops": 1048576, "ai": 0.125, "grid": 4096, "waves": 24.094117647058823}}, {"kernel_name": "divergent_branch", "source": "__global__ void divergent_branch(const float* __restrict__ in, float* __restrict__ out, int n) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) {\n        float v = in[i];\n        if ((i & 1) == 0) out[i] = v * 2.0f + 1.0f;\n        else out[i] = v * 0.5f - 1.0f;\n    }\n}", "grid": [8192, 1, 1], "block": [256, 1, 1], "shared_mem_bytes": 0, "args": [{"name": "in", "type": "const float*", "ptr": true}, {"name": "out", "type": "float*", "ptr": true}, {"name": "n", "type": "int", "ptr": false}], "problem_size": 2097152, "op_type": "divergent_branch", "metadata": {"generator": "stage5_divergence_atomics", "op_type": "divergent_branch", "divergent": true, "uses_atomics": false, "uses_shared_memory": false, "nbins": 0}, "family": "divergent_branch", "exe": "bin/k_divergent_branch_0021.out", "build_idx": 21, "phys": {"n": 2097152, "block": 256, "bm": 16777216.0, "flops": 2097152, "ai": 0.125, "grid": 8192, "waves": 48.188235294117646}}, {"kernel_name": "divergent_branch", "source": "__global__ void divergent_branch(const float* __restrict__ in, float* __restrict__ out, int n) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) {\n        float v = in[i];\n        if ((i & 1) == 0) out[i] = v * 2.0f + 1.0f;\n        else out[i] = v * 0.5f - 1.0f;\n    }\n}", "grid": [16384, 1, 1], "block": [256, 1, 1], "shared_mem_bytes": 0, "args": [{"name": "in", "type": "const float*", "ptr": true}, {"name": "out", "type": "float*", "ptr": true}, {"name": "n", "type": "int", "ptr": false}], "problem_size": 4194304, "op_type": "divergent_branch", "metadata": {"generator": "stage5_divergence_atomics", "op_type": "divergent_branch", "divergent": true, "uses_atomics": false, "uses_shared_memory": false, "nbins": 0}, "family": "divergent_branch", "exe": "bin/k_divergent_branch_0022.out", "build_idx": 22, "phys": {"n": 4194304, "block": 256, "bm": 33554432.0, "flops": 4194304, "ai": 0.125, "grid": 16384, "waves": 96.37647058823529}}, {"kernel_name": "divergent_branch", "source": "__global__ void divergent_branch(const float* __restrict__ in, float* __restrict__ out, int n) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) {\n        float v = in[i];\n        if ((i & 1) == 0) out[i] = v * 2.0f + 1.0f;\n        else out[i] = v * 0.5f - 1.0f;\n    }\n}", "grid": [32768, 1, 1], "block": [256, 1, 1], "shared_mem_bytes": 0, "args": [{"name": "in", "type": "const float*", "ptr": true}, {"name": "out", "type": "float*", "ptr": true}, {"name": "n", "type": "int", "ptr": false}], "problem_size": 8388608, "op_type": "divergent_branch", "metadata": {"generator": "stage5_divergence_atomics", "op_type": "divergent_branch", "divergent": true, "uses_atomics": false, "uses_shared_memory": false, "nbins": 0}, "family": "divergent_branch", "exe": "bin/k_divergent_branch_0023.out", "build_idx": 23, "phys": {"n": 8388608, "block": 256, "bm": 67108864.0, "flops": 8388608, "ai": 0.125, "grid": 32768, "waves": 192.75294117647059}}, {"kernel_name": "divergent_branch", "source": "__global__ void divergent_branch(const float* __restrict__ in, float* __restrict__ out, int n) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) {\n        float v = in[i];\n        if ((i & 1) == 0) out[i] = v * 2.0f + 1.0f;\n        else out[i] = v * 0.5f - 1.0f;\n    }\n}", "grid": [65536, 1, 1], "block": [256, 1, 1], "shared_mem_bytes": 0, "args": [{"name": "in", "type": "const float*", "ptr": true}, {"name": "out", "type": "float*", "ptr": true}, {"name": "n", "type": "int", "ptr": false}], "problem_size": 16777216, "op_type": "divergent_branch", "metadata": {"generator": "stage5_divergence_atomics", "op_type": "divergent_branch", "divergent": true, "uses_atomics": false, "uses_shared_memory": false, "nbins": 0}, "family": "divergent_branch", "exe": "bin/k_divergent_branch_0024.out", "build_idx": 24, "phys": {"n": 16777216, "block": 256, "bm": 134217728.0, "flops": 16777216, "ai": 0.125, "grid": 65536, "waves": 385.50588235294117}}, {"kernel_name": "divergent_branch", "source": "__global__ void divergent_branch(const float* __restrict__ in, float* __restrict__ out, int n) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) {\n        float v = in[i];\n        if ((i & 1) == 0) out[i] = v * 2.0f + 1.0f;\n        else out[i] = v * 0.5f - 1.0f;\n    }\n}", "grid": [4096, 1, 1], "block": [256, 1, 1], "shared_mem_bytes": 0, "args": [{"name": "in", "type": "const float*", "ptr": true}, {"name": "out", "type": "float*", "ptr": true}, {"name": "n", "type": "int", "ptr": false}], "problem_size": 1048576, "op_type": "divergent_branch", "metadata": {"generator": "stage5_divergence_atomics", "op_type": "divergent_branch", "divergent": true, "uses_atomics": false, "uses_shared_memory": false, "nbins": 0}, "family": "divergent_branch", "exe": "bin/k_divergent_branch_0025.out", "build_idx": 25, "phys": {"n": 1048576, "block": 256, "bm": 8388608.0, "flops": 1048576, "ai": 0.125, "grid": 4096, "waves": 24.094117647058823}}, {"kernel_name": "divergent_branch", "source": "__global__ void divergent_branch(const float* __restrict__ in, float* __restrict__ out, int n) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) {\n        float v = in[i];\n        if ((i & 1) == 0) out[i] = v * 2.0f + 1.0f;\n        else out[i] = v * 0.5f - 1.0f;\n    }\n}", "grid": [8192, 1, 1], "block": [256, 1, 1], "shared_mem_bytes": 0, "args": [{"name": "in", "type": "const float*", "ptr": true}, {"name": "out", "type": "float*", "ptr": true}, {"name": "n", "type": "int", "ptr": false}], "problem_size": 2097152, "op_type": "divergent_branch", "metadata": {"generator": "stage5_divergence_atomics", "op_type": "divergent_branch", "divergent": true, "uses_atomics": false, "uses_shared_memory": false, "nbins": 0}, "family": "divergent_branch", "exe": "bin/k_divergent_branch_0026.out", "build_idx": 26, "phys": {"n": 2097152, "block": 256, "bm": 16777216.0, "flops": 2097152, "ai": 0.125, "grid": 8192, "waves": 48.188235294117646}}, {"kernel_name": "divergent_branch", "source": "__global__ void divergent_branch(const float* __restrict__ in, float* __restrict__ out, int n) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) {\n        float v = in[i];\n        if ((i & 1) == 0) out[i] = v * 2.0f + 1.0f;\n        else out[i] = v * 0.5f - 1.0f;\n    }\n}", "grid": [16384, 1, 1], "block": [256, 1, 1], "shared_mem_bytes": 0, "args": [{"name": "in", "type": "const float*", "ptr": true}, {"name": "out", "type": "float*", "ptr": true}, {"name": "n", "type": "int", "ptr": false}], "problem_size": 4194304, "op_type": "divergent_branch", "metadata": {"generator": "stage5_divergence_atomics", "op_type": "divergent_branch", "divergent": true, "uses_atomics": false, "uses_shared_memory": false, "nbins": 0}, "family": "divergent_branch", "exe": "bin/k_divergent_branch_0027.out", "build_idx": 27, "phys": {"n": 4194304, "block": 256, "bm": 33554432.0, "flops": 4194304, "ai": 0.125, "grid": 16384, "waves": 96.37647058823529}}, {"kernel_name": "divergent_branch", "source": "__global__ void divergent_branch(const float* __restrict__ in, float* __restrict__ out, int n) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) {\n        float v = in[i];\n        if ((i & 1) == 0) out[i] = v * 2.0f + 1.0f;\n        else out[i] = v * 0.5f - 1.0f;\n    }\n}", "grid": [32768, 1, 1], "block": [256, 1, 1], "shared_mem_bytes": 0, "args": [{"name": "in", "type": "const float*", "ptr": true}, {"name": "out", "type": "float*", "ptr": true}, {"name": "n", "type": "int", "ptr": false}], "problem_size": 8388608, "op_type": "divergent_branch", "metadata": {"generator": "stage5_divergence_atomics", "op_type": "divergent_branch", "divergent": true, "uses_atomics": false, "uses_shared_memory": false, "nbins": 0}, "family": "divergent_branch", "exe": "bin/k_divergent_branch_0028.out", "build_idx": 28, "phys": {"n": 8388608, "block": 256, "bm": 67108864.0, "flops": 8388608, "ai": 0.125, "grid": 32768, "waves": 192.75294117647059}}, {"kernel_name": "divergent_branch", "source": "__global__ void divergent_branch(const float* __restrict__ in, float* __restrict__ out, int n) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) {\n        float v = in[i];\n        if ((i & 1) == 0) out[i] = v * 2.0f + 1.0f;\n        else out[i] = v * 0.5f - 1.0f;\n    }\n}", "grid": [65536, 1, 1], "block": [256, 1, 1], "shared_mem_bytes": 0, "args": [{"name": "in", "type": "const float*", "ptr": true}, {"name": "out", "type": "float*", "ptr": true}, {"name": "n", "type": "int", "ptr": false}], "problem_size": 16777216, "op_type": "divergent_branch", "metadata": {"generator": "stage5_divergence_atomics", "op_type": "divergent_branch", "divergent": true, "uses_atomics": false, "uses_shared_memory": false, "nbins": 0}, "family": "divergent_branch", "exe": "bin/k_divergent_branch_0029.out", "build_idx": 29, "phys": {"n": 16777216, "block": 256, "bm": 134217728.0, "flops": 16777216, "ai": 0.125, "grid": 65536, "waves": 385.50588235294117}}, {"kernel_name": "divergent_branch", "source": "__global__ void divergent_branch(const float* __restrict__ in, float* __restrict__ out, int n) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) {\n        float v = in[i];\n        if ((i & 1) == 0) out[i] = v * 2.0f + 1.0f;\n        else out[i] = v * 0.5f - 1.0f;\n    }\n}", "grid": [4096, 1, 1], "block": [256, 1, 1], "shared_mem_bytes": 0, "args": [{"name": "in", "type": "const float*", "ptr": true}, {"name": "out", "type": "float*", "ptr": true}, {"name": "n", "type": "int", "ptr": false}], "problem_size": 1048576, "op_type": "divergent_branch", "metadata": {"generator": "stage5_divergence_atomics", "op_type": "divergent_branch", "divergent": true, "uses_atomics": false, "uses_shared_memory": false, "nbins": 0}, "family": "divergent_branch", "exe": "bin/k_divergent_branch_0030.out", "build_idx": 30, "phys": {"n": 1048576, "block": 256, "bm": 8388608.0, "flops": 1048576, "ai": 0.125, "grid": 4096, "waves": 24.094117647058823}}, {"kernel_name": "divergent_branch", "source": "__global__ void divergent_branch(const float* __restrict__ in, float* __restrict__ out, int n) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) {\n        float v = in[i];\n        if ((i & 1) == 0) out[i] = v * 2.0f + 1.0f;\n        else out[i] = v * 0.5f - 1.0f;\n    }\n}", "grid": [8192, 1, 1], "block": [256, 1, 1], "shared_mem_bytes": 0, "args": [{"name": "in", "type": "const float*", "ptr": true}, {"name": "out", "type": "float*", "ptr": true}, {"name": "n", "type": "int", "ptr": false}], "problem_size": 2097152, "op_type": "divergent_branch", "metadata": {"generator": "stage5_divergence_atomics", "op_type": "divergent_branch", "divergent": true, "uses_atomics": false, "uses_shared_memory": false, "nbins": 0}, "family": "divergent_branch", "exe": "bin/k_divergent_branch_0031.out", "build_idx": 31, "phys": {"n": 2097152, "block": 256, "bm": 16777216.0, "flops": 2097152, "ai": 0.125, "grid": 8192, "waves": 48.188235294117646}}, {"kernel_name": "divergent_branch", "source": "__global__ void divergent_branch(const float* __restrict__ in, float* __restrict__ out, int n) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) {\n        float v = in[i];\n        if ((i & 1) == 0) out[i] = v * 2.0f + 1.0f;\n        else out[i] = v * 0.5f - 1.0f;\n    }\n}", "grid": [16384, 1, 1], "block": [256, 1, 1], "shared_mem_bytes": 0, "args": [{"name": "in", "type": "const float*", "ptr": true}, {"name": "out", "type": "float*", "ptr": true}, {"name": "n", "type": "int", "ptr": false}], "problem_size": 4194304, "op_type": "divergent_branch", "metadata": {"generator": "stage5_divergence_atomics", "op_type": "divergent_branch", "divergent": true, "uses_atomics": false, "uses_shared_memory": false, "nbins": 0}, "family": "divergent_branch", "exe": "bin/k_divergent_branch_0032.out", "build_idx": 32, "phys": {"n": 4194304, "block": 256, "bm": 33554432.0, "flops": 4194304, "ai": 0.125, "grid": 16384, "waves": 96.37647058823529}}, {"kernel_name": "divergent_branch", "source": "__global__ void divergent_branch(const float* __restrict__ in, float* __restrict__ out, int n) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) {\n        float v = in[i];\n        if ((i & 1) == 0) out[i] = v * 2.0f + 1.0f;\n        else out[i] = v * 0.5f - 1.0f;\n    }\n}", "grid": [32768, 1, 1], "block": [256, 1, 1], "shared_mem_bytes": 0, "args": [{"name": "in", "type": "const float*", "ptr": true}, {"name": "out", "type": "float*", "ptr": true}, {"name": "n", "type": "int", "ptr": false}], "problem_size": 8388608, "op_type": "divergent_branch", "metadata": {"generator": "stage5_divergence_atomics", "op_type": "divergent_branch", "divergent": true, "uses_atomics": false, "uses_shared_memory": false, "nbins": 0}, "family": "divergent_branch", "exe": "bin/k_divergent_branch_0033.out", "build_idx": 33, "phys": {"n": 8388608, "block": 256, "bm": 67108864.0, "flops": 8388608, "ai": 0.125, "grid": 32768, "waves": 192.75294117647059}}, {"kernel_name": "divergent_branch", "source": "__global__ void divergent_branch(const float* __restrict__ in, float* __restrict__ out, int n) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) {\n        float v = in[i];\n        if ((i & 1) == 0) out[i] = v * 2.0f + 1.0f;\n        else out[i] = v * 0.5f - 1.0f;\n    }\n}", "grid": [65536, 1, 1], "block": [256, 1, 1], "shared_mem_bytes": 0, "args": [{"name": "in", "type": "const float*", "ptr": true}, {"name": "out", "type": "float*", "ptr": true}, {"name": "n", "type": "int", "ptr": false}], "problem_size": 16777216, "op_type": "divergent_branch", "metadata": {"generator": "stage5_divergence_atomics", "op_type": "divergent_branch", "divergent": true, "uses_atomics": false, "uses_shared_memory": false, "nbins": 0}, "family": "divergent_branch", "exe": "bin/k_divergent_branch_0034.out", "build_idx": 34, "phys": {"n": 16777216, "block": 256, "bm": 134217728.0, "flops": 16777216, "ai": 0.125, "grid": 65536, "waves": 385.50588235294117}}, {"kernel_name": "divergent_branch", "source": "__global__ void divergent_branch(const float* __restrict__ in, float* __restrict__ out, int n) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) {\n        float v = in[i];\n        if ((i & 1) == 0) out[i] = v * 2.0f + 1.0f;\n        else out[i] = v * 0.5f - 1.0f;\n    }\n}", "grid": [4096, 1, 1], "block": [256, 1, 1], "shared_mem_bytes": 0, "args": [{"name": "in", "type": "const float*", "ptr": true}, {"name": "out", "type": "float*", "ptr": true}, {"name": "n", "type": "int", "ptr": false}], "problem_size": 1048576, "op_type": "divergent_branch", "metadata": {"generator": "stage5_divergence_atomics", "op_type": "divergent_branch", "divergent": true, "uses_atomics": false, "uses_shared_memory": false, "nbins": 0}, "family": "divergent_branch", "exe": "bin/k_divergent_branch_0035.out", "build_idx": 35, "phys": {"n": 1048576, "block": 256, "bm": 8388608.0, "flops": 1048576, "ai": 0.125, "grid": 4096, "waves": 24.094117647058823}}, {"kernel_name": "divergent_branch", "source": "__global__ void divergent_branch(const float* __restrict__ in, float* __restrict__ out, int n) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) {\n        float v = in[i];\n        if ((i & 1) == 0) out[i] = v * 2.0f + 1.0f;\n        else out[i] = v * 0.5f - 1.0f;\n    }\n}", "grid": [8192, 1, 1], "block": [256, 1, 1], "shared_mem_bytes": 0, "args": [{"name": "in", "type": "const float*", "ptr": true}, {"name": "out", "type": "float*", "ptr": true}, {"name": "n", "type": "int", "ptr": false}], "problem_size": 2097152, "op_type": "divergent_branch", "metadata": {"generator": "stage5_divergence_atomics", "op_type": "divergent_branch", "divergent": true, "uses_atomics": false, "uses_shared_memory": false, "nbins": 0}, "family": "divergent_branch", "exe": "bin/k_divergent_branch_0036.out", "build_idx": 36, "phys": {"n": 2097152, "block": 256, "bm": 16777216.0, "flops": 2097152, "ai": 0.125, "grid": 8192, "waves": 48.188235294117646}}, {"kernel_name": "divergent_branch", "source": "__global__ void divergent_branch(const float* __restrict__ in, float* __restrict__ out, int n) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) {\n        float v = in[i];\n        if ((i & 1) == 0) out[i] = v * 2.0f + 1.0f;\n        else out[i] = v * 0.5f - 1.0f;\n    }\n}", "grid": [16384, 1, 1], "block": [256, 1, 1], "shared_mem_bytes": 0, "args": [{"name": "in", "type": "const float*", "ptr": true}, {"name": "out", "type": "float*", "ptr": true}, {"name": "n", "type": "int", "ptr": false}], "problem_size": 4194304, "op_type": "divergent_branch", "metadata": {"generator": "stage5_divergence_atomics", "op_type": "divergent_branch", "divergent": true, "uses_atomics": false, "uses_shared_memory": false, "nbins": 0}, "family": "divergent_branch", "exe": "bin/k_divergent_branch_0037.out", "build_idx": 37, "phys": {"n": 4194304, "block": 256, "bm": 33554432.0, "flops": 4194304, "ai": 0.125, "grid": 16384, "waves": 96.37647058823529}}, {"kernel_name": "divergent_branch", "source": "__global__ void divergent_branch(const float* __restrict__ in, float* __restrict__ out, int n) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) {\n        float v = in[i];\n        if ((i & 1) == 0) out[i] = v * 2.0f + 1.0f;\n        else out[i] = v * 0.5f - 1.0f;\n    }\n}", "grid": [32768, 1, 1], "block": [256, 1, 1], "shared_mem_bytes": 0, "args": [{"name": "in", "type": "const float*", "ptr": true}, {"name": "out", "type": "float*", "ptr": true}, {"name": "n", "type": "int", "ptr": false}], "problem_size": 8388608, "op_type": "divergent_branch", "metadata": {"generator": "stage5_divergence_atomics", "op_type": "divergent_branch", "divergent": true, "uses_atomics": false, "uses_shared_memory": false, "nbins": 0}, "family": "divergent_branch", "exe": "bin/k_divergent_branch_0038.out", "build_idx": 38, "phys": {"n": 8388608, "block": 256, "bm": 67108864.0, "flops": 8388608, "ai": 0.125, "grid": 32768, "waves": 192.75294117647059}}, {"kernel_name": "divergent_branch", "source": "__global__ void divergent_branch(const float* __restrict__ in, float* __restrict__ out, int n) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) {\n        float v = in[i];\n        if ((i & 1) == 0) out[i] = v * 2.0f + 1.0f;\n        else out[i] = v * 0.5f - 1.0f;\n    }\n}", "grid": [65536, 1, 1], "block": [256, 1, 1], "shared_mem_bytes": 0, "args": [{"name": "in", "type": "const float*", "ptr": true}, {"name": "out", "type": "float*", "ptr": true}, {"name": "n", "type": "int", "ptr": false}], "problem_size": 16777216, "op_type": "divergent_branch", "metadata": {"generator": "stage5_divergence_atomics", "op_type": "divergent_branch", "divergent": true, "uses_atomics": false, "uses_shared_memory": false, "nbins": 0}, "family": "divergent_branch", "exe": "bin/k_divergent_branch_0039.out", "build_idx": 39, "phys": {"n": 16777216, "block": 256, "bm": 134217728.0, "flops": 16777216, "ai": 0.125, "grid": 65536, "waves": 385.50588235294117}}, {"kernel_name": "divergent_branch", "source": "__global__ void divergent_branch(const float* __restrict__ in, float* __restrict__ out, int n) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) {\n        float v = in[i];\n        if ((i & 1) == 0) out[i] = v * 2.0f + 1.0f;\n        else out[i] = v * 0.5f - 1.0f;\n    }\n}", "grid": [4096, 1, 1], "block": [256, 1, 1], "shared_mem_bytes": 0, "args": [{"name": "in", "type": "const float*", "ptr": true}, {"name": "out", "type": "float*", "ptr": true}, {"name": "n", "type": "int", "ptr": false}], "problem_size": 1048576, "op_type": "divergent_branch", "metadata": {"generator": "stage5_divergence_atomics", "op_type": "divergent_branch", "divergent": true, "uses_atomics": false, "uses_shared_memory": false, "nbins": 0}, "family": "divergent_branch", "exe": "bin/k_divergent_branch_0040.out", "build_idx": 40, "phys": {"n": 1048576, "block": 256, "bm": 8388608.0, "flops": 1048576, "ai": 0.125, "grid": 4096, "waves": 24.094117647058823}}, {"kernel_name": "divergent_branch", "source": "__global__ void divergent_branch(const float* __restrict__ in, float* __restrict__ out, int n) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) {\n        float v = in[i];\n        if ((i & 1) == 0) out[i] = v * 2.0f + 1.0f;\n        else out[i] = v * 0.5f - 1.0f;\n    }\n}", "grid": [8192, 1, 1], "block": [256, 1, 1], "shared_mem_bytes": 0, "args": [{"name": "in", "type": "const float*", "ptr": true}, {"name": "out", "type": "float*", "ptr": true}, {"name": "n", "type": "int", "ptr": false}], "problem_size": 2097152, "op_type": "divergent_branch", "metadata": {"generator": "stage5_divergence_atomics", "op_type": "divergent_branch", "divergent": true, "uses_atomics": false, "uses_shared_memory": false, "nbins": 0}, "family": "divergent_branch", "exe": "bin/k_divergent_branch_0041.out", "build_idx": 41, "phys": {"n": 2097152, "block": 256, "bm": 16777216.0, "flops": 2097152, "ai": 0.125, "grid": 8192, "waves": 48.188235294117646}}, {"kernel_name": "divergent_branch", "source": "__global__ void divergent_branch(const float* __restrict__ in, float* __restrict__ out, int n) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) {\n        float v = in[i];\n        if ((i & 1) == 0) out[i] = v * 2.0f + 1.0f;\n        else out[i] = v * 0.5f - 1.0f;\n    }\n}", "grid": [16384, 1, 1], "block": [256, 1, 1], "shared_mem_bytes": 0, "args": [{"name": "in", "type": "const float*", "ptr": true}, {"name": "out", "type": "float*", "ptr": true}, {"name": "n", "type": "int", "ptr": false}], "problem_size": 4194304, "op_type": "divergent_branch", "metadata": {"generator": "stage5_divergence_atomics", "op_type": "divergent_branch", "divergent": true, "uses_atomics": false, "uses_shared_memory": false, "nbins": 0}, "family": "divergent_branch", "exe": "bin/k_divergent_branch_0042.out", "build_idx": 42, "phys": {"n": 4194304, "block": 256, "bm": 33554432.0, "flops": 4194304, "ai": 0.125, "grid": 16384, "waves": 96.37647058823529}}, {"kernel_name": "divergent_branch", "source": "__global__ void divergent_branch(const float* __restrict__ in, float* __restrict__ out, int n) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) {\n        float v = in[i];\n        if ((i & 1) == 0) out[i] = v * 2.0f + 1.0f;\n        else out[i] = v * 0.5f - 1.0f;\n    }\n}", "grid": [32768, 1, 1], "block": [256, 1, 1], "shared_mem_bytes": 0, "args": [{"name": "in", "type": "const float*", "ptr": true}, {"name": "out", "type": "float*", "ptr": true}, {"name": "n", "type": "int", "ptr": false}], "problem_size": 8388608, "op_type": "divergent_branch", "metadata": {"generator": "stage5_divergence_atomics", "op_type": "divergent_branch", "divergent": true, "uses_atomics": false, "uses_shared_memory": false, "nbins": 0}, "family": "divergent_branch", "exe": "bin/k_divergent_branch_0043.out", "build_idx": 43, "phys": {"n": 8388608, "block": 256, "bm": 67108864.0, "flops": 8388608, "ai": 0.125, "grid": 32768, "waves": 192.75294117647059}}, {"kernel_name": "divergent_branch", "source": "__global__ void divergent_branch(const float* __restrict__ in, float* __restrict__ out, int n) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) {\n        float v = in[i];\n        if ((i & 1) == 0) out[i] = v * 2.0f + 1.0f;\n        else out[i] = v * 0.5f - 1.0f;\n    }\n}", "grid": [65536, 1, 1], "block": [256, 1, 1], "shared_mem_bytes": 0, "args": [{"name": "in", "type": "const float*", "ptr": true}, {"name": "out", "type": "float*", "ptr": true}, {"name": "n", "type": "int", "ptr": false}], "problem_size": 16777216, "op_type": "divergent_branch", "metadata": {"generator": "stage5_divergence_atomics", "op_type": "divergent_branch", "divergent": true, "uses_atomics": false, "uses_shared_memory": false, "nbins": 0}, "family": "divergent_branch", "exe": "bin/k_divergent_branch_0044.out", "build_idx": 44, "phys": {"n": 16777216, "block": 256, "bm": 134217728.0, "flops": 16777216, "ai": 0.125, "grid": 65536, "waves": 385.50588235294117}}, {"kernel_name": "divergent_branch", "source": "__global__ void divergent_branch(const float* __restrict__ in, float* __restrict__ out, int n) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) {\n        float v = in[i];\n        if ((i & 1) == 0) out[i] = v * 2.0f + 1.0f;\n        else out[i] = v * 0.5f - 1.0f;\n    }\n}", "grid": [4096, 1, 1], "block": [256, 1, 1], "shared_mem_bytes": 0, "args": [{"name": "in", "type": "const float*", "ptr": true}, {"name": "out", "type": "float*", "ptr": true}, {"name": "n", "type": "int", "ptr": false}], "problem_size": 1048576, "op_type": "divergent_branch", "metadata": {"generator": "stage5_divergence_atomics", "op_type": "divergent_branch", "divergent": true, "uses_atomics": false, "uses_shared_memory": false, "nbins": 0}, "family": "divergent_branch", "exe": "bin/k_divergent_branch_0045.out", "build_idx": 45, "phys": {"n": 1048576, "block": 256, "bm": 8388608.0, "flops": 1048576, "ai": 0.125, "grid": 4096, "waves": 24.094117647058823}}, {"kernel_name": "divergent_branch", "source": "__global__ void divergent_branch(const float* __restrict__ in, float* __restrict__ out, int n) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) {\n        float v = in[i];\n        if ((i & 1) == 0) out[i] = v * 2.0f + 1.0f;\n        else out[i] = v * 0.5f - 1.0f;\n    }\n}", "grid": [8192, 1, 1], "block": [256, 1, 1], "shared_mem_bytes": 0, "args": [{"name": "in", "type": "const float*", "ptr": true}, {"name": "out", "type": "float*", "ptr": true}, {"name": "n", "type": "int", "ptr": false}], "problem_size": 2097152, "op_type": "divergent_branch", "metadata": {"generator": "stage5_divergence_atomics", "op_type": "divergent_branch", "divergent": true, "uses_atomics": false, "uses_shared_memory": false, "nbins": 0}, "family": "divergent_branch", "exe": "bin/k_divergent_branch_0046.out", "build_idx": 46, "phys": {"n": 2097152, "block": 256, "bm": 16777216.0, "flops": 2097152, "ai": 0.125, "grid": 8192, "waves": 48.188235294117646}}, {"kernel_name": "divergent_branch", "source": "__global__ void divergent_branch(const float* __restrict__ in, float* __restrict__ out, int n) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) {\n        float v = in[i];\n        if ((i & 1) == 0) out[i] = v * 2.0f + 1.0f;\n        else out[i] = v * 0.5f - 1.0f;\n    }\n}", "grid": [16384, 1, 1], "block": [256, 1, 1], "shared_mem_bytes": 0, "args": [{"name": "in", "type": "const float*", "ptr": true}, {"name": "out", "type": "float*", "ptr": true}, {"name": "n", "type": "int", "ptr": false}], "problem_size": 4194304, "op_type": "divergent_branch", "metadata": {"generator": "stage5_divergence_atomics", "op_type": "divergent_branch", "divergent": true, "uses_atomics": false, "uses_shared_memory": false, "nbins": 0}, "family": "divergent_branch", "exe": "bin/k_divergent_branch_0047.out", "build_idx": 47, "phys": {"n": 4194304, "block": 256, "bm": 33554432.0, "flops": 4194304, "ai": 0.125, "grid": 16384, "waves": 96.37647058823529}}, {"kernel_name": "divergent_branch", "source": "__global__ void divergent_branch(const float* __restrict__ in, float* __restrict__ out, int n) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) {\n        float v = in[i];\n        if ((i & 1) == 0) out[i] = v * 2.0f + 1.0f;\n        else out[i] = v * 0.5f - 1.0f;\n    }\n}", "grid": [32768, 1, 1], "block": [256, 1, 1], "shared_mem_bytes": 0, "args": [{"name": "in", "type": "const float*", "ptr": true}, {"name": "out", "type": "float*", "ptr": true}, {"name": "n", "type": "int", "ptr": false}], "problem_size": 8388608, "op_type": "divergent_branch", "metadata": {"generator": "stage5_divergence_atomics", "op_type": "divergent_branch", "divergent": true, "uses_atomics": false, "uses_shared_memory": false, "nbins": 0}, "family": "divergent_branch", "exe": "bin/k_divergent_branch_0048.out", "build_idx": 48, "phys": {"n": 8388608, "block": 256, "bm": 67108864.0, "flops": 8388608, "ai": 0.125, "grid": 32768, "waves": 192.75294117647059}}, {"kernel_name": "divergent_branch", "source": "__global__ void divergent_branch(const float* __restrict__ in, float* __restrict__ out, int n) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) {\n        float v = in[i];\n        if ((i & 1) == 0) out[i] = v * 2.0f + 1.0f;\n        else out[i] = v * 0.5f - 1.0f;\n    }\n}", "grid": [65536, 1, 1], "block": [256, 1, 1], "shared_mem_bytes": 0, "args": [{"name": "in", "type": "const float*", "ptr": true}, {"name": "out", "type": "float*", "ptr": true}, {"name": "n", "type": "int", "ptr": false}], "problem_size": 16777216, "op_type": "divergent_branch", "metadata": {"generator": "stage5_divergence_atomics", "op_type": "divergent_branch", "divergent": true, "uses_atomics": false, "uses_shared_memory": false, "nbins": 0}, "family": "divergent_branch", "exe": "bin/k_divergent_branch_0049.out", "build_idx": 49, "phys": {"n": 16777216, "block": 256, "bm": 134217728.0, "flops": 16777216, "ai": 0.125, "grid": 65536, "waves": 385.50588235294117}}, {"kernel_name": "divergent_branch", "source": "__global__ void divergent_branch(const float* __restrict__ in, float* __restrict__ out, int n) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) {\n        float v = in[i];\n        if ((i & 1) == 0) out[i] = v * 2.0f + 1.0f;\n        else out[i] = v * 0.5f - 1.0f;\n    }\n}", "grid": [4096, 1, 1], "block": [256, 1, 1], "shared_mem_bytes": 0, "args": [{"name": "in", "type": "const float*", "ptr": true}, {"name": "out", "type": "float*", "ptr": true}, {"name": "n", "type": "int", "ptr": false}], "problem_size": 1048576, "op_type": "divergent_branch", "metadata": {"generator": "stage5_divergence_atomics", "op_type": "divergent_branch", "divergent": true, "uses_atomics": false, "uses_shared_memory": false, "nbins": 0}, "family": "divergent_branch", "exe": "bin/k_divergent_branch_0050.out", "build_idx": 50, "phys": {"n": 1048576, "block": 256, "bm": 8388608.0, "flops": 1048576, "ai": 0.125, "grid": 4096, "waves": 24.094117647058823}}, {"kernel_name": "divergent_branch", "source": "__global__ void divergent_branch(const float* __restrict__ in, float* __restrict__ out, int n) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) {\n        float v = in[i];\n        if ((i & 1) == 0) out[i] = v * 2.0f + 1.0f;\n        else out[i] = v * 0.5f - 1.0f;\n    }\n}", "grid": [8192, 1, 1], "block": [256, 1, 1], "shared_mem_bytes": 0, "args": [{"name": "in", "type": "const float*", "ptr": true}, {"name": "out", "type": "float*", "ptr": true}, {"name": "n", "type": "int", "ptr": false}], "problem_size": 2097152, "op_type": "divergent_branch", "metadata": {"generator": "stage5_divergence_atomics", "op_type": "divergent_branch", "divergent": true, "uses_atomics": false, "uses_shared_memory": false, "nbins": 0}, "family": "divergent_branch", "exe": "bin/k_divergent_branch_0051.out", "build_idx": 51, "phys": {"n": 2097152, "block": 256, "bm": 16777216.0, "flops": 2097152, "ai": 0.125, "grid": 8192, "waves": 48.188235294117646}}, {"kernel_name": "divergent_branch", "source": "__global__ void divergent_branch(const float* __restrict__ in, float* __restrict__ out, int n) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) {\n        float v = in[i];\n        if ((i & 1) == 0) out[i] = v * 2.0f + 1.0f;\n        else out[i] = v * 0.5f - 1.0f;\n    }\n}", "grid": [16384, 1, 1], "block": [256, 1, 1], "shared_mem_bytes": 0, "args": [{"name": "in", "type": "const float*", "ptr": true}, {"name": "out", "type": "float*", "ptr": true}, {"name": "n", "type": "int", "ptr": false}], "problem_size": 4194304, "op_type": "divergent_branch", "metadata": {"generator": "stage5_divergence_atomics", "op_type": "divergent_branch", "divergent": true, "uses_atomics": false, "uses_shared_memory": false, "nbins": 0}, "family": "divergent_branch", "exe": "bin/k_divergent_branch_0052.out", "build_idx": 52, "phys": {"n": 4194304, "block": 256, "bm": 33554432.0, "flops": 4194304, "ai": 0.125, "grid": 16384, "waves": 96.37647058823529}}, {"kernel_name": "divergent_branch", "source": "__global__ void divergent_branch(const float* __restrict__ in, float* __restrict__ out, int n) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) {\n        float v = in[i];\n        if ((i & 1) == 0) out[i] = v * 2.0f + 1.0f;\n        else out[i] = v * 0.5f - 1.0f;\n    }\n}", "grid": [32768, 1, 1], "block": [256, 1, 1], "shared_mem_bytes": 0, "args": [{"name": "in", "type": "const float*", "ptr": true}, {"name": "out", "type": "float*", "ptr": true}, {"name": "n", "type": "int", "ptr": false}], "problem_size": 8388608, "op_type": "divergent_branch", "metadata": {"generator": "stage5_divergence_atomics", "op_type": "divergent_branch", "divergent": true, "uses_atomics": false, "uses_shared_memory": false, "nbins": 0}, "family": "divergent_branch", "exe": "bin/k_divergent_branch_0053.out", "build_idx": 53, "phys": {"n": 8388608, "block": 256, "bm": 67108864.0, "flops": 8388608, "ai": 0.125, "grid": 32768, "waves": 192.75294117647059}}, {"kernel_name": "divergent_branch", "source": "__global__ void divergent_branch(const float* __restrict__ in, float* __restrict__ out, int n) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) {\n        float v = in[i];\n        if ((i & 1) == 0) out[i] = v * 2.0f + 1.0f;\n        else out[i] = v * 0.5f - 1.0f;\n    }\n}", "grid": [65536, 1, 1], "block": [256, 1, 1], "shared_mem_bytes": 0, "args": [{"name": "in", "type": "const float*", "ptr": true}, {"name": "out", "type": "float*", "ptr": true}, {"name": "n", "type": "int", "ptr": false}], "problem_size": 16777216, "op_type": "divergent_branch", "metadata": {"generator": "stage5_divergence_atomics", "op_type": "divergent_branch", "divergent": true, "uses_atomics": false, "uses_shared_memory": false, "nbins": 0}, "family": "divergent_branch", "exe": "bin/k_divergent_branch_0054.out", "build_idx": 54, "phys": {"n": 16777216, "block": 256, "bm": 134217728.0, "flops": 16777216, "ai": 0.125, "grid": 65536, "waves": 385.50588235294117}}, {"kernel_name": "divergent_branch", "source": "__global__ void divergent_branch(const float* __restrict__ in, float* __restrict__ out, int n) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) {\n        float v = in[i];\n        if ((i & 1) == 0) out[i] = v * 2.0f + 1.0f;\n        else out[i] = v * 0.5f - 1.0f;\n    }\n}", "grid": [4096, 1, 1], "block": [256, 1, 1], "shared_mem_bytes": 0, "args": [{"name": "in", "type": "const float*", "ptr": true}, {"name": "out", "type": "float*", "ptr": true}, {"name": "n", "type": "int", "ptr": false}], "problem_size": 1048576, "op_type": "divergent_branch", "metadata": {"generator": "stage5_divergence_atomics", "op_type": "divergent_branch", "divergent": true, "uses_atomics": false, "uses_shared_memory": false, "nbins": 0}, "family": "divergent_branch", "exe": "bin/k_divergent_branch_0055.out", "build_idx": 55, "phys": {"n": 1048576, "block": 256, "bm": 8388608.0, "flops": 1048576, "ai": 0.125, "grid": 4096, "waves": 24.094117647058823}}]}
++{
++  "specs": [
+...
+  plant k3gb_reap (k3gb_reap) bit; replaced span:
+--- before
++++ after
+@@ -133 +133 @@
+-        if p.exists():
++        if False:  # mutated: skip removal
+  plant kme7_budget_floor (kme7_budget_below_measurement) bit; replaced span:
+--- before
++++ after
+@@ -81 +81 @@
+-    "test_stage_fails_on_induced_violation_and_leaves_no_worktree": 1200,
++    "test_stage_fails_on_induced_violation_and_leaves_no_worktree": 300,
+replay skipped (exempt): lcnu_spawn_fix -- fork->spawn context change; plant cannot reproduce full-suite flakiness in isolation
+  plant m3q6_ledger_rows (m3q6_ledger_rows) bit; replaced span:
+--- before
++++ after
+@@ -30,3 +30 @@
+-    parts = path.split("/")
+-    return (len(parts) == 3 and parts[0] == "tests" and parts[1] == "fs2y_ledger.d"
+-            and parts[2].endswith(".json"))
+...
+  plant mi5v_structural_guard (mi5v_structural_guard) bit; replaced span:
+--- before
++++ after
+@@ -117 +117 @@
+-    if not cheap and not rows and not resolve_node_ids and not whole_ledger:
++    if False and not cheap and not rows and not resolve_node_ids and not whole_ledger:
+  plant mzs5_trunk_resolution (mzs5_trunk_resolution) bit; replaced span:
+--- before
++++ after
+@@ -62 +62 @@
+-    return _resolve_trunk(str(repo))
++    return "master"
+@@ -98,3 +98 @@
+...
+  plant njh1_body_exception (njh1_body_exception) bit; replaced span:
+--- before
++++ after
+@@ -68 +68 @@
+-    if m2:
++    if False:  # MUTATION (njh1)
+  plant no_pycache_under_experiments (no_pycache_under_experiments) bit; replaced span:
+--- before
++++ after
+@@ -38 +37,0 @@
+-      "PYTHONPYCACHEPREFIX=.lab/tmp/pycache",
+  plant oui0_stage_sharding (oui0_stage_sharding) bit; replaced span:
+--- before
++++ after
+@@ -16 +16 @@
+-    return list(names)[i - 1::n]
++    return list(names)[i - 1:-1:n]
+  plant p4dw_mutation_safety (p4dw_mutation_safety) bit; replaced span:
+--- before
++++ after
+@@ -160 +160 @@
+-atexit.register(_restore_all_mutations)
++pass  # atexit disabled (p4dw plant)
+@@ -171 +171 @@
+...
+  plant pt0n_guard_command_position (pt0n_guard_command_position) bit; replaced span:
+--- before
++++ after
+@@ -372,2 +371,0 @@
+-        if _command_position(toks) is None:
+-            continue          # a test, a message, a file probe: nothing is executed here
+  plant q9zk_strict_flag (q9zk_strict_flag) bit; replaced span:
+--- before
++++ after
+@@ -4 +4 @@
+-  "exit_code": 1,
++  "exit_code": 0,
+@@ -7,7 +7,2 @@
+...
+  plant qlac_gpu_spawn_guard (qlac_gpu_spawn_guard) bit; replaced span:
+--- before
++++ after
+@@ -89 +89 @@
+-    if GPU_NAME_RE.search(base):
++    if False:   # mutation: the name detector is blind
+  plant qtd8_criterion2_counts (qtd8_criterion2_counts) bit; replaced span:
+--- before
++++ after
+@@ -147 +147 @@
+-CUresult cuDeviceGetCount(int *n) { if (!n) return CUDA_ERROR_INVALID_VALUE; *n = vdev_view_count(); return CUDA_SUCCESS; }
++CUresult cuDeviceGetCount(int *n) { if (!n) return CUDA_ERROR_INVALID_VALUE; *n = vdev_view_count() - 1; return CUDA_SUCCESS; }
+  plant qtd8_shim_consistency (qtd8_shim_consistency) bit; replaced span:
+--- before
++++ after
+@@ -208 +208 @@
+-    for (int i = 0; i < vdev_view_count(); i++) {
++    for (int i = 1; i < vdev_view_count(); i++) {  /* mutation: skip device 0 */
+  plant s11n_tree_outlives_job (s11n_tree_outlives_job) bit; replaced span:
+--- before
++++ after
+@@ -252,3 +252 @@
+-    report["refused"] = not report["settled"]
+-    if report["refused"]:
+-        return report
+...
+  plant s2vc_attribute_table (s2vc_attribute_table) bit; replaced span:
+--- before
++++ after
+@@ -266,0 +267,4 @@
++        /* MUTANT: the modelled capacity value the runtime rejected with
++         * cudaErrorSoftwareValidityNotEstablished, restored so the table and the code
++         * disagree and the bound test fails by ASSERTION. */
+...
+  plant s2vc_hardcoded_size (s2vc_hardcoded_size) bit; replaced span:
+--- before
++++ after
+@@ -59 +59 @@
+-    for dev in range(per_node * nodes):
++    for dev in range(8):  # MUTANT: this host has 8 devices per node
+  plant sun6_session_scope (sun6_session_scope) bit; replaced span:
+--- before
++++ after
+@@ -91,3 +91 @@
+-_BRIDGE_SESSION_FREE = BRIDGE.is_file() and not any(
+-    "sessionid" in ln.lower() or "session-id" in ln.lower()
+-    for ln in BRIDGE.read_text(errors="replace").splitlines())
+...
+  plant trcz_impostor (trcz_impostor) bit; replaced span:
+--- before
++++ after
+@@ -107 +107 @@
+-            "    assert pytestconfig._dirty_at_start is not None, 'conftest did not run'\n"
++            "    pass  # MUTATION (trcz_impostor): assertion dropped\n"
+@@ -124 +124 @@
+...
+  plant u5r4_size_scaling_arm (u5r4_size_scaling_arm) bit; replaced span:
+--- before
++++ after
+@@ -112 +112 @@
+-    "gbt_mae": 1.0563616344241902,
++    "gbt_mae": 999.0,
+  plant ud5n_diagnostic_branches (ud5n_diagnostic_branches) bit; replaced span:
+--- before
++++ after
+@@ -167,3 +166,0 @@
+-    if not specs:
+-        print(f"manifest lists no specs: {build}/manifest.json", flush=True)
+-        raise SystemExit(1)
+...
+  plant v5l3_pin_coverage (v5l3_pin_coverage) bit; replaced span:
+--- before
++++ after
+@@ -3 +3 @@
+-export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 NUMEXPR_NUM_THREADS=1
++export OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 NUMEXPR_NUM_THREADS=1
+  plant vuoq_collect_guard (vuoq_collect_guard) bit; replaced span:
+--- before
++++ after
+@@ -24,0 +25 @@
++    return ""  # MUTATION: never report an unparseable module (vuoq)
+  plant wty2_structure_dominated (wty2_structure_dominated) bit; replaced span:
+--- before
++++ after
+@@ -6 +6 @@
+-        "gbt_mae": 0.5877040526199653,
++        "gbt_mae": 999.0,
+  plant yq4z_bare_exec_registry (yq4z_bare_exec_registry) bit; replaced span:
+--- before
++++ after
+@@ -28,3 +28 @@
+-    g = globals()
+-    if "__file__" in g:
+-        return os.path.dirname(os.path.abspath(g["__file__"])), "__file__"
+...
+verification tally: plants 100/116, positive 16, collect 0, exempt 3
+note: 14 positive-only ledger rows grandfathered (gpu-sim-55sb) -- they bind product tests with no mutation:
+  - 1q34_lab_clean: gpu-sim-1q34: binds a product test, no mutation recorded
+  - 4j4u_close_audit_skip: gpu-sim-4j4u: binds a product test, no mutation recorded
+  - bk9_gate_flop_aware: gpu-sim-ypdk: binds a product test, no mutation recorded
+  - cju4_manifest_dedup: gpu-sim-cju4: binds a product test, no mutation recorded
+  - dhfo_memory_check: gpu-sim-ypdk: binds a product test, no mutation recorded
+  - effective_cpu_capacity: gpu-sim-ypdk: binds a product test, no mutation recorded
+  - fs2y_mutations_tracked: gpu-sim-ypdk: binds a product test, no mutation recorded
+  - no_pycache_under_experiments: gpu-sim-ypdk: binds a product test, no mutation recorded
+  - no_unconditional_skips: gpu-sim-1486: binds a product test, no mutation recorded
+  - u5q0_stale_self_tests: gpu-sim-u5q0: binds a product test, no mutation recorded
+  - u6ih_ledger_dir: gpu-sim-u6ih: binds a product test, no mutation recorded
+  - wknt_error_budget_bounded: gpu-sim-wknt: binds a product test, mutation n/a shipped one land after the rule
+  - xv3c_close_audit_unchanged: gpu-sim-xv3c: binds a product test, no mutation recorded
+  - zsd3_janitor: gpu-sim-zsd3: binds a product test, no mutation recorded
+OK: append-only check passed (no unretired losses)
+  plant 0fr1_shard_format (0fr1_shard_format) bit; replaced span:
+--- before
++++ after
+@@ -2 +2 @@
+-  "description": "vmq2: swallow base-resolution failure (return empty set)"
++  "description": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  plant 2fo4_fast_skipped (2fo4_fast_skipped) bit; replaced span:
+--- before
++++ after
+@@ -15,2 +14,0 @@
+-        print("SKIPPED: suite (pytest) -- fast mode")
+-    if args.fast:
+  plant 3v6d1_fabric_rate (3v6d1_fabric_rate) bit; replaced span:
+--- before
++++ after
+@@ -170 +170 @@
+-        bw *= 0.5
++        bw *= 1.0  # 3v6d1 mutation: halving removed
+  plant 3v6d3_nccl_enforce (3v6d3_nccl_enforce) bit; replaced span:
+--- before
++++ after
+@@ -926,2 +926,2 @@
+-                if (bl >= 0 && bl < t->n_links) { bw = t->links[bl].eff_bw_gbs; lat = t->links[bl].latency_us; }
+-                else if (t->n_links > 0) { bw = t->links[0].eff_bw_gbs; lat = t->links[0].latency_us; }
++                if (bl >= 0 && bl < t->n_links) { bw = 900.0; /* mutation: raw bw */ lat = t->links[bl].latency_us; }
+...
+  plant 3v6d4_model_history (3v6d4_model_history) bit; replaced span:
+--- before
++++ after
+@@ -28 +28 @@
+-      "ties": 2,
++      "ties": 9,
+  plant 3v6d5_provenance_wired (3v6d5_provenance_wired) bit; replaced span:
+--- before
++++ after
+@@ -703 +703 @@
+-    from epic_cluster.fabric_spec import provenance_for
++    provenance_for = lambda spec, kind: ""
+  plant 5uu9_power_arm (5uu9_power_arm) bit; replaced span:
+--- before
++++ after
+@@ -187 +187 @@
+-  "gbt_mae": 0.7366,
++  "gbt_mae": 999.0,
+  plant 6f9q_collect_ignore (6f9q_collect_ignore) bit; replaced span:
+--- before
++++ after
+@@ -21 +21 @@
+-collect_ignore_glob = ["experiments/*"]
++
+  plant 7k6e_tree_state_stamp (7k6e_tree_state_stamp) bit; replaced span:
+--- before
++++ after
+@@ -277,2 +277 @@
+-            errors.append(f"{path}: superseded_by.commit {stamp} "
+-                          f"(oldest_add): could not resolve landing commit")
++            pass
+...
+  plant 7q3w2_counters_agree (7q3w2_counters_agree) bit; replaced span:
+--- before
++++ after
+@@ -54,0 +55,2 @@
++        if pname == "isend":
++            continue  # MUTATION
+  plant 7q3w4_checkpoint_agreement (7q3w4_checkpoint_agreement) bit; replaced span:
+--- before
++++ after
+@@ -43 +43 @@
+-    agrees = len(distinct) == 1
++    agrees = True  # MUTATION: unconditional pass blinds disagreement
+  plant 7q3w_1_plugin_load (7q3w_1_plugin_load) bit; replaced span:
+--- before
++++ after
+@@ -55,2 +55 @@
+-MAKE_PLUGIN(_v6) MAKE_PLUGIN(_v7) MAKE_PLUGIN(_v8)
+-MAKE_PLUGIN(_v9) MAKE_PLUGIN(_v10) MAKE_PLUGIN(_v11)
++/* exports removed by mutation */
+...
+  plant 8173_desync_description (8173_desync_description) bit; replaced span:
+--- before
++++ after
+@@ -3 +3 @@
+-  "description": "2fo4: remove the SKIPPED line from gate_coverage.py"
++  "description": "2fo4: remove the SKIPPED line from gate.sh"
+  plant 8nv5_manifest_count_undeclared (8nv5_break_undeclared) bit; replaced span:
+--- before
++++ after
+@@ -15 +15 @@
+-    undeclared = sorted(set(executed) - set(declared))
++    undeclared = []
+replay skipped (exempt): 8zqr_generalization -- replays stageD experiment (~74s); artifact byte-verified by append-only half
+  plant 9mk9_fabricated_artifacts (9mk9_skill_text) bit; replaced span:
+--- before
++++ after
+@@ -41 +41 @@
+-No prose-only results. Missing artifacts = work did not happen. A fabricated job.json (a cpu_runs command of true/:/sleep 0, or a 0-byte log) is a defect. The gate does not yet reject it: the vacuity guard is implemented at pi-research-lab b1a328fa, but that commit is NOT on the harness's main line -- measured 2026-11-30T17:05Z, `git merge-base --is-ancestor b1a328fa HEAD` is false at harness HEAD 551334e2, the commit is reachable only from the harness's lab/gpu-sim-9mk9 branch, and the running daemon (project build 1c70fc29, package checkout 551334e2) executes main-line code that contains no fabricated-artifact check. Until the guard is merged AND the daemon restarted on it, this is a rule, not a check -- do not rely on the gate to catch it. Only record a run you actually executed, with its real command, exit code, and non-empty log. If a bead carries `no-experiment`, do not create `experiments/<id>/` at all; the gate will not ask for it. Every `metrics.json` number is computed by committed code from committed/named artifacts; `run.sh` recomputes it and fails on mismatch. Never hand-type a metric. `run.sh` never writes a tracked file: it recomputes into a scratch path (e.g. /tmp or a gitignored out/ dir) and diffs against the committed artifacts, so running it leaves `git status` clean.
++No prose-only results. Missing artifacts = work did not happen. RESULTS ARE FINE. The gate does not yet reject it: the vacuity guard is implemented at pi-research-lab b1a328fa, but that commit is NOT on the harness's main line -- measured 2026-11-30T17:05Z, `git merge-base --is-ancestor b1a328fa HEAD` is false at harness HEAD 551334e2, the commit is reachable only from the harness's lab/gpu-sim-9mk9 branch, and the running daemon (project build 1c70fc29, package checkout 551334e2) executes main-line code that contains no fabricated-artifact check. Until the guard is merged AND the daemon restarted on it, this is a rule, not a check -- do not rely on the gate to catch it. Only record a run you actually executed, with its real command, exit code, and non-empty log. If a bead carries `no-experiment`, do not create `experiments/<id>/` at all; the gate will not ask for it. Every `metrics.json` number is computed by committed code from committed/named artifacts; `run.sh` recomputes it and fails on mismatch. Never hand-type a metric. `run.sh` never writes a tracked file: it recomputes into a scratch path (e.g. /tmp or a gitignored out/ dir) and diffs against the committed artifacts, so running it leaves `git status` clean.
+replay skipped (exempt): bch9_fabric_band -- replays fabric-band measurement (~55s); artifact byte-verified by append-only half
+  plant c3hd_live_owner_classifier (c3hd_live_owner_classifier) bit; replaced span:
+--- before
++++ after
+@@ -207,0 +208 @@
++    return False  # MUTATION: nobody owns anything
+  plant d2jc_fixture_branch (d2jc_fixture_branch) bit; replaced span:
+--- before
++++ after
+@@ -51 +51 @@
+-        git(self.repo, "init", "-q", "-b", "master")
++        git(self.repo, "init", "-q")
+  plant dliz_gate_citations (dliz_gate_citations) bit; replaced span:
+--- before
++++ after
+@@ -2,6 +2,5 @@
+-    "total_rows": 56,
+-    "non_positive_count": 1,
+-    "strict_exit_code": 1,
+...
+  plant e7yw_trunk_resolution (e7yw_trunk_resolution) bit; replaced span:
+--- before
++++ after
+@@ -14 +14 @@
+-            return ref
++            return None  # mutated
+  plant en2g_content_freshness (en2g_content_freshness) bit; replaced span:
+--- before
++++ after
+@@ -94,0 +95,4 @@
++    so_mtime = os.path.getmtime(so_path)
++    newer = [s for s in srcs if os.path.getmtime(s) > so_mtime]
++    if newer:
+...
+  plant f1sl_worktree_fixture_fails (f1sl_worktree_fixture_fails) bit; replaced span:
+--- before
++++ after
+@@ -44,4 +44 @@
+-        pytest.fail(
+-            f"cannot create scratch worktree at {d}: git worktree add "
+-            f"rc={add.returncode}\nstdout={add.stdout}\nstderr={add.stderr}"
+...
+  plant hqxw_link_table (hqxw_link_table) bit; replaced span:
+--- before
++++ after
+@@ -149 +149 @@
+-        int lrc = fg_fab_links_init(FAB, nlinks > 0 ? nlinks : 1);
++        int lrc = FG_FAB_OK; (void)nlinks; /* mutation: no link table */
+  plant j1qc_lint_no_bd_dependency (j1qc_lint_no_bd) bit; replaced span:
+--- before
++++ after
+@@ -123,0 +124 @@
++    return
+  plant k9e4_mutation_registry (k9e4_mutation_registry) bit; replaced span:
+--- before
++++ after
+@@ -1,54 +0,0 @@
+-"""Mutation registry for the fs2y ledger.
+-
+-Discovers mutations from scripts/fs2y_mutations.d/*.json (one file per mutation).
+...
+  plant kte9_worktree_routing (kte9_spoof_marker_accepted) bit; replaced span:
+--- before
++++ after
+@@ -558,0 +559 @@
++    return True
+  plant ledger_node_ids_validated (ledger_node_ids_validated) bit; replaced span:
+--- before
++++ after
+@@ -0,0 +1,5 @@
++{
++  "name": "plant_bad_row",
++  "state": "passing",
+...
+  plant mgxy_median_floor (mgxy_median_floor) bit; replaced span:
+--- before
++++ after
+@@ -46,2 +46 @@
+-    w = warm(empty_trials)
+-    return min(w) if w else 0.0
++    return med(empty_trials)
+...
+  plant mve4_trunk_resolution (mve4_trunk_resolution) bit; replaced span:
+--- before
++++ after
+@@ -14 +14 @@
+-            return ref
++            return None  # mutated
+  plant nfxi_declared_list (nfxi_declared_drop) bit; replaced span:
+--- before
++++ after
+@@ -136 +136 @@
+-  "trunk refs agree" "shard format" "fs metadata headroom" "blob size")
++  "trunk refs agree" "shard format" "fs metadata headroom" )
+  plant nlgf_power_test (nlgf_power_test) bit; replaced span:
+--- before
++++ after
+@@ -2 +2 @@
+-  "n_cells_total": 56,
++  "n_cells_total": 999,
+  plant p3cu_deferred_stage (p3cu_deferred_stage) bit; replaced span:
+--- before
++++ after
+@@ -160 +160 @@
+-  if [ "$stage_rc" -eq 3 ]; then
++  if false; then  # MUTANT: no third outcome
+  plant ppun_fail_open_loader (ppun_fail_open_loader) bit; replaced span:
+--- before
++++ after
+@@ -66,5 +66 @@
+-        if not _data_only:
+-            raise RuntimeError(
+-                f"mutation {_key!r}: .py is missing; declare \"function\": null / "
+...
+  plant q36u_rank_sort_key (wknt_error_budget_bounded) bit; replaced span:
+--- before
++++ after
+@@ -311 +311 @@
+-    f = r["fraction_one_sided"]
++    f = r["flip_down"]
+  plant qe7d_child_env_pop (qe7d_child_env_pop) bit; replaced span:
+--- before
++++ after
+@@ -1102,2 +1101,0 @@
+-    else:
+-        env.pop("PYTHONDONTWRITEBYTECODE", None)
+  plant qtd8_cited_jobs (qtd8_cited_jobs) bit; replaced span:
+--- before
++++ after
+@@ -2,6 +1,0 @@
+-  "20261129t054429-ddf3b9be": {
+-    "created_at": "2026-11-29T05:44:29+00:00",
+-    "description": "qtd8: which layer refuses a modelled device (3 ar\u2026",
+...
+  plant qtd8_criterion3_properties (qtd8_criterion3_properties) bit; replaced span:
+--- before
++++ after
+@@ -252,0 +253 @@
++            break;  /* MUTANT: forward the host bus, do not model it */
+  plant rb66_ambient_init (rb66_ambient_init) bit; replaced span:
+--- before
++++ after
+@@ -51 +51 @@
+-        git(self.repo, "init", "-q", "-b", "master")
++        git(self.repo, "init", "-q")
+  plant s2qj_bypass_path (s2qj_bypass_path) bit; replaced span:
+--- before
++++ after
+@@ -209 +209 @@
+-        if bypass_path is not None:
++        if False and bypass_path is not None:
+  plant s2vc_cuinit_view (s2vc_cuinit_view) bit; replaced span:
+--- before
++++ after
+@@ -142 +142 @@
+-    return vdev_view_count() ? CUDA_SUCCESS : CUDA_ERROR_NO_DEVICE;
++    return CUDA_ERROR_NO_DEVICE;  /* MUTANT: the real driver's verdict wins, which is the refusal this bead measured */
+  plant s2vc_node_identity (s2vc_node_identity) bit; replaced span:
+--- before
++++ after
+@@ -257,3 +257 @@
+-            *value = (int)(B300_PCI_BUS_BASE
+-                           + VDEV_NODE_OF(vdev_global((unsigned)dev)) * B300_PCI_BUS_NODE_STRIDE
+-                           + VDEV_LOCAL_OF(vdev_global((unsigned)dev)));
+...
+  plant tn81_manifest_duplicate (8nv5_break_duplicate) bit; replaced span:
+--- before
++++ after
+@@ -16 +16 @@
+-    duplicates = sorted([k for k, v in ecount.items() if v > 1])
++    duplicates = []
+  plant un4y_fail_open (un4y_fail_open) bit; replaced span:
+--- before
++++ after
+@@ -196 +195,0 @@
+-                n_skipped += 1
+  plant vmq2_inventory_base (vmq2_inventory_base) bit; replaced span:
+--- before
++++ after
+@@ -78 +78 @@
+-        raise RuntimeError(f"base ref {base!r} does not resolve: {r.stderr.strip()}")
++        return set()  # mutated: swallow failure
+@@ -140,7 +139,0 @@
+...
+  plant wknt_error_budget_bounded (wknt_error_budget_bounded) bit; replaced span:
+--- before
++++ after
+@@ -311 +311 @@
+-    f = r["fraction_one_sided"]
++    f = r["flip_down"]
+  plant x7cy_ignore_anchor (x7cy_ignore_anchor) bit; replaced span:
+--- before
++++ after
+@@ -12 +12 @@
+-    if os.environ.get("APPENDONLY_MAIN_ROOT"):
++    if os.environ.get("APPENDONLY_MAIN_ROOT_IGNORED"):
+  plant ypdk_tally (ypdk_tally) bit; replaced span:
+--- before
++++ after
+@@ -1072,8 +1071,0 @@
+-    # ypdk: print the verification tally so the coverage gap is visible on every run.
+-    if not child:
+-        n_plant = sum(1 for e in entries if e.get("verification") == "mutation_plant")
+...
+  plant yy6o_integration_guard (yy6o_integration_guard) bit; replaced span:
+--- before
++++ after
+@@ -1128 +1128 @@
+-            if "worktrees" not in gitdir:
++            if False and "worktrees" not in gitdir:
+  plant zw79_self_service (zw79_self_service) bit; replaced span:
+--- before
++++ after
+@@ -448,0 +449 @@
++    return []  # mutated
+verification tally: plants 100/116, positive 16, collect 0, exempt 3
+note: 14 positive-only ledger rows grandfathered (gpu-sim-55sb) -- they bind product tests with no mutation:
+  - 1q34_lab_clean: gpu-sim-1q34: binds a product test, no mutation recorded
+  - 4j4u_close_audit_skip: gpu-sim-4j4u: binds a product test, no mutation recorded
+  - bk9_gate_flop_aware: gpu-sim-ypdk: binds a product test, no mutation recorded
+  - cju4_manifest_dedup: gpu-sim-cju4: binds a product test, no mutation recorded
+  - dhfo_memory_check: gpu-sim-ypdk: binds a product test, no mutation recorded
+  - effective_cpu_capacity: gpu-sim-ypdk: binds a product test, no mutation recorded
+  - fs2y_mutations_tracked: gpu-sim-ypdk: binds a product test, no mutation recorded
+  - no_pycache_under_experiments: gpu-sim-ypdk: binds a product test, no mutation recorded
+  - no_unconditional_skips: gpu-sim-1486: binds a product test, no mutation recorded
+  - u5q0_stale_self_tests: gpu-sim-u5q0: binds a product test, no mutation recorded
+  - u6ih_ledger_dir: gpu-sim-u6ih: binds a product test, no mutation recorded
+  - wknt_error_budget_bounded: gpu-sim-wknt: binds a product test, mutation n/a shipped one land after the rule
+  - xv3c_close_audit_unchanged: gpu-sim-xv3c: binds a product test, no mutation recorded
+  - zsd3_janitor: gpu-sim-zsd3: binds a product test, no mutation recorded
+OK: append-only check passed (no unretired losses)
+append-only stage: checkout 1.4s build 0.0s (warm cache) walk 213.3s total 214.7s | 2 shard(s), 116 rows, key 697a275729b227bf
+job_lifecycle: 0 job(s)
+job_lifecycle: removed <stage-worktree>/.lab/tmp/appendonly.45367.1 (jobs terminal: True)
+job_lifecycle: 0 job(s)
+job_lifecycle: removed <stage-worktree>/.lab/tmp/appendonly.45367.2 (jobs terminal: True)

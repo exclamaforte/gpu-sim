@@ -1,0 +1,11 @@
+{
+  "name": "oui0_stage_sharding",
+  "beads": [
+    "gpu-sim-oui0"
+  ],
+  "state": "passing",
+  "test": "test_oui0_appendonly_stage.TestStageSharding.test_every_ledger_row_is_in_exactly_one_shard",
+  "bound_calls": 1,
+  "mutation": "oui0_stage_sharding",
+  "verification": "mutation_plant"
+}
