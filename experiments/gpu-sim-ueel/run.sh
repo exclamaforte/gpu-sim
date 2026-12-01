@@ -33,10 +33,23 @@ echo "teardown_said=$(grep -c 'every rank group was killed' .lab/tmp/ueel_hang.l
 echo "== C: one REAL collective through gpqueue (the subject this bead's acceptance names)"
 echo "segments_before_c=$(ls /dev/shm 2>/dev/null | grep -c '^gpusim-hqxw' || true)"
 echo "procs_before_c=$(python3 experiments/gpu-sim-ueel/scan_ranks.py)"
-python3 -m pytest tests/test_hqxw_link_table.py -q -p no:cacheprovider -k four_mib 2>&1 | tail -1
+# the job THIS run submits: diff the queue store before/after, so the record names its own job rather
+# than "the newest one", which is another run's as soon as anything else is queued.
+JOBS="$HOME/.local/state/gpqueue/jobs"
+ls "$JOBS" > .lab/tmp/ueel_jobs_before.txt 2>/dev/null || : 
+C_LINE="$(python3 -m pytest tests/test_hqxw_link_table.py -q -p no:cacheprovider -k four_mib 2>&1 | tail -1 | sed 's/ in [0-9.]*s$//')"
+echo "caseC=$C_LINE"
+ls "$JOBS" > .lab/tmp/ueel_jobs_after.txt 2>/dev/null || :
+C_NEW="$(comm -13 .lab/tmp/ueel_jobs_before.txt .lab/tmp/ueel_jobs_after.txt | grep '\.json$' | tr -d '\n')"
+echo "caseC_job=${C_NEW:-<none>}"
+echo "caseC_job_count=$(printf '%s' "$C_NEW" | grep -c 'json' || true)"
 echo "procs_after_c=$(python3 experiments/gpu-sim-ueel/scan_ranks.py)"
 echo "segments_after_c=$(ls /dev/shm 2>/dev/null | grep -c '^gpusim-hqxw' || true)"
-echo "newest_queue_job=$(ls -t "$HOME/.local/state/gpqueue/jobs" 2>/dev/null | head -1)"
 echo "pre_existing_leftovers_note=six segments from the 2026-11-29 runs were reaped AFTER an owner check (no live rank process, fuser silent); the counts above are this run's, and the test also asserts its own rid is empty"
 
+fails=0
+chk() { if [ "$1" = "$2" ]; then echo "ASSERT ok: $3"; else echo "ASSERT FAIL: $3 (got $1, want $2)"; fails=$((fails+1)); fi; }
+chk "$(printf '%s\n' "$C_LINE" | grep -c '^1 passed' || true)" 1 "case C's pytest summary is captured verbatim and says 1 passed"
+chk "$(printf '%s' "$C_NEW" | grep -c 'json' || true)" 1 "this run submitted exactly one queue job, and it is named"
+if [ "$fails" -ne 0 ]; then echo "UEEL RUN FAILED: $fails assertion(s)"; exit 1; fi
 if [ "$mode" = "--measure" ]; then python3 "$HERE/make_metrics.py" --write; else python3 "$HERE/make_metrics.py" --verify; fi

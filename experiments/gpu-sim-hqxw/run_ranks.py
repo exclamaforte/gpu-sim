@@ -75,6 +75,12 @@ def reap_segments(run_id, pids):
     A name we cannot attribute is REPORTED and left alone. A blanket rm of /dev/shm by prefix is
     exactly what the sweeper (gpu-sim-a8mb) must not do, and doing it here would be worse: this
     runs inside every hqxw test.
+
+    The LAUNCHER is an owner too: since gpu-sim-64tp landed, the fabric appends the owner pid to the run
+    id, and for a plain `run_ranks.py` launch that owner is THIS process (the ranks compute the name from
+    their parent, so they agree on it). Measured the moment the landing reached this branch's base: the
+    collective left /dev/shm/gpusim-hqxw-4mib-<rid>-<run_ranks pid> behind, and the test's own assertion
+    named it.
     """
     import glob
     removed, kept = [], []
@@ -155,7 +161,7 @@ def main(argv=None):
         # exit, because allreduce_test_size ends in _exit(0) and skips the library's atexit unlink
         # (gpu-sim-k4k9). Unlink only names this run owns; report the rest.
         if run_id:
-            reap_segments(run_id, {p.pid for p in procs.values()})
+            reap_segments(run_id, {p.pid for p in procs.values()} | {os.getpid()})
 
     print(f"run_ranks: ranks exited {rcs}")
     return 0 if all(rc == 0 for rc in rcs.values()) else 1

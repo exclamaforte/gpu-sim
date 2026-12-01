@@ -12,9 +12,10 @@
     "pytest": "1 passed",
     "rank_processes_before": 0,
     "rank_processes_after": 0,
-    "segments_before": 0,
-    "segments_after": 0,
-    "newest_queue_job": "20261130t231618-3546d955.json"
+    "segments_before": 3,
+    "segments_after": 3,
+    "job": "20261201t034037-d8deb58a.json",
+    "pytest_summary": "1 passed, 2 deselected"
   },
   "teardown_tests_passed": "3",
   "gate": "scripts/gate.sh --fast runs in the pre-submit at the tip being submitted; this record commits the RULE, not the result. Derive it at read time: the newest GATE OK record under .lab/gate-logs whose tip is an ancestor of HEAD (records are directories .lab/gate-logs/<tip8>-<timestamp>/), with drift measured by 'git diff --name-only <tip8>..HEAD'. UNVERIFIABLE FOR THIS TIP by design: handle none; delta derived at read time, not committed -- a copied derived value goes stale by construction."
