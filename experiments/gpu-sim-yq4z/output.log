@@ -1,0 +1,23 @@
+== A: the pre-submit's path -- bare exec, cwd = the repo root (must load every shard)
+COUNT 112
+caseA=112
+shards_on_disk=112
+== B: cwd is a subdirectory -- the search must walk up, not guess
+COUNT 112
+caseB=112
+== C: cwd has no repo above it (/) -- must REFUSE, never return an empty registry
+EXEC-FAILED RuntimeError
+WHY fs2y_mutations: cannot find scripts/fs2y_mutations.d and __file__ is not defined (this module was exec'd without it). Searched: /scripts/fs2y_mutations.d. Pass GPUSIM_FS2Y_MUTATIONS_DIR=/path/to/repo/scripts, or import the module normally. Refusing to build an EMPTY registry: an empty one makes ever
+caseC=1
+caseC_searched=1
+== D: a shard directory that exists and holds nothing -- must REFUSE too
+EXEC-FAILED RuntimeError
+WHY fs2y_mutations: the shard directory '<tree>/scripts/fs2y_mutations.d' yielded ZERO mutations (resolved via cwd <tree> (found <tree>/scripts/fs2y_mutations.d)). An empty registry is not a clean registry: every ledger row's mutation check would pass vacuously (gpu-sim-yq4z). Refusing.
+caseD=1
+== E: the tests that pin all of it
+5 passed
+caseE=5
+== F: the repo's own checker still sees the whole registry
+registry 112
+registry=112
+wrote metrics.json

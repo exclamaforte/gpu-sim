@@ -1,0 +1,14 @@
+{
+  "bead": "gpu-sim-yq4z",
+  "cpu_only": true,
+  "why_no_gpu": "a module-loading defect in the pre-submit path; nothing here touches a device",
+  "jobs": [],
+  "cpu_runs": [
+    {
+      "command": "bash experiments/gpu-sim-yq4z/run.sh --measure",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-yq4z/output.log",
+      "what": "bare exec from the repo root, from a subdirectory, from a tree-less cwd and from a zero-shard tree; plus the 5 tests"
+    }
+  ]
+}

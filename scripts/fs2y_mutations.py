@@ -10,7 +10,46 @@ import importlib.util
 import json
 import os
 
-_HERE = os.path.dirname(os.path.abspath(__file__))
+def _here():
+    """This file's directory, WITHOUT requiring __file__ (gpu-sim-yq4z).
+
+    The pre-submit execs this module in a BARE namespace (the shard loader's single-file
+    fallback), where `__file__` does not exist. The old first line raised NameError on that path,
+    the loader recorded a skip, and the registry came back EMPTY -- which makes every ledger row's
+    mutation check vacuous while the log shows one line nobody reads.
+
+    So resolve in three steps, each of which names what it used:
+      1. __file__, when the module was imported normally (every normal caller);
+      2. GPUSIM_FS2Y_MUTATIONS_DIR, for a caller that knows the tree and says so;
+      3. the working directory upward, for an exec whose cwd is (or is inside) the repo.
+    If none of them finds the shard directory, the caller gets a RuntimeError that names every
+    place that was searched -- never an empty registry.
+    """
+    g = globals()
+    if "__file__" in g:
+        return os.path.dirname(os.path.abspath(g["__file__"])), "__file__"
+    env = os.environ.get("GPUSIM_FS2Y_MUTATIONS_DIR")
+    if env:
+        return os.path.abspath(env), "GPUSIM_FS2Y_MUTATIONS_DIR=%s" % env
+    d = os.path.abspath(os.getcwd())
+    searched = []
+    while True:
+        cand = os.path.join(d, "scripts", "fs2y_mutations.d")
+        searched.append(cand)
+        if os.path.isdir(cand):
+            return os.path.join(d, "scripts"), "cwd %s (found %s)" % (d, cand)
+        parent = os.path.dirname(d)
+        if parent == d:
+            raise RuntimeError(
+                "fs2y_mutations: cannot find scripts/fs2y_mutations.d and __file__ is not defined "
+                "(this module was exec'd without it). Searched: %s. Pass "
+                "GPUSIM_FS2Y_MUTATIONS_DIR=/path/to/repo/scripts, or import the module normally. "
+                "Refusing to build an EMPTY registry: an empty one makes every ledger row's "
+                "mutation check vacuous (gpu-sim-yq4z)." % ", ".join(searched))
+        d = parent
+
+
+_HERE, _HERE_FROM = _here()
 _MUTATIONS_DIR = os.path.join(_HERE, "fs2y_mutations.d")
 
 MUTATIONS = {}
@@ -40,3 +79,9 @@ for _json_path in sorted(glob.glob(os.path.join(_MUTATIONS_DIR, "*.json"))):
                 f"mutation {_key!r}: .py exists but exports no apply; "
                 f"declare \"function\": null / \"data_only\": true in its .json "
                 f"or restore the apply function")
+
+if not MUTATIONS:
+    raise RuntimeError(
+        "fs2y_mutations: the shard directory %r yielded ZERO mutations (resolved via %s). An empty "
+        "registry is not a clean registry: every ledger row's mutation check would pass vacuously "
+        "(gpu-sim-yq4z). Refusing." % (_MUTATIONS_DIR, _HERE_FROM))
