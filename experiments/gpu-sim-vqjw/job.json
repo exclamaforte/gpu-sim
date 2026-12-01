@@ -1,0 +1,31 @@
+{
+  "bead": "gpu-sim-vqjw",
+  "branch": "lab/gpu-sim-vqjw",
+  "gpu_jobs": [],
+  "gpu_note": "CPU-only fix (a git base-resolution bug in a ledger test). No phase of this bead submits GPU work, so no gpqueue job id exists to cite; the plant is replayed by the ledger walker in a disposable worktree.",
+  "tree": "ef804aaa019d6a863c8ce59296bf8ac0600dc1cc",
+  "tree_note": "the code the evidence ran at, identified by TREE sha rather than by a branch commit sha: the landing rebase rewrites commit ids, a tree id survives it. Only the evidence records (this file and the two logs) were added after that tree.",
+  "cpu_runs": [
+    {
+      "name": "metrics",
+      "command": "bash experiments/gpu-sim-vqjw/run.sh",
+      "env": {
+        "CUDA_VISIBLE_DEVICES": ""
+      },
+      "started_at": "2026-12-01T18:44:40Z",
+      "finished_at": "2026-12-01T18:44:42Z",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-vqjw/output.log",
+      "observed": "3 passed (bound tests), 3 passed (superset guard), all seven arm measurements 1"
+    },
+    {
+      "name": "ledger row replay (plant must bite)",
+      "command": "scripts/disposable_worktree.sh --commit 9a5dfed6 -- python3 scripts/check_append_only.py --force --rows vqjw_base_pin",
+      "started_at": "2026-12-01T18:43:54Z",
+      "finished_at": "2026-12-01T18:44:01Z",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-vqjw/ledger-replay.log",
+      "observed": "plant vqjw_base_pin (vqjw_live_ref_restored) bit; verification tally: plants 99/115, positive 16, collect 0, exempt 3; OK: append-only check passed (no unretired losses)"
+    }
+  ]
+}
