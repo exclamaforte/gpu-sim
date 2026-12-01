@@ -1,0 +1,14 @@
+{
+  "bead": "gpu-sim-8kjd",
+  "cpu_only": true,
+  "jobs": [],
+  "why_no_gpu": "a Python fact recompute and a JSON comparison: no device, no CUDA, no NCCL, so a queue slot would be wasted and the job would be killed for ~0% GPU use",
+  "cpu_runs": [
+    {
+      "command": "bash experiments/gpu-sim-8kjd/run.sh",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-8kjd/output.log",
+      "what": "one full recompute (--full): reports the drifted key paths, does not rewrite docs/model_facts.json, leaves no dirty file"
+    }
+  ]
+}
