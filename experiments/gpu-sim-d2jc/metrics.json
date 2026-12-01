@@ -1,0 +1,22 @@
+{
+  "bead": "gpu-sim-d2jc",
+  "subject": "the rb66 plant must fail the bound test by ASSERTION, not by a fixture exception",
+  "cpu_only": true,
+  "unmutated": "16 passed",
+  "new_plant": {
+    "bound_test_assertion_failures": 1,
+    "assertion_error_lines": 2,
+    "failures_from_exceptions": 0
+  },
+  "pre_fix_plant": {
+    "tests_failed": 11,
+    "calledprocesserror_mentions": 41,
+    "verdict": "the FIXTURE broke; nothing was asserted about the property"
+  },
+  "restored": "16 passed",
+  "acceptance": {
+    "plant_fails_by_assertion": true,
+    "measurement_left_nothing_behind": true
+  },
+  "gate": "scripts/gate.sh --fast runs in the pre-submit at the tip being submitted; this record commits the RULE, not the result. Derive it at read time: the newest GATE OK record under .lab/gate-logs whose tip is an ancestor of HEAD (directories .lab/gate-logs/<tip8>-<timestamp>/), with drift measured by 'git diff --name-only <tip8>..HEAD'. UNVERIFIABLE FOR THIS TIP by design: handle none; delta derived at read time, not committed."
+}
