@@ -12,7 +12,7 @@ caseC_plant_names_budget=1
 caseC_plant_marker_present=1
 caseC_plant_failed_by_timeout_error=1
 == D: the walk is not cheaper -- no filter, same rows, walker untouched
-caseD_rows_on_disk=113
+caseD_rows_on_disk=114
 caseD_walker_diff_lines=0
 caseD_row_filter_options=0
 caseD_e2lf_test_diff_lines=0
@@ -29,6 +29,6 @@ ASSERT ok: and the test failed with TimeoutError, not a silent exit
 ASSERT ok: the walker and the stage script are untouched by this branch
 ASSERT ok: the walk test itself is untouched
 ASSERT ok: there is no row filter to skip, sample or limit the walk
-ASSERT ok: the walk still walks every row on disk (113)
+ASSERT ok: the walk still walks every row on disk (114)
 KME7 RUN OK
 wrote metrics.json
