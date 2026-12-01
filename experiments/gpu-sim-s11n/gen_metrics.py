@@ -106,8 +106,8 @@ def main(argv=None):
                     help="write metrics.json in place (the gate's jeb.2 convention)")
     args = ap.parse_args(argv)
 
-    suite = pytest("tests/test_job_lifecycle.py")
-    print("s11n: pytest tests/test_job_lifecycle.py -> %s"
+    suite = pytest("tests/test_job_lifecycle.py", "tests/test_s11n_stage_teardown.py")
+    print("s11n: pytest tests/test_job_lifecycle.py tests/test_s11n_stage_teardown.py -> %s"
           % (suite.stdout or suite.stderr).strip().splitlines()[-1])
     if suite.returncode != 0:
         print(suite.stdout + suite.stderr, file=sys.stderr)
