@@ -21,8 +21,8 @@ product defect.
     }
 
 * **Measured, not guessed.** The override is sized from wall clocks, and the measurement is named in the
-  commit and in the comment beside the number: the stage alone takes 358 s at main `6f5c414a` and 347 s at
-  ueel's tip `1ed0f336` (cold, disposable worktree, no GPU); the TEST is that stage plus its
+  commit and in the comment beside the number: the stage alone takes 358 s at the main tip this branch was cut from and 347 s at
+  the ueel branch's tip (both cold, disposable worktree, no GPU) (cold, disposable worktree, no GPU); the TEST is that stage plus its
   induced-violation worktree setup and measures **386 s at this branch's base**. The hqxw row additionally
   spends ~60 s on a systematically failing first attempt and a retry under load (8 of 8 observed batches:
   the reviewer's five plus three measured by this branch's own artifact runs, each "timed out after 60.0
@@ -116,7 +116,7 @@ would make the append-only walk replay a 350 s test inside the walk, i.e. multip
 to fix. The floor is the plant instead, and it was measured: setting the override to `400` makes
 `tests/test_kme7_per_test_budget.py` fail BY ASSERTION with
 
-    the e2lf walk budget is 400s; the walk measured 358s cold at main 6f5c414a ...
+    the e2lf walk budget is 400s; the walk measured 358s cold at the branch's base ...
 
 (2 failed, 4 passed), and restoring `1200` returns 6 passed. That is the property the bead needs: the budget
 cannot be lowered back under the measurement without a named, immediate failure.
