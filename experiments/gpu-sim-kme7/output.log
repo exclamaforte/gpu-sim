@@ -1,0 +1,34 @@
+== A: the budget table, its floor, and its plants
+caseA=6 passed
+budget_in_force=1200
+default_budget=300
+== B: the walk test at this tip -- longer than the old 300 s budget, and passing
+caseB=2 passed
+caseB_under_budget=1
+== C: the real-budget plant, recorded (1200 s of hang, measured once)
+caseC_plant_rc=1
+caseC_plant_wall_s=1200
+caseC_plant_names_budget=1
+caseC_plant_marker_present=1
+caseC_plant_failed_by_timeout_error=1
+== D: the walk is not cheaper -- no filter, same rows, walker untouched
+caseD_rows_on_disk=114
+caseD_walker_diff_lines=0
+caseD_row_filter_options=0
+caseD_e2lf_test_diff_lines=0
+ASSERT ok: the budget table's own tests all ran
+ASSERT ok: the walk test's budget in force is the measured 1200 s
+ASSERT ok: every other test keeps the 300 s default (no blanket raise)
+ASSERT ok: the walk test passes at this tip, unmodified
+ASSERT ok: with margin under the 1200 s budget
+ASSERT ok: the real-budget plant FAILED (a hang is not a pass)
+ASSERT ok: it ran the full budget (1200 s) before dying
+ASSERT ok: and the alarm named the budget in force
+ASSERT ok: and said it is infrastructure, not a product defect
+ASSERT ok: and the test failed with TimeoutError, not a silent exit
+ASSERT ok: the walker and the stage script are untouched by this branch
+ASSERT ok: the walk test itself is untouched
+ASSERT ok: there is no row filter to skip, sample or limit the walk
+ASSERT ok: the walk still walks every row on disk (114)
+KME7 RUN OK
+wrote metrics.json

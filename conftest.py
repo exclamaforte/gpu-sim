@@ -60,7 +60,34 @@ def pytest_configure(config):
     config.addinivalue_line("markers", "multiproc: marks tests that spawn multiple processes (skip under contention)")
 
 
+# Default wall budget for one test. gpu-sim-kme7: a test whose LEGITIMATE workload is bigger than this
+# gets a measured override below instead of a blanket raise -- the default keeps catching hangs.
 PER_TEST_BUDGET_S = 300
+
+# Overrides keyed by test FUNCTION name (not nodeid, which carries parameters and is unstable when a test
+# gains or loses one). Every entry states WHY and the measurement behind it; tests/test_kme7_per_test_
+# budget.py refuses a budget below the measurement it records, and refuses an entry whose test does not
+# exist, so this table cannot rot into a silent blanket exemption (gpu-sim-kme7).
+PER_TEST_BUDGET_OVERRIDES = {
+    # The e2lf test runs the FULL append-only walk (~113 ledger rows, one of them a real 2-rank
+    # collective through gpqueue). Cold-tree measurements (disposable worktree, no GPU, 2026-12-01):
+    # main 6f5c414a stage alone 358 s; ueel's tip 1ed0f336 347 s; the TEST is that stage plus its
+    # induced-violation worktree setup. The hqxw row also spends ~60 s on a systematically failing first
+    # attempt and a retry under load (10 of 10 observed batches: the reviewer's five plus five from this
+    # branch's own artifact runs), which is queue latency, not import cost.
+    # 1200 s is 3.3x the cold measurement and deliberately ABOVE the test's own 900 s subprocess timeout,
+    # so a genuinely stuck walk is reported by the walk's timeout (which names itself) and not by this
+    # alarm (which could only say "budget exceeded").
+    "test_stage_fails_on_induced_violation_and_leaves_no_worktree": 1200,
+}
+
+
+def _budget_for(item):
+    """The wall budget (seconds) for one collected test item."""
+    forced = os.environ.get("LAB_PER_TEST_BUDGET_S")
+    if forced:
+        return int(forced)
+    return PER_TEST_BUDGET_OVERRIDES.get(getattr(item, "name", ""), PER_TEST_BUDGET_S)
 
 
 def _handler(signum, frame):
@@ -68,15 +95,21 @@ def _handler(signum, frame):
     # marker the traceback of a slow test was indistinguishable from a real
     # failure ("unretired deletion ... TimeoutError"), and main went red on a
     # test that passes on an idle box.
+    budget = _CURRENT_BUDGET[0]
     print(f"\nTEST TIMEOUT (infrastructure, not a product defect): "
-          f"per-test wall budget {PER_TEST_BUDGET_S}s exceeded", file=sys.stderr)
-    raise TimeoutError("per-test wall budget exceeded (%ds)" % PER_TEST_BUDGET_S)
+          f"per-test wall budget {budget}s exceeded", file=sys.stderr)
+    raise TimeoutError("per-test wall budget exceeded (%ds)" % budget)
+
+
+_CURRENT_BUDGET = [PER_TEST_BUDGET_S]
 
 
 @pytest.fixture(autouse=True)
-def _per_test_timeout():
+def _per_test_timeout(request):
+    budget = _budget_for(request.node)
+    _CURRENT_BUDGET[0] = budget
     signal.signal(signal.SIGALRM, _handler)
-    signal.alarm(PER_TEST_BUDGET_S)
+    signal.alarm(budget)
     yield
     signal.alarm(0)
 
