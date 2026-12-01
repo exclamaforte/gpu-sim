@@ -1,7 +1,22 @@
 {
   "bead": "gpu-sim-kme7",
   "cpu_only": true,
-  "why_no_gpu": "the subject is a pytest wall budget and the append-only walk; the walk\u2019s one GPU row runs through gpqueue inside the stage and is not what is measured here",
+  "cpu_runs": [
+    {
+      "command": "bash experiments/gpu-sim-kme7/run.sh --measure",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-kme7/output.log",
+      "note": "the artifact: the budget table and its plants, the walk test at this tip, the recorded real-budget plant, and the not-cheaper checks"
+    },
+    {
+      "command": "LAB_PER_TEST_BUDGET_S=1200 python3 -m pytest .lab/tmp/kme7-realplant/test_hang.py -q",
+      "exit_code": 1,
+      "expected_exit_code": 1,
+      "log": "experiments/gpu-sim-kme7/real_budget_plant.log",
+      "note": "the plant at the REAL budget: a genuine hang must die on the alarm at 1200 s and name the budget in force; exit 1 is the pass condition"
+    }
+  ],
   "jobs": [],
-  "run": "bash experiments/gpu-sim-kme7/run.sh --measure"
+  "run": "bash experiments/gpu-sim-kme7/run.sh --measure",
+  "why_no_gpu": "the subject is a pytest wall budget and the append-only walk; the walk\u2019s one GPU row runs through gpqueue inside the stage and is not what is measured here"
 }
