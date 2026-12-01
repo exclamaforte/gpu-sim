@@ -17,9 +17,14 @@ OUT = HERE / "metrics.json"
 # The measured numbers this budget was sized from, and the rule the record is judged by. These are
 # MEASUREMENTS (2026-12-01, cold disposable worktrees), not derived values, so they are stated here and
 # cross-checked against the log line by line below.
+# NOT a gate citation: this file records a wall budget, not a product measurement, so there is no run tip
+# to cite. The "none -- ..." form is the declared-none convention scripts/check_gate_citations.py reads
+# (reported, not failed); writing a tip hash here would be the derived-value-as-fact mistake this lab has
+# already paid for twice.
 GATE_RULE = (
-    "the e2lf walk test must PASS with margin at this tip under the budget it declares, and a stage that "
-    "truly hangs must still time out and name the budget in force (gpu-sim-kme7)"
+    "none -- CPU-only budget artifact: this record is a pytest per-test wall budget, not a product "
+    "measurement, so it cites no run; the walk test's own result is the record, and the harness "
+    "re-executes this file's measuring mode through measure.json (gpu-sim-kme7)"
 )
 
 
