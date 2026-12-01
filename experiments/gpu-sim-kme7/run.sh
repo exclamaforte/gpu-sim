@@ -17,6 +17,10 @@
 #   D  the walk is NOT cheaper: no row filter exists, the row count on disk is what the walk walks, and
 #      nothing under scripts/ that runs the walk was touched by this branch.
 set -uo pipefail
+# the lab's five pins: without them a two-thread BLAS can turn a budget measurement into a scheduling
+# accident, and tests/test_pin_coverage.py refuses an artifact run.sh that omits them
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
+       VECLIB_MAXIMUM_THREADS=1 NUMEXPR_NUM_THREADS=1
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
 cd "$ROOT" || exit 1
