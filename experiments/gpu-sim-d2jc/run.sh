@@ -15,7 +15,11 @@ restore() { cp -f .lab/tmp/d2jc_test.bak "$T"; }
 trap restore EXIT
 
 echo "== A: unmutated -- the whole file passes, including the new fixture test"
-A="$(python3 -m pytest "$T" -q -p no:cacheprovider 2>&1 | tail -1 || true)"; echo "caseA=$A"
+A="$(python3 -m pytest "$T" -q -p no:cacheprovider 2>&1 | tail -1 | sed 's/ in [0-9.]*s$//' || true)"
+A="${A:-<no summary line>}"
+echo "caseA=$A"
+caseA_passed="$(printf '%s\n' "$A" | sed -n 's/^\([0-9]\+\) passed.*/\1/p')"
+echo "caseA_passed=${caseA_passed:-0}"
 
 echo "== B: the PLANT (init -q, no explicit branch) -- the bound test must fail by ASSERTION"
 python3 - <<'PY'
@@ -39,7 +43,23 @@ echo "caseC_assertion=$(printf '%s\n' "$C" | grep -c 'AssertionError' || true)"
 restore
 
 echo "== D: restored -- the file passes again, so the measurement left nothing behind"
-D="$(python3 -m pytest "$T" -q -p no:cacheprovider 2>&1 | tail -1 || true)"; echo "caseD=$D"
-git diff --stat -- "$T" | tail -1
+# pytest's summary carries a duration; strip it so the captured log is a function of the tree.
+D="$(python3 -m pytest "$T" -q -p no:cacheprovider 2>&1 | tail -1 | sed 's/ in [0-9.]*s$//' || true)"
+D="${D:-<no summary line: the run did not complete>}"
+echo "caseD=$D"
+caseD_passed="$(printf '%s\n' "$D" | sed -n 's/^\([0-9]\+\) passed.*/\1/p')"
+caseD_failed="$(printf '%s\n' "$D" | sed -n 's/.*\([0-9]\+\) failed.*/\1/p' | head -1)"
+echo "caseD_passed=${caseD_passed:-0}"
+echo "caseD_failed=${caseD_failed:-0}"
+# a REAL empty diff, not a substring: the restored file must be byte-identical to the committed one
+restore_diff="$(git diff --name-only -- "$T")"
+echo "restore_diff=${restore_diff:-<clean>}"
+echo "restore_clean=$([ -z "$restore_diff" ] && echo 1 || echo 0)"
 
+fails=0
+chk() { if [ "$1" = "$2" ]; then echo "ASSERT ok: $3"; else echo "ASSERT FAIL: $3 (got $1, want $2)"; fails=$((fails+1)); fi; }
+chk "${caseD_passed:-0}" "${caseA_passed:-0}" "restored run passes as many tests as the unmutated one"
+chk "${caseD_failed:-0}" 0 "and none fail"
+chk "$([ -z "$restore_diff" ] && echo 1 || echo 0)" 1 "the restored tree is byte-identical (empty git diff)"
+if [ "${fails:-0}" -ne 0 ]; then echo "D2JC RUN FAILED: $fails assertion(s)"; exit 1; fi
 if [ "$mode" = "--measure" ]; then python3 "$HERE/make_metrics.py" --write; else python3 "$HERE/make_metrics.py" --verify; fi
