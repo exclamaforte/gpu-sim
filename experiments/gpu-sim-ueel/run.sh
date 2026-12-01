@@ -37,7 +37,7 @@ echo "procs_before_c=$(python3 experiments/gpu-sim-ueel/scan_ranks.py)"
 # than "the newest one", which is another run's as soon as anything else is queued.
 JOBS="$HOME/.local/state/gpqueue/jobs"
 ls "$JOBS" > .lab/tmp/ueel_jobs_before.txt 2>/dev/null || : 
-C_LINE="$(python3 -m pytest tests/test_hqxw_link_table.py -q -p no:cacheprovider -k four_mib 2>&1 | tail -1 | sed 's/ in [0-9.]*s$//')"
+C_LINE="$(python3 -m pytest tests/test_hqxw_link_table.py -q -p no:cacheprovider -k four_mib 2>&1 | tail -1 | sed 's/ in [0-9.]*s.*$//')"
 echo "caseC=$C_LINE"
 ls "$JOBS" > .lab/tmp/ueel_jobs_after.txt 2>/dev/null || :
 C_NEW="$(comm -13 .lab/tmp/ueel_jobs_before.txt .lab/tmp/ueel_jobs_after.txt | grep '\.json$' | tr -d '\n')"

@@ -57,3 +57,15 @@ still not reach the harness's `sleep`/`_exit(0)` path, spinning in userspace or 
 unavailable (yama `ptrace_scope=1`, no passwordless sudo), so the spin site is **not established**. With
 the teardown fixed, an overrun can no longer hold the card for hours, so this is a performance question
 rather than a leak -- and it is not answered here.
+
+## What is deterministic here, and what deliberately is not
+
+`metrics.json` is a function of the tree and of the run's RESULT: the collector test's own summary, the
+segment/process counts, and `job_named` (1 when the artifact named the queue job this run submitted).
+
+The literal job id is in `output.log` and nowhere else -- it embeds a timestamp (`20261201t034014-ea20bc6a`),
+so a derived record holding it would differ on every run and could never converge under a byte comparison.
+The record therefore states THAT its own job was named and asserted (1), while the log carries the id a
+reader can look up in `~/.local/state/gpqueue/jobs`. The 96l8 stage compares `metrics.json`, and it restores
+every path the measuring mode rewrote, so the log's job id neither blocks a stale-record verdict nor leaves
+the worktree dirty.

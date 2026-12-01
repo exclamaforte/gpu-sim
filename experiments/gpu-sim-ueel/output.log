@@ -1,5 +1,5 @@
 == A: the teardown tests (CPU-only: the ranks are a script that makes the segment and hangs)
-3 passed in 6.21s
+3 passed in 6.26s
 == B: the measured defect, reproduced: fake ranks that overrun a 3 s bound
 segments_before=0
 hang_rc=2
@@ -7,13 +7,13 @@ stray_procs=0
 segments_after=0
 teardown_said=1
 == C: one REAL collective through gpqueue (the subject this bead's acceptance names)
-segments_before_c=3
+segments_before_c=0
 procs_before_c=0
 caseC=1 passed, 2 deselected
-caseC_job=20261201t034037-d8deb58a.json
+caseC_job=20261201t053040-f168f00b.json
 caseC_job_count=1
 procs_after_c=0
-segments_after_c=3
+segments_after_c=0
 pre_existing_leftovers_note=six segments from the 2026-11-29 runs were reaped AFTER an owner check (no live rank process, fuser silent); the counts above are this run's, and the test also asserts its own rid is empty
 ASSERT ok: case C's pytest summary is captured verbatim and says 1 passed
 ASSERT ok: this run submitted exactly one queue job, and it is named

@@ -44,7 +44,10 @@ def build():
             "rank_processes_after": _num(text, "procs_after_c"),
             "segments_before": _num(text, "segments_before_c"),
             "segments_after": _num(text, "segments_after_c"),
-            "job": (re.search(r"^caseC_job=(\S+)$", text, re.M) or [None, None])[1],
+            # the LITERAL job id stays in output.log (it names the run's own submission, which is what the
+            # review asked for) but cannot go in metrics.json: the id embeds a timestamp, so a derived
+            # record holding it would differ on every run and could never converge under a byte comparison.
+            "job_named": 1 if re.search(r"^caseC_job=\d{8}t\d{6}-[0-9a-f]+\.json$", text, re.M) else 0,
             "pytest_summary": (re.search(r"^caseC=(.+)$", text, re.M) or [None, None])[1],
         },
         "teardown_tests_passed": (re.search(r"^(\d+) passed", text, re.M) or [None, None])[1],
