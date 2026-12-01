@@ -12,12 +12,15 @@ caseC_says_no_declaration=1
 == D: the stage is in the gate the pre-submit runs
 caseD_stage_wired=1
 == E: the tests that pin all of it
-5 passed in 0.45s
-caseE_passed=5
+caseE_prereq=fresh
+8 passed
+caseE_passed=8
 ASSERT ok: a stale record FAILS
 ASSERT ok: and it says the committed record is not this tree's
 ASSERT ok: the failed check left no dirty tree
 ASSERT ok: a matching record passes
 ASSERT ok: no declared measuring mode is a FAILURE, not a pass
+ASSERT ok: the tests that pin the checker actually ran (8 of them)
+ASSERT ok: the prerequisite library is fresh in this tree
 wrote metrics.json
 96L8 RUN OK

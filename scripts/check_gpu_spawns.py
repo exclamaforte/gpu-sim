@@ -399,6 +399,27 @@ def _allowlist(root):
     return out
 
 
+def _measure_commands(root):
+    """(path, argv) for every experiments/<id>/measure.json declaring a command (gpu-sim-96l8).
+
+    measure.json is a NEW command surface: scripts/check_metrics_staleness.py executes it inside the
+    pre-submit. It is not a .sh or a .py, so this scanner used to walk past it -- a declared direct GPU
+    spawn there would run outside gpu_run.sh, in the gate, with no queue record.
+    """
+    import json
+    for path in _iter_experiment_files(root):
+        if os.path.basename(path) != "measure.json":
+            continue
+        try:
+            cmd = json.loads(Path(path).read_text()).get("command")
+        except Exception:                                  # noqa: BLE001 - unreadable is reported elsewhere
+            continue
+        if isinstance(cmd, str):
+            cmd = ["bash", "-lc", cmd]
+        if isinstance(cmd, list) and cmd:
+            yield path, [str(a) for a in cmd]
+
+
 def _scan_targets(root):
     """Every .sh and .py under experiments/, plus tests/*.py (N1: the directive names tests)."""
     for path in _iter_experiment_files(root):
@@ -461,6 +482,15 @@ def check(root):
     seen_allow = set()
     scanned = 0
     routed_files = 0
+
+    for path, declared in _measure_commands(root):
+        rel = os.path.relpath(path, root)
+        gpu = [a for a in declared if _is_gpu_token(a, root)]
+        if gpu and not any("scripts/gpu_run.sh" in a for a in declared):
+            violations.append(
+                "%s: declares a GPU command outside gpu_run.sh (%s) -- the pre-submit EXECUTES this "
+                "declaration, so it must be a queue submission (gpu-sim-96l8)" % (rel, " ".join(gpu)))
+            seen_allow.add(rel)
 
     for path in _scan_targets(root):
         rel = os.path.relpath(path, root)

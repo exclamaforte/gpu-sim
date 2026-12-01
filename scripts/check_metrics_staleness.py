@@ -70,7 +70,45 @@ def _committed(root, rel):
 
 
 def _restore(root, rel, blob):
+    """Write the committed bytes of one path back."""
     (root / rel).write_bytes(blob)
+
+
+def _status(root):
+    """Tracked paths that differ from HEAD, plus untracked files, as {relpath: status}."""
+    out = subprocess.run(["git", "-C", str(root), "status", "--porcelain", "--untracked-files=all"],
+                         capture_output=True, text=True, timeout=300)
+    seen = {}
+    for line in out.stdout.splitlines():
+        code, _, path = line[:2], line[2:3], line[3:]
+        seen[path] = code
+    return seen
+
+
+def _restore_touched(root, before):
+    """Put the tree back exactly as the run found it.
+
+    BLOCKING 1 of the review: restoring metrics.json alone is not enough. A measuring mode that also
+    rewrites output.log (this repo's own convention!) leaves the tree dirty -- which is the very class this
+    bead exists to stop, and the gate's own dirty-digest stage fails on it. So: anything the run changed
+    that was NOT dirty before is restored from HEAD, and anything it created is removed.
+    """
+    after = _status(root)
+    touched = sorted(set(after) - set(before))
+    restored, removed = [], []
+    for rel in touched:
+        path = root / rel
+        blob = _committed(root, rel)
+        if blob is None:
+            try:
+                path.unlink()
+                removed.append(rel)
+            except FileNotFoundError:
+                pass
+        else:
+            path.write_bytes(blob)
+            restored.append(rel)
+    return restored, removed
 
 
 def check(root, exp, verbose=False):
@@ -90,6 +128,14 @@ def check(root, exp, verbose=False):
             % (exp.name, exp.relative_to(root))]
     try:
         decl = json.loads(measure.read_text())
+        if decl.get("gpu", False):
+            flat = " ".join(decl.get("command") or [])
+            if "scripts/gpu_run.sh" not in flat:
+                return False, [
+                    "%s: measure.json declares gpu:true but its command does not go through "
+                    "scripts/gpu_run.sh, so the pre-submit would spawn a GPU binary outside the queue. "
+                    "Declare the submission (e.g. [\"bash\", \"scripts/gpu_run.sh\", ...]) or set "
+                    "gpu:false if the mode is CPU-only." % exp.name]
         cmd = decl["command"]
         if isinstance(cmd, str):
             cmd = ["bash", "-lc", cmd]
@@ -99,16 +145,19 @@ def check(root, exp, verbose=False):
     committed = _committed(root, rel_metrics)
     if committed is None:
         return False, ["%s: metrics.json is not committed; there is nothing to compare against" % exp.name]
+    before_status = _status(root)
     env = dict(os.environ, **PINS)
     if not decl.get("gpu", False):
         env["CUDA_VISIBLE_DEVICES"] = ""                 # a CPU-declared artifact must not touch a device
     try:
         run = subprocess.run(cmd, cwd=str(exp), env=env, capture_output=True, text=True, timeout=bound)
     except subprocess.TimeoutExpired:
+        _restore_touched(root, before_status)
         _restore(root, rel_metrics, committed)
         return False, ["%s: measuring mode exceeded its declared wall bound (%ss)" % (exp.name, bound)]
     after = metrics.read_bytes() if metrics.exists() else b""
     same = after == committed
+    restored, removed = _restore_touched(root, before_status)
     _restore(root, rel_metrics, committed)
     if run.returncode != 0:
         tail = ((run.stdout or "") + (run.stderr or ""))[-800:].strip()
@@ -121,6 +170,9 @@ def check(root, exp, verbose=False):
             "%s: the COMMITTED metrics.json is not what this tree measures. Re-run the measuring mode "
             "and commit the regenerated file. First lines only in the fresh measurement: %s"
             % (exp.name, diffs)]
+    if restored or removed:
+        msgs.append("%s: the measuring mode also rewrote %s; restored from HEAD"
+                    % (exp.name, ", ".join(restored + removed)))
     if verbose:
         msgs.append("%s: metrics.json matches a fresh measurement of this tree" % exp.name)
     return True, msgs or ["%s: metrics.json matches a fresh measurement of this tree" % exp.name]

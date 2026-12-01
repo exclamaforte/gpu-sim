@@ -19,7 +19,8 @@ def _git(repo, *args):
     return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, timeout=120)
 
 
-def _artifact(tmp_path, committed, measured, declare=True, bound=120):
+def _artifact(tmp_path, committed, measured, declare=True, bound=120, also_output=False,
+              gpu=False):
     """A throwaway repo with one artifact whose measuring mode writes `measured` into metrics.json."""
     repo = tmp_path / "repo"
     exp = repo / "experiments" / "bead1"
@@ -30,15 +31,18 @@ def _artifact(tmp_path, committed, measured, declare=True, bound=120):
         "  cat > metrics.json <<'JSON'\n"
         '{"shards": ' + str(measured) + "}\n"
         "JSON\n"
-        "  exit 0\nfi\n"
+        + ("  echo 'measured' > output.log\n" if also_output else "")
+        + "  exit 0\nfi\n"
         "echo 'default mode: verify only, writes nothing'\n")
     (exp / "run.sh").write_text(body)
     # the committed bytes are the MEASURING MODE's bytes: byte equality is only meaningful when one
     # writer produces the record, which is the convention this check enforces
     (exp / "metrics.json").write_text('{"shards": %d}\n' % committed)
+    (exp / "output.log").write_text("committed log\n")
+    (exp / "notes.md").write_text("committed note\n")
     if declare:
         (exp / "measure.json").write_text(
-            json.dumps({"command": ["bash", "run.sh", "--measure"], "gpu": False,
+            json.dumps({"command": ["bash", "run.sh", "--measure"], "gpu": gpu,
                         "wall_bound_s": bound}, indent=2) + "\n")
     _git(repo, "init", "-q", "-b", "main")
     _git(repo, "config", "user.email", "t@example.com")
@@ -99,3 +103,49 @@ def test_a_measuring_mode_that_fails_is_a_FAILURE(tmp_path):
     r = _check(repo, exp)
     assert r.returncode == 1, r.stdout + r.stderr
     assert "exited 3" in r.stdout, r.stdout
+
+
+def test_a_measuring_mode_that_also_rewrites_output_log_leaves_the_tree_clean(tmp_path):
+    """BLOCKING 1 of the review: restoring metrics.json alone is not a clean tree.
+
+    This repo's own convention is that the measuring mode writes metrics.json AND output.log. The first
+    version of the checker restored only metrics.json, so on the stale path the tree was left dirty --
+    which is the class this bead exists to stop, and the gate's own dirty-digest stage fails on it.
+    """
+    repo, exp = _artifact(tmp_path, committed=110, measured=112, also_output=True)
+    before = {p.name: p.read_bytes() for p in exp.iterdir()}
+    r = _check(repo, exp)
+    assert r.returncode == 1, r.stdout + r.stderr
+    after = {p.name: p.read_bytes() for p in exp.iterdir()}
+    assert after == before, "the check left the artifact directory changed: %s" % (
+        sorted(k for k in after if after.get(k) != before.get(k)),)
+    status = _git(repo, "status", "--porcelain", "--untracked-files=all").stdout.strip().splitlines()
+    dirty = [l for l in status if "experiments/bead1/" in l]
+    assert dirty == [], "the check left the worktree dirty: %s" % dirty
+
+
+def test_gpu_true_must_go_through_gpu_run_sh(tmp_path):
+    """CHECKLIST 3: measure.json is a command surface the gate executes; gpu work must not bypass gpu_run.sh."""
+    repo, exp = _artifact(tmp_path, committed=112, measured=112, gpu=True)
+    r = _check(repo, exp)
+    assert r.returncode == 1, "a gpu:true command outside gpu_run.sh was accepted:\n" + r.stdout
+    assert "does not go through" in r.stdout and "gpu_run.sh" in r.stdout, r.stdout
+
+
+def test_the_spawn_guard_scans_measure_json(tmp_path):
+    """CHECKLIST 3: the guard must see the surface the pre-submit EXECUTES.
+
+    measure.json is neither a .sh nor a .py, so the spawn guard walked past it. A declared direct GPU
+    command there would run inside the gate, outside gpu_run.sh, with no queue record.
+    """
+    repo = tmp_path / "repo"
+    exp = repo / "experiments" / "bead9"
+    exp.mkdir(parents=True)
+    (exp / "measure.json").write_text(json.dumps({
+        "command": ["bash", "run.sh", "--measure",
+                    "experiments/gpu-sim-m3d.8/build/allreduce_test_size"],
+        "gpu": True, "wall_bound_s": 60}) + "\n")
+    r = subprocess.run([sys.executable, str(ROOT / "scripts" / "check_gpu_spawns.py"),
+                        "--root", str(repo)], capture_output=True, text=True, timeout=300)
+    assert r.returncode == 1, "a measure.json declaring a direct GPU spawn passed the guard:\n" + r.stdout
+    assert "outside gpu_run.sh" in (r.stdout + r.stderr), r.stdout + r.stderr

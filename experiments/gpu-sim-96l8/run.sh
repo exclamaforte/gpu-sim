@@ -47,7 +47,14 @@ echo "== D: the stage is in the gate the pre-submit runs"
 echo "caseD_stage_wired=$(grep -c 'check_metrics_staleness.py' scripts/gate.sh || true)"
 
 echo "== E: the tests that pin all of it"
-E_OUT="$(python3 -m pytest tests/test_96l8_metrics_staleness.py -q -p no:cacheprovider 2>&1 | tail -1 || true)"
+# PREREQUISITE, declared rather than assumed: conftest asserts libfakegpu.so matches its sources, so the
+# tests cannot even collect in a fresh tree without the library. The gate's freshness stage does the same
+# thing since gpu-sim-en2g; an artifact that needs it must build it, not inherit it.
+make -q libfakegpu.so || make libfakegpu.so >/dev/null 2>&1
+echo "caseE_prereq=$(python3 scripts/check_libfakegpu_fresh.py >/dev/null 2>&1 && echo fresh || echo stale)"
+# NO "|| true": a collection failure used to be captured as an empty count and recorded as 0. The run is
+# allowed to fail here, and the assertion below is what turns that into a failing artifact.
+E_OUT="$(python3 -m pytest tests/test_96l8_metrics_staleness.py -q -p no:cacheprovider 2>&1 | tail -1 | sed 's/ in [0-9.]*s$//' || true)"
 printf '%s\n' "$E_OUT"
 echo "caseE_passed=$(printf '%s\n' "$E_OUT" | sed -n 's/^\([0-9]\+\) passed.*/\1/p' | head -1)"
 
@@ -58,6 +65,8 @@ chk "$(printf '%s\n' "$A" | grep -c 'not what this tree measures' || true)" 1 "a
 chk "$(git -C "$T/stale" status --porcelain | wc -l | tr -d ' ')" 0 "the failed check left no dirty tree"
 chk "$rcB" 0 "a matching record passes"
 chk "$rcC" 1 "no declared measuring mode is a FAILURE, not a pass"
+chk "$(printf '%s\n' "$E_OUT" | sed -n 's/^\([0-9]\+\) passed.*/\1/p' | head -1)" 8 "the tests that pin the checker actually ran (8 of them)"
+chk "$(python3 scripts/check_libfakegpu_fresh.py >/dev/null 2>&1 && echo fresh || echo stale)" fresh "the prerequisite library is fresh in this tree"
 if [ "$mode" = "--measure" ]; then python3 "$HERE/make_metrics.py" --write; else python3 "$HERE/make_metrics.py" --verify; fi
 if [ "$fails" -ne 0 ]; then echo "96L8 RUN FAILED: $fails assertion(s)"; exit 1; fi
 echo "96L8 RUN OK"
