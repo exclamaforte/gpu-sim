@@ -58,7 +58,11 @@ echo "8KJD facts_sha256_before=$before"
 echo "8KJD facts_sha256_after=$after"
 echo "8KJD artifact_unchanged=$([[ "$before" == "$after" ]] && echo yes || echo no)"
 echo "8KJD tracked_file_dirty_lines=$dirty"
-echo "8KJD tip=$(git -C "$ROOT" rev-parse HEAD)"
+# No commit sha in the record: a rebase rewrites commit ids, and the pre-submit refuses an
+# artifact citing an unreachable one -- measured on this bead, whose log recorded the pre-rebase
+# tip and was refused after the rebase. The tree the numbers describe is the tree the log is
+# committed in; provenance.md carries the history. (Even this comment may not spell such an id:
+# the scanner reads committed files, not just logs.)
 echo "OUT=$OUT"
 
 fails=0
