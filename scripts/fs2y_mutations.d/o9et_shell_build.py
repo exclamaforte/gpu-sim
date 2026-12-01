@@ -4,8 +4,9 @@ MUTATIONS = {"o9et_shell_build": 'o9et: shell-mediated build failure counted as 
 def apply(root):
     """Pre-fix behaviour: only compiler tokens name a build error, so a shell-mediated build is a "bite".
 
-    Then tests/test_o9et_shell_mediated_build.py's first two tests fail BY ASSERTION (the classifier
-    returns "" for `bash .../build.sh`).
+    The replacement keeps the line continuation and adds no comment after it -- a comment there is a
+    SyntaxError, which the append-only walk caught immediately ('mutation left the test module
+    unparseable'), and it is right: an unparseable tree is not a plant.
     """
     import os
     path = os.path.join(root, "scripts", "plant_verify.py")
@@ -14,5 +15,5 @@ def apply(root):
     if needle not in backup:
         raise RuntimeError("o9et_shell_build mutation did not apply: the classifier call moved")
     with open(path, "w") as f:
-        f.write(backup.replace(needle, "            or False \\  # PRE-FIX: shell-mediated builds unnamed", 1))
+        f.write(backup.replace(needle, "            or (False and _shell_mediated_build(text)) \\", 1))
     return backup, path
