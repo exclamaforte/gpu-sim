@@ -1,0 +1,28 @@
+{
+  "bead": "gpu-sim-sxtg",
+  "branch": "lab/gpu-sim-sxtg",
+  "gpu_jobs": [],
+  "gpu_note": "CPU-only fix (the fs2y ledger's self-reference rule). No phase of this bead submits GPU work, so no gpqueue job id exists to cite; the plant is replayed by the ledger walker in a disposable worktree.",
+  "cpu_runs": [
+    {
+      "name": "metrics",
+      "command": "bash experiments/gpu-sim-sxtg/run.sh",
+      "env": {
+        "CUDA_VISIBLE_DEVICES": ""
+      },
+      "started_at": "2026-12-01T17:45:54Z",
+      "finished_at": "2026-12-01T17:47:04Z",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-sxtg/output.log"
+    },
+    {
+      "name": "ledger row replay (plant must bite)",
+      "command": "scripts/disposable_worktree.sh --commit HEAD -- python3 scripts/check_append_only.py --force --rows sxtg_self_reference_rule",
+      "started_at": "2026-12-01T17:47:12Z",
+      "finished_at": "2026-12-01T17:47:18Z",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-sxtg/ledger-replay.log",
+      "observed": "plant sxtg_self_reference_rule (sxtg_exec_axis_disabled) bit; verification tally: plants 98/114, positive 16, collect 0, exempt 3; OK: append-only check passed (no unretired losses)"
+    }
+  ]
+}
