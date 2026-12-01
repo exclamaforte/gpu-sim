@@ -1,0 +1,25 @@
+{
+  "bead": "gpu-sim-96l8",
+  "subject": "the gate must re-execute an artifact's MEASURING mode; a stale record must fail",
+  "cpu_only": true,
+  "stale_artifact": {
+    "checker_exit": 1,
+    "names_the_record_as_not_this_tree_s": 1,
+    "left_tree_dirty_lines": 0
+  },
+  "matching_artifact": {
+    "checker_exit": 0
+  },
+  "undeclared_measuring_mode": {
+    "checker_exit": 1,
+    "says_no_declaration": 1
+  },
+  "stage_present_in_gate_sh": true,
+  "tests_passed": 8,
+  "acceptance": {
+    "gate_fails_on_a_deliberately_stale_artifact": true,
+    "no_vacuous_pass_without_a_measurement": true,
+    "a_refusal_does_not_edit_the_tree": true
+  },
+  "gate": "scripts/gate.sh --fast (which now runs the 'metrics staleness' stage) runs in the pre-submit at the tip being submitted; this record commits the RULE, not the result. Derive it at read time: the newest GATE OK record under .lab/gate-logs whose tip is an ancestor of HEAD (directories .lab/gate-logs/<tip8>-<timestamp>/), with drift measured by 'git diff --name-only <tip8>..HEAD'. UNVERIFIABLE FOR THIS TIP by design: handle none; delta derived at read time, not committed."
+}

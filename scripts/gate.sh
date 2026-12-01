@@ -133,7 +133,8 @@ _DECLARED_ALL=("pytest tests/" "docs section 0 vs model" "append-only records"
   "close_audit unchanged" "close audit (concrete artifacts)"
   "interposer guard uniqueness" "libfakegpu freshness" "prose-number provenance"
   "claims register" "radius prose" "no vacuous assertions" "gate citations"
-  "trunk refs agree" "shard format" "fs metadata headroom" "blob size")
+  "trunk refs agree" "shard format" "fs metadata headroom" "blob size"
+  "metrics staleness (re-measured)")
 run_hard() {  # name, command...
   local name="$1"; shift
   RAN+=("$name")
@@ -241,6 +242,10 @@ run_hard "prose-number provenance" python3 scripts/check_prose_numbers.py
 run_hard "claims register" python3 scripts/gen_claims_register.py --check
 run_hard "radius prose" python3 scripts/render_radius_prose.py --check
 run_hard "no vacuous assertions" python3 scripts/check_no_vacuous_asserts.py
+# gpu-sim-96l8: the jeb.2 byte-diff compares metrics.json to itself when the artifact's default mode
+# writes nothing (--measure/--verify convention). This stage re-executes the artifact's OWN measuring
+# mode, declared in experiments/<id>/measure.json, and fails when the committed record differs.
+run_hard "metrics staleness (re-measured)" python3 scripts/check_metrics_staleness.py
 run_hard "gate citations" python3 scripts/check_gate_citations.py
 run_hard "trunk refs agree" python3 scripts/check_trunk_refs.py
 run_hard "shard format" python3 scripts/check_shard_format.py

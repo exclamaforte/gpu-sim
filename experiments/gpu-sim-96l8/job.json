@@ -1,0 +1,14 @@
+{
+  "bead": "gpu-sim-96l8",
+  "cpu_only": true,
+  "why_no_gpu": "the subject is whether a gate stage can see a stale record; the fixtures are throwaway repos whose measuring mode writes a JSON number",
+  "jobs": [],
+  "cpu_runs": [
+    {
+      "command": "bash experiments/gpu-sim-96l8/run.sh --measure",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-96l8/output.log",
+      "what": "a deliberately stale artifact (fails), a matching one (passes), an undeclared one (fails), the gate wiring, and the five tests"
+    }
+  ]
+}
