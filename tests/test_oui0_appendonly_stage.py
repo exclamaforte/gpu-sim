@@ -71,6 +71,55 @@ class TestStageSharding(unittest.TestCase):
                          "a clock-dependent key rebuilds every run and a constant one reuses a "
                          "stale .so")
 
+    def test_the_cache_key_changes_when_one_source_byte_changes(self):
+        """N2 (review): the test above passes for a CONSTANT key -- key1 == key2 is satisfied by "deadbeef".
+
+        The failure its message names ("a constant one reuses a stale .so") must be exercised, so this
+        mutates ONE byte of a source in a throwaway clone and asserts the key CHANGES.
+        """
+        import subprocess as sp
+        import tempfile
+        from pathlib import Path
+        stage = Path(__file__).resolve().parents[1] / "scripts" / "run_append_only_stage.sh"
+        with tempfile.TemporaryDirectory(prefix="oui0-key-", dir=str(Path(__file__).resolve().parents[1] / ".lab" / "tmp")) as td:
+            repo = Path(td) / "repo"
+            repo.mkdir()
+            (repo / ".lab" / "tmp").mkdir(parents=True)
+            env = dict(**__import__("os").environ)
+            env["GATE_TMP"] = str(repo / ".lab" / "tmp")
+            env["APPENDONLY_NO_BUILD_CACHE"] = "1"
+            env["APPENDONLY_DRY"] = "1"   # the DRY plan prints the key; the walk itself is not needed here
+
+            def key_in(tree):
+                r = sp.run(["bash", str(stage), "HEAD"], cwd=str(tree), env=env,
+                           capture_output=True, text=True, timeout=300)
+                out = (r.stdout or "") + (r.stderr or "")
+                m = __import__("re").search(r"key=([0-9a-f]{16})", out)
+                self.assertIsNotNone(m, "the stage did not print a cache key:\n" + out)
+                return m.group(1)
+
+            # a throwaway mirror of this repo at HEAD: `git archive` + a local commit, so a byte can be
+            # changed without touching the suite's own tree (and without a clone of the object store)
+            tar = sp.Popen(["git", "archive", "HEAD"], cwd=str(Path(__file__).resolve().parents[1]),
+                           stdout=sp.PIPE)
+            sp.run(["tar", "-x", "-C", str(repo)], stdin=tar.stdout, check=True)
+            tar.wait()
+            for args in (["git", "init", "-q"], ["git", "add", "-A"],
+                         ["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "mirror"]):
+                sp.run(args, cwd=str(repo), check=True, capture_output=True)
+            src = repo / "src" / "fakegpu_config.c"
+            self.assertTrue(src.exists(), "src/fakegpu_config.c must exist to mutate")
+            before = key_in(repo)
+            data = bytearray(src.read_bytes())
+            data[0] = ord("/") if data[0] != ord("/") else ord(" ")
+            src.write_bytes(bytes(data))
+            sp.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qam", "one byte"],
+                   cwd=str(repo), check=True, capture_output=True)
+            after = key_in(repo)
+            self.assertNotEqual(before, after,
+                                "the cache key did not change when one source byte changed: it would reuse "
+                                "a stale interposer")
+
     def test_the_stage_prints_the_split(self):
         """Acceptance: cold and warm runs each report checkout/build/walk/total."""
         src = SCRIPT.read_text()

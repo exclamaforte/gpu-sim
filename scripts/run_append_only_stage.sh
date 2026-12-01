@@ -55,6 +55,7 @@ shards="${APPENDONLY_SHARDS:-2}"
 case "$shards" in ''|*[!0-9]*) shards=2 ;; esac
 [ "$shards" -lt 1 ] && shards=1
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo_root="$(git rev-parse --show-toplevel 2>/dev/null)" || {
   echo "append-only stage: not inside a git repository" >&2
   exit 2
@@ -88,6 +89,12 @@ CANCEL_GRACE_S="${CANCEL_GRACE_S:-60}"
 # is never reused.  The copy is touched afterwards because
 # scripts/check_libfakegpu_fresh.py compares mtimes -- the artifact IS current
 # for these sources, and its mtime should say so.
+# N3 (review): the key covers the tree's Makefile/src/include/shim, but the build ALSO compiles against
+# -I<sysroot> (Makefile:29, e.g. /home/gabe/.local/cuda-sysroot/...). A sysroot change would therefore reuse
+# a stale interposer, and the touch below would satisfy check_libfakegpu_fresh for it. The assumption is
+# recorded here rather than keyed on the sysroot's mtime because the sysroot is machine state outside the
+# ref: keying it would make the cache key differ between two boxes with identical sources, which is exactly
+# the portability the cache must not lose. If a sysroot ever moves, the cache dir must be cleared by hand.
 build_inputs() {
   git -C "$repo_root" ls-tree -r --name-only "$ref" 2>/dev/null |
     grep -E '^(Makefile|src/[^/]+\.(c|h)|include/[^/]+\.h|shim/[^/]+\.h)$' | sort
@@ -182,13 +189,7 @@ if [ "${APPENDONLY_DRY:-0}" = "1" ]; then
   i=0
   for _ in $(seq 1 "$shards"); do
     i=$((i + 1))
-    subset=$(python3 - "$i" "$shards" $all_names <<'PY'
-import sys
-i, n = int(sys.argv[1]), int(sys.argv[2])
-names = sys.argv[3:]
-print(",".join(names[i - 1::n]))
-PY
-)
+    subset=$(python3 "$SCRIPT_DIR/append_only_shard_rows.py" "$i" "$shards" $all_names)
     echo "APPENDONLY_DRY shard ${i} rows=$(printf '%s' "$subset" | tr ',' '\n' | grep -c .)"
   done
   exit 0
@@ -243,16 +244,7 @@ pids=()
 i=0
 for w in "${tmpwts[@]}"; do
   i=$((i + 1))
-  subset=$(python3 - "$i" "$shards" $all_names <<'PY'
-import sys
-i, n = int(sys.argv[1]), int(sys.argv[2])
-names = sys.argv[3:]
-# --rows takes a COMMA-SEPARATED list.  A space-separated one is read as a single
-# unknown name and the walker then does NO expensive work -- a vacuous green that
-# looks exactly like a fast gate (measured: 0.9s vs 11.3s for one real row).
-print(",".join(names[i - 1::n]))
-PY
-)
+  subset=$(python3 "$SCRIPT_DIR/append_only_shard_rows.py" "$i" "$shards" $all_names)
   if [ -z "$subset" ]; then
     echo "append-only stage: shard $i got no rows to walk; refusing a vacuous pass" >&2
     exit 2
@@ -266,8 +258,21 @@ PY
   pids+=($!)
 done
 rc=0
-for p in "${pids[@]}"; do
-  wait "$p" || rc=$?
+# B1 (gpu-sim-oui0 review): the stage's verdict is a function of EXIT STATUS, not of a regex over stdout.
+# The retry used to fire whenever a shard's text contained a TIMEOUT line, and it re-ran only those rows --
+# so a shard that ALSO crashed (traceback, rc=1, no matching text) was discharged by somebody else's OK and
+# the stage printed OK with a whole shard's share of the ledger never walked. Measured by the reviewer with a
+# stand-in walker: shard A one TIMEOUT (rc=1) + shard B traceback (rc=1) + re-run OK => STAGE RC=0.
+saw_ok_shard=0
+for idx in "${!pids[@]}"; do
+  s_rc=0
+  wait "${pids[$idx]}" || s_rc=$?
+  if [ "$s_rc" -ne 0 ]; then
+    rc=$s_rc
+  else
+    saw_ok_shard=1
+  fi
+  shard_rc[$idx]=$s_rc
 done
 t1=$(now)
 t_walk="$(elapsed "$t0" "$t1")"
@@ -275,23 +280,36 @@ t_walk="$(elapsed "$t0" "$t1")"
 for f in "${outfiles[@]}"; do
   [ -f "$f" ] && cat "$f"
 done
-# A row that TIMED OUT under shard contention says nothing about the ledger: re-run
-# exactly those rows serially in an idle tree before failing.  Everything else --
-# a lost row, a vacuous plant, an unregistered mutation -- still fails the stage.
-timeouts=$(grep -h -o "ledger row '[^']*': TIMEOUT" "${outfiles[@]}" 2>/dev/null |
-  sed "s/ledger row '\([^']*\)': TIMEOUT/\1/" | sort -u | paste -sd, -)
+
+# The retry exists for ONE reason: a row that TIMED OUT under shard contention says nothing about the ledger.
+# A shard may be discharged through it only when its failure is EXPLAINED EXCLUSIVELY by its own TIMEOUT
+# lines -- the shard must have failed (rc != 0), every FAIL line it printed must be one of those TIMEOUTs,
+# and its timeout list must be non-empty. An rc==0 shard must have printed the walker's own OK line. Anything
+# else joins `other` and fails the stage: an unexplained rc, a crash with no FAIL text, a lost row, a
+# vacuous plant, an unregistered mutation.
+# The verdict itself lives in scripts/append_only_shard_verdict.py so it can be tested as a program: the
+# stage passes each shard's EXIT STATUS and output file, and the helper names what may be retried and what
+# fails the stage. Exit status is the input; stdout text alone never discharges a shard.
+specs=()
+for idx in "${!outfiles[@]}"; do
+  specs+=(--shard "${shard_rc[$idx]:-1}:${outfiles[$idx]}")
+done
+verdict_out=""
+verdict_rc=0
+verdict_out="$(python3 "$SCRIPT_DIR/append_only_shard_verdict.py" "${specs[@]}")" || verdict_rc=$?
+timeouts="$verdict_out"
+if [ "$verdict_rc" -ne 0 ]; then
+  rc=1
+fi
 if [ -n "$timeouts" ]; then
-  # A shard-contended TIMEOUT is infrastructure, not a ledger verdict -- but only if
-  # nothing ELSE failed.  If some other row failed, the stage fails regardless.
-  other=$(cat "${outfiles[@]}" 2>/dev/null | grep -E "^FAIL: |^REFUSE|^RESTORE FAILED" |
-            grep -v "TIMEOUT (infrastructure" || true)
   echo "append-only stage: re-running timed-out row(s) serially: $timeouts"
   rrc=0
   ( cd "${tmpwts[0]}" && python3 scripts/check_append_only.py --force --rows "$timeouts" ) || rrc=$?
-  if [ -n "$other" ]; then
-    echo "$other"
-  else
-    rc=$rrc
+  if [ "$rrc" -ne 0 ]; then
+    rc=1
+    echo "append-only stage: the serial re-run of the timed-out rows FAILED (rc=$rrc)"
+  elif [ "$verdict_rc" -eq 0 ]; then
+    rc=0
   fi
 fi
 t_checkout="$(sumf "${t_checkout_parts[@]}")"
