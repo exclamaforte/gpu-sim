@@ -26,18 +26,17 @@ python3 experiments/gpu-sim-hqxw/run_ranks.py --bin "$BIN" --uid .lab/tmp/ueel_u
   --env "GPUSIM_RUN_ID=$RID" > .lab/tmp/ueel_hang.log 2>&1
 echo "hang_rc=$?"
 set -e
-echo "stray_procs=$(python3 experiments/gpu-sim-ueel/scan_ranks.py "$BIN")"
+echo "stray_procs=$(python3 experiments/gpu-sim-ueel/scan_ranks.py)"
 echo "segments_after=$(ls /dev/shm | grep -c "gpusim-$RID" || true)"
 echo "teardown_said=$(grep -c 'every rank group was killed' .lab/tmp/ueel_hang.log || true)"
 
 echo "== C: one REAL collective through gpqueue (the subject this bead's acceptance names)"
-BIN_C=experiments/gpu-sim-m3d.8/build/allreduce_test_size
 echo "segments_before_c=$(ls /dev/shm 2>/dev/null | grep -c '^gpusim-hqxw' || true)"
-echo "procs_before_c=$(python3 experiments/gpu-sim-ueel/scan_ranks.py "$BIN_C")"
+echo "procs_before_c=$(python3 experiments/gpu-sim-ueel/scan_ranks.py)"
 python3 -m pytest tests/test_hqxw_link_table.py -q -p no:cacheprovider -k four_mib 2>&1 | tail -1
-echo "procs_after_c=$(python3 experiments/gpu-sim-ueel/scan_ranks.py "$BIN_C")"
+echo "procs_after_c=$(python3 experiments/gpu-sim-ueel/scan_ranks.py)"
 echo "segments_after_c=$(ls /dev/shm 2>/dev/null | grep -c '^gpusim-hqxw' || true)"
 echo "newest_queue_job=$(ls -t "$HOME/.local/state/gpqueue/jobs" 2>/dev/null | head -1)"
-echo "pre_existing_leftovers_note=six segments from the 2026-11-29 runs were reaped AFTER an owner check (no live allreduce_test_size process, fuser silent); the counts above are this run's, and the test also asserts its own rid is empty"
+echo "pre_existing_leftovers_note=six segments from the 2026-11-29 runs were reaped AFTER an owner check (no live rank process, fuser silent); the counts above are this run's, and the test also asserts its own rid is empty"
 
 if [ "$mode" = "--measure" ]; then python3 "$HERE/make_metrics.py" --write; else python3 "$HERE/make_metrics.py" --verify; fi

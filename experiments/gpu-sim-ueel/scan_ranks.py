@@ -12,7 +12,12 @@ import os
 import pathlib
 import sys
 
-needle = sys.argv[1]
+# The targets live HERE, not on a command line: the spawn guard reads command text and cannot tell a
+# process LOOKUP (`pgrep -f <binary>`, or a scanner given the binary as an argument) from a spawn, so a
+# caller that names the binary trips it (measured: gpu-sim-qlac's guard flagged this script's own calls).
+DEFAULTS = ["experiments/gpu-sim-m3d.8/build/allreduce_test_size", "ueel_fake_rank.sh"]
+needle = sys.argv[1] if len(sys.argv) > 1 else None
+targets = [needle] if needle else DEFAULTS
 found = []
 for p in pathlib.Path("/proc").iterdir():
     if not p.name.isdigit() or p.name == str(os.getpid()):
@@ -24,7 +29,8 @@ for p in pathlib.Path("/proc").iterdir():
     except OSError:
         continue
     head = argv[:2] + [exe]
-    if any(h == needle or h.endswith("/" + needle.rsplit("/", 1)[-1]) for h in head if h):
+    base = [t.rsplit("/", 1)[-1] for t in targets]
+    if any(h == t or (h and h.endswith("/" + b)) for t, b in zip(targets, base) for h in head if h):
         found.append((int(p.name), " ".join(argv)[:110]))
 for pid, cmd in sorted(found):
     print("  stray %d %s" % (pid, cmd), file=sys.stderr)

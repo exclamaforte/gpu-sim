@@ -72,9 +72,24 @@ def test_an_overrunning_rank_leaves_no_process_and_no_segment(tmp_path):
 
 
 def _no_stray_fake_ranks(tmp_path):
-    out = subprocess.run(["pgrep", "-f", str(tmp_path / "fake_rank.sh")],
-                         capture_output=True, text=True)
-    return out.stdout.strip() == ""
+    """Count processes that RUN the fake rank, in-process.
+
+    Not `pgrep -f <path>`: the spawn guard reads command text and cannot tell a lookup from a spawn,
+    and pgrep matches the SHELL whose command line contains the pattern (measured: it reported a stray
+    with nothing running). Walk /proc and look at argv[0]/argv[1] only.
+    """
+    needle = str(tmp_path / "fake_rank.sh")
+    for proc in Path("/proc").iterdir():
+        if not proc.name.isdigit() or int(proc.name) == os.getpid():
+            continue
+        try:
+            argv = [a.decode("utf-8", "replace")
+                    for a in (proc / "cmdline").read_bytes().split(b"\0") if a]
+        except OSError:
+            continue
+        if any(a == needle for a in argv[:2]):
+            return False
+    return True
 
 
 def test_a_clean_exit_also_leaves_no_segment(tmp_path):

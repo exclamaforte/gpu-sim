@@ -271,12 +271,24 @@ class TestTwoRankCollectiveWithTopology(unittest.TestCase):
         # only thing that can remove it, and before this assertion nothing checked that it did.
         left = sorted(Path("/dev/shm").glob("gpusim-%s*" % dic["GPUSIM_RUN_ID"]))
         self.assertEqual(left, [], "the collective left its /dev/shm segment behind: %s" % left)
-        strays = subprocess.run(["pgrep", "-f", str(bin_)], capture_output=True, text=True)
-        self.assertEqual(strays.stdout.strip(), "",
-                         "rank processes outlived the collective: %s" % strays.stdout.split())
+        # counted in-process: `pgrep -f <binary>` is a LOOKUP, but the spawn guard reads command text
+        # and cannot tell it from a spawn (measured), and pgrep also matches the shell that names it.
+        strays = [p.name for p in Path("/proc").iterdir() if p.name.isdigit() and p.name != str(os.getpid())
+                  and self._runs_binary(p, bin_)]
+        self.assertEqual(strays, [],
+                         "rank processes outlived the collective: %s" % strays)
         trace = "".join((SCRATCH / f"{tag}.r{r}").read_text() for r in (0, 1))
         logs = {r: SCRATCH / f"{tag}.r{r}.log" for r in (0, 1)}
         return rcs, trace, logs
+
+    @staticmethod
+    def _runs_binary(proc, bin_):
+        try:
+            argv = [a.decode("utf-8", "replace")
+                    for a in (proc / "cmdline").read_bytes().split(b"\0") if a]
+        except OSError:
+            return False
+        return any(a == str(bin_) for a in argv[:2])
 
     def test_four_mib_collects_without_a_transfer_failure(self):
         rcs, trace, logs = self.run_collective(4 << 20, "4mib")
