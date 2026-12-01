@@ -1,0 +1,26 @@
+{
+  "bead": "gpu-sim-o9et",
+  "subject": "a build that fails through a shell helper must be named a BUILD error, not counted as a bite",
+  "cpu_only": true,
+  "real_pytest_run_with_a_shell_build_helper": {
+    "classified_as": "a BUILD error raised inside the bound test (the mutation did",
+    "is_a_build_error": 1,
+    "pytest_failed": 1,
+    "compiler_diagnostic_in_captured_output": 0
+  },
+  "pre_fix_classifier_same_output": {
+    "named": 0,
+    "verdict": "unclassified, i.e. the walk counted it as the plant biting"
+  },
+  "negative_shapes": {
+    "git_fixture_unnamed": 1,
+    "shell_test_runner_unnamed": 1
+  },
+  "classifier_tests_passed": 12,
+  "acceptance": {
+    "shell_mediated_build_is_not_a_bite": true,
+    "the_mirror_image_stays_unnamed": true,
+    "no_compiler_diagnostic_was_available": true
+  },
+  "gate": "scripts/gate.sh --fast runs in the pre-submit at the tip being submitted; this record commits the RULE, not the result. Derive it at read time: the newest GATE OK record under .lab/gate-logs whose tip is an ancestor of HEAD (directories .lab/gate-logs/<tip8>-<timestamp>/), with drift measured by 'git diff --name-only <tip8>..HEAD'. UNVERIFIABLE FOR THIS TIP by design: handle none; delta derived at read time, not committed."
+}
