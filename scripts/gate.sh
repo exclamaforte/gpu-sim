@@ -134,7 +134,8 @@ _DECLARED_ALL=("pytest tests/" "docs section 0 vs model" "append-only records"
   "interposer guard uniqueness" "libfakegpu freshness" "prose-number provenance"
   "claims register" "radius prose" "no vacuous assertions" "gate citations"
   "trunk refs agree" "shard format" "fs metadata headroom" "blob size"
-  "metrics staleness (re-measured)")
+  "metrics staleness (re-measured)"
+  "deletes landed")
 run_hard() {  # name, command...
   local name="$1"; shift
   RAN+=("$name")
