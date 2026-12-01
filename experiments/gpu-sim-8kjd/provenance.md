@@ -43,7 +43,7 @@ diff. The 26/34 diff is a REAL regeneration, not ordering/timestamp noise.
       legacy_path_steps.{8192,16384,32768}
       pp1_act.tightest.{act_gb,config,fabric,headroom_gb}
       recompute_sensitivity_405b.winner_8000_full.default all_gather.{margin_pct,step_s}
-      ... (the whole run's stdout is experiments/gpu-sim-8kjd/output.log; the drift list is in it)
+      ... (the whole run's stdout is experiments/gpu-sim-8kjd/output.log; the key names the checker PRINTS are committed, sorted and sanitized, in experiments/gpu-sim-8kjd/drift_keys.txt -- it prints 19 of the 27 and ends with '... and N more', so the record states both numbers (drift_key_count 27, drift_keys_listed 19) rather than implying it holds all 27)
 
 The gate's `docs section 0 vs model` stage runs FAST mode, which skips the
 recompute, so main is green while the committed artifact disagrees with the code
@@ -73,6 +73,11 @@ recompute cheap enough to run in the gate (currently ~3m20s per invocation).
 ## Provenance of the numbers
 
 `output.log` IS this run's stdout (run.sh tees itself), and `capture.py --verify` re-derives every
-number in `metrics.json` from it. No timestamps, no tip hashes and no absolute paths are committed: a
-derived value committed as fact goes stale by construction (the PI's ruling on gpu-sim-64tp), and this
-branch has already been rebased twice.
+number in `metrics.json` from it.
+
+NO run-variable token is committed: the wall time was removed from both the log and the record, because a
+duration makes two identical runs differ byte for byte and a byte-diff over a non-deterministic record can
+never converge. No tip hash is committed either -- a derived value committed as fact goes stale by
+construction (the PI's ruling on gpu-sim-64tp, and this branch has been rebased twice) -- and no absolute
+path: `capture.py` rewrites the tree prefix to `<tree>` and the home prefix to `<home>` using the runtime
+home rather than a literal.

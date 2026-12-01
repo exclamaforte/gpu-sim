@@ -54,8 +54,8 @@ def build(text=None):
             "artifact_sha256_after": _field(text, "facts_sha256_after"),
             "artifact_unchanged": _field(text, "artifact_unchanged") == "yes",
             "tracked_file_dirty_lines": int(_field(text, "tracked_file_dirty_lines")),
-            "wall_s": float(_field(text, "wall_s")),
         },
+        "drift_keys_committed": int(_field(text, "drift_keys_committed")),
         "assertions": {
             "passed": len(re.findall(r"^ASSERT ok:", text, re.M)),
             "failed": len(re.findall(r"^ASSERT FAIL:", text, re.M)),
@@ -83,7 +83,10 @@ def main(argv=None):
         text = log.read_text()
         # no machine paths in a committed artifact: show the tree as <tree>
         text = text.replace(str(REPO), "<tree>")
-        text = re.sub(r"/home/[^/\s]+", "<home>", text)
+        text = re.sub(re.escape(str(pathlib.Path.home())), "<home>", text)
+        # the run directory carries a timestamp: it is the one token that would make two identical runs
+        # differ byte for byte, and it names nothing a reader needs beyond "somewhere under .lab/tmp".
+        text = re.sub(r"\.lab/tmp/8kjd-\d{8}T\d{6}", "<rundir>", text)
         OUTPUT.write_text(text)
         METRICS.write_text(json.dumps(build(text), indent=2) + "\n")
         job = {

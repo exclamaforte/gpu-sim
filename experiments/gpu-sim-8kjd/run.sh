@@ -47,9 +47,13 @@ listed=$(grep -cE '^  [A-Za-z0-9_]+(\.[A-Za-z0-9_]+| )' "$OUT/drift.log" || true
 dirty=$(git -C "$ROOT" status --porcelain -- docs/model_facts.json | wc -l | tr -d ' ')
 
 echo "8KJD rc=$rc"
-echo "8KJD wall_s=$wall"
 echo "8KJD drift_key_count=${keys:-unknown}"
 echo "8KJD drift_keys_listed=$listed"
+# the key names, sanitized and sorted, committed so provenance can point at them (the log line is enough
+# to count them, not to read them)
+sed -n '/differs from the facts this run produces/,/^$/p' "$OUT/drift.log" \
+  | sed -n 's/^  \([A-Za-z0-9_].*[A-Za-z0-9_.]\)$/\1/p' | grep -v '^\.\.\.' | sort -u > "$ROOT/experiments/gpu-sim-8kjd/drift_keys.txt" || true
+echo "8KJD drift_keys_committed=$(wc -l < "$ROOT/experiments/gpu-sim-8kjd/drift_keys.txt" | tr -d ' ')"
 echo "8KJD facts_sha256_before=$before"
 echo "8KJD facts_sha256_after=$after"
 echo "8KJD artifact_unchanged=$([[ "$before" == "$after" ]] && echo yes || echo no)"
@@ -67,8 +71,8 @@ chk "[[ -n '${keys:-}' && ${keys:-0} -gt 0 ]]" \
 chk "[[ '$before' == '$after' ]]" "the check did not rewrite docs/model_facts.json"
 chk "[[ '$dirty' -eq 0 ]]" "the tracked file is not left dirty (the bead's defect)"
 
-printf '{"rc":%d,"wall_s":%s,"drift_key_count":%s,"drift_keys_listed":%s,"facts_sha256_before":"%s","facts_sha256_after":"%s","artifact_unchanged":%s,"tracked_file_dirty_lines":%s}\n' \
-    "$rc" "$wall" "${keys:-0}" "$listed" "$before" "$after" \
+printf '{"rc":%d,"drift_key_count":%s,"drift_keys_listed":%s,"facts_sha256_before":"%s","facts_sha256_after":"%s","artifact_unchanged":%s,"tracked_file_dirty_lines":%s}\n' \
+    "$rc" "${keys:-0}" "$listed" "$before" "$after" \
     "$([[ "$before" == "$after" ]] && echo true || echo false)" "$dirty" \
     >"$OUT/summary.json"
 

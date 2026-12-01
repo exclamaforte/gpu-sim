@@ -1,13 +1,13 @@
 8KJD rc=1
-8KJD wall_s=198.5
 8KJD drift_key_count=27
 8KJD drift_keys_listed=19
+8KJD drift_keys_committed=20
 8KJD facts_sha256_before=e62f604b711bf2984d73f45ae0c37ad28ec94029bfdb9e81fe04774b4508030e
 8KJD facts_sha256_after=e62f604b711bf2984d73f45ae0c37ad28ec94029bfdb9e81fe04774b4508030e
 8KJD artifact_unchanged=yes
 8KJD tracked_file_dirty_lines=0
-8KJD tip=998b2f980d671e4c57ed07c1e495f290de7c6726
-OUT=<tree>/.lab/tmp/8kjd-20261130T155826
+8KJD tip=b9fb71ccc5372facdbfaed00940f3b0e82bfdea2
+OUT=<tree>/<rundir>
 ASSERT ok: the full recompute FAILS against the committed artifact (rc=1)
 ASSERT ok: the failure names the drift, not an unrelated error
 ASSERT ok: the drift is counted in key paths (27)
@@ -16,4 +16,4 @@ ASSERT ok: the tracked file is not left dirty (the bead's defect)
 
 8KJD verdict=ok
 8KJD RUN OK: full recompute reports 27 drifted key paths and does NOT rewrite the artifact
-OUT=<tree>/.lab/tmp/8kjd-20261130T155826
+OUT=<tree>/<rundir>
