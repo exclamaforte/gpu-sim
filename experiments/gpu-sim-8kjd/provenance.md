@@ -34,16 +34,16 @@ branch tree, 3m20s and 3m17s wall:
 So the generator is deterministic: running it twice does not produce a second
 diff. The 26/34 diff is a REAL regeneration, not ordering/timestamp noise.
 
-## (3) FINDING, measured on a tree byte-identical to main (e1db34f4)
+## (3) FINDING, re-measured at this tip (the numbers live in output.log, not here)
 
-`CI_GATES_FULL=1 python3 scripts/check_docs_model_numbers.py` -> **rc=1**:
+`python3 scripts/check_docs_model_numbers.py --full` -> **rc=1** on this tree:
 
     FAIL: docs/model_facts.json differs from the facts this run produces in 27 key path(s):
       fabric_band_robustness
       legacy_path_steps.{8192,16384,32768}
       pp1_act.tightest.{act_gb,config,fabric,headroom_gb}
       recompute_sensitivity_405b.winner_8000_full.default all_gather.{margin_pct,step_s}
-      ... (23-line log kept as experiments/gpu-sim-8kjd/full_recompute_drift.log)
+      ... (the whole run's stdout is experiments/gpu-sim-8kjd/output.log; the drift list is in it)
 
 The gate's `docs section 0 vs model` stage runs FAST mode, which skips the
 recompute, so main is green while the committed artifact disagrees with the code
@@ -69,3 +69,10 @@ recompute cheap enough to run in the gate (currently ~3m20s per invocation).
 - `scripts/fs2y_mutations.d/8kjd_check_never_writes.{py,json}`
 - `tests/fs2y_ledger.d/8kjd_check_never_writes.json`
 - `experiments/gpu-sim-8kjd/full_recompute_drift.log` (sha256 e62b2430...)
+
+## Provenance of the numbers
+
+`output.log` IS this run's stdout (run.sh tees itself), and `capture.py --verify` re-derives every
+number in `metrics.json` from it. No timestamps, no tip hashes and no absolute paths are committed: a
+derived value committed as fact goes stale by construction (the PI's ruling on gpu-sim-64tp), and this
+branch has already been rebased twice.

@@ -1,32 +1,21 @@
 {
   "bead": "gpu-sim-8kjd",
-  "captured_at_utc": "2026-11-23T02:52:27.515611+00:00",
-  "tip": "84579afa408c64004b53bbe8521a93fc86b76e9c",
-  "scope": "CPU-only code bead. Measures two facts about the docs/model_facts.json drift check at this tip: (a) `check_docs_model_numbers.py --full` FAILS against the committed artifact and names a counted number of drifted key paths; (b) it does NOT rewrite the tracked artifact and leaves no dirty file -- which is the defect this bead fixes (a check path used to leave docs/model_facts.json modified, and 'restore it' was indistinguishable from discarding a real regeneration).",
+  "scope": "CPU-only code bead: the docs/model_facts.json drift check must FAIL naming the drift and must NOT rewrite the tracked artifact. 'restore the file' was indistinguishable from discarding a real regeneration -- and the drift measured here is substantive, so that distinction is the point.",
   "result": {
+    "check_exit_code": 1,
     "drift_key_count": 27,
     "drift_keys_listed_in_log": 19,
-    "check_exit_code": 1,
     "artifact_sha256_before": "e62f604b711bf2984d73f45ae0c37ad28ec94029bfdb9e81fe04774b4508030e",
     "artifact_sha256_after": "e62f604b711bf2984d73f45ae0c37ad28ec94029bfdb9e81fe04774b4508030e",
     "artifact_unchanged": true,
     "tracked_file_dirty_lines": 0,
-    "wall_s": 190.8,
-    "note": "The listed keys are fewer than the count because the checker ends the list with '... and N more'; the count is parsed from its own message and the list length is recorded separately rather than assumed equal."
+    "wall_s": 198.5
   },
-  "not_measured_here": "The neighbors of this fact are NOT re-measured by this bead and no claim is made about them: the drift values themselves are a measurement decision for a reviewed regeneration (regenerating with --write on main is a separate follow-up), and the ~3.5 min cost of --full is why the gate runs the fast mode that skips it.",
-  "evidence": {
-    "run_sh": "experiments/gpu-sim-8kjd/run.sh",
-    "capture_py": "experiments/gpu-sim-8kjd/capture.py",
-    "output_log": "experiments/gpu-sim-8kjd/output.log",
-    "output_log_sha256": "e62b2430eb01a59bb66804619de4fe69dfc0bda85d963a2a654b3301e5ec67f9",
-    "arm_sources_sha256": {
-      "run.sh": "6fddc115af220fe522ddcce3775a4964431f5a3b27c267fca72c3b618c3132d5",
-      "capture.py": "9781de8b24c68b6b46acd604d00b63b65679923a8dbc00356ed1bb176726dbef",
-      "provenance.md": "7e181cd1367f74bcd1030d807016b3893fe310c9ba03a6bcb1c7e8f3646ade6f"
-    },
-    "run_dir": "/home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-8kjd/.lab/tmp/8kjd-20261122T184858",
-    "job_json": "experiments/gpu-sim-8kjd/job.json"
+  "assertions": {
+    "passed": 5,
+    "failed": 0,
+    "run_verdict": "ok"
   },
-  "gate": "cited in the submission comment; no gate is claimed here"
+  "not_measured_here": "The drift VALUES are a measurement decision for a reviewed regeneration, not for an implementer clearing a dirty worktree; regenerating main's artifact is a separate bead. The ~3.5 min cost of --full is also why the gate runs the fast mode that skips it.",
+  "gate": "scripts/gate.sh --fast runs in the pre-submit at the tip being submitted; this record commits the RULE, not the result. Derive it at read time: the newest GATE OK record under .lab/gate-logs whose tip is an ancestor of HEAD (directories .lab/gate-logs/<tip8>-<timestamp>/), with drift measured by 'git diff --name-only <tip8>..HEAD'. UNVERIFIABLE FOR THIS TIP by design: handle none; delta derived at read time, not committed."
 }

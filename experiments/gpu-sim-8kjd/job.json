@@ -1,24 +1,14 @@
 {
   "bead": "gpu-sim-8kjd",
-  "ts_jobs": [],
-  "gpu_used": false,
   "cpu_only": true,
-  "why_no_gpu": "the arm runs a Python fact recompute and compares JSON: no device, no CUDA and no NCCL are touched, so a GPU-queue slot would be wasted and the job would be killed for ~0% GPU use.",
+  "jobs": [],
+  "why_no_gpu": "a Python fact recompute and a JSON comparison: no device, no CUDA, no NCCL, so a queue slot would be wasted and the job would be killed for ~0% GPU use",
   "cpu_runs": [
     {
       "command": "bash experiments/gpu-sim-8kjd/run.sh",
-      "exit_code": 1,
-      "wall_s": 190.8,
+      "exit_code": 0,
       "log": "experiments/gpu-sim-8kjd/output.log",
-      "what": "one full recompute (--full): reports 27 drifted key paths, does not rewrite docs/model_facts.json, leaves no dirty file"
+      "what": "one full recompute (--full): reports the drifted key paths, does not rewrite docs/model_facts.json, leaves no dirty file"
     }
-  ],
-  "wall_bound_s": 900,
-  "wall_bound_note": "the full recompute measured ~3m20s on this box; the 900 s bound exists so a loaded box cannot be mistaken for a failing arm.",
-  "arm_sources_sha256": {
-    "run.sh": "6fddc115af220fe522ddcce3775a4964431f5a3b27c267fca72c3b618c3132d5",
-    "capture.py": "9781de8b24c68b6b46acd604d00b63b65679923a8dbc00356ed1bb176726dbef",
-    "provenance.md": "7e181cd1367f74bcd1030d807016b3893fe310c9ba03a6bcb1c7e8f3646ade6f"
-  },
-  "arm_sources_note": "output.log is the capture of run.sh at this tip; these hashes let a reader check that the code which produced it is the code in the tree."
+  ]
 }

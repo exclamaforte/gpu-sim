@@ -25,6 +25,8 @@ ROOT=${GPU_SIM_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}
 OUT=${OUT8KJD:-"$ROOT/.lab/tmp/8kjd-$(date +%Y%m%dT%H%M%S)"}
 FACTS="$ROOT/docs/model_facts.json"
 mkdir -p "$OUT"
+# the capture IS this run's stdout: one file, so metrics is a function of the committed log
+exec > >(tee "$OUT/run.log") 2>&1
 
 fail() { echo "8KJD FAIL: $*"; exit 1; }
 [[ -f "$FACTS" ]] || fail "missing $FACTS"
@@ -72,8 +74,10 @@ printf '{"rc":%d,"wall_s":%s,"drift_key_count":%s,"drift_keys_listed":%s,"facts_
 
 echo
 if (( fails )); then
+    echo "8KJD verdict=failed"
     echo "8KJD RUN FAILED: $fails assertion(s); artifacts kept at $OUT"
     exit 1
 fi
+echo "8KJD verdict=ok"
 echo "8KJD RUN OK: full recompute reports $keys drifted key paths and does NOT rewrite the artifact"
 echo "OUT=$OUT"
