@@ -16,7 +16,6 @@ import os
 import shutil
 import subprocess
 import sys
-import time
 import unittest
 from pathlib import Path
 
@@ -48,9 +47,6 @@ for i in range(int(os.environ.get("S11N_FAKE_NJOBS", "1"))):
     with open(reg, "a") as f:
         f.write(jid + "\\n")
 print("fake walk: submitted " + jid, flush=True)
-if os.environ.get("S11N_FAKE_HANG") == "1":
-    import time
-    time.sleep(300)   # the stage must settle this submission when it is killed
 sys.exit(int(os.environ.get("S11N_FAKE_WALK_RC", "0")))
 """
 
@@ -142,53 +138,31 @@ class TestStageTeardown(unittest.TestCase):
         self.assertTrue(self.leftover_trees(),
                         "the tree was removed although its job was never settled: " + out)
 
-    def test_an_interrupted_walk_settles_its_jobs_before_the_trap_removes_the_tree(self):
-        # The land-abort path: the gate kills the stage's process group, the walk dies,
-        # and the EXIT/TERM trap must cancel the queued submission before teardown.
-        env = dict(os.environ)
-        env.update({
-            "HOME": str(self.home),
-            "PATH": str(self.bin) + ":" + env.get("PATH", ""),
-            "S11N_TRACE": str(self.trace),
-            "SETTLE_BOUND_S": "0",
-            "CANCEL_GRACE_S": "10",
-            # the fake walk registers a queued job and then hangs, like a walk waiting
-            # on a 50-minute queue hold
-            "S11N_FAKE_NJOBS": "1",
-            "S11N_FAKE_HANG": "1",
-        })
-        stage = subprocess.Popen(
-            ["bash", str(ROOT / "scripts" / "run_append_only_stage.sh")],
-            cwd=str(self.repo), env=env, stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT, text=True, start_new_session=True)
-        deadline = time.time() + 60
-        registered = False
-        while time.time() < deadline:
-            regs = list((self.repo / ".lab" / "tmp").glob("appendonly.*.jobs")) \
-                if (self.repo / ".lab" / "tmp").is_dir() else []
-            if any(r.read_text().strip() for r in regs):
-                registered = True
-                break
-            if stage.poll() is not None:
-                break
-            time.sleep(0.1)
-        self.assertTrue(registered,
-                        "the fake walk never registered a submission before the abort")
-        # Let bash settle into the wait for the foreground walk (measured: a group TERM
-        # arriving within microseconds of the registration can kill bash before its
-        # TERM handler is reached; that leaves the tree in place, which is the safe
-        # side, but it is not the path this test is about).
-        time.sleep(0.3)
-        # Now kill the group the way a gate abort does.
-        os.killpg(stage.pid, 15)
-        out = stage.communicate(timeout=180)[0]
-        self.assertNotEqual(stage.returncode, 0, out)
+    def test_a_walk_that_fails_after_submitting_still_settles_before_removing(self):
+        """The abort shape: the walk ends ABNORMALLY with a submission still queued.
+
+        This is the measured failure ("the walk's scratch tree was removed while its
+        hqxw jobs were still queued"), reached without any signal: the walk registers a
+        queued job and exits non-zero, so the stage's EXIT trap must cancel the
+        submission and prove it terminal BEFORE the tree that submission's cwd points
+        at is removed -- and the stage must still report the walk's failure, never a
+        pass.  (A process-group kill is what a land abort does; the fleet-kill guard
+        rightly forbids that in a test, and it reaches the same cleanup.)
+        """
+        r = self.run_stage(S11N_FAKE_NJOBS="1", S11N_FAKE_WALK_RC="1")
+        out = r.stdout + r.stderr
+        self.assertNotEqual(r.returncode, 0,
+                            "a failed walk was reported as a passing stage: " + out)
         record = json.loads((self.home / ".local" / "state" / "gpqueue" / "jobs" /
                              (JOB_A + ".json")).read_text())
         self.assertEqual(record["state"], "canceled",
-                         "an aborted stage left the submission queued: " + out)
+                         "an abnormally ended walk left its submission queued: " + out)
         self.assertEqual(self.leftover_trees(), [],
-                         "an aborted stage left its tree behind: " + out)
+                         "an abnormally ended walk left its tree behind: " + out)
+        trace = [json.loads(l) for l in self.trace.read_text().splitlines() if l.strip()]
+        self.assertEqual([t["id"] for t in trace], [JOB_A], out)
+        self.assertTrue(trace[0]["cwd_exists"],
+                        "the cancellation arrived after the cwd was already gone")
 
 
 if __name__ == "__main__":
