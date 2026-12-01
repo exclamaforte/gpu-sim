@@ -626,9 +626,14 @@ def _module_execs_checker(root, rel_path):
     a mere mention made the bindable set for any bead about the checker, its fixtures or
     its dependencies EMPTY by construction, which is what this bead fixes.
 
-    Conservative on purpose: any appearance of the filename counts as "execs", including
-    one in a docstring, so a false positive refuses (with the rule named) rather than
-    passing a plant whose target is unverifiable.
+    The distinction is made on the AST, not on a spelling: loading the module object
+    (importlib.spec_from_file_location + exec_module) is an IMPORT even when the path is
+    written out; handing the path to a subprocess/exec call is an EXECUTION.  A filename
+    literal that no in-process load explains is treated as EXECUTION when the module can
+    spawn a process at all (the command's argument is often a variable, so the literal
+    cannot be tied to the call directly), and as a fixture/assertion when it cannot.
+    Docstrings are prose, not commands.  Every remaining ambiguity is settled by refusing
+    and naming the rule in the refusal.
     """
     full = os.path.join(root, rel_path)
     if not os.path.exists(full):
@@ -637,28 +642,92 @@ def _module_execs_checker(root, rel_path):
         src = open(full).read()
     except OSError:
         return False
-    if CHECKER_NAME in src:
-        return True
     try:
         tree = ast.parse(src)
     except SyntaxError:
-        return False
+        # Unparseable: fall back to the conservative text rule.
+        return CHECKER_NAME in src
+
+    name_consts, file_consts, loaded, exec_seen, spawns = set(), set(), set(), False, False
+    # A DOCSTRING is prose, not a command: the module that documents this rule names
+    # the checker in its own docstring, and so do several tests.
+    doc_ids = set()
     for node in ast.walk(tree):
-        if isinstance(node, ast.Call):
-            func = node.func
-            fname = ""
-            if isinstance(func, ast.Name):
-                fname = func.id
-            elif isinstance(func, ast.Attribute):
-                fname = func.attr
-            if fname in ("exec", "eval", "compile", "system", "run", "Popen",
-                         "check_call", "check_output"):
-                for arg in node.args + [kw.value for kw in node.keywords]:
-                    for sub in ast.walk(arg):
-                        if isinstance(sub, ast.Constant) and isinstance(sub.value, str) \
-                                and "check_append_only" in sub.value:
-                            return True
-    return False
+        if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef,
+                             ast.AsyncFunctionDef)):
+            body = getattr(node, "body", [])
+            if body and isinstance(body[0], ast.Expr) \
+                    and isinstance(body[0].value, ast.Constant) \
+                    and isinstance(body[0].value.value, str):
+                doc_ids.add(id(body[0].value))
+    for node in ast.walk(tree):
+        if not (isinstance(node, ast.Constant) and isinstance(node.value, str)):
+            continue
+        if id(node) in doc_ids:
+            continue
+        if "check_append_only" in node.value:
+            name_consts.add(id(node))
+        if CHECKER_NAME in node.value:
+            file_consts.add(id(node))
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        func = node.func
+        fname = ""
+        if isinstance(func, ast.Name):
+            fname = func.id
+        elif isinstance(func, ast.Attribute):
+            fname = func.attr
+        inner = [sub for arg in node.args + [kw.value for kw in node.keywords]
+                 for sub in ast.walk(arg)
+                 if isinstance(sub, ast.Constant) and id(sub) in name_consts]
+        if fname == "spec_from_file_location":
+            # Loading the MODULE OBJECT by path: an import, even with the path written
+            # out (tests/test_yy6o_integration_guard.py and the probes in
+            # tests/test_append_only.py do exactly this).
+            loaded.update(id(c) for c in inner)
+        elif fname in ("exec", "eval", "compile", "system", "run", "Popen",
+                       "check_call", "check_output") and inner:
+            exec_seen = True
+        if fname in ("run", "Popen", "check_call", "check_output", "system", "call",
+                     "spawnl", "spawnv", "execv", "execvp", "execl"):
+            spawns = True
+    if exec_seen:
+        return True
+    # A FILENAME literal that no in-process load explains AND a process-spawning call
+    # somewhere in the module is a command for the checker: fail closed and treat it as
+    # execution (the call's argument is often a variable, so the literal cannot be tied
+    # to the call directly -- tests/test_append_only.py is that shape).  A module with no
+    # process API at all cannot run the checker, so a path literal there is an assertion
+    # or a fixture (tests/test_sxtg_self_reference_rule.py is that shape).
+    return bool(file_consts - loaded) and spawns
+    loads_in_process = False
+
+    def _names_checker(node):
+        for arg in node.args + [kw.value for kw in node.keywords]:
+            for sub in ast.walk(arg):
+                if isinstance(sub, ast.Constant) and isinstance(sub.value, str) \
+                        and "check_append_only" in sub.value:
+                    return True
+        return False
+
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        func = node.func
+        fname = ""
+        if isinstance(func, ast.Name):
+            fname = func.id
+        elif isinstance(func, ast.Attribute):
+            fname = func.attr
+        if fname in ("exec", "eval", "compile", "system", "run", "Popen",
+                     "check_call", "check_output") and _names_checker(node):
+            return True
+        if fname == "spec_from_file_location" and _names_checker(node):
+            loads_in_process = True
+    if loads_in_process:
+        return False
+    return CHECKER_NAME in src
 
 
 # ---------- ledger node id normalization ----------
