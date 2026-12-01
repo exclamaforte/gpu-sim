@@ -11,6 +11,16 @@
     "walk_s": 880.2
   },
   "gate": "UNVERIFIABLE FOR THIS TIP: handle none; the gate that covers this change is the one this commit is submitted under, so this file cannot name its own tip; delta unavailable for that reason",
+  "last_measurement": {
+    "build_cache": "warm",
+    "build_s": 0.0,
+    "checkout_s": 1.4,
+    "rc": 0,
+    "shards": 2,
+    "total_s": 214.7,
+    "walk_s": 213.3
+  },
+  "last_measurement_split": "append-only stage: checkout 1.4s build 0.0s (warm cache) walk 213.3s total 214.7s",
   "measurement_conditions": "one shared box with other lab sessions active: the serial walk measured 1428.9s against the 304.3s the bead recorded on a quiet one, so compare the RATIOS here, not the absolute seconds",
   "mechanism": "scripts/run_append_only_stage.sh now (a) keys a libfakegpu.so cache by the content hash of Makefile+src+include+shim (copied and touched, so the freshness guard still holds), and (b) splits the ledger's row names across APPENDONLY_SHARDS disposable worktrees, each running the SAME walker with --rows <csv>; the walker still does every cheap validation for every row, so a lost row or a vacuous plant is still caught.  A row that times out under shard contention is re-run alone before the stage may fail",
   "serial_baseline": {

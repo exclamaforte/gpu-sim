@@ -64,3 +64,32 @@ suite, not in the stage. Measured at this tip after the fixes: `APPENDONLY_SHARD
 scripts/run_append_only_stage.sh HEAD` = **206.7 s total (checkout 2.0 s, build 0.0 s warm cache, walk
 204.7 s), 2 shards, 100 rows, rc=0** -- against the serial 304.3 s baseline this bead exists to beat, and the
 split line still prints every run.
+
+## After the s11n merge: the same stage, plus a job lifetime per shard
+
+`scripts/run_append_only_stage.sh` is the file BOTH beads rewrote: oui0 split it into
+`APPENDONLY_SHARDS` trees, s11n (c) made a tree outlive the jobs its walk submits (registry
+outside the tree, settle and prove terminal, refuse-and-keep when it cannot). The land
+refused on that content conflict. The merge keeps both, per shard: each shard gets its own
+registry (`$tmp_base/appendonly.<pid>.<i>.jobs`) exported to its walker as
+`GPU_RUN_JOB_REGISTRY`, `scripts/job_lifecycle.py` settles that shard's ids before THAT tree
+is removed, an unsettleable shard keeps its tree and its registry and is named in one
+`REFUSING` line while the settled shards are still removed, and the serial TIMEOUT re-run
+reports into shard 1's registry so it cannot submit a job that outlives the tree.
+
+Measured at this tip, 2 shards, warm cache, real ledger:
+
+    append-only stage: checkout 1.4s build 0.0s (warm cache) walk 213.3s total 214.7s | 2 shard(s), 116 rows, key 697a275729b227bf
+    job_lifecycle: 0 job(s)
+    job_lifecycle: removed .../appendonly.45367.1 (jobs terminal: True)
+    job_lifecycle: 0 job(s)
+    job_lifecycle: removed .../appendonly.45367.2 (jobs terminal: True)
+
+Both shards printed the walker's own OK line, and both trees were removed only after their
+registries were proved empty of non-terminal ids. 0 jobs is the expected number:
+gpu-sim-s11n (a) removed the walk's last submission, so the lifetimes here are the ones
+that used to leak.
+
+The committed `output.log` normalizes the stage worktree's absolute path to
+`<stage-worktree>`: an artifact must not cite a disposable-checkout path, because the
+next prune removes it and the citation rots. Nothing else in the transcript is edited.
