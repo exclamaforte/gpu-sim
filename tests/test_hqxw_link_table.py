@@ -28,7 +28,15 @@ PKG = ROOT / "experiments" / "gpu-sim-hqxw"
 # reports a QUEUE fact by name instead of dying on an anonymous timeout. Measured
 # queue holds tonight: 1101-3014 s for this row, 169 s on an idle queue.
 QUEUE_WAIT_BOUND_S = 1800
+# gpu-sim-s11n (c): a submission that this test gives up on must not be left queued
+# against a cwd its walk is about to remove. Cancel, then prove the record terminal.
+CANCEL_GRACE_S = 60
 SCRATCH = ROOT / ".lab" / "tmp" / "hqxw"
+# job_lifecycle is the ONE owner of "is this submission still going to run?" (also
+# used by scripts/run_append_only_stage.sh's teardown), so the test and the stage
+# cannot disagree about what 'terminal' means.
+sys.path.insert(0, str(ROOT / "scripts"))
+import job_lifecycle  # noqa: E402
 FG_FAB_OK = 0
 FG_FAB_EINVAL = 2   # include/fakegpu_fabric.h
 
@@ -151,6 +159,25 @@ class TestFabricLinkContract(unittest.TestCase):
                       "the topology reader (fg_topo_load) the plugin derives nlinks from is gone")
 
 
+def classify_submission_output(out):
+    """Name a submission failure that is NOT a measurement (gpu-sim-s11n part c).
+
+    Returns None when the output says nothing about the submission boundary, else a
+    message naming the condition.  Kept module-level so the classification is testable
+    without a queue: the two shapes below were measured on 2026-12-01, and both mean
+    'nothing about the fabric was measured', which must never be reported as a row
+    defect (or as 'a failure the retry cannot explain').
+    """
+    if "gpqueue: working directory no longer exists" in (out or ""):
+        return (
+            "this submission's cwd was removed while it was queued (exit 127, 'gpqueue: "
+            "working directory no longer exists') -- the tree/job lifetime invariant "
+            "(gpu-sim-s11n part c): a submission's cwd is a borrowed resource, so the "
+            "submitting side must settle or cancel the job before removing the tree. "
+            "Output: %r" % (out or "")[-400:])
+    return None
+
+
 class TestTwoRankCollectiveWithTopology(unittest.TestCase):
     """End to end: 4 MiB, 2 ranks, a topology supplied -> no transfer failure at all."""
 
@@ -216,19 +243,23 @@ class TestTwoRankCollectiveWithTopology(unittest.TestCase):
             run = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True,
                                  timeout=QUEUE_WAIT_BOUND_S)
         except subprocess.TimeoutExpired as exc:
+            # gpu-sim-s11n (c): giving up on the WAIT is not permission to abandon the
+            # SUBMISSION -- its cwd is this tree, which the walk removes next.
+            jobs_file = SCRATCH / f"{tag}.jobs"
+            report = job_lifecycle.settle(
+                job_lifecycle.read_job_file(jobs_file), jobs_dir=None,
+                bound_s=0, grace_s=CANCEL_GRACE_S)
             self.fail(
                 "the 2-rank collective never started: the queue did not serve this submission "
                 "within %ds (submission: %s; job file: %s). This is a QUEUE fact, not a fabric "
-                "or plugin defect -- nothing was measured. Partial output: %r"
-                % (QUEUE_WAIT_BOUND_S, " ".join(cmd[:6]),
-                   str(SCRATCH / f"{tag}.jobs"), (exc.stdout or b"")[-400:]))
+                "or plugin defect -- nothing was measured. Submission cleanup: %s. "
+                "Partial output: %r"
+                % (QUEUE_WAIT_BOUND_S, " ".join(cmd[:6]), jobs_file,
+                   job_lifecycle.summarize(report), (exc.stdout or b"")[-400:]))
         out = run.stdout + run.stderr
-        if "gpqueue: working directory no longer exists" in out:
-            self.fail(
-                "this submission's cwd was removed while it was queued (exit 127, 'gpqueue: "
-                "working directory no longer exists') -- the tree/job lifetime invariant "
-                "(gpu-sim-s11n part c): a submission's cwd is a borrowed resource. Output: %r"
-                % out[-400:])
+        failure = classify_submission_output(out)
+        if failure:
+            self.fail(failure)
         rcs = {}
         if "ranks exited" in out:
             frag = out.split("ranks exited", 1)[1].split("}", 1)[0] + "}"

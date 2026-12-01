@@ -22,6 +22,10 @@
 #   --log FILE   Optional; the job's queue log is copied there after the wait.
 #   --job-file   Optional; the job id is appended to this file (one id per line) so an artifact
 #                can cite the queue record it came from.
+#   GPU_RUN_JOB_REGISTRY (env, optional): file the job id is ALSO appended to. Set it
+#                to a path OUTSIDE a disposable tree that owns this submission's cwd, so
+#                a teardown can settle/cancel the job before removing the tree
+#                (scripts/job_lifecycle.py, gpu-sim-s11n part c).
 #   -L LABEL     Job description; defaults to the command's basename.
 #
 # EXIT STATUS: the job's exit code, 124 if the queue killed it for running past --max-runtime,
@@ -104,8 +108,28 @@ fi
 
 echo "gpu_run: submitted $JOB (max-runtime $TIMEOUT): $LABEL"
 [ -n "$JOBFILE" ] && printf '%s\n' "$JOB" >> "$JOBFILE"
+# gpu-s11n (c): the CALLER may own the tree this submission's cwd lives in.  Record the
+# id somewhere OUTSIDE that tree, so the tree's teardown can settle (or cancel) the job
+# before removing the cwd -- the measured failure is exit 127 'gpqueue: working
+# directory no longer exists'.
+[ -n "${GPU_RUN_JOB_REGISTRY:-}" ] && printf '%s\n' "$JOB" >> "$GPU_RUN_JOB_REGISTRY"
+
+# A wrapper that gave up on the wait must take its submission with it.  ID/max-runtime
+# are the job's to enforce; cancellation is the waiter's.  SIGKILL (a Python
+# subprocess timeout) cannot be trapped -- that is exactly why the registry exists.
+cancel_on_signal() {
+    _sig="$1"; _code="$2"
+    trap - INT TERM HUP
+    ts -k "$JOB" >/dev/null 2>&1 || true
+    echo "gpu_run: caught SIG$_sig while waiting for $JOB -- cancellation requested" >&2
+    exit "$_code"
+}
+trap 'cancel_on_signal INT 130' INT
+trap 'cancel_on_signal TERM 143' TERM
+trap 'cancel_on_signal HUP 129' HUP
 
 ts -w "$JOB" >/dev/null 2>&1
+trap - INT TERM HUP
 REC="$HOME/.local/state/gpqueue/jobs/$JOB.json"
 [ -f "$REC" ] || { echo "gpu_run: job $JOB finished but its record is missing: $REC" >&2; exit 2; }
 
