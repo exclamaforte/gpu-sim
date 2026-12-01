@@ -22,6 +22,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 M3D8 = ROOT / "experiments" / "gpu-sim-m3d.8"
+PLUGIN_SRC = M3D8 / "src" / "ncclnetsim_fabric.c"
 PKG = ROOT / "experiments" / "gpu-sim-hqxw"
 SCRATCH = ROOT / ".lab" / "tmp" / "hqxw"
 FG_FAB_OK = 0
@@ -105,6 +106,45 @@ class TestFabricLinkContract(unittest.TestCase):
                              "contract this bead's fix relies on is gone")
         finally:
             lib.fg_fab_detach(f)
+
+
+    def test_source_binding_revert_guard_the_plugin_installs_the_link_table(self):
+        """SOURCE-BINDING REVERT GUARD for gpu-sim-hqxw -- a revert guard, NOT a behavioural
+        test (the name says so deliberately), CPU-only, no queue and no CUDA device.
+
+        This is a SOURCE-BINDING test on purpose, and it is deliberately weaker than a
+        behavioural one: it asserts that the net plugin hands the fabric the link count its
+        topology describes. It exists because the row that guards this bead must be able to
+        BITE, and the two tests above cannot: test_fabric_rejects_an_unknown_link pins the
+        fabric's semantics (n_links == 0 -> EINVAL) but never loads the plugin, so deleting the
+        plugin's init call leaves it green (measured at gpu-sim-s11n: 1 passed with the
+        hqxw_link_table mutation applied), and the 2-rank collective below SKIPS ITSELF inside
+        every gate run (setUpClass raises SkipTest when CUDA_VISIBLE_DEVICES is empty), which is
+        why the append-only walk's restored phase had nothing that passed for a whole evening.
+
+        The mutated text IS the text asserted here, so the guard bites by construction; the
+        fabric semantics it relies on are asserted separately, just above.
+        """
+        src = PLUGIN_SRC.read_text()
+        call = "fg_fab_links_init(FAB, nlinks > 0 ? nlinks : 1)"
+        self.assertEqual(src.count(call), 1, (
+            "the net plugin no longer installs the fabric link table from its topology "
+            "(%r appears %d times in %s). That call is the gpu-sim-hqxw fix: without it "
+            "n_links stays 0 and every per-link transfer is rejected with EINVAL."
+            % (call, src.count(call), PLUGIN_SRC)))
+
+    def test_source_binding_revert_guard_the_call_is_reachable_from_the_topology_parse(self):
+        """The guard above would still pass on a call that nothing reaches; this binds it to
+        the topology: `nlinks` must be computed from the file the plugin was given, in the same
+        function that installs the table."""
+        src = PLUGIN_SRC.read_text()
+        idx = src.index("fg_fab_links_init(FAB")
+        window = src[max(0, idx - 2000):idx]
+        self.assertIn("nlinks = (int)t->n_links", window,
+                      "nlinks is not computed from the topology immediately before the link "
+                      "table is installed")
+        self.assertIn("fg_topo_load", src,
+                      "the topology reader (fg_topo_load) the plugin derives nlinks from is gone")
 
 
 class TestTwoRankCollectiveWithTopology(unittest.TestCase):
