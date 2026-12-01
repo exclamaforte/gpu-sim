@@ -48,6 +48,8 @@ def build():
             # review asked for) but cannot go in metrics.json: the id embeds a timestamp, so a derived
             # record holding it would differ on every run and could never converge under a byte comparison.
             "job_named": 1 if re.search(r"^caseC_job=\d{8}t\d{6}-[0-9a-f]+\.json$", text, re.M) else 0,
+            "mode": (re.search(r"^caseC_mode=(\S+)$", text, re.M) or [None, None])[1],
+            "cpu_fallback_summary": (re.search(r"^caseC_fallback=(.+)$", text, re.M) or [None, None])[1],
             "pytest_summary": (re.search(r"^caseC=(.+)$", text, re.M) or [None, None])[1],
         },
         "teardown_tests_passed": (re.search(r"^(\d+) passed", text, re.M) or [None, None])[1],
