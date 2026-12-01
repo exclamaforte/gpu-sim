@@ -52,9 +52,13 @@ then measured the premise and refuted it. The EINVAL above is not a cap: the net
 called `fg_fab_links_init()`, so the fabric's link table was empty and `fg_fab_transfer_ex()`
 rejected EVERY per-link transfer with EINVAL -- at 1 MiB and 2 MiB exactly as at 4 MiB and 8 MiB.
 A run with no topology never enters that branch, which is why "2 MiB worked, 4 MiB did not" looked
-like a size effect. gpu-sim-hqxw fixes it (one call in `v12_init`) and the rows are collected:
-16 isends per rank, chunk = S/16, 3 digests, delay = chunk/(bw*125)+latency exactly. See
-`experiments/gpu-sim-hqxw/{FINDINGS.md,rows.json}`.
+like a size effect. gpu-sim-hqxw carries the fix (one call in `v12_init`, 16 isends per rank,
+chunk = S/16, 3 digests, delay = chunk/(bw*125)+latency exactly) -- but that branch is UNLANDED at
+this tip: `git ls-tree -r HEAD -- experiments/gpu-sim-hqxw` is empty, so the rows are NOT collected
+here and there is no rows.json in this tree to cite. metrics.json's `four_mib_rows` says the same
+thing in one line ("NOT COLLECTED: the net plugin refuses a chunk above the documented 1 MiB
+FG_FAB_MAX_PAYLOAD cap"). When hqxw lands, this paragraph gets a resolvable cite and the rows can
+be collected; until then the citation is explicitly a declaration, not a measurement.
 
 Everything below is kept because the measurement itself (both ranks reach the collective, 143-line
 trace, no isend, exit 124) is right; only the CAUSE in it is wrong.
@@ -69,5 +73,8 @@ identity and matching for EVERY size in a plugin that four landed experiments co
 task, and doing it badly would silently change numbers that already landed.
 
 Until then the honest statement about 4 MiB+ is: **refused at the transport boundary with
-EINVAL (chunk > 1 MiB), measured, traced, and not collected.** The 2 MiB row in the payload
-table still reproduces (chunk 131072 bytes), so the table is usable up to the cap.
+EINVAL (chunk > 1 MiB), measured, traced, and not collected.** That is the whole cause: an earlier
+version of this record also blamed an "enforced vs predicted delta 52.9%", which does not reproduce
+at this tip (0.0005% at 2^20x2, 0.0011% at 2^20x8) and is withdrawn in phase_payload_table.md. The
+cap is a separate contract (gpu-sim-hqxw, unlanded). The 2 MiB row in the payload table still
+reproduces (chunk 131072 bytes), so the table is usable up to the cap.
