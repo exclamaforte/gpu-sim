@@ -83,8 +83,12 @@ echo "caseC_runner_unnamed=$(grep -c '^runner: NOT NAMED' "$S/neg.txt" || true)"
 
 echo "== D: the classifier tests (o9et's six shapes + s2vc's four)"
 D_OUT="$(python3 -m pytest tests/test_o9et_shell_mediated_build.py tests/test_s2vc_plant_build_errors.py -q -p no:cacheprovider 2>&1 | tail -1 || true)"
-printf '%s\n' "$D_OUT"
-echo "caseD_passed=$(printf '%s\n' "$D_OUT" | sed -n 's/^\([0-9]\+\) passed.*/\1/p' | head -1)"
+# the summary is printed WITHOUT pytest's duration: '12 passed in 0.25s' changes on every replay, which
+# makes the committed log an environment leak and (since this artifact declares measure.json) leaves the
+# worktree dirty under the 96l8 staleness stage.
+D_LINE="$(printf '%s\n' "$D_OUT" | sed 's/ in [0-9.]*s$//')"
+printf '%s\n' "$D_LINE"
+echo "caseD_passed=$(printf '%s\n' "$D_LINE" | sed -n 's/^\([0-9]\+\) passed.*/\1/p' | head -1)"
 
 fails=0
 chk() { if [ "$1" = "$2" ]; then echo "ASSERT ok: $3"; else echo "ASSERT FAIL: $3 (got $1, want $2)"; fails=$((fails+1)); fi; }
@@ -94,6 +98,7 @@ chk "$(grep -cE 'broken\.c:[0-9]+:[0-9]+: error' "$LOG" || true)" 0 "with no com
 chk "$(case "$B" in "NOT NAMED") echo 0;; *) echo 1;; esac)" 0 "PRE-FIX it was unclassified -- i.e. counted as a bite"
 chk "$(grep -c '^git: NOT NAMED' "$S/neg.txt" || true)" 1 "a fixture's git failure stays unnamed"
 chk "$(grep -c '^runner: NOT NAMED' "$S/neg.txt" || true)" 1 "a shell-mediated test runner stays unnamed"
+chk "$(printf '%s\n' "$D_LINE" | sed -n 's/^\([0-9]\+\) passed.*/\1/p' | head -1)" 12 "the classifier tests all ran and passed (case D is gated, not just recorded)"
 if [ "$mode" = "--measure" ]; then python3 "$HERE/make_metrics.py" --write; else python3 "$HERE/make_metrics.py" --verify; fi
 if [ "$fails" -ne 0 ]; then echo "O9ET RUN FAILED: $fails assertion(s)"; exit 1; fi
 echo "O9ET RUN OK"

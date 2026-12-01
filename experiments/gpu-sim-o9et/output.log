@@ -13,7 +13,7 @@ runner: NOT NAMED
 caseC_git_unnamed=1
 caseC_runner_unnamed=1
 == D: the classifier tests (o9et's six shapes + s2vc's four)
-12 passed in 0.25s
+12 passed
 caseD_passed=12
 ASSERT ok: a shell-mediated build failure is NAMED
 ASSERT ok: and the real pytest run failed (the fixture reached the bound test)
@@ -21,5 +21,6 @@ ASSERT ok: with no compiler diagnostic in the captured output
 ASSERT ok: PRE-FIX it was unclassified -- i.e. counted as a bite
 ASSERT ok: a fixture's git failure stays unnamed
 ASSERT ok: a shell-mediated test runner stays unnamed
+ASSERT ok: the classifier tests all ran and passed (case D is gated, not just recorded)
 wrote metrics.json
 O9ET RUN OK

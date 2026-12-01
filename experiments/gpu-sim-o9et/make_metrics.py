@@ -36,6 +36,9 @@ def build():
             "shell_mediated_build_is_not_a_bite": g("caseA_is_build_error") == 1 and g("caseB_is_named") == 0,
             "the_mirror_image_stays_unnamed": g("caseC_git_unnamed") == 1 and g("caseC_runner_unnamed") == 1,
             "no_compiler_diagnostic_was_available": g("caseA_had_no_diagnostic") == 0,
+            # case D is an ACCEPTANCE, not a note: a tree where the classifier tests cannot run (missing
+            # libfakegpu makes conftest kill collection) used to record 0 and still print RUN OK.
+            "classifier_tests_all_passed": g("caseD_passed") == 12,
         },
         "gate": GATE_RULE,
     }

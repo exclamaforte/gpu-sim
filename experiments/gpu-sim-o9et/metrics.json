@@ -20,7 +20,8 @@
   "acceptance": {
     "shell_mediated_build_is_not_a_bite": true,
     "the_mirror_image_stays_unnamed": true,
-    "no_compiler_diagnostic_was_available": true
+    "no_compiler_diagnostic_was_available": true,
+    "classifier_tests_all_passed": true
   },
   "gate": "scripts/gate.sh --fast runs in the pre-submit at the tip being submitted; this record commits the RULE, not the result. Derive it at read time: the newest GATE OK record under .lab/gate-logs whose tip is an ancestor of HEAD (directories .lab/gate-logs/<tip8>-<timestamp>/), with drift measured by 'git diff --name-only <tip8>..HEAD'. UNVERIFIABLE FOR THIS TIP by design: handle none; delta derived at read time, not committed."
 }
