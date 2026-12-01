@@ -59,19 +59,22 @@ def test_a_real_failure_in_the_same_shard_is_not_explained_away():
     """A shard whose output holds a TIMEOUT *and* a real FAIL is not retryable."""
     retry, problems = verdict_mod.verdict([(1, 1, TIMEOUT_LINE + REAL_FAIL), (2, 0, OK)])
     assert retry == [], retry
-    assert problems and "cannot explain" in problems[0], problems
+    assert problems, "a TIMEOUT beside a real FAIL was accepted"
+    assert "cannot explain" in problems[0], problems
 
 
 def test_a_crash_with_no_ok_line_is_never_a_pass():
     """rc==0 with no OK line means the walker never said it walked: that is not a discharge."""
     retry, problems = verdict_mod.verdict([(1, 0, "shadow: nothing to do\n")])
-    assert retry == [] and problems, (retry, problems)
+    assert retry == [], retry
+    assert problems, "rc==0 with no OK line was treated as a discharge"
     assert "without printing" in problems[0], problems
 
 
 def test_two_clean_shards_are_clean():
     retry, problems = verdict_mod.verdict([(1, 0, OK), (2, 0, OK)])
-    assert retry == [] and problems == [], (retry, problems)
+    assert retry == [], retry
+    assert problems == [], problems
 
 
 def test_the_helper_exit_status_carries_the_verdict(tmp_path):
