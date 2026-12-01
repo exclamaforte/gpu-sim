@@ -1,1 +1,14 @@
-{"cpu_runs": [{"command": "python3 -m pytest tests/test_qf7c_deletes_landed.py -q", "exit_code": 0, "log": "experiments/gpu-sim-qf7c/output.log"}]}
+{
+  "bead": "gpu-sim-qf7c",
+  "cpu_only": true,
+  "jobs": [],
+  "why_no_gpu": "a git-history check over throwaway repositories: no device, no CUDA context, no NCCL, so a queue slot would be wasted and the job would be killed for ~0% GPU use",
+  "cpu_runs": [
+    {
+      "command": "bash experiments/gpu-sim-qf7c/run.sh",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-qf7c/output.log",
+      "what": "the guard's six arms run as programs (a recent land's line refused and the land named, a token for the path exempts, a token for another path does not, a token with no reason does not, a line outside the window is not protected, and the guard passes on this tree), plus the module's own pytest count"
+    }
+  ]
+}
