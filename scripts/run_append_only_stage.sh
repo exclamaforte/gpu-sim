@@ -130,6 +130,7 @@ PY
 tmpwts=()
 outfiles=()
 jobregs=()
+shard_rc=()
 cleanup() {
   rc=$?
   trap - EXIT INT TERM HUP
@@ -304,7 +305,10 @@ fi
 if [ -n "$timeouts" ]; then
   echo "append-only stage: re-running timed-out row(s) serially: $timeouts"
   rrc=0
-  ( cd "${tmpwts[0]}" && python3 scripts/check_append_only.py --force --rows "$timeouts" ) || rrc=$?
+  # The re-run happens in shard 1's tree, so it reports into shard 1's registry: a job it
+  # submits is then settled by that tree's teardown like any other (gpu-sim-s11n).
+  ( cd "${tmpwts[0]}" && GPU_RUN_JOB_REGISTRY="${jobregs[0]:-}" \
+      python3 scripts/check_append_only.py --force --rows "$timeouts" ) || rrc=$?
   if [ "$rrc" -ne 0 ]; then
     rc=1
     echo "append-only stage: the serial re-run of the timed-out rows FAILED (rc=$rrc)"

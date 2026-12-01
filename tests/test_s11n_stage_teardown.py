@@ -47,7 +47,12 @@ for i in range(int(os.environ.get("S11N_FAKE_NJOBS", "1"))):
     with open(reg, "a") as f:
         f.write(jid + "\\n")
 print("fake walk: submitted " + jid, flush=True)
-sys.exit(int(os.environ.get("S11N_FAKE_WALK_RC", "0")))
+rc = int(os.environ.get("S11N_FAKE_WALK_RC", "0"))
+# The stage's shard verdict (gpu-sim-oui0) discharges an rc==0 shard only when it printed
+# the walker's own OK line, so a clean fake walk has to say what a clean real walk says.
+if rc == 0:
+    print("OK: append-only check passed (no unretired losses)")
+sys.exit(rc)
 """
 
 
@@ -68,6 +73,12 @@ class TestStageTeardown(unittest.TestCase):
             (self.repo / "scripts" / name).write_text(
                 (ROOT / "scripts" / name).read_text())
         (self.repo / "scripts" / "check_append_only.py").write_text(FAKE_WALK)
+        # The stage shards its rows (gpu-sim-oui0) and refuses a shard with nothing to
+        # walk, so give it one row: the fake walker ignores --rows, and what this test
+        # pins is the teardown, not the partition.
+        (self.repo / "tests" / "fs2y_ledger.d").mkdir(parents=True)
+        (self.repo / "tests" / "fs2y_ledger.d" / "s11n_fake.json").write_text(
+            json.dumps({"name": "s11n_fake", "state": "passing"}))
         (self.bin / "ts").write_text(FAKE_TS)
         (self.bin / "ts").chmod(0o755)
         self.git("init", "-q")
@@ -93,6 +104,10 @@ class TestStageTeardown(unittest.TestCase):
             # a full grace window to show up in the record.
             "SETTLE_BOUND_S": "0",
             "CANCEL_GRACE_S": "10",
+            # One shard: the fake walker submits the SAME job id from every shard, so a
+            # four-shard stage would produce four identical submissions and the trace
+            # assertions would describe the partition instead of the teardown.
+            "APPENDONLY_SHARDS": "1",
         })
         env.update(env_extra)
         return subprocess.run(["bash", str(ROOT / "scripts" / "run_append_only_stage.sh")],
