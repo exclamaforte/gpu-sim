@@ -1,5 +1,5 @@
 == A: the teardown tests (CPU-only: the ranks are a script that makes the segment and hangs)
-3 passed in 6.24s
+3 passed in 6.32s
 == B: the measured defect, reproduced: fake ranks that overrun a 3 s bound
 segments_before=0
 hang_rc=2
@@ -7,10 +7,10 @@ stray_procs=0
 segments_after=0
 teardown_said=1
 == C: one REAL collective through gpqueue (the subject this bead's acceptance names)
-segments_before_c=2
+segments_before_c=0
 procs_before_c=0
 caseC=1 passed, 2 deselected
-caseC_job=20261201t074522-09cc8daa.json
+caseC_job=20261201t110657-c1edcb87.json
 caseC_job_count=1
 caseC_mode=real_collective
 procs_after_c=0
