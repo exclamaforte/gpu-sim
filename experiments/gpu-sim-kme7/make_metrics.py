@@ -48,8 +48,8 @@ def pytest_count(text, name):
     return int(m.group(1)) if m else None
 
 
-def build():
-    text = LOG.read_text(errors="replace")
+def build(path=None):
+    text = (path or LOG).read_text(errors="replace")
     budget = number(text, "budget_in_force")
     default = number(text, "default_budget")
     under_budget = number(text, "caseB_under_budget") == 1
@@ -110,15 +110,18 @@ def main():
     ap = __import__("argparse").ArgumentParser()
     ap.add_argument("--write", action="store_true")
     ap.add_argument("--verify", action="store_true")
+    ap.add_argument("--log", default=None,
+                    help="the run to derive from (default: the committed output.log)")
     a = ap.parse_args()
-    want = build()
+    want = build(pathlib.Path(a.log) if a.log else None)
     if a.verify:
         have = json.loads(OUT.read_text())
         if have != want:
             diff = sorted(k for k in set(have) | set(want) if have.get(k) != want.get(k))
-            print("metrics.json does not match output.log; differing keys: %s" % diff)
+            print("metrics.json does not match %s; differing keys: %s"
+                  % (a.log or "output.log", diff))
             return 1
-        print("metrics.json matches output.log")
+        print("metrics.json matches %s" % (a.log or "output.log"))
         return 0
     OUT.write_text(json.dumps(want, indent=2, sort_keys=True) + "\n")
     print("wrote %s" % OUT.name)
