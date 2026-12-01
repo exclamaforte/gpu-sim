@@ -567,8 +567,24 @@ def _child_mode():
     return _ancestor_is_checker(pid)
 
 
+def _is_checker_file(path, root):
+    """Is `path` the append-only checker itself (gpu-sim-sxtg)?
+
+    The mutation's TARGET is the question the self-reference rule can answer: a mutation
+    that edits the checker makes a checker-executing test's plant vacuous, while a
+    mutation that edits something else leaves that test a legitimate observer.
+    """
+    if not path:
+        return False
+    try:
+        return os.path.realpath(str(path)) == os.path.realpath(
+            os.path.join(str(root), "scripts", CHECKER_NAME))
+    except OSError:
+        return False
+
+
 def _module_references_checker(root, rel_path):
-    """AST-refuse targets whose module imports or execs the checker."""
+    """Does this module MENTION or import the checker (broad, no policy)?"""
     full = os.path.join(root, rel_path)
     if not os.path.exists(full):
         return False
@@ -576,7 +592,6 @@ def _module_references_checker(root, rel_path):
         src = open(full).read()
     except OSError:
         return False
-    # text-level quick reject for the script name in strings
     if CHECKER_NAME in src:
         return True
     try:
@@ -595,19 +610,124 @@ def _module_references_checker(root, rel_path):
             for n in names:
                 if n and "check_append_only" in n:
                     return True
-        if isinstance(node, ast.Call):
-            # exec/eval with any string containing check_append_only
-            func = node.func
-            fname = ""
-            if isinstance(func, ast.Name):
-                fname = func.id
-            elif isinstance(func, ast.Attribute):
-                fname = func.attr
-            if fname in ("exec", "eval", "compile", "system", "run", "Popen", "check_call", "check_output"):
-                for arg in node.args + [kw.value for kw in node.keywords]:
-                    if isinstance(arg, ast.Constant) and isinstance(arg.value, str) and "check_append_only" in arg.value:
-                        return True
     return False
+
+
+def _module_execs_checker(root, rel_path):
+    """Does this module RUN the checker as a program (gpu-sim-sxtg)?
+
+    The self-reference rule keys on EXECUTION, not on a mention or an import.  A test
+    that runs the checker builds a path or a command for it, so the checker's FILENAME
+    appears in a string; mutating the checker then makes the test's verdict a property of
+    the mutated program rather than of the product.  A test that IMPORTS the checker and
+    calls a function in-process is a unit test OF the checker -- tests/test_yy6o_guard is
+    exactly that shape (it loads the module by path and asserts _is_integration_tree()),
+    and mutating the checker there is the ordinary mutation-testing pattern.  Refusing on
+    a mere mention made the bindable set for any bead about the checker, its fixtures or
+    its dependencies EMPTY by construction, which is what this bead fixes.
+
+    The distinction is made on the AST, not on a spelling: loading the module object
+    (importlib.spec_from_file_location + exec_module) is an IMPORT even when the path is
+    written out; handing the path to a subprocess/exec call is an EXECUTION.  A filename
+    literal that no in-process load explains is treated as EXECUTION when the module can
+    spawn a process at all (the command's argument is often a variable, so the literal
+    cannot be tied to the call directly), and as a fixture/assertion when it cannot.
+    Docstrings are prose, not commands.  Every remaining ambiguity is settled by refusing
+    and naming the rule in the refusal.
+    """
+    full = os.path.join(root, rel_path)
+    if not os.path.exists(full):
+        return False
+    try:
+        src = open(full).read()
+    except OSError:
+        return False
+    try:
+        tree = ast.parse(src)
+    except SyntaxError:
+        # Unparseable: fall back to the conservative text rule.
+        return CHECKER_NAME in src
+
+    name_consts, file_consts, loaded, exec_seen, spawns = set(), set(), set(), False, False
+    # A DOCSTRING is prose, not a command: the module that documents this rule names
+    # the checker in its own docstring, and so do several tests.
+    doc_ids = set()
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef,
+                             ast.AsyncFunctionDef)):
+            body = getattr(node, "body", [])
+            if body and isinstance(body[0], ast.Expr) \
+                    and isinstance(body[0].value, ast.Constant) \
+                    and isinstance(body[0].value.value, str):
+                doc_ids.add(id(body[0].value))
+    for node in ast.walk(tree):
+        if not (isinstance(node, ast.Constant) and isinstance(node.value, str)):
+            continue
+        if id(node) in doc_ids:
+            continue
+        if "check_append_only" in node.value:
+            name_consts.add(id(node))
+        if CHECKER_NAME in node.value:
+            file_consts.add(id(node))
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        func = node.func
+        fname = ""
+        if isinstance(func, ast.Name):
+            fname = func.id
+        elif isinstance(func, ast.Attribute):
+            fname = func.attr
+        inner = [sub for arg in node.args + [kw.value for kw in node.keywords]
+                 for sub in ast.walk(arg)
+                 if isinstance(sub, ast.Constant) and id(sub) in name_consts]
+        if fname == "spec_from_file_location":
+            # Loading the MODULE OBJECT by path: an import, even with the path written
+            # out (tests/test_yy6o_integration_guard.py and the probes in
+            # tests/test_append_only.py do exactly this).
+            loaded.update(id(c) for c in inner)
+        elif fname in ("exec", "eval", "compile", "system", "run", "Popen",
+                       "check_call", "check_output") and inner:
+            exec_seen = True
+        if fname in ("run", "Popen", "check_call", "check_output", "system", "call",
+                     "spawnl", "spawnv", "execv", "execvp", "execl"):
+            spawns = True
+    if exec_seen:
+        return True
+    # A FILENAME literal that no in-process load explains AND a process-spawning call
+    # somewhere in the module is a command for the checker: fail closed and treat it as
+    # execution (the call's argument is often a variable, so the literal cannot be tied
+    # to the call directly -- tests/test_append_only.py is that shape).  A module with no
+    # process API at all cannot run the checker, so a path literal there is an assertion
+    # or a fixture (tests/test_sxtg_self_reference_rule.py is that shape).
+    return bool(file_consts - loaded) and spawns
+    loads_in_process = False
+
+    def _names_checker(node):
+        for arg in node.args + [kw.value for kw in node.keywords]:
+            for sub in ast.walk(arg):
+                if isinstance(sub, ast.Constant) and isinstance(sub.value, str) \
+                        and "check_append_only" in sub.value:
+                    return True
+        return False
+
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        func = node.func
+        fname = ""
+        if isinstance(func, ast.Name):
+            fname = func.id
+        elif isinstance(func, ast.Attribute):
+            fname = func.attr
+        if fname in ("exec", "eval", "compile", "system", "run", "Popen",
+                     "check_call", "check_output") and _names_checker(node):
+            return True
+        if fname == "spec_from_file_location" and _names_checker(node):
+            loads_in_process = True
+    if loads_in_process:
+        return False
+    return CHECKER_NAME in src
 
 
 # ---------- ledger node id normalization ----------
@@ -795,11 +915,28 @@ def check_ledger_test_ids(root, only_rows=None, resolve_only=False):
             errors.append(f"ledger row {name!r}: {err}")
             continue
 
-        # self-reference refusal (AST): a ledger row must name a PRODUCT test
+        # self-reference refusal: a MUTATION may not edit the file whose behaviour the
+        # bound test is observing.  The question is what the MUTATION touches, not what
+        # the TEST touches (gpu-sim-sxtg): every test that can observe a change to the
+        # checker must either run it or import it, so refusing on the test alone made the
+        # set of bindable tests EMPTY by construction for any bead about the checker, its
+        # fixtures, or its dependencies -- and such a bead could then never be closed by
+        # land ("pending (none)").  When the mutation has a registered apply function the
+        # mutated path is known at plant time, so the refusal is made THERE; without one
+        # there is nothing to inspect and the refusal stays here (fail closed).
+        # Only EXECUTION counts (see _module_execs_checker): an in-process import that
+        # calls the checker's functions is a unit test OF the checker, and mutating the
+        # checker there is the ordinary mutation-testing pattern.
         module_file = target.split("::")[0]
-        if _module_references_checker(root, module_file):
-            errors.append(f"ledger row {name!r}: target {target!r} is self-referential "
-                          f"(imports or execs {CHECKER_NAME}); a ledger row must name a PRODUCT test")
+        _references_checker = _module_execs_checker(root, module_file)
+        _mutation_has_fn = bool(mutation and mutation in mfns)
+        if _references_checker and not _mutation_has_fn:
+            errors.append(
+                f"ledger row {name!r}: target {target!r} is self-referential "
+                f"(imports or execs {CHECKER_NAME}) and its mutation {mutation!r} has no "
+                f"registered function, so the mutated path cannot be inspected; a ledger "
+                f"row must name a PRODUCT test whose mutation edits something else "
+                f"(gpu-sim-sxtg)")
             continue
 
         if resolve_only:
@@ -859,6 +996,20 @@ def check_ledger_test_ids(root, only_rows=None, resolve_only=False):
             try:
                 backup, mutated_path = apply_fn(root)
                 _APPLIED_MUTATIONS.append((backup, mutated_path))
+                # gpu-sim-sxtg: the self-reference rule is about what the MUTATION
+                # edits.  A bound test that observes the checker is legitimate when the
+                # mutation edits something else (the checker's dependency, say): the
+                # failure then arrives as the test's own assertion.  Editing the checker
+                # itself is the vacuous case the rule exists for, and it is refused HERE,
+                # where the mutated path is known.
+                if _references_checker and _is_checker_file(mutated_path, root):
+                    errors.append(
+                        f"ledger row {name!r}: target {target!r} is self-referential: the "
+                        f"mutation {mutation!r} edits {CHECKER_NAME} itself, the file whose "
+                        f"behaviour the bound test observes. A mutation may not edit the "
+                        f"file it is testing -- it makes the plant vacuous (gpu-sim-sxtg). "
+                        f"The mutation span was:\n{mutation_diff(backup, mutated_path)}")
+                    continue
                 # gpu-sim-vuoq (requirement 1): require the mutated target to be
                 # COLLECTED before reading anything into a failing run.  A
                 # syntax-breaking mutation "fails" every test it never loads.

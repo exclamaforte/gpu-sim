@@ -303,6 +303,81 @@ class TestLedgerNodeIds(unittest.TestCase):
         assert rc != 0, "expected failure on self-referential row"
         assert "self-referential" in out, out
 
+    def test_self_referential_row_allowed_when_the_mutation_edits_something_else(self):
+        """gpu-sim-sxtg: the rule is about the MUTATION's target, not the test's reach.
+
+        A test that RUNS the checker can still be a legitimate observer of a dependency
+        (the bead's attempt 3: bind a test that execs the checker, mutate plant_verify.py).
+        Before this fix the row was refused on the test alone, so no bead about the
+        checker, its fixtures or its dependencies could ever have a row -- and land
+        refuses to close a bead whose coverage is "pending (none)".
+        """
+        def plant(wt):
+            (wt / "scripts" / "sxtg_dep.py").write_text("VALUE = 7\n")
+            (wt / "tests" / "test_sxtg_self_ref.py").write_text(
+                "import sys\n"
+                "from pathlib import Path\n"
+                "ROOT = Path(__file__).resolve().parents[1]\n"
+                "# this module RUNS the checker (its filename is in a string), which is\n"
+                "# what made it self-referential under the old rule\n"
+                "SCRIPT = ROOT / 'scripts' / 'check_append_only.py'\n"
+                "sys.path.insert(0, str(ROOT / 'scripts'))\n"
+                "def test_the_dependency_the_checker_uses_is_intact():\n"
+                "    assert SCRIPT.is_file()\n"
+                "    import sxtg_dep\n"
+                "    assert sxtg_dep.VALUE == 7\n")
+            (wt / "scripts" / "fs2y_mutations.d" / "plant_sxtg_dep.py").write_text(
+                'MUTATIONS = {"plant_sxtg_dep": "the checker dependency the bound test '
+                'observes (sxtg fixture)"}\n'
+                "def apply(root):\n"
+                "    import os\n"
+                "    path = os.path.join(root, 'scripts', 'sxtg_dep.py')\n"
+                "    backup = open(path).read()\n"
+                "    mutated = backup.replace('VALUE = 7', 'VALUE = 8', 1)\n"
+                "    if mutated == backup:\n"
+                "        raise RuntimeError('plant_sxtg_dep anchor not found')\n"
+                "    open(path, 'w').write(mutated)\n"
+                "    return backup, path\n")
+            (wt / "scripts" / "fs2y_mutations.d" / "plant_sxtg_dep.json").write_text(
+                json.dumps({"key": "plant_sxtg_dep",
+                            "description": "the checker dependency the bound test observes"},
+                           indent=2) + "\n")
+            (wt / "tests" / "fs2y_ledger.d" / "plant_sxtg_dep.json").write_text(json.dumps({
+                "name": "plant_sxtg_dep",
+                "beads": ["gpu-sim-sxtg"],
+                "state": "passing",
+                "test": "tests/test_sxtg_self_ref.py::test_the_dependency_the_checker_uses_is_intact",
+                "bound_calls": 1,
+                "mutation": "plant_sxtg_dep",
+                "verification": "mutation_plant",
+            }, indent=2) + "\n")
+        rc, out = run_script(cheap=False, rows="plant_sxtg_dep", plant=plant)
+        assert rc == 0, out
+        assert "plant plant_sxtg_dep (plant_sxtg_dep) bit" in out, out
+
+    def test_self_referential_row_refused_when_the_mutation_edits_the_checker(self):
+        """The refusal the rule exists for, still refused by name (gpu-sim-sxtg).
+
+        A mutation that edits the checker while the bound test runs the checker makes the
+        plant a property of the mutated program, not of the product.  kte9's mutation is a
+        real one that edits scripts/check_append_only.py.
+        """
+        def plant(wt):
+            shard = wt / "tests" / "fs2y_ledger.d" / "plant_self_ref_edits_checker.json"
+            shard.write_text(json.dumps({
+                "name": "plant_self_ref_edits_checker",
+                "beads": ["gpu-sim-sxtg"],
+                "state": "passing",
+                "test": "tests/test_append_only.py::TestAppendOnly::test_retired_deletion_passes",
+                "bound_calls": 1,
+                "mutation": "kte9_spoof_marker_accepted",
+                "verification": "mutation_plant",
+            }, indent=2) + "\n")
+        rc, out = run_script(cheap=False, rows="plant_self_ref_edits_checker", plant=plant)
+        assert rc != 0, "expected the checker-targeting mutation to be refused: " + out
+        assert "self-referential" in out, out
+        assert "check_append_only.py itself" in out, out
+
     def test_plant_vacuous_fails(self):
         """A vacuous row (assert True) must fail the mutation check."""
         def plant(wt):
