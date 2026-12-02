@@ -1,10 +1,10 @@
-gpu-sim-21no: what multiplier lifts a v2 cell clear of the launch floor
+gpu-sim-21no: what each knob does to a v2 cell's marginal work, and where the 40 us target falls
 
 repeats sweep (rows.jsonl): marginal work does not grow with the repetition count
   large m=1 0.896 us -> m=32 0.512 us (x0.571); region 0.0336 -> 1.0097 ms
   small m=1 0.544 us -> m=32 0.313 us (x0.575); region 0.0049 -> 0.0814 ms
 
-passes sweep (rows_inner.jsonl): 1.298 us per pass (small), 3.303 (large)
+passes sweep (rows_inner.jsonl): 1.3016 us per pass (small, passes >= 8), 3.3027 (large, all points)
   small K=1      1.760 us
   small K=2      0.320 us
   small K=4      2.272 us
@@ -14,15 +14,16 @@ passes sweep (rows_inner.jsonl): 1.298 us per pass (small), 3.303 (large)
   small K=64    81.792 us
 
 threshold 2.610 us (5 x session sigma 0.5219 us); target 40.0 us
-k* = 64 passes -> 81.792 us (31.34x threshold); bracket below: 32 passes -> 39.424 us; fit crossing 30.8
+fit over passes >= 8: 1.3016 us/pass, intercept -1.7280 us, max residual 0.4992 us; crossing 32.1 (target/slope through the origin: 30.7)
+first measured point over the target: 64 passes -> 81.792 us (31.34x threshold); last under: 32 passes -> 39.424 us
 region-length independence: K=64 with 8 dispatches -> 81.852 us vs 81.792 at one dispatch (within 5%)
 
-RECOMMENDATION: Option B is achievable with ONE knob: passes over the buffer. The measured crossing of the 40.0 us target is between 32 passes (39.424 us) and 64 passes (81.792 us); the linear fit puts it at 30.8 passes and the slope is 1.298 us per pass, so 32 passes is the multiplier within measurement noise and 64 is the first point measured comfortably clear. The SAME pass count multiplies every cell's work by the same factor, so the sweep axis is untouched. Repeating the dispatch instead of adding passes does nothing (flat within 2x), which is the half of the proposal this measurement rules out.
+MEASUREMENT: Passes over the buffer raise the marginal work; repeating the dispatch does not (flat within 2x). The 40.0 us target is crossed between 32 passes (39.424 us) and 64 passes (81.792 us) on the measured grid; the least-squares line over passes >= 8 crosses at 32.1 passes (max residual 0.499 us), and target/slope through the origin gives 30.7. THIS RECORD DOES NOT SELECT A MULTIPLIER: the A/B decision and the 56-cell re-run are a separate, PI-scoped bead, and no admission count is claimed here.
 
 METRICS JSON:
 {
   "bead": "gpu-sim-21no",
-  "question": "option B needs one multiplier: the pass count that lifts the smallest cell clear of the launch floor, applied to every cell so the axis stays comparable",
+  "question": "what does each knob do to a v2 cell's marginal work, and where does the 40 us target fall on the measured curve? This record measures; it does not choose a multiplier",
   "repeats_sweep": {
     "claim": "repeating the SAME dispatch inside one timed region does not raise the marginal work",
     "per_cell": {
@@ -46,9 +47,7 @@ METRICS JSON:
     "flat_within_2x": true
   },
   "passes_sweep": {
-    "claim": "passes over the buffer raise the marginal work linearly, so the multiplier is a pass count",
-    "us_per_pass_small": 1.298,
-    "us_per_pass_large": 3.3027,
+    "claim": "beyond the floor's jitter (passes >= 8) the marginal work grows linearly, which is why a pass count is the knob with range",
     "small": [
       {
         "passes": 1,
@@ -92,21 +91,62 @@ METRICS JSON:
         "passes": 64,
         "kernel_us": 205.76
       }
-    ]
+    ],
+    "linear_fit": {
+      "range": "passes >= 8 (the three points inside the floor noise are excluded and shown above)",
+      "points": [
+        {
+          "passes": 8,
+          "kernel_us": 8.992,
+          "residual_us": 0.3072
+        },
+        {
+          "passes": 16,
+          "kernel_us": 19.072,
+          "residual_us": -0.0256
+        },
+        {
+          "passes": 32,
+          "kernel_us": 39.424,
+          "residual_us": -0.4992
+        },
+        {
+          "passes": 64,
+          "kernel_us": 81.792,
+          "residual_us": 0.2176
+        }
+      ],
+      "us_per_pass_small": 1.3016,
+      "intercept_us": -1.728,
+      "max_abs_residual_us": 0.4992,
+      "us_per_pass_large_all_points": 3.3027
+    }
   },
   "threshold_us": 2.61,
-  "threshold_basis": "5 x the session-level sigma of THIS run's empty medians (1.4826*MAD over 11 cells-of-the-sweep), the same estimator and multiplier gpu-sim-qfgy established",
+  "threshold_basis": "5 x 1.4826 * MAD of THIS run's 7 small-cell single-dispatch empty medians (the sample the sigma is computed over), the same estimator and multiplier gpu-sim-qfgy established",
   "sigma_us": 0.5219,
+  "estimator": {
+    "source": "the gpu-sim-qfgy contract: experiments/gpu-sim-8zqr/measure.py:robust_sigma_us (1.4826 * MAD)",
+    "formula": "1.4826 * median(|x - median(x)|)",
+    "warm_discard_applies": false,
+    "why": "qfgy discards 5 cold launches from RAW trials (>= 10 needed); this sample is 7 cells that are already medians, so the discard has nothing to remove and the factor is the part that transfers"
+  },
   "target_us": 40.0,
-  "k_star": 64,
-  "k_star_kernel_us": 81.792,
-  "k_star_is_first_measured_point_over_target": true,
-  "k_below_for_scale": {
+  "first_measured_point_over_target": {
+    "passes": 64,
+    "kernel_us": 81.792,
+    "over_threshold": 31.34
+  },
+  "last_measured_point_under_target": {
     "passes": 32,
     "kernel_us": 39.424
   },
-  "k_cross_from_linear_fit": 30.8,
-  "k_star_over_threshold": 31.34,
+  "crossing": {
+    "needs_us": 40.0,
+    "least_squares_line_k": 32.1,
+    "through_origin_k": 30.7,
+    "note": "the line's crossing is the reported interpolation; target/slope (through the origin) is reported separately and is NOT the least-squares crossing"
+  },
   "independence_of_region_length": {
     "passes": 64,
     "dispatches": 8,
@@ -114,6 +154,6 @@ METRICS JSON:
     "kernel_us_at_one_dispatch": 81.792,
     "within_5pct": true
   },
-  "recommendation": "Option B is achievable with ONE knob: passes over the buffer. The measured crossing of the 40.0 us target is between 32 passes (39.424 us) and 64 passes (81.792 us); the linear fit puts it at 30.8 passes and the slope is 1.298 us per pass, so 32 passes is the multiplier within measurement noise and 64 is the first point measured comfortably clear. The SAME pass count multiplies every cell's work by the same factor, so the sweep axis is untouched. Repeating the dispatch instead of adding passes does nothing (flat within 2x), which is the half of the proposal this measurement rules out.",
-  "gate": "none yet -- the numbers are derived from two committed queue runs (job ids in job.json); this artifact's measuring mode re-derives them CPU-only"
+  "measurement_note": "Passes over the buffer raise the marginal work; repeating the dispatch does not (flat within 2x). The 40.0 us target is crossed between 32 passes (39.424 us) and 64 passes (81.792 us) on the measured grid; the least-squares line over passes >= 8 crosses at 32.1 passes (max residual 0.499 us), and target/slope through the origin gives 30.7. THIS RECORD DOES NOT SELECT A MULTIPLIER: the A/B decision and the 56-cell re-run are a separate, PI-scoped bead, and no admission count is claimed here.",
+  "gate": "scripts/gate.sh --fast runs in the pre-submit at the tip being submitted; this record commits the RULE, not the result. Derive it at read time: the newest GATE OK record under .lab/gate-logs whose tip is an ancestor of HEAD, with drift measured by 'git diff --name-only <tip8>..HEAD'. A copied derived value goes stale by construction."
 }

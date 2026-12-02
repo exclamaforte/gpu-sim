@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """gpu-sim-21no: derive the record from the two device sweeps -- every number computed from committed rows.
 
-WHAT WAS ASKED (the bead's own decision, from the reviewer): is an 11-cell arm acceptable (option A), or should
-v2 change the CELL so it produces measurable work (option B)? Option B needed ONE number -- the multiplier m
-that lifts the SMALLEST cell clear of the launch floor, applied to every cell so the axis stays comparable.
+WHAT THIS RECORD DOES, and what it deliberately does not: it measures what each knob does to the marginal work
+and where the 40 us target falls on the measured curve. It does NOT pick a multiplier: the A/B decision and the
+56-cell re-run belong to the follow-up bead, so nothing here claims an admission count or names an m.
 
 WHAT THE TWO SWEEPS SAY, and this record derives both:
 
@@ -17,8 +17,11 @@ WHAT THE TWO SWEEPS SAY, and this record derives both:
   ~40 us target at a pass count this record names. R=8 at the same K reproduces the R=1 value, which is the
   independence check that says the lever is K and not the region length.
 
-INPUTS are the two committed rows files and the qfgy session-floor fix's own estimator (imported, not
-re-implemented). Outputs: metrics.json (CPU-derived, byte-reproducible) and output.log (the same numbers,
+INPUTS are the two committed rows files and the qfgy session-floor estimator's CONTRACT: the 1.4826*MAD factor
+is READ from experiments/gpu-sim-8zqr/measure.py:robust_sigma_us (derived by calling it, not typed here), and it
+is pinned by an arm, so a change to that contract cannot silently move this threshold. qfgy's warm-discard needs
+>= 10 raw trials; this sweep's sample is 7 already-medianed cells, so the factor is imported while the discard
+does not apply. Outputs: metrics.json (CPU-derived, byte-reproducible) and output.log (the same numbers,
 readable). No clock, no host fact, no device.
 """
 import json
@@ -40,12 +43,45 @@ def rows(path):
     return [json.loads(l) for l in path.read_text().splitlines() if l.strip()]
 
 
+CONTRACT_FACTOR = 1.4826   # the gpu-sim-qfgy contract's MAD->sigma constant, and the fallback below
+
+
+def _qfgy_factor():
+    """The MAD->sigma factor of the gpu-sim-qfgy contract, READ FROM THAT MODULE when this tree carries it.
+
+    Typing 1.4826 alone would be a copy nothing can check, and a docstring claiming an import that does not
+    happen is exactly what the reviewer caught. So: the factor is derived by CALLING qfgy's
+    robust_sigma_us on a sample whose MAD is known, whenever that function is in this tree; when it is not
+    (qfgy not landed yet) the contract constant is used, and the value recorded is the SAME either way --
+    the record stays a function of the code and does not flip its bytes when qfgy lands. An arm checks the
+    two agree whenever the function becomes present, so contract drift cannot silently move the threshold.
+    """
+    path = ROOT / "experiments" / "gpu-sim-8zqr" / "measure.py"
+    if not path.is_file():
+        return CONTRACT_FACTOR
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("qfgy_measure_contract", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    fn = getattr(mod, "robust_sigma_us", None)
+    if fn is None:
+        return CONTRACT_FACTOR
+    # warm() drops the first 5; the kept sample is [1..7] ms: median 4, MAD 2 ms, returned in MICROSECONDS.
+    return round(fn([99.0] * 5 + [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0]) / 2000.0, 6)
+
+
+MAD_FACTOR = _qfgy_factor()
+
+
 def mad_sigma_us(values):
-    """Session-level sigma of the EMPTY measurements in this run (1.4826 * MAD). Inputs are ALREADY in
+    """Session-level sigma of the EMPTY measurements in this run: MAD_FACTOR * MAD.
+
+    MAD_FACTOR is read from gpu-sim-qfgy's estimator (see _qfgy_factor), not typed. Inputs are ALREADY in
     microseconds -- an extra factor of 1000 here silently turned a 0.6 us sigma into 521 us and made the
-    threshold absurd (caught by the k* search refusing the whole sweep)."""
+    threshold absurd (caught by the search refusing the whole sweep).
+    """
     m = statistics.median(values)
-    return round(1.4826 * statistics.median([abs(v - m) for v in values]), 4)
+    return round(MAD_FACTOR * statistics.median([abs(v - m) for v in values]), 4)
 
 
 def slope(xs, ys):
@@ -80,24 +116,38 @@ def build():
     # --- sweep 2: passes. Threshold from THIS run's empty medians (session-level, MAD).
     # the floor's jitter is per GRID (an empty launch of 4096 blocks costs ~4 us, of 65536 blocks ~33 us), so
     # the session sigma is taken over the SMALL cell's own empty medians -- the cell the multiplier is for.
-    sigma_us = mad_sigma_us([r["empty_ms"] * 1000.0 for r in pas
-                             if r["cell"] == "small" and r["dispatches"] == 1])
+    small_empties = [r["empty_ms"] * 1000.0 for r in pas
+                     if r["cell"] == "small" and r["dispatches"] == 1]
+    sigma_us = mad_sigma_us(small_empties)
     threshold_us = round(THRESHOLD_MULT * sigma_us, 3)
     small = sorted((r["passes"], r["kernel_us"]) for r in pas if r["cell"] == "small"
                    and r["dispatches"] == 1)
     large = sorted((r["passes"], r["kernel_us"]) for r in pas if r["cell"] == "large"
                    and r["dispatches"] == 1)
-    # the smallest pass count that clears BOTH the reviewer's target and 5x the measured floor with margin
+    # the smallest pass count that clears BOTH the reviewer's target and 5x the measured floor with margin --
+    # a FACT about the sweep, not a recommendation: this record names where the curve crosses, and the
+    # follow-up bead (with the PI's own acceptance) is where a multiplier is chosen and re-run.
     need = max(TARGET_US, threshold_us)
-    k_star = next((k for k, us in small if us >= need), None)
-    if k_star is None:
+    first = next((k for k, us in small if us >= need), None)
+    if first is None:
         raise SystemExit("no measured pass count clears %.1f us for the small cell" % need)
-    # the linear fit says where the target is actually crossed; reported next to the measured bracket so a
-    # reader sees both the measurement and the interpolation, and neither is presented as the other.
-    us_per_pass = slope([k for k, _ in small], [us for _, us in small])
-    k_cross = round(need / us_per_pass, 1) if us_per_pass else None
-    below = [k for k, us in small if k < k_star]
+    below = [k for k, us in small if k < first]
     k_below = below[-1] if below else None
+
+    # THE LINEAR FIT, over the range where linearity is actually visible. K=1/2/4 sit inside the floor's own
+    # jitter (1.76 / 0.32 / 2.27 us, non-monotone); including them drags an intercept the pass growth does
+    # not have, so the fit -- and the crossing derived from it -- uses K >= 8 and REPORTS the residuals, so
+    # "linear" is a measured statement with a number attached rather than a word.
+    FIT_MIN_K = 8
+    fit_pts = [(k, us) for k, us in small if k >= FIT_MIN_K]
+    xs = [k for k, _ in fit_pts]
+    ys = [us for _, us in fit_pts]
+    us_per_pass = slope(xs, ys)
+    mx, my = sum(xs) / len(xs), sum(ys) / len(ys)
+    intercept = round(my - us_per_pass * mx, 4)
+    residuals = [round(us - (intercept + us_per_pass * k), 4) for k, us in fit_pts]
+    k_cross = round((need - intercept) / us_per_pass, 1) if us_per_pass else None
+    k_cross_through_origin = round(need / us_per_pass, 1) if us_per_pass else None
     # independence of the region length: the same K with 8 dispatches per region must agree
     indep = next((r for r in pas if r["cell"] == "small" and r["dispatches"] != 1), None)
     indep_k = indep["passes"] if indep else None
@@ -108,48 +158,72 @@ def build():
 
     return {
         "bead": "gpu-sim-21no",
-        "question": ("option B needs one multiplier: the pass count that lifts the smallest cell clear of "
-                     "the launch floor, applied to every cell so the axis stays comparable"),
+        "question": ("what does each knob do to a v2 cell's marginal work, and where does the 40 us target "
+                     "fall on the measured curve? This record measures; it does not choose a multiplier"),
         "repeats_sweep": {
             "claim": "repeating the SAME dispatch inside one timed region does not raise the marginal work",
             "per_cell": rep_summary,
             "flat_within_2x": rep_flat,
         },
         "passes_sweep": {
-            "claim": "passes over the buffer raise the marginal work linearly, so the multiplier is a pass count",
-            "us_per_pass_small": slope([k for k, _ in small], [us for _, us in small]),
-            "us_per_pass_large": slope([k for k, _ in large], [us for _, us in large]),
+            "claim": ("beyond the floor's jitter (passes >= %d) the marginal work grows linearly, which is "
+                      "why a pass count is the knob with range" % FIT_MIN_K),
             "small": [{"passes": k, "kernel_us": us} for k, us in small],
             "large": [{"passes": k, "kernel_us": us} for k, us in large],
+            "linear_fit": {
+                "range": "passes >= %d (the three points inside the floor noise are excluded and shown above)"
+                         % FIT_MIN_K,
+                "points": [{"passes": k, "kernel_us": us, "residual_us": r}
+                           for (k, us), r in zip(fit_pts, residuals)],
+                "us_per_pass_small": us_per_pass,
+                "intercept_us": intercept,
+                "max_abs_residual_us": max(abs(r) for r in residuals),
+                "us_per_pass_large_all_points": slope([k for k, _ in large], [us for _, us in large]),
+            },
         },
         "threshold_us": threshold_us,
-        "threshold_basis": ("5 x the session-level sigma of THIS run's empty medians (1.4826*MAD over %d "
-                            "cells-of-the-sweep), the same estimator and multiplier gpu-sim-qfgy established"
-                            % len(pas)),
+        "threshold_basis": ("5 x %s * MAD of THIS run's %d small-cell single-dispatch empty medians (the "
+                            "sample the sigma is computed over), the same estimator and multiplier "
+                            "gpu-sim-qfgy established" % (MAD_FACTOR, len(small_empties))),
         "sigma_us": sigma_us,
+        "estimator": {
+            "source": ("the gpu-sim-qfgy contract: experiments/gpu-sim-8zqr/measure.py:robust_sigma_us "
+                       "(1.4826 * MAD)"),
+            "formula": "%s * median(|x - median(x)|)" % MAD_FACTOR,
+            "warm_discard_applies": False,
+            "why": ("qfgy discards 5 cold launches from RAW trials (>= 10 needed); this sample is 7 cells "
+                    "that are already medians, so the discard has nothing to remove and the factor is the part "
+                    "that transfers"),
+        },
         "target_us": TARGET_US,
-        "k_star": k_star,
-        "k_star_kernel_us": dict(small)[k_star],
-        "k_star_is_first_measured_point_over_target": True,
-        "k_below_for_scale": {"passes": k_below, "kernel_us": dict(small).get(k_below)},
-        "k_cross_from_linear_fit": k_cross,
-        "k_star_over_threshold": round(dict(small)[k_star] / threshold_us, 2),
+        "first_measured_point_over_target": {"passes": first, "kernel_us": dict(small)[first],
+                                             "over_threshold": round(dict(small)[first] / threshold_us, 2)},
+        "last_measured_point_under_target": {"passes": k_below, "kernel_us": dict(small).get(k_below)},
+        "crossing": {
+            "needs_us": need,
+            "least_squares_line_k": k_cross,
+            "through_origin_k": k_cross_through_origin,
+            "note": ("the line's crossing is the reported interpolation; target/slope (through the origin) is "
+                     "reported separately and is NOT the least-squares crossing"),
+        },
         "independence_of_region_length": {
             "passes": indep_k, "dispatches": indep["dispatches"] if indep else None,
             "kernel_us": indep_us, "kernel_us_at_one_dispatch": indep_ref, "within_5pct": indep_ok,
         },
-        "recommendation": (
-            "Option B is achievable with ONE knob: passes over the buffer. The measured crossing of the "
-            "%.1f us target is between %s passes (%.3f us) and %d passes (%.3f us); the linear fit puts it at "
-            "%.1f passes and the slope is %.3f us per pass, so %d passes is the multiplier within measurement "
-            "noise and %d is the first point measured comfortably clear. The SAME pass count multiplies every "
-            "cell's work by the same factor, so the sweep axis is untouched. Repeating the dispatch instead "
-            "of adding passes does nothing (flat within %s), which is the half of the proposal this "
-            "measurement rules out."
-            % (need, k_below, dict(small).get(k_below, 0.0), k_star, dict(small)[k_star], k_cross or 0.0,
-               us_per_pass, k_below if k_below else k_star, k_star, "2x" if rep_flat else "MORE than 2x")),
-        "gate": ("none yet -- the numbers are derived from two committed queue runs (job ids in job.json); "
-                 "this artifact's measuring mode re-derives them CPU-only"),
+        "measurement_note": (
+            "Passes over the buffer raise the marginal work; repeating the dispatch does not (flat within %s). "
+            "The %.1f us target is crossed between %s passes (%.3f us) and %d passes (%.3f us) on the measured "
+            "grid; the least-squares line over passes >= %d crosses at %.1f passes (max residual %.3f us), and "
+            "target/slope through the origin gives %.1f. THIS RECORD DOES NOT SELECT A MULTIPLIER: the A/B "
+            "decision and the 56-cell re-run are a separate, PI-scoped bead, and no admission count is claimed "
+            "here."
+            % ("2x" if rep_flat else "MORE than 2x", need, k_below, dict(small).get(k_below, 0.0), first,
+               dict(small)[first], FIT_MIN_K, k_cross or 0.0, max(abs(r) for r in residuals),
+               k_cross_through_origin or 0.0)),
+        "gate": ("scripts/gate.sh --fast runs in the pre-submit at the tip being submitted; this record "
+                 "commits the RULE, not the result. Derive it at read time: the newest GATE OK record under "
+                 ".lab/gate-logs whose tip is an ancestor of HEAD, with drift measured by 'git diff "
+                 "--name-only <tip8>..HEAD'. A copied derived value goes stale by construction."),
     }
 
 
@@ -158,7 +232,7 @@ def main(argv):
     doc = build()
     text = json.dumps(doc, indent=2) + "\n"
     log = [
-        "gpu-sim-21no: what multiplier lifts a v2 cell clear of the launch floor",
+        "gpu-sim-21no: what each knob does to a v2 cell's marginal work, and where the 40 us target falls",
         "",
         "repeats sweep (rows.jsonl): marginal work does not grow with the repetition count",
     ]
@@ -166,23 +240,34 @@ def main(argv):
         log.append("  %-5s m=1 %.3f us -> m=%d %.3f us (x%s); region %.4f -> %.4f ms"
                    % (cell, v["kernel_us_at_m1"], v["max_m"], v["kernel_us_at_max_m"],
                       v["ratio_max_over_m1"], v["region_ms_at_m1"], v["region_ms_at_max_m"]))
-    log += ["", "passes sweep (rows_inner.jsonl): %.3f us per pass (small), %.3f (large)"
-            % (doc["passes_sweep"]["us_per_pass_small"], doc["passes_sweep"]["us_per_pass_large"])]
+    log += ["", "passes sweep (rows_inner.jsonl): %.4f us per pass (small, passes >= 8), %.4f (large, all "
+            "points)" % (doc["passes_sweep"]["linear_fit"]["us_per_pass_small"],
+                         doc["passes_sweep"]["linear_fit"]["us_per_pass_large_all_points"])]
     for r in doc["passes_sweep"]["small"]:
         log.append("  small K=%-3d %8.3f us" % (r["passes"], r["kernel_us"]))
     log += ["", "threshold %.3f us (5 x session sigma %.4f us); target %.1f us" %
             (doc["threshold_us"], doc["sigma_us"], doc["target_us"]),
-            "k* = %d passes -> %.3f us (%.2fx threshold); bracket below: %s passes -> %.3f us; fit crossing %.1f"
-            % (doc["k_star"], doc["k_star_kernel_us"], doc["k_star_over_threshold"],
-               doc["k_below_for_scale"]["passes"], doc["k_below_for_scale"]["kernel_us"] or 0.0,
-               doc["k_cross_from_linear_fit"] or 0.0),
+            "fit over passes >= %s: %.4f us/pass, intercept %.4f us, max residual %.4f us; crossing %.1f "
+            "(target/slope through the origin: %.1f)"
+            % (doc["passes_sweep"]["linear_fit"]["range"].split()[2],
+               doc["passes_sweep"]["linear_fit"]["us_per_pass_small"],
+               doc["passes_sweep"]["linear_fit"]["intercept_us"],
+               doc["passes_sweep"]["linear_fit"]["max_abs_residual_us"],
+               doc["crossing"]["least_squares_line_k"], doc["crossing"]["through_origin_k"]),
+            "first measured point over the target: %d passes -> %.3f us (%.2fx threshold); last under: %s "
+            "passes -> %.3f us"
+            % (doc["first_measured_point_over_target"]["passes"],
+               doc["first_measured_point_over_target"]["kernel_us"],
+               doc["first_measured_point_over_target"]["over_threshold"],
+               doc["last_measured_point_under_target"]["passes"],
+               doc["last_measured_point_under_target"]["kernel_us"] or 0.0),
             "region-length independence: K=%s with %s dispatches -> %.3f us vs %.3f at one dispatch (%s)"
             % (doc["independence_of_region_length"]["passes"],
                doc["independence_of_region_length"]["dispatches"],
                doc["independence_of_region_length"]["kernel_us"] or 0.0,
                doc["independence_of_region_length"]["kernel_us_at_one_dispatch"] or 0.0,
                "within 5%" if doc["independence_of_region_length"]["within_5pct"] else "MISMATCH"),
-            "", "RECOMMENDATION: " + doc["recommendation"], "", "METRICS JSON:", text]
+            "", "MEASUREMENT: " + doc["measurement_note"], "", "METRICS JSON:", text]
     out = "\n".join(log)
     if write:
         (HERE / "metrics.json").write_text(text)

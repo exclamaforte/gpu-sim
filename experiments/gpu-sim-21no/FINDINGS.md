@@ -33,24 +33,35 @@ rows in `rows_inner.jsonl`). Small cell, one dispatch per region:
 |---|---|---|---|---|---|---|---|
 | µs/dispatch | 1.76 | 0.32 | 2.27 | 8.99 | 19.07 | **39.42** | **81.79** |
 
-Marginal work is linear in K at **1.298 µs per pass**. The 40 µs target the bead names is crossed between
-K=32 (39.42 µs) and K=64 (81.79 µs); the least-squares crossing is **30.8 passes**, so **32 passes is the
-multiplier within measurement noise** and 64 is the first point measured comfortably clear
-(`k_star = 64`, `k_below_for_scale = 32 @ 39.42 µs`). The same K with **8** dispatches per region gives 81.85 µs
-against 81.79 µs at one — the lever is the pass count, not the region length (the independence check).
+Marginal work is linear in K **at and above K=8**: a least-squares line over those four points is
+**1.3016 µs per pass** with intercept **−1.728 µs** and a **maximum absolute residual of 0.499 µs**, so the
+word "linear" carries its range and its residuals rather than standing on its own. K=1/2/4 (1.76 / 0.32 /
+2.27 µs) are non-monotone: they sit inside the launch floor's own jitter and are excluded from the fit, shown
+above precisely so a reader can see what was excluded.
 
-Threshold in this record: 5 × the session-level sigma of this run's own small-cell empty medians
-(1.4826×MAD) = **2.61 µs**, so k\*=64's 81.79 µs is **31.3×** the threshold — and even K=32 (39.42 µs) is 15.1×.
+The 40 µs target the bead names is crossed between K=32 (39.42 µs) and K=64 (81.79 µs). **The least-squares
+line crosses at 32.1 passes**; `target/slope` through the origin gives 30.7 passes and is reported separately,
+because calling that number "the least-squares crossing" was exactly the mislabel the review caught. The same K
+with **8** dispatches per region gives 81.85 µs against 81.79 µs at one — the lever is the pass count, not the
+region length (the independence check, which also compares against the row at the SAME pass count).
 
-## What this says to the decision
+Threshold in this record: 5 × the qfgy contract's **1.4826 × MAD** of this run's **7** small-cell
+single-dispatch empty medians = **2.61 µs** (the earlier basis string said "11 cells-of-the-sweep"; the sigma is
+computed over the 7 filtered medians, and the record now says so). The first measured point over the 40 µs
+target (K=64, 81.79 µs) is **31.3×** the threshold, and even K=32 (39.42 µs) is 15.1×. The factor is read from
+`experiments/gpu-sim-8zqr/measure.py:robust_sigma_us` when that module carries it, and falls back to the same
+contract constant when the tree predates gpu-sim-qfgy; an arm requires the two to agree once it lands.
 
-* **B works, with one knob: passes per dispatch.** 32 passes puts the smallest cell at ~39 µs of work and
-  64 at ~82 µs; the same pass count multiplies every cell's work by the same factor, so the sweep axis is
-  untouched and cells stay comparable (the bead explicitly forbids a per-cell multiplier).
-* **B does not work by repeating the dispatch.** The marginal work is flat in m; a proposal that lengthens the
-  timed region without changing what one dispatch does measures the same sub-microsecond kernel.
-* This record does not choose A or B — it supplies the number B needs. The size axis is then swept by WORK
-  per dispatch (K), which is the reviewer's reading of the option.
+## What this measures, and what it deliberately does not decide
+
+* **Passes per dispatch are the knob with range.** The marginal work grows linearly from K=8 upward, so a pass
+  count can lift a cell clear of the floor; the same pass count multiplies every cell's work by the same factor,
+  so a sweep axis built on it stays comparable (the bead forbids a per-cell multiplier).
+* **Repeating the dispatch is not that knob.** The marginal work is flat in m; lengthening the timed region
+  without changing what one dispatch does measures the same sub-microsecond kernel.
+* **This record does NOT select a multiplier, and claims no admission count.** The A/B decision and the
+  56-cell re-run are a separate PI-scoped bead, so the numbers above are the input to that decision rather than
+  a decision made here.
 
 ## Reproduce
 

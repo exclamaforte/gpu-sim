@@ -1,15 +1,21 @@
 #!/usr/bin/env python3
-"""The record's two claims must stay claims about the MEASUREMENT (gpu-sim-21no).
+"""The record's claims must stay claims about the MEASUREMENT (gpu-sim-21no).
 
-Both arms drive the derivation that WRITES metrics.json (experiments/gpu-sim-21no/gen_metrics.py) and assert
-its verdict, because the bead's question is a decision: which multiplier lifts a cell clear of the floor. The
-derivation is where a reader would be misled -- by dropping the target from the criterion, or by measuring the
-repetition sweep with the timed region instead of the marginal work (the region grows 16x with m; the work
-under the floor does not).
+Every arm drives the derivation that WRITES metrics.json (experiments/gpu-sim-21no/gen_metrics.py) and asserts
+its verdict, because a reader is misled at the derivation, not at the table: by dropping the target from the
+criterion, by reading the repetition sweep off the timed region instead of the marginal work, by calling a
+through-origin ratio "the least-squares crossing", or by claiming linearity over points that sit inside the
+floor's own jitter.
+
+The record deliberately does NOT choose a multiplier: the A/B decision and the 56-cell re-run belong to a
+separate PI-scoped bead, so nothing here asserts an admission count or a chosen m.
 
 Rows:
-  qfgy-style plant  21no_target_dropped          (criterion loses the 40 us target -> k* collapses to 8)
-                    21no_repeats_ratio_from_region (flatness measured on region time -> arm 2 dies)
+  21no_target_dropped            criterion loses the 40 us target (the first point above the floor masquerades)
+  21no_repeats_ratio_from_region flatness measured on region time (the region grows 16x with m)
+  21no_independence_wrong_ref    the independence check compares against the wrong pass count
+  21no_fit_all_points            the linear fit swallows the three points inside the floor noise
+  21no_estimator_factor_one      the qfgy contract's MAD->sigma factor becomes 1.0
 """
 import importlib.util
 import unittest
@@ -26,23 +32,24 @@ def _module():
 
 
 class GpuSim21noMultiplierTest(unittest.TestCase):
-    def test_the_multiplier_is_the_first_measured_pass_count_over_the_target(self):
-        """k* must be the SMALLEST measured pass count that clears the bead's 40 us target.
+    def test_the_first_measured_point_over_the_target_is_named_and_is_the_first(self):
+        """The bead's 40 us target must still select the reported point.
 
-        Not the largest, not the cheapest point above the noise threshold: the bead asks for the multiplier
-        that lifts the smallest cell clear of the floor, and a record that quietly drops the 40 us target
-        reports 8 passes (8.99 us) -- a cell still inside the floor's own jitter.
+        Not the largest, not the cheapest point above the noise threshold: a record that quietly drops the
+        target reports 8 passes (8.99 us), a cell still inside the floor's own jitter.
         """
         M = _module()
         doc = M.build()
         target = doc["target_us"]
-        self.assertGreaterEqual(doc["k_star_kernel_us"], target,
-                                "k* must be a pass count whose measured work clears the target")
-        self.assertLess(doc["k_below_for_scale"]["kernel_us"], target,
-                        "the point below k* must be BELOW the target, or k* is not the first crossing")
-        below = [p for p in doc["passes_sweep"]["small"]
-                 if p["passes"] < doc["k_star"] and p["kernel_us"] >= target]
-        self.assertEqual(below, [], "k* is not the smallest qualifying pass count")
+        first = doc["first_measured_point_over_target"]
+        under = doc["last_measured_point_under_target"]
+        self.assertGreaterEqual(first["kernel_us"], target,
+                                "the named point must clear the 40 us target")
+        self.assertLess(under["kernel_us"], target,
+                        "the point below it must be BELOW the target, or it is not the first crossing")
+        above_but_earlier = [p for p in doc["passes_sweep"]["small"]
+                             if p["passes"] < first["passes"] and p["kernel_us"] >= target]
+        self.assertEqual(above_but_earlier, [], "a smaller pass count already cleared the target")
 
     def test_repeating_the_dispatch_does_not_raise_the_marginal_work(self):
         """The half of option B that does NOT work, asserted as a verdict about the record.
@@ -69,6 +76,72 @@ class GpuSim21noMultiplierTest(unittest.TestCase):
                         "K=%s with %s dispatches gave %.3f us against %.3f us at one dispatch"
                         % (indep["passes"], indep["dispatches"], indep["kernel_us"] or 0.0,
                            indep["kernel_us_at_one_dispatch"] or 0.0))
+        # the comparison must be against the SAME pass count: a reference taken at another K would make the
+        # agreement meaningless while still printing "within 5%" if the two happened to be close
+        same_k = [p for p in doc["passes_sweep"]["small"] if p["passes"] == indep["passes"]]
+        self.assertEqual(len(same_k), 1, "the independence reference must be a measured one-dispatch point")
+        self.assertAlmostEqual(indep["kernel_us_at_one_dispatch"], same_k[0]["kernel_us"], places=6,
+                               msg="the independence check compares against a different pass count")
+
+    def test_the_linear_claim_is_bounded_to_its_range_and_carries_its_residuals(self):
+        """The reviewer's item: 'linear' is only visible at K >= 8, so the fit must say its range and how far
+        the points fall from the line -- and a fit that swallows the three noise points must fail here."""
+        M = _module()
+        doc = M.build()
+        fit = doc["passes_sweep"]["linear_fit"]
+        self.assertIn(">= 8", fit["range"], "the claim must name the range where linearity is visible")
+        fit_ks = [p["passes"] for p in fit["points"]]
+        self.assertEqual(fit_ks, [k for k in (8, 16, 32, 64) if k in fit_ks],
+                         "the fit points must be the measured pass counts at or above the range")
+        self.assertTrue(all(k >= 8 for k in fit_ks))
+        for p in fit["points"]:
+            with self.subTest(k=p["passes"]):
+                expected = round(p["kernel_us"] - (fit["intercept_us"] + fit["us_per_pass_small"] * p["passes"]), 4)
+                self.assertAlmostEqual(p["residual_us"], expected, places=3,
+                                       msg="the residual is not the point's distance from the reported line")
+        worst = max(abs(p["residual_us"]) for p in fit["points"])
+        self.assertAlmostEqual(fit["max_abs_residual_us"], worst, places=6,
+                               msg="max_abs_residual_us does not describe the points it reports")
+        self.assertLess(fit["max_abs_residual_us"], 0.5 * fit["us_per_pass_small"],
+                        "the line does not track the measured points closely enough to call the growth linear")
+
+    def test_the_crossing_is_the_least_squares_line_not_target_over_slope(self):
+        """The reviewer's item: 'least-squares crossing 30.8' was target/slope, i.e. a through-origin ratio.
+        The record must report the line's OWN crossing and must not label the other one as it."""
+        M = _module()
+        doc = M.build()
+        fit, cross = doc["passes_sweep"]["linear_fit"], doc["crossing"]
+        expected = round((cross["needs_us"] - fit["intercept_us"]) / fit["us_per_pass_small"], 1)
+        self.assertAlmostEqual(cross["least_squares_line_k"], expected, places=1,
+                               msg="the reported crossing is not (target - intercept)/slope")
+        through_origin = round(cross["needs_us"] / fit["us_per_pass_small"], 1)
+        self.assertAlmostEqual(cross["through_origin_k"], through_origin, places=1)
+        self.assertNotAlmostEqual(cross["least_squares_line_k"], cross["through_origin_k"], places=1,
+                                  msg="the two crossings are being conflated; the report must tell them apart")
+
+    def test_the_estimator_factor_is_pinned_to_the_qfgy_contract(self):
+        """The reviewer's item: the docstring claimed an import that did not exist. The factor is the qfgy
+        contract's 1.4826*MAD, and when that module's estimator is in this tree the two must agree."""
+        M = _module()
+        doc = M.build()
+        self.assertEqual(M.CONTRACT_FACTOR, 1.4826)
+        self.assertIn("1.4826", doc["estimator"]["formula"])
+        self.assertIn("gpu-sim-qfgy", doc["estimator"]["source"])
+        factor_from_qfgy = M._qfgy_factor()
+        self.assertAlmostEqual(factor_from_qfgy, M.CONTRACT_FACTOR, places=6,
+                               msg="the factor from experiments/gpu-sim-8zqr/measure.py no longer matches the "
+                                   "contract this record uses (if qfgy has not landed the fallback constant "
+                                   "is what runs; once it lands both must agree)")
+        # and the sigma the threshold is built from is recomputed here, independently of the generator
+        import json
+        import statistics
+        rows = [json.loads(l) for l in (ART / "rows_inner.jsonl").read_text().splitlines() if l.strip()]
+        empties = [r["empty_ms"] * 1000.0 for r in rows if r["cell"] == "small" and r["dispatches"] == 1]
+        med = statistics.median(empties)
+        sigma = round(M.CONTRACT_FACTOR * statistics.median([abs(x - med) for x in empties]), 4)
+        self.assertAlmostEqual(doc["sigma_us"], sigma, places=4,
+                               msg="the recorded sigma is not 1.4826*MAD of the 7 small-cell empty medians")
+        self.assertAlmostEqual(doc["threshold_us"], round(5.0 * sigma, 3), places=3)
 
 
 if __name__ == "__main__":
