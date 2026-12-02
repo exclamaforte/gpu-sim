@@ -60,7 +60,9 @@ def run_arms():
                          cwd=str(ROOT), env=env, capture_output=True, text=True, timeout=1800)
     m = re.search(r"(\d+) passed", out.stdout)
     passed = int(m.group(1)) if m else 0
-    tail = [l for l in out.stdout.splitlines() if l.strip()][-1:] or [""]
+    # pytest's summary line ends "in 1.34s" -- a clock reading, so it is stripped before it can enter the
+    # record: the measuring mode must reproduce this file byte-for-byte under re-execution (gpu-sim-96l8).
+    tail = [re.sub(r" in [0-9.]+s$", "", l) for l in out.stdout.splitlines() if l.strip()][-1:] or [""]
     if out.returncode != 0:
         raise SystemExit("qfgy arms FAILED:\n%s\n%s" % (tail, out.stdout[-3000:]))
     if passed != measured:
