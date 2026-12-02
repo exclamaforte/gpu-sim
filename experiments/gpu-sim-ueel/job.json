@@ -7,9 +7,9 @@
       "job_id": "20261202t111540-1f21a1d1",
       "label": "hqxw pytest: 4194304 B 2-rank collective",
       "exit_code": 0,
-      "what": "case C at THIS tip: the real 2-rank collective through gpu_run.sh/queue (log ends 'ranks exited {1: 0, 0: 0}'); zero rank processes and zero gpusim-hqxw segments remain",
+      "what": "case C at THIS tip: the real 2-rank collective through gpu_run.sh/queue. The committed transcript (case_c_evidence.txt) records that run's own pytest summary, its rid and the rid-scoped segment counts; the INNER ranks' exit line lives in the queue store under this job id and is not re-pasted into the tree",
       "command": "bash experiments/gpu-sim-ueel/run.sh --measure",
-      "log": "experiments/gpu-sim-ueel/output.log",
+      "log": "experiments/gpu-sim-ueel/case_c_evidence.txt",
       "queue_state": "finished"
     }
   ],

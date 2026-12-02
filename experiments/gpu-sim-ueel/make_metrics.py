@@ -25,8 +25,8 @@ def _num(text, key):
     return int(m.group(1))
 
 
-def build():
-    text = LOG.read_text()
+def build(text=None):
+    text = LOG.read_text() if text is None else text
     # gpu-sim-ueel rework (the reviewer's first rework verdict): NOTHING here restates a constant. "pytest" is
     # the verbatim summary this run's case C printed (so in the CPU-only mode it says the truth -- skipped --
     # next to mode=cpu_fallback and the fallback's own summary), the acceptance flag is the run's own
@@ -45,14 +45,17 @@ def build():
         "cpu_only": True,
         "overrun_reproduced": {
             "hang_return_code": _num(text, "hang_rc"),
-            "stray_rank_processes_after": _num(text, "stray_procs"),
+            # NO process count: scan_ranks.py counts every process on the HOST running the fake-rank script
+            # or the shared hqxw binary, so another tenant's run would change it (PI ruling, 2026-12-02). The
+            # teardown test asserts the same property from inside, scoped to the ranks it spawned; the
+            # host-wide number stays in output.log as a host_note_* line.
             "segments_for_the_run_after": _num(text, "segments_after"),
             "teardown_message_present": _num(text, "teardown_said"),
         },
         "real_collective_through_the_queue": {
             "pytest": (re.search(r"^caseC=(.+)$", text, re.M) or [None, None])[1],
-            "rank_processes_before": _num(text, "procs_before_c"),
-            "rank_processes_after": _num(text, "procs_after_c"),
+            # RID-SCOPED (caseC_rid=...): only names this run can produce, so a leftover or a foreign
+            # gpusim-hqxw-* segment cannot enter the record. Host-wide counts are host_note_* in output.log.
             "segments_before": _num(text, "segments_before_c"),
             "segments_after": _num(text, "segments_after_c"),
             # the LITERAL job id stays in output.log (it names the run's own submission, which is what the

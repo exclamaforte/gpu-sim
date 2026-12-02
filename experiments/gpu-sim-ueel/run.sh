@@ -29,13 +29,26 @@ python3 experiments/gpu-sim-hqxw/run_ranks.py --bin "$BIN" --uid .lab/tmp/ueel_u
   --env "GPUSIM_RUN_ID=$RID" > .lab/tmp/ueel_hang.log 2>&1
 echo "hang_rc=$?"
 set -e
-echo "stray_procs=$(python3 experiments/gpu-sim-ueel/scan_ranks.py)"
+# HOST-WIDE observation, deliberately NOT part of the record: it counts every process anywhere on the host
+# running the fake-rank script or the shared hqxw binary, so another tenant's run -- or a leftover from
+# another run, which is the host state this bead exists to clean -- would change it. A committed number that
+# moves because someone else ran something is not a record of this tree (PI ruling, 2026-12-02). Case B's own
+# evidence is the rid-scoped segment count below and the teardown test's in-process assertion.
+echo "host_note_rank_procs=$(python3 experiments/gpu-sim-ueel/scan_ranks.py)"
 echo "segments_after=$(ls /dev/shm | grep -c "gpusim-$RID" || true)"
 echo "teardown_said=$(grep -c 'every rank group was killed' .lab/tmp/ueel_hang.log || true)"
 
 echo "== C: one REAL collective through gpqueue (the subject this bead's acceptance names)"
-echo "segments_before_c=$(ls /dev/shm 2>/dev/null | grep -c '^gpusim-hqxw' || true)"
-echo "procs_before_c=$(python3 experiments/gpu-sim-ueel/scan_ranks.py)"
+# THIS RUN's rid, handed to the test through the environment, so every case C count below is scoped to a
+# name only this run can produce: a foreign gpusim-hqxw-* segment (another run's, or a leftover -- exactly
+# the host state this bead exists to clean) can no longer enter the record. The test's own assertion that
+# its rid is empty after the collective is the same fact from the inside.
+C_RID="hqxw-4mib-ueel-$$"
+export UEEL_CASE_C_RID="$C_RID"
+echo "caseC_rid=$C_RID"
+SEG_C_BEFORE="$(ls /dev/shm 2>/dev/null | grep -c "^gpusim-${C_RID}" || true)"
+echo "segments_before_c=$SEG_C_BEFORE"
+echo "host_note_shared_bin_procs_before=$(python3 experiments/gpu-sim-ueel/scan_ranks.py)"
 # the job THIS run submits: diff the queue store before/after, so the record names its own job rather
 # than "the newest one", which is another run's as soon as anything else is queued.
 JOBS="$HOME/.local/state/gpqueue/jobs"
@@ -65,9 +78,10 @@ else
   C_EXPECT=1
 fi
 echo "caseC_mode=$C_MODE"
-echo "procs_after_c=$(python3 experiments/gpu-sim-ueel/scan_ranks.py)"
-echo "segments_after_c=$(ls /dev/shm 2>/dev/null | grep -c '^gpusim-hqxw' || true)"
-echo "pre_existing_leftovers_note=six segments from the 2026-11-29 runs were reaped AFTER an owner check (no live rank process, fuser silent); the counts above are this run's, and the test also asserts its own rid is empty"
+echo "host_note_shared_bin_procs_after=$(python3 experiments/gpu-sim-ueel/scan_ranks.py)"
+SEG_C_AFTER="$(ls /dev/shm 2>/dev/null | grep -c "^gpusim-${C_RID}" || true)"
+echo "segments_after_c=$SEG_C_AFTER"
+echo "counts_scope_note=every committed count is scoped to this run's own rid (case B gpusim-$RID, case C gpusim-$C_RID); host-wide observations are the host_note_* lines and live in this transcript only"
 
 fails=0
 chk() { if [ "$1" = "$2" ]; then echo "ASSERT ok: $3"; else echo "ASSERT FAIL: $3 (got $1, want $2)"; fails=$((fails+1)); fi; }
@@ -78,8 +92,38 @@ else
   chk "$(printf '%s\n' "${C_FALL:-}" | grep -c 'passed' || true)" 1 "the CPU-only path really ran (a fallback must not be a skip either)"
 fi
 chk "$(case "$C_MODE" in real_collective|cpu_fallback) echo 1;; *) echo 0;; esac)" 1 "the record says which of the two paths measured case C"
+chk "$SEG_C_AFTER" 0 "no segment of THIS RUN's rid survives case C"
 # the run's OWN verdict, as a machine-readable line, so the record derives acceptance instead of
 # restating a constant: make_metrics refuses to write a record from a log whose verdict is not OK.
 echo "caseC_verdict=$(if [ "$fails" -eq 0 ]; then echo OK; else echo FAIL; fi)"
 if [ "$fails" -ne 0 ]; then echo "UEEL RUN FAILED: $fails assertion(s)"; exit 1; fi
+# THE TRANSCRIPT A READER CAN CHECK HERE (reviewer's REQUIRED item, PI ruling (3)): case C's own summary, the
+# rid it used and the rid-scoped counts -- all produced by this script -- plus the job id next to the sentence
+# that cites it, so it is clear which part is reproducible in this tree and which part is external evidence
+# kept in the queue store. Written by every --measure run (a declared output), never pasted from the store.
+if [ "$mode" = "--measure" ]; then
+  {
+    echo "# case C transcript -- written by experiments/gpu-sim-ueel/run.sh; re-created by every run"
+    echo "mode=$C_MODE"
+    echo "rid=${C_RID:-<none: skipped>}"
+    echo "caseC=${C_SUM:-<none>}"
+    echo "caseC_job=${C_NEW:-<none>}"
+    echo "segments_for_this_rid_before=${SEG_C_BEFORE:-0}"
+    echo "segments_for_this_rid_after=${SEG_C_AFTER:-0}"
+    # The CITED device evidence is job.json's, not this run's: the committed transcript must mean the same
+    # thing whether it was produced on the device or (as the gate does) with the device hidden. This run's
+    # own submission is named separately, so a reader can tell the two apart.
+    CITED="$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['jobs'][0]['job_id'])" \
+             "$HERE/job.json" 2>/dev/null || echo "<none>")"
+    echo "cited_job=$CITED"
+    if [ "$CITED" != "<none>" ]; then
+      echo "external: the real collective's evidence is queue job $CITED, cited by id; its queue-store record"
+      echo "          holds the INNER ranks' line (run_ranks: ranks exited {1: 0, 0: 0}) and the run's own"
+      echo "          pytest summary. That is external evidence and is not re-pasted or re-derived here."
+    else
+      echo "external: none cited in job.json"
+    fi
+    echo "reproduce: every number in this file and in metrics.json comes from this tree; bash run.sh --measure"
+  } > "$HERE/case_c_evidence.txt"
+fi
 if [ "$mode" = "--measure" ]; then python3 "$HERE/make_metrics.py" --write; else python3 "$HERE/make_metrics.py" --verify; fi

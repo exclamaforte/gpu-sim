@@ -1,24 +1,26 @@
 == A: the teardown tests (CPU-only: the ranks are a script that makes the segment and hangs)
-caseA=3 passed in 6.29s
+caseA=3 passed in 6.30s
 == B: the measured defect, reproduced: fake ranks that overrun a 3 s bound
 segments_before=0
 hang_rc=2
-stray_procs=0
+host_note_rank_procs=0
 segments_after=0
 teardown_said=1
 == C: one REAL collective through gpqueue (the subject this bead's acceptance names)
+caseC_rid=hqxw-4mib-ueel-1962206
 segments_before_c=0
-procs_before_c=0
+host_note_shared_bin_procs_before=0
 caseC=1 skipped, 4 deselected
 caseC_job=<none>
 caseC_job_count=0
 caseC_fallback=3 passed
 caseC_mode=cpu_fallback
-procs_after_c=0
+host_note_shared_bin_procs_after=0
 segments_after_c=0
-pre_existing_leftovers_note=six segments from the 2026-11-29 runs were reaped AFTER an owner check (no live rank process, fuser silent); the counts above are this run's, and the test also asserts its own rid is empty
+counts_scope_note=every committed count is scoped to this run's own rid (case B gpusim-ueel-art-1962206, case C gpusim-hqxw-4mib-ueel-1962206); host-wide observations are the host_note_* lines and live in this transcript only
 ASSERT ok: case C's summary is captured verbatim and says 3 passed (cpu_fallback)
 ASSERT ok: the CPU-only path really ran (a fallback must not be a skip either)
 ASSERT ok: the record says which of the two paths measured case C
+ASSERT ok: no segment of THIS RUN's rid survives case C
 caseC_verdict=OK
 wrote metrics.json

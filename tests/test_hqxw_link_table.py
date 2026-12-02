@@ -215,7 +215,11 @@ class TestTwoRankCollectiveWithTopology(unittest.TestCase):
         import uuid
         dic = {
             "LD_LIBRARY_PATH": f"{nccl_lib}:{os.environ.get('LD_LIBRARY_PATH', '')}",
-            "GPUSIM_RUN_ID": f"hqxw-{tag}-{uuid.uuid4().hex[:10]}", "GPUSIM_NRANKS": "2",
+            # gpu-sim-ueel: the ARTIFACT supplies the rid when it runs this test, so the counts it commits
+            # are scoped to a name only this run can produce (a foreign gpusim-hqxw-* segment must not enter
+            # a committed record). Unset -- the suite's own runs -- the test keeps generating its own.
+            "GPUSIM_RUN_ID": (os.environ.get("UEEL_CASE_C_RID")
+                              or f"hqxw-{tag}-{uuid.uuid4().hex[:10]}"), "GPUSIM_NRANKS": "2",
             "GPUSIM_TIMEOUT_NS": "5000000", "GPUSIM_ATTACH_TIMEOUT_NS": "5000000000",
             "GPUSIM_FAB_DELAY_US": "0", "GPUSIM_TOPOLOGY": str(self.topo),
             "NCCL_NET_PLUGIN": str(M3D8 / "build" / "libncclNetSimFab.so"),

@@ -12,6 +12,7 @@ small script that creates the segment it would create and then hangs; the real r
 GPU. It also means this check can run in every suite without a queue job -- the device time is
 spent where the device is the subject, not here.
 """
+import atexit
 import os
 import stat
 import subprocess
@@ -59,6 +60,11 @@ def test_an_overrunning_rank_leaves_no_process_and_no_segment(tmp_path):
     run_id = "ueel-hang-%d" % os.getpid()
     for p in _segments(run_id):
         p.unlink(missing_ok=True)
+    # The mutant this row plants (ueel_segment_reap) legitimately leaves the ranks' segments behind, and the
+    # START cleanup above is pid-scoped, so a run that fails cannot remove what it just made. Reap this run's
+    # own rid on the way out as well -- on every path, including a failed assertion (reviewer's note on the
+    # append-only walk, which had accumulated 2 zero-byte gpusim-ueel-hang-* names per replay).
+    atexit.register(lambda rid=run_id: [q.unlink(missing_ok=True) for q in _segments(rid)])
     bin_ = _fake_rank(tmp_path)
     t0 = time.time()
     r = _run(tmp_path, run_id, bin_, timeout=3)
