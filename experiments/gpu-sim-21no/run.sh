@@ -10,7 +10,7 @@ WT="$(cd "$HERE/../.." && pwd)"
 cd "$WT"
 mkdir -p "$WT/.lab/tmp"                 # scratch inside the repo: /tmp is a quota-limited tmpfs (gpu-sim-u6j5)
 export TMPDIR="$WT/.lab/tmp"
-case "${1:-}" in
+case "${1:---verify}" in   # NO ARGS = verify: the gate runs this stage with no arguments
   --measure)
     export CUDA_VISIBLE_DEVICES=""
     python3 "$HERE/gen_metrics.py" --write ;;
