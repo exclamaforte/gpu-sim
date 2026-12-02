@@ -1,12 +1,14 @@
-# case C transcript -- written by experiments/gpu-sim-ueel/run.sh; re-created by every run
+# case C transcript -- written by experiments/gpu-sim-ueel/run.sh; RE-CREATED BY EVERY RUN, so the
+#   mode= line below says which run wrote THIS copy (the gate's is always the CPU fallback, because
+#   the device is hidden there). The device evidence is the job named in job.json, cited by id.
 mode=cpu_fallback
-rid=hqxw-4mib-ueel-2002938
+rid=hqxw-4mib-ueel-908829-12341
 caseC=3 passed
 caseC_job=<none>
 segments_for_this_rid_before=0
 segments_for_this_rid_after=0
-cited_job=20261202t111540-1f21a1d1
-external: the real collective's evidence is queue job 20261202t111540-1f21a1d1, cited by id; its queue-store record
+cited_job=20261202t132002-b061f410
+external: the real collective's evidence is queue job 20261202t132002-b061f410, cited by id; its queue-store record
           holds the INNER ranks' line (run_ranks: ranks exited {1: 0, 0: 0}) and the run's own
           pytest summary. That is external evidence and is not re-pasted or re-derived here.
 reproduce: every number in this file and in metrics.json comes from this tree; bash run.sh --measure

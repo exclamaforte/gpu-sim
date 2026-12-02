@@ -27,16 +27,19 @@ set +e
 python3 experiments/gpu-sim-hqxw/run_ranks.py --bin "$BIN" --uid .lab/tmp/ueel_uid \
   --size-bytes 4194304 --trace .lab/tmp/ueel_tr --log .lab/tmp/ueel_tr --timeout 3 \
   --env "GPUSIM_RUN_ID=$RID" > .lab/tmp/ueel_hang.log 2>&1
-echo "hang_rc=$?"
+HANG_RC=$?
 set -e
+echo "hang_rc=$HANG_RC"
 # HOST-WIDE observation, deliberately NOT part of the record: it counts every process anywhere on the host
 # running the fake-rank script or the shared hqxw binary, so another tenant's run -- or a leftover from
 # another run, which is the host state this bead exists to clean -- would change it. A committed number that
 # moves because someone else ran something is not a record of this tree (PI ruling, 2026-12-02). Case B's own
 # evidence is the rid-scoped segment count below and the teardown test's in-process assertion.
 echo "host_note_rank_procs=$(python3 experiments/gpu-sim-ueel/scan_ranks.py)"
-echo "segments_after=$(ls /dev/shm | grep -c "gpusim-$RID" || true)"
-echo "teardown_said=$(grep -c 'every rank group was killed' .lab/tmp/ueel_hang.log || true)"
+SEGS_AFTER="$(ls /dev/shm | grep -c "gpusim-$RID" || true)"
+TEARDOWN_SAID="$(grep -c 'every rank group was killed' .lab/tmp/ueel_hang.log || true)"
+echo "segments_after=$SEGS_AFTER"
+echo "teardown_said=$TEARDOWN_SAID"
 
 echo "== C: one REAL collective through gpqueue (the subject this bead's acceptance names)"
 # THIS RUN's rid, handed to the test through the environment, so every case C count below is scoped to a
@@ -94,6 +97,13 @@ else
   chk "$(printf '%s\n' "${C_FALL:-}" | grep -c 'passed' || true)" 1 "the CPU-only path really ran (a fallback must not be a skip either)"
 fi
 chk "$(case "$C_MODE" in real_collective|cpu_fallback) echo 1;; *) echo 0;; esac)" 1 "the record says which of the two paths measured case C"
+# gpu-sim-ueel / PI RULE B (2026-12-02): a record that cannot fail is not a record. Case B's three numbers are
+# the reproduction this bead exists for, so each is asserted here -- if the hang did not happen (rc != 2, e.g.
+# the run was killed by something else or completed), or the overrun's segment survived, or the teardown did
+# not report killing its group, then caseC_verdict is FAIL and make_metrics REFUSES to write a record.
+chk "$HANG_RC" 2 "the overrun reproduced: run_ranks returned its OWN bound code (2), not a completion or a kill"
+chk "$SEGS_AFTER" 0 "the overrun's own /dev/shm segment was reaped"
+chk "$TEARDOWN_SAID" 1 "the teardown log says every rank group was killed"
 chk "$SEG_C_AFTER" 0 "no segment of THIS RUN's rid survives case C"
 # the run's OWN verdict, as a machine-readable line, so the record derives acceptance instead of
 # restating a constant: make_metrics refuses to write a record from a log whose verdict is not OK.
@@ -105,7 +115,9 @@ if [ "$fails" -ne 0 ]; then echo "UEEL RUN FAILED: $fails assertion(s)"; exit 1;
 # kept in the queue store. Written by every --measure run (a declared output), never pasted from the store.
 if [ "$mode" = "--measure" ]; then
   {
-    echo "# case C transcript -- written by experiments/gpu-sim-ueel/run.sh; re-created by every run"
+    echo "# case C transcript -- written by experiments/gpu-sim-ueel/run.sh; RE-CREATED BY EVERY RUN, so the"
+    echo "#   mode= line below says which run wrote THIS copy (the gate's is always the CPU fallback, because"
+    echo "#   the device is hidden there). The device evidence is the job named in job.json, cited by id."
     echo "mode=$C_MODE"
     echo "rid=${C_RID:-<none: skipped>}"
     echo "caseC=${C_SUM:-<none>}"

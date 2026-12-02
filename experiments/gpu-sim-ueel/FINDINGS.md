@@ -36,15 +36,17 @@ What remained, and is fixed here:
          teardown message present                                    1
          (host-wide note: rank processes running the script or the   host_note_rank_procs
           shared binary anywhere on the host -- transcript only)
-    C  one REAL 2-rank collective through gpqueue                    see case_c_evidence.txt
+    C  one REAL 2-rank collective through gpqueue                    job 20261202t132002-b061f410
          segments for THAT RUN's rid before / after                  0 / 0
-         queue job 20261202t111540-1f21a1d1                          exit 0, cited by id
+         device citation: the queue job that ran THIS tree's code     exit 0, cited by id in job.json
 
-The two files say different things on purpose. `output.log` is what a `bash run.sh --measure` on this
-machine reproduces without the device; `case_c_evidence.txt` is the transcript of case C, written by the
-same script from the run's own summary, its rid and the rid-scoped counts, with the job id next to the
-sentence that cites it. The INNER ranks' exit line lives in the queue store under that job id; it is not
-pasted into the tree.
+The two files say different things on purpose, and neither claims the other's provenance. `output.log` is
+what `bash run.sh --measure` reproduces on this machine without the device. `case_c_evidence.txt` is written
+by the same script from the run's own summary, its rid and the rid-scoped counts, and it is RE-CREATED BY
+EVERY RUN -- its `mode=` line says which run wrote the copy you are reading, and the copy committed in this
+branch is the CPU fallback's, because the measuring mode the gate re-executes has the device hidden. The
+device evidence is the job `job.json` names, cited by id; its INNER ranks' line lives in the queue store and
+is not pasted into the tree.
 
 The three new tests are CPU-only **on purpose**: the teardown is the subject, so the ranks are a script
 that creates the segment the fabric would create and then hangs. That keeps the device time where the
@@ -69,12 +71,13 @@ rather than a leak -- and it is not answered here.
 
 The gate re-derives a record with the device hidden, so the COMMITTED `metrics.json` is the CPU-side one:
 `pytest` is the verbatim `1 skipped, 4 deselected` case-C line, `mode` is `cpu_fallback`, and the fallback's
-own summary (`3 passed`) plus `case_c_verdict: OK` carry the acceptance. The real 2-rank collective was run
-at this tip through gpqueue as well, and its evidence is two-part and labelled: `case_c_evidence.txt` (the
-run's summary, its rid, the rid-scoped counts -- reproducible here) and the queue store under job
-`20261202t111540-1f21a1d1` (the INNER ranks' exit line -- external, cited by id where it is claimed). It
-cannot be the committed record because a gate re-run cannot reach the device, and a record a gate cannot
-reproduce is exactly a stale claim.
+own summary (`3 passed`) plus `case_c_verdict: OK` carry the acceptance. The device half is a separate claim
+with its own citation (PI RULE A, a citation must name the code it ran): the real 2-rank collective was run
+at THIS rework's code by queue job `20261202t132002-b061f410` -- the queue record's cwd is this worktree and
+its command is this worktree's `run_ranks.py`, exit 0, and its log ends `run_ranks: ranks exited {1: 0, 0:
+0}`. The earlier job `20261202t111540-1f21a1d1` is deliberately NOT cited any more: it ran the r1-era tree,
+and nothing in this record rests on it. It cannot be the committed record because a gate re-run cannot reach
+the device, and a record a gate cannot reproduce is exactly a stale claim.
 
 ## What is deterministic here, and what deliberately is not
 

@@ -1,16 +1,15 @@
 {
   "bead": "gpu-sim-ueel",
   "cpu_only": false,
-  "why_no_gpu": "the teardown half is CPU-only by design (the ranks are a stand-in script); the real-path half uses one gpqueue job, recorded below",
+  "why_no_gpu": "the teardown half is CPU-only by design (the ranks are a stand-in script); the device half is one real collective through gpqueue, cited above by the job that ran THIS tree's code",
   "jobs": [
     {
-      "job_id": "20261202t111540-1f21a1d1",
-      "label": "hqxw pytest: 4194304 B 2-rank collective",
+      "job_id": "20261202t132002-b061f410",
+      "command": "/home/gabe/pi-research-lab/bin/python3 /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-ueel/experiments/gpu-sim-hqxw/run_ranks.py --bin .../experiments/gpu-sim-m3d.8/build/allreduce_test_size --size-bytes 4194304 --trace .../.lab/tmp/hqxw/4mib --log .../.lab/tmp/hqxw/4mib --timeout 60 --env GPUSIM_RUN_ID=hqxw-4mib-ueel-... --env ... (submitted by case C through scripts/gpu_run.sh)",
       "exit_code": 0,
-      "what": "case C at THIS tip: the real 2-rank collective through gpu_run.sh/queue. The committed transcript (case_c_evidence.txt) records that run's own pytest summary, its rid and the rid-scoped segment counts; the INNER ranks' exit line lives in the queue store under this job id and is not re-pasted into the tree",
-      "command": "bash experiments/gpu-sim-ueel/run.sh --measure",
-      "log": "experiments/gpu-sim-ueel/case_c_evidence.txt",
-      "queue_state": "finished"
+      "log": "/home/gabe/.local/state/gpqueue/jobs/20261202t132002-b061f410.log",
+      "what": "THE device citation (PI RULE A): the real 2-rank collective run at THIS rework's code -- the queue record's cwd is .lab/wt/gpu-sim-ueel and its command is that worktree's run_ranks.py, exit 0, queue log ends 'run_ranks: ranks exited {1: 0, 0: 0}'. The earlier job 20261202t111540-1f21a1d1 is NOT cited: it ran the r1-era tree, so no claim here rests on it.",
+      "run_at_tree": ".lab/wt/gpu-sim-ueel (branch lab/gpu-sim-ueel)"
     }
   ],
   "cpu_runs": [

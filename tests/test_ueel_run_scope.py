@@ -73,6 +73,37 @@ class UeelRunScopeTest(unittest.TestCase):
                          "a count taken over the whole host moved the committed record: scope it to this "
                          "run's rid")
 
+
+    def test_every_case_b_number_the_record_carries_is_asserted_by_the_run(self):
+        """PI RULE B (2026-12-02): a record that cannot fail is not a record.
+
+        The reviewer's sharpest item and the gh9a shape: case B's hang_rc / segments_after / teardown_said were
+        WRITTEN into the record but never asserted, so a reproduction that did not reproduce (run_ranks
+        returned something else, the segment survived, the teardown never spoke) still produced an OK record.
+        This arm ties each recorded field to the assertion of the variable it is printed from.
+        """
+        run_sh = (ART / "run.sh").read_text()
+        for key in ("hang_rc", "segments_after", "teardown_said"):
+            with self.subTest(key=key):
+                printed = re.search(r'^echo "%s=\$([A-Z_]+)"' % key, run_sh, re.M)
+                self.assertIsNotNone(
+                    printed,
+                    "%s is printed from a literal, not from a captured variable -- there is nothing to assert"
+                    % key)
+                var = printed.group(1)
+                self.assertIn('chk "$%s" ' % var, run_sh,
+                              "%s is recorded from \$%s but \$%s is never asserted, so a failed "
+                              "reproduction writes an OK record" % (key, var, var))
+
+    def test_a_failed_verdict_cannot_produce_a_record(self):
+        """The verdict line is the gate between a failed run and a committed record."""
+        mod = _module()
+        text = LOG.read_text()
+        self.assertIn("caseC_verdict=OK", text)
+        broken = text.replace("caseC_verdict=OK", "caseC_verdict=FAIL")
+        with self.assertRaises(SystemExit):
+            mod.build(broken)
+
     def test_the_evidence_transcript_names_the_job_it_cites(self):
         """The device path is CITED, not pasted: the transcript names the id job.json names, and says which
         part of it is external. It must mean the same thing on the device and (as the gate runs it) with the
