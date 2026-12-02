@@ -1,0 +1,17 @@
+yesa: staleness arm a_real_generator_passes -> ok (test_a_real_generator_passes)
+yesa: staleness arm a_hand_edited_record_fails_naming_it -> ok (test_a_hand_edited_record_fails_naming_the_path)
+yesa: staleness arm a_declared_output_not_produced_fails_naming_it -> ok (test_a_declared_output_the_command_does_not_produce_fails_naming_it)
+yesa: staleness arm declared_outputs_produced_pass -> ok (test_declared_outputs_the_command_produces_pass)
+yesa: staleness arm an_out_of_tree_declaration_is_refused -> ok (test_an_out_of_tree_output_declaration_is_refused)
+yesa: staleness arm a_declaration_must_list_metrics_json -> ok (test_a_declaration_must_list_metrics_json)
+yesa: staleness arm the_guard_skips_exactly_the_declaration -> ok (test_the_guard_skips_exactly_what_the_declaration_covers)
+yesa: guard arm a_declared_generator_owned_output_needs_no_token -> ok (test_a_declared_generator_owned_output_needs_no_token)
+yesa: guard arm an_undeclared_file_still_needs_a_token -> ok (test_a_file_the_declaration_does_not_cover_still_needs_a_token)
+yesa: guard arm a_human_written_path_still_needs_a_token -> ok (test_a_human_written_path_still_needs_a_token)
+yesa: pytest test_yesa_generated_outputs.py -> 7 passed in 0.52s
+yesa: pytest test_qf7c_deletes_landed.py -> 16 passed in 1.52s
+yesa: guard | VERIFIED scripts/check_metrics_staleness.py: 'if restored or removed:' is covered by land ef7fd20dc0d6 "96l8: every blocking item and every checklist item from the rework verdict" (this token names an ancestor of HEAD that added exactly this line)
+yesa: guard | VERIFIED scripts/check_metrics_staleness.py: '% (exp.name, ", ".join(restored + removed)))' is covered by land ef7fd20dc0d6 "96l8: every blocking item and every checklist item from the rework verdict" (this token names an ancestor of HEAD that added exactly this line)
+yesa: guard | deletes-landed OK: no recently-added line is deleted by HEAD without a token naming the land that added it
+yesa: metrics.json written; bytes unchanged
+yesa: metrics.json regenerated (measure mode: output.log and metrics.json are the declared outputs)

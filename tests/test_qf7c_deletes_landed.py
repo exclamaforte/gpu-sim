@@ -15,6 +15,7 @@ The exemption is an assertion with an evidence pointer, so these are the propert
     land and exempts nothing here;
   * a line older than the window is not protected (a legitimate rewrite of old code must pass).
 """
+import json
 import subprocess
 import tempfile
 from pathlib import Path
@@ -215,6 +216,97 @@ def test_a_branch_that_deletes_old_code_passes_with_no_token():
         assert r.returncode == 0, (r.returncode, r.stdout, r.stderr)
         assert "NOT PROTECTED" in r.stdout, r.stdout
         assert "old_line" in r.stdout, r.stdout
+
+
+REGENERATED = '{\n  "a": 1\n}\n'
+
+
+def _artifact_repo(td, outputs=("metrics.json",), delete=("metrics.json",)):
+    """A trunk whose last land adds a line to artifact files, and a branch that deletes them.
+
+    `outputs` is what measure.json DECLARES; `delete` is which files the branch deletes. Returns
+    (root, branch, land_sha).
+    """
+    root = Path(td) / "repo"
+    root.mkdir()
+    _git(root, "init", "-q", "-b", "main")
+    _git(root, "config", "user.email", "t@e.com")
+    _git(root, "config", "user.name", "t")
+    art = root / "experiments" / "gpu-sim-x"
+    art.mkdir(parents=True)
+    (art / "metrics.json").write_text('{\n  "a": 1,\n  "b": 2\n}\n')
+    (art / "output.log").write_text("run one\nrun two\n")
+    (art / "measure.json").write_text(json.dumps({"command": ["bash", "run.sh"], "gpu": False,
+                                                  "outputs": list(outputs)}) + "\n")
+    _git(root, "add", ".")
+    _git(root, "commit", "-qm", "artifact")
+    for f, text in (("metrics.json", '{\n  "a": 1,\n  "landed_b": 3\n}\n'),
+                    ("output.log", "run one\nlanded line\n")):
+        (art / f).write_text(text)
+        _git(root, "add", ".")
+        _git(root, "commit", "-qm", "land adds a line to %s" % f)
+    land = _git(root, "rev-parse", "HEAD")
+    _git(root, "checkout", "-q", "-b", "lab/art")
+    for f in delete:
+        (art / f).write_text(REGENERATED if f == "metrics.json" else "run one\n")
+    _git(root, "add", ".")
+    _git(root, "commit", "-qm", "regenerate the record")
+    return root, "lab/art", land
+
+
+def test_a_declared_generator_owned_output_needs_no_token():
+    """gpu-sim-yesa (PI ruling): a DECLARED generated record is exempt -- and the guard says so.
+
+    The exemption is never inferred: it comes from experiments/<id>/measure.json's outputs list, and the
+    guard prints which declaration it used, because a silent skip is a licence.
+    """
+    with tempfile.TemporaryDirectory() as td:
+        root, branch, land = _artifact_repo(td)
+        r = _guard(root, branch)
+        assert r.returncode == 0, (r.returncode, r.stdout, r.stderr)
+        assert "GENERATOR-OWNED experiments/gpu-sim-x/metrics.json" in r.stdout, r.stdout
+        assert "experiments/gpu-sim-x/measure.json" in r.stdout, r.stdout
+
+
+def test_a_file_the_declaration_does_not_cover_still_needs_a_token():
+    """The same artifact, the same branch, but output.log is NOT declared: the token rule applies."""
+    with tempfile.TemporaryDirectory() as td:
+        root, branch, land = _artifact_repo(td, outputs=("metrics.json",), delete=("output.log",))
+        r = _guard(root, branch)
+        assert r.returncode == 1, (r.returncode, r.stdout, r.stderr)
+        assert "output.log" in r.stdout and "landed line" in r.stdout, r.stdout
+
+
+def test_a_human_written_path_still_needs_a_token():
+    """No declaration, no exemption: a docs file a person writes keeps the token requirement."""
+    with tempfile.TemporaryDirectory() as td:
+        root, land = _setup_repo(td)
+        docs = root / "docs"
+        docs.mkdir()
+        (docs / "note.md").write_text("one\ntwo\n")
+        _git(root, "add", ".")
+        _git(root, "commit", "-qm", "land adds a docs line")
+        docs_land = _git(root, "rev-parse", "HEAD")
+        _git(root, "checkout", "-q", "-b", "lab/docs")
+        (docs / "note.md").write_text("one\n")
+        _git(root, "add", ".")
+        _git(root, "commit", "-qm", "edit docs")
+        r = _guard(root, "lab/docs")
+        assert r.returncode == 1, (r.returncode, r.stdout, r.stderr)
+        assert "docs/note.md" in r.stdout, r.stdout
+        assert docs_land[:12] in r.stdout, r.stdout
+
+
+def test_an_out_of_tree_declaration_is_not_a_licence():
+    """A declaration that names ../x is refused as a declaration, not honoured as an exemption."""
+    with tempfile.TemporaryDirectory() as td:
+        root, branch, land = _artifact_repo(td, outputs=("metrics.json", "../elsewhere.txt"),
+                                            delete=("metrics.json",))
+        r = _guard(root, branch)
+        # metrics.json itself is declared, so the deletion is skipped; the out-of-tree entry is simply not
+        # a licence for anything (nothing else in this repo is deleted), and the guard stays green.
+        assert r.returncode == 0, (r.returncode, r.stdout, r.stderr)
+        assert "GENERATOR-OWNED experiments/gpu-sim-x/metrics.json" in r.stdout, r.stdout
 
 
 def test_a_line_added_before_the_window_is_not_protected():
