@@ -12,7 +12,7 @@ isends per rank, distinct isend byte sizes, distinct digests (= phases).
 | 131072 | 524288    | 0/1  | 16     | 32768          | 2                        |
 | 262144 | 1048576   | 0/1  | 16     | 65536          | 2                        |
 | 524288 | 2097152   | 0/1  | 16     | 131072         | 2                        |
-| 1048576| 4194304   | 0/1  | 0 (refused) | -         | NOT COLLECTED: plugin transfer refused with EINVAL (chunk > 1 MiB cap); see notes |
+| 1048576| 4194304   | 0/1  | 0 (refused) | -         | NOT COLLECTED: plugin transfer refused with EINVAL (empty link table, NOT the 1 MiB cap); see notes |
 | 2097152| 8388608   | 0/1  | 0 (refused) | -         | NOT COLLECTED: same refusal, not run separately (the 4 MiB cell already refuses) |
 
 Observation: exactly 2 distinct digests at every size that ran -> two phases at all
@@ -50,9 +50,11 @@ wrong and are replaced here, not left standing:
   * "4MiB runs now succeed" was never true with the plugin loaded. Measured at gpu-sim-43hn
     (2026-11-29): both ranks reach the collective, the plugin reports
     "plugin: transfer failed: EINVAL", both exit 124, trace has 143 lines and NO isend.
-    The refusal is the documented contract of src/fakegpu_fabric.c fg_send_common:
-    n > FG_FAB_MAX_PAYLOAD (1 MiB) returns FG_FAB_EINVAL. NCCL_BUFFSIZE=524288 does not change
-    it, so the isend size is not controlled by BUFFSIZE alone.
+    The refusal is NOT the payload cap: the fabric's link table was empty (fg_fab_links_init was
+    never called from the net plugin), so src/fakegpu_fabric.c fg_fab_transfer_ex() refused every
+    per-link transfer with FG_FAB_EINVAL -- at 1 MiB and 2 MiB exactly as at 4 MiB and 8 MiB.
+    NCCL_BUFFSIZE=524288 does not change it, so the isend size is not controlled by BUFFSIZE
+    alone.
 
 So the honest state of these two rows is REFUSED AT THE TRANSPORT BOUNDARY, measured with the
 trace and the error string, and the fix is a chunking contract in the net plugin -- filed as its

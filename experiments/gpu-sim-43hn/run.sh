@@ -68,6 +68,11 @@ doc = {
 (exp / "job.json").write_text(json.dumps(doc, indent=2, sort_keys=True) + "\n")
 print(f"job.json: {len(rows)} rows over {len(cells)} cells, worst |delta| {worst:.4f}%")
 PY
+    # gpu-sim-43hn (rework): metrics.json had NO producer -- run.sh --measure wrote job.json and
+    # the log, and nothing else, so declaring it as the measuring mode compared the committed
+    # bytes against themselves (the exact vacuous comparison gpu-sim-96l8 landed to stop).  The
+    # record is derived from the table by its own generator, and this is where it runs.
+    python3 "$EXP/gen_metrics.py" --write
     ;;
 ""|--verify)
     collect
