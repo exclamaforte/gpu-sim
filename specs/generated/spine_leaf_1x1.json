@@ -1,0 +1,2887 @@
+{
+  "bead": "gpu-sim-vg7i",
+  "derived": {
+    "ratio": 1.0,
+    "share_gbs": 1800.0,
+    "uplink_pool_gbs": 14400.0
+  },
+  "description": {
+    "cross_us": 1.5,
+    "intra_us": 1.0,
+    "leaf": {
+      "port_gbs": 1800.0,
+      "ports": 8,
+      "uplinks": 8
+    },
+    "name": "spine_leaf",
+    "racks": [
+      8,
+      8,
+      8,
+      8,
+      8,
+      8,
+      8,
+      8
+    ],
+    "spine_ports_per_leaf": 8,
+    "spines": 1
+  },
+  "links": [
+    {
+      "a": {
+        "device": 0,
+        "node": "rack0"
+      },
+      "b": {
+        "port": 0,
+        "switch": "leaf0"
+      },
+      "jitter_us": 0,
+      "kind": "nvlink5",
+      "latency_source": "MODELLING CHOICE for latency, vendor figure for rate: port_gbs is the B300 NVLink5 per-direction rate used by specs/b300_4x8.json (link.nvlink5); latency_us is the fabric calendar's per-hop alpha, not a measured switch hop (that is UNMODELLED -- see FINDINGS)",
+      "latency_us": 1.0,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "device": 1,
+        "node": "rack0"
+      },
+      "b": {
+        "port": 1,
+        "switch": "leaf0"
+      },
+      "jitter_us": 0,
+      "kind": "nvlink5",
+      "latency_source": "MODELLING CHOICE for latency, vendor figure for rate: port_gbs is the B300 NVLink5 per-direction rate used by specs/b300_4x8.json (link.nvlink5); latency_us is the fabric calendar's per-hop alpha, not a measured switch hop (that is UNMODELLED -- see FINDINGS)",
+      "latency_us": 1.0,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "device": 2,
+        "node": "rack0"
+      },
+      "b": {
+        "port": 2,
+        "switch": "leaf0"
+      },
+      "jitter_us": 0,
+      "kind": "nvlink5",
+      "latency_source": "MODELLING CHOICE for latency, vendor figure for rate: port_gbs is the B300 NVLink5 per-direction rate used by specs/b300_4x8.json (link.nvlink5); latency_us is the fabric calendar's per-hop alpha, not a measured switch hop (that is UNMODELLED -- see FINDINGS)",
+      "latency_us": 1.0,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "device": 3,
+        "node": "rack0"
+      },
+      "b": {
+        "port": 3,
+        "switch": "leaf0"
+      },
+      "jitter_us": 0,
+      "kind": "nvlink5",
+      "latency_source": "MODELLING CHOICE for latency, vendor figure for rate: port_gbs is the B300 NVLink5 per-direction rate used by specs/b300_4x8.json (link.nvlink5); latency_us is the fabric calendar's per-hop alpha, not a measured switch hop (that is UNMODELLED -- see FINDINGS)",
+      "latency_us": 1.0,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "device": 4,
+        "node": "rack0"
+      },
+      "b": {
+        "port": 4,
+        "switch": "leaf0"
+      },
+      "jitter_us": 0,
+      "kind": "nvlink5",
+      "latency_source": "MODELLING CHOICE for latency, vendor figure for rate: port_gbs is the B300 NVLink5 per-direction rate used by specs/b300_4x8.json (link.nvlink5); latency_us is the fabric calendar's per-hop alpha, not a measured switch hop (that is UNMODELLED -- see FINDINGS)",
+      "latency_us": 1.0,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "device": 5,
+        "node": "rack0"
+      },
+      "b": {
+        "port": 5,
+        "switch": "leaf0"
+      },
+      "jitter_us": 0,
+      "kind": "nvlink5",
+      "latency_source": "MODELLING CHOICE for latency, vendor figure for rate: port_gbs is the B300 NVLink5 per-direction rate used by specs/b300_4x8.json (link.nvlink5); latency_us is the fabric calendar's per-hop alpha, not a measured switch hop (that is UNMODELLED -- see FINDINGS)",
+      "latency_us": 1.0,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "device": 6,
+        "node": "rack0"
+      },
+      "b": {
+        "port": 6,
+        "switch": "leaf0"
+      },
+      "jitter_us": 0,
+      "kind": "nvlink5",
+      "latency_source": "MODELLING CHOICE for latency, vendor figure for rate: port_gbs is the B300 NVLink5 per-direction rate used by specs/b300_4x8.json (link.nvlink5); latency_us is the fabric calendar's per-hop alpha, not a measured switch hop (that is UNMODELLED -- see FINDINGS)",
+      "latency_us": 1.0,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "device": 7,
+        "node": "rack0"
+      },
+      "b": {
+        "port": 7,
+        "switch": "leaf0"
+      },
+      "jitter_us": 0,
+      "kind": "nvlink5",
+      "latency_source": "MODELLING CHOICE for latency, vendor figure for rate: port_gbs is the B300 NVLink5 per-direction rate used by specs/b300_4x8.json (link.nvlink5); latency_us is the fabric calendar's per-hop alpha, not a measured switch hop (that is UNMODELLED -- see FINDINGS)",
+      "latency_us": 1.0,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "switch": "leaf0",
+        "uplink": 0
+      },
+      "b": {
+        "port": 0,
+        "switch": "spine0"
+      },
+      "jitter_us": 0,
+      "kind": "ib",
+      "latency_source": "MODELLING CHOICE: the leaf->spine link is priced as an IB-class port at the declared port_gbs; the per-hop latency is the calendar's alpha, not a measured switch hop (UNMODELLED: switch queueing and arbitration)",
+      "latency_us": 1.5,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "switch": "leaf0",
+        "uplink": 1
+      },
+      "b": {
+        "port": 0,
+        "switch": "spine0"
+      },
+      "jitter_us": 0,
+      "kind": "ib",
+      "latency_source": "MODELLING CHOICE: the leaf->spine link is priced as an IB-class port at the declared port_gbs; the per-hop latency is the calendar's alpha, not a measured switch hop (UNMODELLED: switch queueing and arbitration)",
+      "latency_us": 1.5,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "switch": "leaf0",
+        "uplink": 2
+      },
+      "b": {
+        "port": 0,
+        "switch": "spine0"
+      },
+      "jitter_us": 0,
+      "kind": "ib",
+      "latency_source": "MODELLING CHOICE: the leaf->spine link is priced as an IB-class port at the declared port_gbs; the per-hop latency is the calendar's alpha, not a measured switch hop (UNMODELLED: switch queueing and arbitration)",
+      "latency_us": 1.5,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "switch": "leaf0",
+        "uplink": 3
+      },
+      "b": {
+        "port": 0,
+        "switch": "spine0"
+      },
+      "jitter_us": 0,
+      "kind": "ib",
+      "latency_source": "MODELLING CHOICE: the leaf->spine link is priced as an IB-class port at the declared port_gbs; the per-hop latency is the calendar's alpha, not a measured switch hop (UNMODELLED: switch queueing and arbitration)",
+      "latency_us": 1.5,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "switch": "leaf0",
+        "uplink": 4
+      },
+      "b": {
+        "port": 0,
+        "switch": "spine0"
+      },
+      "jitter_us": 0,
+      "kind": "ib",
+      "latency_source": "MODELLING CHOICE: the leaf->spine link is priced as an IB-class port at the declared port_gbs; the per-hop latency is the calendar's alpha, not a measured switch hop (UNMODELLED: switch queueing and arbitration)",
+      "latency_us": 1.5,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "switch": "leaf0",
+        "uplink": 5
+      },
+      "b": {
+        "port": 0,
+        "switch": "spine0"
+      },
+      "jitter_us": 0,
+      "kind": "ib",
+      "latency_source": "MODELLING CHOICE: the leaf->spine link is priced as an IB-class port at the declared port_gbs; the per-hop latency is the calendar's alpha, not a measured switch hop (UNMODELLED: switch queueing and arbitration)",
+      "latency_us": 1.5,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "switch": "leaf0",
+        "uplink": 6
+      },
+      "b": {
+        "port": 0,
+        "switch": "spine0"
+      },
+      "jitter_us": 0,
+      "kind": "ib",
+      "latency_source": "MODELLING CHOICE: the leaf->spine link is priced as an IB-class port at the declared port_gbs; the per-hop latency is the calendar's alpha, not a measured switch hop (UNMODELLED: switch queueing and arbitration)",
+      "latency_us": 1.5,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "switch": "leaf0",
+        "uplink": 7
+      },
+      "b": {
+        "port": 0,
+        "switch": "spine0"
+      },
+      "jitter_us": 0,
+      "kind": "ib",
+      "latency_source": "MODELLING CHOICE: the leaf->spine link is priced as an IB-class port at the declared port_gbs; the per-hop latency is the calendar's alpha, not a measured switch hop (UNMODELLED: switch queueing and arbitration)",
+      "latency_us": 1.5,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "device": 0,
+        "node": "rack1"
+      },
+      "b": {
+        "port": 0,
+        "switch": "leaf1"
+      },
+      "jitter_us": 0,
+      "kind": "nvlink5",
+      "latency_source": "MODELLING CHOICE for latency, vendor figure for rate: port_gbs is the B300 NVLink5 per-direction rate used by specs/b300_4x8.json (link.nvlink5); latency_us is the fabric calendar's per-hop alpha, not a measured switch hop (that is UNMODELLED -- see FINDINGS)",
+      "latency_us": 1.0,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "device": 1,
+        "node": "rack1"
+      },
+      "b": {
+        "port": 1,
+        "switch": "leaf1"
+      },
+      "jitter_us": 0,
+      "kind": "nvlink5",
+      "latency_source": "MODELLING CHOICE for latency, vendor figure for rate: port_gbs is the B300 NVLink5 per-direction rate used by specs/b300_4x8.json (link.nvlink5); latency_us is the fabric calendar's per-hop alpha, not a measured switch hop (that is UNMODELLED -- see FINDINGS)",
+      "latency_us": 1.0,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "device": 2,
+        "node": "rack1"
+      },
+      "b": {
+        "port": 2,
+        "switch": "leaf1"
+      },
+      "jitter_us": 0,
+      "kind": "nvlink5",
+      "latency_source": "MODELLING CHOICE for latency, vendor figure for rate: port_gbs is the B300 NVLink5 per-direction rate used by specs/b300_4x8.json (link.nvlink5); latency_us is the fabric calendar's per-hop alpha, not a measured switch hop (that is UNMODELLED -- see FINDINGS)",
+      "latency_us": 1.0,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "device": 3,
+        "node": "rack1"
+      },
+      "b": {
+        "port": 3,
+        "switch": "leaf1"
+      },
+      "jitter_us": 0,
+      "kind": "nvlink5",
+      "latency_source": "MODELLING CHOICE for latency, vendor figure for rate: port_gbs is the B300 NVLink5 per-direction rate used by specs/b300_4x8.json (link.nvlink5); latency_us is the fabric calendar's per-hop alpha, not a measured switch hop (that is UNMODELLED -- see FINDINGS)",
+      "latency_us": 1.0,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "device": 4,
+        "node": "rack1"
+      },
+      "b": {
+        "port": 4,
+        "switch": "leaf1"
+      },
+      "jitter_us": 0,
+      "kind": "nvlink5",
+      "latency_source": "MODELLING CHOICE for latency, vendor figure for rate: port_gbs is the B300 NVLink5 per-direction rate used by specs/b300_4x8.json (link.nvlink5); latency_us is the fabric calendar's per-hop alpha, not a measured switch hop (that is UNMODELLED -- see FINDINGS)",
+      "latency_us": 1.0,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "device": 5,
+        "node": "rack1"
+      },
+      "b": {
+        "port": 5,
+        "switch": "leaf1"
+      },
+      "jitter_us": 0,
+      "kind": "nvlink5",
+      "latency_source": "MODELLING CHOICE for latency, vendor figure for rate: port_gbs is the B300 NVLink5 per-direction rate used by specs/b300_4x8.json (link.nvlink5); latency_us is the fabric calendar's per-hop alpha, not a measured switch hop (that is UNMODELLED -- see FINDINGS)",
+      "latency_us": 1.0,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "device": 6,
+        "node": "rack1"
+      },
+      "b": {
+        "port": 6,
+        "switch": "leaf1"
+      },
+      "jitter_us": 0,
+      "kind": "nvlink5",
+      "latency_source": "MODELLING CHOICE for latency, vendor figure for rate: port_gbs is the B300 NVLink5 per-direction rate used by specs/b300_4x8.json (link.nvlink5); latency_us is the fabric calendar's per-hop alpha, not a measured switch hop (that is UNMODELLED -- see FINDINGS)",
+      "latency_us": 1.0,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "device": 7,
+        "node": "rack1"
+      },
+      "b": {
+        "port": 7,
+        "switch": "leaf1"
+      },
+      "jitter_us": 0,
+      "kind": "nvlink5",
+      "latency_source": "MODELLING CHOICE for latency, vendor figure for rate: port_gbs is the B300 NVLink5 per-direction rate used by specs/b300_4x8.json (link.nvlink5); latency_us is the fabric calendar's per-hop alpha, not a measured switch hop (that is UNMODELLED -- see FINDINGS)",
+      "latency_us": 1.0,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "switch": "leaf1",
+        "uplink": 0
+      },
+      "b": {
+        "port": 1,
+        "switch": "spine0"
+      },
+      "jitter_us": 0,
+      "kind": "ib",
+      "latency_source": "MODELLING CHOICE: the leaf->spine link is priced as an IB-class port at the declared port_gbs; the per-hop latency is the calendar's alpha, not a measured switch hop (UNMODELLED: switch queueing and arbitration)",
+      "latency_us": 1.5,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "switch": "leaf1",
+        "uplink": 1
+      },
+      "b": {
+        "port": 1,
+        "switch": "spine0"
+      },
+      "jitter_us": 0,
+      "kind": "ib",
+      "latency_source": "MODELLING CHOICE: the leaf->spine link is priced as an IB-class port at the declared port_gbs; the per-hop latency is the calendar's alpha, not a measured switch hop (UNMODELLED: switch queueing and arbitration)",
+      "latency_us": 1.5,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "switch": "leaf1",
+        "uplink": 2
+      },
+      "b": {
+        "port": 1,
+        "switch": "spine0"
+      },
+      "jitter_us": 0,
+      "kind": "ib",
+      "latency_source": "MODELLING CHOICE: the leaf->spine link is priced as an IB-class port at the declared port_gbs; the per-hop latency is the calendar's alpha, not a measured switch hop (UNMODELLED: switch queueing and arbitration)",
+      "latency_us": 1.5,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "switch": "leaf1",
+        "uplink": 3
+      },
+      "b": {
+        "port": 1,
+        "switch": "spine0"
+      },
+      "jitter_us": 0,
+      "kind": "ib",
+      "latency_source": "MODELLING CHOICE: the leaf->spine link is priced as an IB-class port at the declared port_gbs; the per-hop latency is the calendar's alpha, not a measured switch hop (UNMODELLED: switch queueing and arbitration)",
+      "latency_us": 1.5,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "switch": "leaf1",
+        "uplink": 4
+      },
+      "b": {
+        "port": 1,
+        "switch": "spine0"
+      },
+      "jitter_us": 0,
+      "kind": "ib",
+      "latency_source": "MODELLING CHOICE: the leaf->spine link is priced as an IB-class port at the declared port_gbs; the per-hop latency is the calendar's alpha, not a measured switch hop (UNMODELLED: switch queueing and arbitration)",
+      "latency_us": 1.5,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "switch": "leaf1",
+        "uplink": 5
+      },
+      "b": {
+        "port": 1,
+        "switch": "spine0"
+      },
+      "jitter_us": 0,
+      "kind": "ib",
+      "latency_source": "MODELLING CHOICE: the leaf->spine link is priced as an IB-class port at the declared port_gbs; the per-hop latency is the calendar's alpha, not a measured switch hop (UNMODELLED: switch queueing and arbitration)",
+      "latency_us": 1.5,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "switch": "leaf1",
+        "uplink": 6
+      },
+      "b": {
+        "port": 1,
+        "switch": "spine0"
+      },
+      "jitter_us": 0,
+      "kind": "ib",
+      "latency_source": "MODELLING CHOICE: the leaf->spine link is priced as an IB-class port at the declared port_gbs; the per-hop latency is the calendar's alpha, not a measured switch hop (UNMODELLED: switch queueing and arbitration)",
+      "latency_us": 1.5,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "switch": "leaf1",
+        "uplink": 7
+      },
+      "b": {
+        "port": 1,
+        "switch": "spine0"
+      },
+      "jitter_us": 0,
+      "kind": "ib",
+      "latency_source": "MODELLING CHOICE: the leaf->spine link is priced as an IB-class port at the declared port_gbs; the per-hop latency is the calendar's alpha, not a measured switch hop (UNMODELLED: switch queueing and arbitration)",
+      "latency_us": 1.5,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "device": 0,
+        "node": "rack2"
+      },
+      "b": {
+        "port": 0,
+        "switch": "leaf2"
+      },
+      "jitter_us": 0,
+      "kind": "nvlink5",
+      "latency_source": "MODELLING CHOICE for latency, vendor figure for rate: port_gbs is the B300 NVLink5 per-direction rate used by specs/b300_4x8.json (link.nvlink5); latency_us is the fabric calendar's per-hop alpha, not a measured switch hop (that is UNMODELLED -- see FINDINGS)",
+      "latency_us": 1.0,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "device": 1,
+        "node": "rack2"
+      },
+      "b": {
+        "port": 1,
+        "switch": "leaf2"
+      },
+      "jitter_us": 0,
+      "kind": "nvlink5",
+      "latency_source": "MODELLING CHOICE for latency, vendor figure for rate: port_gbs is the B300 NVLink5 per-direction rate used by specs/b300_4x8.json (link.nvlink5); latency_us is the fabric calendar's per-hop alpha, not a measured switch hop (that is UNMODELLED -- see FINDINGS)",
+      "latency_us": 1.0,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "device": 2,
+        "node": "rack2"
+      },
+      "b": {
+        "port": 2,
+        "switch": "leaf2"
+      },
+      "jitter_us": 0,
+      "kind": "nvlink5",
+      "latency_source": "MODELLING CHOICE for latency, vendor figure for rate: port_gbs is the B300 NVLink5 per-direction rate used by specs/b300_4x8.json (link.nvlink5); latency_us is the fabric calendar's per-hop alpha, not a measured switch hop (that is UNMODELLED -- see FINDINGS)",
+      "latency_us": 1.0,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "device": 3,
+        "node": "rack2"
+      },
+      "b": {
+        "port": 3,
+        "switch": "leaf2"
+      },
+      "jitter_us": 0,
+      "kind": "nvlink5",
+      "latency_source": "MODELLING CHOICE for latency, vendor figure for rate: port_gbs is the B300 NVLink5 per-direction rate used by specs/b300_4x8.json (link.nvlink5); latency_us is the fabric calendar's per-hop alpha, not a measured switch hop (that is UNMODELLED -- see FINDINGS)",
+      "latency_us": 1.0,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "device": 4,
+        "node": "rack2"
+      },
+      "b": {
+        "port": 4,
+        "switch": "leaf2"
+      },
+      "jitter_us": 0,
+      "kind": "nvlink5",
+      "latency_source": "MODELLING CHOICE for latency, vendor figure for rate: port_gbs is the B300 NVLink5 per-direction rate used by specs/b300_4x8.json (link.nvlink5); latency_us is the fabric calendar's per-hop alpha, not a measured switch hop (that is UNMODELLED -- see FINDINGS)",
+      "latency_us": 1.0,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "device": 5,
+        "node": "rack2"
+      },
+      "b": {
+        "port": 5,
+        "switch": "leaf2"
+      },
+      "jitter_us": 0,
+      "kind": "nvlink5",
+      "latency_source": "MODELLING CHOICE for latency, vendor figure for rate: port_gbs is the B300 NVLink5 per-direction rate used by specs/b300_4x8.json (link.nvlink5); latency_us is the fabric calendar's per-hop alpha, not a measured switch hop (that is UNMODELLED -- see FINDINGS)",
+      "latency_us": 1.0,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "device": 6,
+        "node": "rack2"
+      },
+      "b": {
+        "port": 6,
+        "switch": "leaf2"
+      },
+      "jitter_us": 0,
+      "kind": "nvlink5",
+      "latency_source": "MODELLING CHOICE for latency, vendor figure for rate: port_gbs is the B300 NVLink5 per-direction rate used by specs/b300_4x8.json (link.nvlink5); latency_us is the fabric calendar's per-hop alpha, not a measured switch hop (that is UNMODELLED -- see FINDINGS)",
+      "latency_us": 1.0,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "device": 7,
+        "node": "rack2"
+      },
+      "b": {
+        "port": 7,
+        "switch": "leaf2"
+      },
+      "jitter_us": 0,
+      "kind": "nvlink5",
+      "latency_source": "MODELLING CHOICE for latency, vendor figure for rate: port_gbs is the B300 NVLink5 per-direction rate used by specs/b300_4x8.json (link.nvlink5); latency_us is the fabric calendar's per-hop alpha, not a measured switch hop (that is UNMODELLED -- see FINDINGS)",
+      "latency_us": 1.0,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "switch": "leaf2",
+        "uplink": 0
+      },
+      "b": {
+        "port": 2,
+        "switch": "spine0"
+      },
+      "jitter_us": 0,
+      "kind": "ib",
+      "latency_source": "MODELLING CHOICE: the leaf->spine link is priced as an IB-class port at the declared port_gbs; the per-hop latency is the calendar's alpha, not a measured switch hop (UNMODELLED: switch queueing and arbitration)",
+      "latency_us": 1.5,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "switch": "leaf2",
+        "uplink": 1
+      },
+      "b": {
+        "port": 2,
+        "switch": "spine0"
+      },
+      "jitter_us": 0,
+      "kind": "ib",
+      "latency_source": "MODELLING CHOICE: the leaf->spine link is priced as an IB-class port at the declared port_gbs; the per-hop latency is the calendar's alpha, not a measured switch hop (UNMODELLED: switch queueing and arbitration)",
+      "latency_us": 1.5,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "switch": "leaf2",
+        "uplink": 2
+      },
+      "b": {
+        "port": 2,
+        "switch": "spine0"
+      },
+      "jitter_us": 0,
+      "kind": "ib",
+      "latency_source": "MODELLING CHOICE: the leaf->spine link is priced as an IB-class port at the declared port_gbs; the per-hop latency is the calendar's alpha, not a measured switch hop (UNMODELLED: switch queueing and arbitration)",
+      "latency_us": 1.5,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "switch": "leaf2",
+        "uplink": 3
+      },
+      "b": {
+        "port": 2,
+        "switch": "spine0"
+      },
+      "jitter_us": 0,
+      "kind": "ib",
+      "latency_source": "MODELLING CHOICE: the leaf->spine link is priced as an IB-class port at the declared port_gbs; the per-hop latency is the calendar's alpha, not a measured switch hop (UNMODELLED: switch queueing and arbitration)",
+      "latency_us": 1.5,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "switch": "leaf2",
+        "uplink": 4
+      },
+      "b": {
+        "port": 2,
+        "switch": "spine0"
+      },
+      "jitter_us": 0,
+      "kind": "ib",
+      "latency_source": "MODELLING CHOICE: the leaf->spine link is priced as an IB-class port at the declared port_gbs; the per-hop latency is the calendar's alpha, not a measured switch hop (UNMODELLED: switch queueing and arbitration)",
+      "latency_us": 1.5,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "switch": "leaf2",
+        "uplink": 5
+      },
+      "b": {
+        "port": 2,
+        "switch": "spine0"
+      },
+      "jitter_us": 0,
+      "kind": "ib",
+      "latency_source": "MODELLING CHOICE: the leaf->spine link is priced as an IB-class port at the declared port_gbs; the per-hop latency is the calendar's alpha, not a measured switch hop (UNMODELLED: switch queueing and arbitration)",
+      "latency_us": 1.5,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "switch": "leaf2",
+        "uplink": 6
+      },
+      "b": {
+        "port": 2,
+        "switch": "spine0"
+      },
+      "jitter_us": 0,
+      "kind": "ib",
+      "latency_source": "MODELLING CHOICE: the leaf->spine link is priced as an IB-class port at the declared port_gbs; the per-hop latency is the calendar's alpha, not a measured switch hop (UNMODELLED: switch queueing and arbitration)",
+      "latency_us": 1.5,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "switch": "leaf2",
+        "uplink": 7
+      },
+      "b": {
+        "port": 2,
+        "switch": "spine0"
+      },
+      "jitter_us": 0,
+      "kind": "ib",
+      "latency_source": "MODELLING CHOICE: the leaf->spine link is priced as an IB-class port at the declared port_gbs; the per-hop latency is the calendar's alpha, not a measured switch hop (UNMODELLED: switch queueing and arbitration)",
+      "latency_us": 1.5,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "device": 0,
+        "node": "rack3"
+      },
+      "b": {
+        "port": 0,
+        "switch": "leaf3"
+      },
+      "jitter_us": 0,
+      "kind": "nvlink5",
+      "latency_source": "MODELLING CHOICE for latency, vendor figure for rate: port_gbs is the B300 NVLink5 per-direction rate used by specs/b300_4x8.json (link.nvlink5); latency_us is the fabric calendar's per-hop alpha, not a measured switch hop (that is UNMODELLED -- see FINDINGS)",
+      "latency_us": 1.0,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "device": 1,
+        "node": "rack3"
+      },
+      "b": {
+        "port": 1,
+        "switch": "leaf3"
+      },
+      "jitter_us": 0,
+      "kind": "nvlink5",
+      "latency_source": "MODELLING CHOICE for latency, vendor figure for rate: port_gbs is the B300 NVLink5 per-direction rate used by specs/b300_4x8.json (link.nvlink5); latency_us is the fabric calendar's per-hop alpha, not a measured switch hop (that is UNMODELLED -- see FINDINGS)",
+      "latency_us": 1.0,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "device": 2,
+        "node": "rack3"
+      },
+      "b": {
+        "port": 2,
+        "switch": "leaf3"
+      },
+      "jitter_us": 0,
+      "kind": "nvlink5",
+      "latency_source": "MODELLING CHOICE for latency, vendor figure for rate: port_gbs is the B300 NVLink5 per-direction rate used by specs/b300_4x8.json (link.nvlink5); latency_us is the fabric calendar's per-hop alpha, not a measured switch hop (that is UNMODELLED -- see FINDINGS)",
+      "latency_us": 1.0,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "device": 3,
+        "node": "rack3"
+      },
+      "b": {
+        "port": 3,
+        "switch": "leaf3"
+      },
+      "jitter_us": 0,
+      "kind": "nvlink5",
+      "latency_source": "MODELLING CHOICE for latency, vendor figure for rate: port_gbs is the B300 NVLink5 per-direction rate used by specs/b300_4x8.json (link.nvlink5); latency_us is the fabric calendar's per-hop alpha, not a measured switch hop (that is UNMODELLED -- see FINDINGS)",
+      "latency_us": 1.0,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "device": 4,
+        "node": "rack3"
+      },
+      "b": {
+        "port": 4,
+        "switch": "leaf3"
+      },
+      "jitter_us": 0,
+      "kind": "nvlink5",
+      "latency_source": "MODELLING CHOICE for latency, vendor figure for rate: port_gbs is the B300 NVLink5 per-direction rate used by specs/b300_4x8.json (link.nvlink5); latency_us is the fabric calendar's per-hop alpha, not a measured switch hop (that is UNMODELLED -- see FINDINGS)",
+      "latency_us": 1.0,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "device": 5,
+        "node": "rack3"
+      },
+      "b": {
+        "port": 5,
+        "switch": "leaf3"
+      },
+      "jitter_us": 0,
+      "kind": "nvlink5",
+      "latency_source": "MODELLING CHOICE for latency, vendor figure for rate: port_gbs is the B300 NVLink5 per-direction rate used by specs/b300_4x8.json (link.nvlink5); latency_us is the fabric calendar's per-hop alpha, not a measured switch hop (that is UNMODELLED -- see FINDINGS)",
+      "latency_us": 1.0,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "device": 6,
+        "node": "rack3"
+      },
+      "b": {
+        "port": 6,
+        "switch": "leaf3"
+      },
+      "jitter_us": 0,
+      "kind": "nvlink5",
+      "latency_source": "MODELLING CHOICE for latency, vendor figure for rate: port_gbs is the B300 NVLink5 per-direction rate used by specs/b300_4x8.json (link.nvlink5); latency_us is the fabric calendar's per-hop alpha, not a measured switch hop (that is UNMODELLED -- see FINDINGS)",
+      "latency_us": 1.0,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "device": 7,
+        "node": "rack3"
+      },
+      "b": {
+        "port": 7,
+        "switch": "leaf3"
+      },
+      "jitter_us": 0,
+      "kind": "nvlink5",
+      "latency_source": "MODELLING CHOICE for latency, vendor figure for rate: port_gbs is the B300 NVLink5 per-direction rate used by specs/b300_4x8.json (link.nvlink5); latency_us is the fabric calendar's per-hop alpha, not a measured switch hop (that is UNMODELLED -- see FINDINGS)",
+      "latency_us": 1.0,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "switch": "leaf3",
+        "uplink": 0
+      },
+      "b": {
+        "port": 3,
+        "switch": "spine0"
+      },
+      "jitter_us": 0,
+      "kind": "ib",
+      "latency_source": "MODELLING CHOICE: the leaf->spine link is priced as an IB-class port at the declared port_gbs; the per-hop latency is the calendar's alpha, not a measured switch hop (UNMODELLED: switch queueing and arbitration)",
+      "latency_us": 1.5,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "switch": "leaf3",
+        "uplink": 1
+      },
+      "b": {
+        "port": 3,
+        "switch": "spine0"
+      },
+      "jitter_us": 0,
+      "kind": "ib",
+      "latency_source": "MODELLING CHOICE: the leaf->spine link is priced as an IB-class port at the declared port_gbs; the per-hop latency is the calendar's alpha, not a measured switch hop (UNMODELLED: switch queueing and arbitration)",
+      "latency_us": 1.5,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "switch": "leaf3",
+        "uplink": 2
+      },
+      "b": {
+        "port": 3,
+        "switch": "spine0"
+      },
+      "jitter_us": 0,
+      "kind": "ib",
+      "latency_source": "MODELLING CHOICE: the leaf->spine link is priced as an IB-class port at the declared port_gbs; the per-hop latency is the calendar's alpha, not a measured switch hop (UNMODELLED: switch queueing and arbitration)",
+      "latency_us": 1.5,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "switch": "leaf3",
+        "uplink": 3
+      },
+      "b": {
+        "port": 3,
+        "switch": "spine0"
+      },
+      "jitter_us": 0,
+      "kind": "ib",
+      "latency_source": "MODELLING CHOICE: the leaf->spine link is priced as an IB-class port at the declared port_gbs; the per-hop latency is the calendar's alpha, not a measured switch hop (UNMODELLED: switch queueing and arbitration)",
+      "latency_us": 1.5,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "switch": "leaf3",
+        "uplink": 4
+      },
+      "b": {
+        "port": 3,
+        "switch": "spine0"
+      },
+      "jitter_us": 0,
+      "kind": "ib",
+      "latency_source": "MODELLING CHOICE: the leaf->spine link is priced as an IB-class port at the declared port_gbs; the per-hop latency is the calendar's alpha, not a measured switch hop (UNMODELLED: switch queueing and arbitration)",
+      "latency_us": 1.5,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "switch": "leaf3",
+        "uplink": 5
+      },
+      "b": {
+        "port": 3,
+        "switch": "spine0"
+      },
+      "jitter_us": 0,
+      "kind": "ib",
+      "latency_source": "MODELLING CHOICE: the leaf->spine link is priced as an IB-class port at the declared port_gbs; the per-hop latency is the calendar's alpha, not a measured switch hop (UNMODELLED: switch queueing and arbitration)",
+      "latency_us": 1.5,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "switch": "leaf3",
+        "uplink": 6
+      },
+      "b": {
+        "port": 3,
+        "switch": "spine0"
+      },
+      "jitter_us": 0,
+      "kind": "ib",
+      "latency_source": "MODELLING CHOICE: the leaf->spine link is priced as an IB-class port at the declared port_gbs; the per-hop latency is the calendar's alpha, not a measured switch hop (UNMODELLED: switch queueing and arbitration)",
+      "latency_us": 1.5,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "switch": "leaf3",
+        "uplink": 7
+      },
+      "b": {
+        "port": 3,
+        "switch": "spine0"
+      },
+      "jitter_us": 0,
+      "kind": "ib",
+      "latency_source": "MODELLING CHOICE: the leaf->spine link is priced as an IB-class port at the declared port_gbs; the per-hop latency is the calendar's alpha, not a measured switch hop (UNMODELLED: switch queueing and arbitration)",
+      "latency_us": 1.5,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "device": 0,
+        "node": "rack4"
+      },
+      "b": {
+        "port": 0,
+        "switch": "leaf4"
+      },
+      "jitter_us": 0,
+      "kind": "nvlink5",
+      "latency_source": "MODELLING CHOICE for latency, vendor figure for rate: port_gbs is the B300 NVLink5 per-direction rate used by specs/b300_4x8.json (link.nvlink5); latency_us is the fabric calendar's per-hop alpha, not a measured switch hop (that is UNMODELLED -- see FINDINGS)",
+      "latency_us": 1.0,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "device": 1,
+        "node": "rack4"
+      },
+      "b": {
+        "port": 1,
+        "switch": "leaf4"
+      },
+      "jitter_us": 0,
+      "kind": "nvlink5",
+      "latency_source": "MODELLING CHOICE for latency, vendor figure for rate: port_gbs is the B300 NVLink5 per-direction rate used by specs/b300_4x8.json (link.nvlink5); latency_us is the fabric calendar's per-hop alpha, not a measured switch hop (that is UNMODELLED -- see FINDINGS)",
+      "latency_us": 1.0,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "device": 2,
+        "node": "rack4"
+      },
+      "b": {
+        "port": 2,
+        "switch": "leaf4"
+      },
+      "jitter_us": 0,
+      "kind": "nvlink5",
+      "latency_source": "MODELLING CHOICE for latency, vendor figure for rate: port_gbs is the B300 NVLink5 per-direction rate used by specs/b300_4x8.json (link.nvlink5); latency_us is the fabric calendar's per-hop alpha, not a measured switch hop (that is UNMODELLED -- see FINDINGS)",
+      "latency_us": 1.0,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "device": 3,
+        "node": "rack4"
+      },
+      "b": {
+        "port": 3,
+        "switch": "leaf4"
+      },
+      "jitter_us": 0,
+      "kind": "nvlink5",
+      "latency_source": "MODELLING CHOICE for latency, vendor figure for rate: port_gbs is the B300 NVLink5 per-direction rate used by specs/b300_4x8.json (link.nvlink5); latency_us is the fabric calendar's per-hop alpha, not a measured switch hop (that is UNMODELLED -- see FINDINGS)",
+      "latency_us": 1.0,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "device": 4,
+        "node": "rack4"
+      },
+      "b": {
+        "port": 4,
+        "switch": "leaf4"
+      },
+      "jitter_us": 0,
+      "kind": "nvlink5",
+      "latency_source": "MODELLING CHOICE for latency, vendor figure for rate: port_gbs is the B300 NVLink5 per-direction rate used by specs/b300_4x8.json (link.nvlink5); latency_us is the fabric calendar's per-hop alpha, not a measured switch hop (that is UNMODELLED -- see FINDINGS)",
+      "latency_us": 1.0,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "device": 5,
+        "node": "rack4"
+      },
+      "b": {
+        "port": 5,
+        "switch": "leaf4"
+      },
+      "jitter_us": 0,
+      "kind": "nvlink5",
+      "latency_source": "MODELLING CHOICE for latency, vendor figure for rate: port_gbs is the B300 NVLink5 per-direction rate used by specs/b300_4x8.json (link.nvlink5); latency_us is the fabric calendar's per-hop alpha, not a measured switch hop (that is UNMODELLED -- see FINDINGS)",
+      "latency_us": 1.0,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "device": 6,
+        "node": "rack4"
+      },
+      "b": {
+        "port": 6,
+        "switch": "leaf4"
+      },
+      "jitter_us": 0,
+      "kind": "nvlink5",
+      "latency_source": "MODELLING CHOICE for latency, vendor figure for rate: port_gbs is the B300 NVLink5 per-direction rate used by specs/b300_4x8.json (link.nvlink5); latency_us is the fabric calendar's per-hop alpha, not a measured switch hop (that is UNMODELLED -- see FINDINGS)",
+      "latency_us": 1.0,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "device": 7,
+        "node": "rack4"
+      },
+      "b": {
+        "port": 7,
+        "switch": "leaf4"
+      },
+      "jitter_us": 0,
+      "kind": "nvlink5",
+      "latency_source": "MODELLING CHOICE for latency, vendor figure for rate: port_gbs is the B300 NVLink5 per-direction rate used by specs/b300_4x8.json (link.nvlink5); latency_us is the fabric calendar's per-hop alpha, not a measured switch hop (that is UNMODELLED -- see FINDINGS)",
+      "latency_us": 1.0,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "switch": "leaf4",
+        "uplink": 0
+      },
+      "b": {
+        "port": 4,
+        "switch": "spine0"
+      },
+      "jitter_us": 0,
+      "kind": "ib",
+      "latency_source": "MODELLING CHOICE: the leaf->spine link is priced as an IB-class port at the declared port_gbs; the per-hop latency is the calendar's alpha, not a measured switch hop (UNMODELLED: switch queueing and arbitration)",
+      "latency_us": 1.5,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "switch": "leaf4",
+        "uplink": 1
+      },
+      "b": {
+        "port": 4,
+        "switch": "spine0"
+      },
+      "jitter_us": 0,
+      "kind": "ib",
+      "latency_source": "MODELLING CHOICE: the leaf->spine link is priced as an IB-class port at the declared port_gbs; the per-hop latency is the calendar's alpha, not a measured switch hop (UNMODELLED: switch queueing and arbitration)",
+      "latency_us": 1.5,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "switch": "leaf4",
+        "uplink": 2
+      },
+      "b": {
+        "port": 4,
+        "switch": "spine0"
+      },
+      "jitter_us": 0,
+      "kind": "ib",
+      "latency_source": "MODELLING CHOICE: the leaf->spine link is priced as an IB-class port at the declared port_gbs; the per-hop latency is the calendar's alpha, not a measured switch hop (UNMODELLED: switch queueing and arbitration)",
+      "latency_us": 1.5,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "switch": "leaf4",
+        "uplink": 3
+      },
+      "b": {
+        "port": 4,
+        "switch": "spine0"
+      },
+      "jitter_us": 0,
+      "kind": "ib",
+      "latency_source": "MODELLING CHOICE: the leaf->spine link is priced as an IB-class port at the declared port_gbs; the per-hop latency is the calendar's alpha, not a measured switch hop (UNMODELLED: switch queueing and arbitration)",
+      "latency_us": 1.5,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "switch": "leaf4",
+        "uplink": 4
+      },
+      "b": {
+        "port": 4,
+        "switch": "spine0"
+      },
+      "jitter_us": 0,
+      "kind": "ib",
+      "latency_source": "MODELLING CHOICE: the leaf->spine link is priced as an IB-class port at the declared port_gbs; the per-hop latency is the calendar's alpha, not a measured switch hop (UNMODELLED: switch queueing and arbitration)",
+      "latency_us": 1.5,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "switch": "leaf4",
+        "uplink": 5
+      },
+      "b": {
+        "port": 4,
+        "switch": "spine0"
+      },
+      "jitter_us": 0,
+      "kind": "ib",
+      "latency_source": "MODELLING CHOICE: the leaf->spine link is priced as an IB-class port at the declared port_gbs; the per-hop latency is the calendar's alpha, not a measured switch hop (UNMODELLED: switch queueing and arbitration)",
+      "latency_us": 1.5,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "switch": "leaf4",
+        "uplink": 6
+      },
+      "b": {
+        "port": 4,
+        "switch": "spine0"
+      },
+      "jitter_us": 0,
+      "kind": "ib",
+      "latency_source": "MODELLING CHOICE: the leaf->spine link is priced as an IB-class port at the declared port_gbs; the per-hop latency is the calendar's alpha, not a measured switch hop (UNMODELLED: switch queueing and arbitration)",
+      "latency_us": 1.5,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "switch": "leaf4",
+        "uplink": 7
+      },
+      "b": {
+        "port": 4,
+        "switch": "spine0"
+      },
+      "jitter_us": 0,
+      "kind": "ib",
+      "latency_source": "MODELLING CHOICE: the leaf->spine link is priced as an IB-class port at the declared port_gbs; the per-hop latency is the calendar's alpha, not a measured switch hop (UNMODELLED: switch queueing and arbitration)",
+      "latency_us": 1.5,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "device": 0,
+        "node": "rack5"
+      },
+      "b": {
+        "port": 0,
+        "switch": "leaf5"
+      },
+      "jitter_us": 0,
+      "kind": "nvlink5",
+      "latency_source": "MODELLING CHOICE for latency, vendor figure for rate: port_gbs is the B300 NVLink5 per-direction rate used by specs/b300_4x8.json (link.nvlink5); latency_us is the fabric calendar's per-hop alpha, not a measured switch hop (that is UNMODELLED -- see FINDINGS)",
+      "latency_us": 1.0,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "device": 1,
+        "node": "rack5"
+      },
+      "b": {
+        "port": 1,
+        "switch": "leaf5"
+      },
+      "jitter_us": 0,
+      "kind": "nvlink5",
+      "latency_source": "MODELLING CHOICE for latency, vendor figure for rate: port_gbs is the B300 NVLink5 per-direction rate used by specs/b300_4x8.json (link.nvlink5); latency_us is the fabric calendar's per-hop alpha, not a measured switch hop (that is UNMODELLED -- see FINDINGS)",
+      "latency_us": 1.0,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "device": 2,
+        "node": "rack5"
+      },
+      "b": {
+        "port": 2,
+        "switch": "leaf5"
+      },
+      "jitter_us": 0,
+      "kind": "nvlink5",
+      "latency_source": "MODELLING CHOICE for latency, vendor figure for rate: port_gbs is the B300 NVLink5 per-direction rate used by specs/b300_4x8.json (link.nvlink5); latency_us is the fabric calendar's per-hop alpha, not a measured switch hop (that is UNMODELLED -- see FINDINGS)",
+      "latency_us": 1.0,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "device": 3,
+        "node": "rack5"
+      },
+      "b": {
+        "port": 3,
+        "switch": "leaf5"
+      },
+      "jitter_us": 0,
+      "kind": "nvlink5",
+      "latency_source": "MODELLING CHOICE for latency, vendor figure for rate: port_gbs is the B300 NVLink5 per-direction rate used by specs/b300_4x8.json (link.nvlink5); latency_us is the fabric calendar's per-hop alpha, not a measured switch hop (that is UNMODELLED -- see FINDINGS)",
+      "latency_us": 1.0,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "device": 4,
+        "node": "rack5"
+      },
+      "b": {
+        "port": 4,
+        "switch": "leaf5"
+      },
+      "jitter_us": 0,
+      "kind": "nvlink5",
+      "latency_source": "MODELLING CHOICE for latency, vendor figure for rate: port_gbs is the B300 NVLink5 per-direction rate used by specs/b300_4x8.json (link.nvlink5); latency_us is the fabric calendar's per-hop alpha, not a measured switch hop (that is UNMODELLED -- see FINDINGS)",
+      "latency_us": 1.0,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "device": 5,
+        "node": "rack5"
+      },
+      "b": {
+        "port": 5,
+        "switch": "leaf5"
+      },
+      "jitter_us": 0,
+      "kind": "nvlink5",
+      "latency_source": "MODELLING CHOICE for latency, vendor figure for rate: port_gbs is the B300 NVLink5 per-direction rate used by specs/b300_4x8.json (link.nvlink5); latency_us is the fabric calendar's per-hop alpha, not a measured switch hop (that is UNMODELLED -- see FINDINGS)",
+      "latency_us": 1.0,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "device": 6,
+        "node": "rack5"
+      },
+      "b": {
+        "port": 6,
+        "switch": "leaf5"
+      },
+      "jitter_us": 0,
+      "kind": "nvlink5",
+      "latency_source": "MODELLING CHOICE for latency, vendor figure for rate: port_gbs is the B300 NVLink5 per-direction rate used by specs/b300_4x8.json (link.nvlink5); latency_us is the fabric calendar's per-hop alpha, not a measured switch hop (that is UNMODELLED -- see FINDINGS)",
+      "latency_us": 1.0,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "device": 7,
+        "node": "rack5"
+      },
+      "b": {
+        "port": 7,
+        "switch": "leaf5"
+      },
+      "jitter_us": 0,
+      "kind": "nvlink5",
+      "latency_source": "MODELLING CHOICE for latency, vendor figure for rate: port_gbs is the B300 NVLink5 per-direction rate used by specs/b300_4x8.json (link.nvlink5); latency_us is the fabric calendar's per-hop alpha, not a measured switch hop (that is UNMODELLED -- see FINDINGS)",
+      "latency_us": 1.0,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "switch": "leaf5",
+        "uplink": 0
+      },
+      "b": {
+        "port": 5,
+        "switch": "spine0"
+      },
+      "jitter_us": 0,
+      "kind": "ib",
+      "latency_source": "MODELLING CHOICE: the leaf->spine link is priced as an IB-class port at the declared port_gbs; the per-hop latency is the calendar's alpha, not a measured switch hop (UNMODELLED: switch queueing and arbitration)",
+      "latency_us": 1.5,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "switch": "leaf5",
+        "uplink": 1
+      },
+      "b": {
+        "port": 5,
+        "switch": "spine0"
+      },
+      "jitter_us": 0,
+      "kind": "ib",
+      "latency_source": "MODELLING CHOICE: the leaf->spine link is priced as an IB-class port at the declared port_gbs; the per-hop latency is the calendar's alpha, not a measured switch hop (UNMODELLED: switch queueing and arbitration)",
+      "latency_us": 1.5,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "switch": "leaf5",
+        "uplink": 2
+      },
+      "b": {
+        "port": 5,
+        "switch": "spine0"
+      },
+      "jitter_us": 0,
+      "kind": "ib",
+      "latency_source": "MODELLING CHOICE: the leaf->spine link is priced as an IB-class port at the declared port_gbs; the per-hop latency is the calendar's alpha, not a measured switch hop (UNMODELLED: switch queueing and arbitration)",
+      "latency_us": 1.5,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "switch": "leaf5",
+        "uplink": 3
+      },
+      "b": {
+        "port": 5,
+        "switch": "spine0"
+      },
+      "jitter_us": 0,
+      "kind": "ib",
+      "latency_source": "MODELLING CHOICE: the leaf->spine link is priced as an IB-class port at the declared port_gbs; the per-hop latency is the calendar's alpha, not a measured switch hop (UNMODELLED: switch queueing and arbitration)",
+      "latency_us": 1.5,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "switch": "leaf5",
+        "uplink": 4
+      },
+      "b": {
+        "port": 5,
+        "switch": "spine0"
+      },
+      "jitter_us": 0,
+      "kind": "ib",
+      "latency_source": "MODELLING CHOICE: the leaf->spine link is priced as an IB-class port at the declared port_gbs; the per-hop latency is the calendar's alpha, not a measured switch hop (UNMODELLED: switch queueing and arbitration)",
+      "latency_us": 1.5,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "switch": "leaf5",
+        "uplink": 5
+      },
+      "b": {
+        "port": 5,
+        "switch": "spine0"
+      },
+      "jitter_us": 0,
+      "kind": "ib",
+      "latency_source": "MODELLING CHOICE: the leaf->spine link is priced as an IB-class port at the declared port_gbs; the per-hop latency is the calendar's alpha, not a measured switch hop (UNMODELLED: switch queueing and arbitration)",
+      "latency_us": 1.5,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "switch": "leaf5",
+        "uplink": 6
+      },
+      "b": {
+        "port": 5,
+        "switch": "spine0"
+      },
+      "jitter_us": 0,
+      "kind": "ib",
+      "latency_source": "MODELLING CHOICE: the leaf->spine link is priced as an IB-class port at the declared port_gbs; the per-hop latency is the calendar's alpha, not a measured switch hop (UNMODELLED: switch queueing and arbitration)",
+      "latency_us": 1.5,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "switch": "leaf5",
+        "uplink": 7
+      },
+      "b": {
+        "port": 5,
+        "switch": "spine0"
+      },
+      "jitter_us": 0,
+      "kind": "ib",
+      "latency_source": "MODELLING CHOICE: the leaf->spine link is priced as an IB-class port at the declared port_gbs; the per-hop latency is the calendar's alpha, not a measured switch hop (UNMODELLED: switch queueing and arbitration)",
+      "latency_us": 1.5,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "device": 0,
+        "node": "rack6"
+      },
+      "b": {
+        "port": 0,
+        "switch": "leaf6"
+      },
+      "jitter_us": 0,
+      "kind": "nvlink5",
+      "latency_source": "MODELLING CHOICE for latency, vendor figure for rate: port_gbs is the B300 NVLink5 per-direction rate used by specs/b300_4x8.json (link.nvlink5); latency_us is the fabric calendar's per-hop alpha, not a measured switch hop (that is UNMODELLED -- see FINDINGS)",
+      "latency_us": 1.0,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "device": 1,
+        "node": "rack6"
+      },
+      "b": {
+        "port": 1,
+        "switch": "leaf6"
+      },
+      "jitter_us": 0,
+      "kind": "nvlink5",
+      "latency_source": "MODELLING CHOICE for latency, vendor figure for rate: port_gbs is the B300 NVLink5 per-direction rate used by specs/b300_4x8.json (link.nvlink5); latency_us is the fabric calendar's per-hop alpha, not a measured switch hop (that is UNMODELLED -- see FINDINGS)",
+      "latency_us": 1.0,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "device": 2,
+        "node": "rack6"
+      },
+      "b": {
+        "port": 2,
+        "switch": "leaf6"
+      },
+      "jitter_us": 0,
+      "kind": "nvlink5",
+      "latency_source": "MODELLING CHOICE for latency, vendor figure for rate: port_gbs is the B300 NVLink5 per-direction rate used by specs/b300_4x8.json (link.nvlink5); latency_us is the fabric calendar's per-hop alpha, not a measured switch hop (that is UNMODELLED -- see FINDINGS)",
+      "latency_us": 1.0,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "device": 3,
+        "node": "rack6"
+      },
+      "b": {
+        "port": 3,
+        "switch": "leaf6"
+      },
+      "jitter_us": 0,
+      "kind": "nvlink5",
+      "latency_source": "MODELLING CHOICE for latency, vendor figure for rate: port_gbs is the B300 NVLink5 per-direction rate used by specs/b300_4x8.json (link.nvlink5); latency_us is the fabric calendar's per-hop alpha, not a measured switch hop (that is UNMODELLED -- see FINDINGS)",
+      "latency_us": 1.0,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "device": 4,
+        "node": "rack6"
+      },
+      "b": {
+        "port": 4,
+        "switch": "leaf6"
+      },
+      "jitter_us": 0,
+      "kind": "nvlink5",
+      "latency_source": "MODELLING CHOICE for latency, vendor figure for rate: port_gbs is the B300 NVLink5 per-direction rate used by specs/b300_4x8.json (link.nvlink5); latency_us is the fabric calendar's per-hop alpha, not a measured switch hop (that is UNMODELLED -- see FINDINGS)",
+      "latency_us": 1.0,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "device": 5,
+        "node": "rack6"
+      },
+      "b": {
+        "port": 5,
+        "switch": "leaf6"
+      },
+      "jitter_us": 0,
+      "kind": "nvlink5",
+      "latency_source": "MODELLING CHOICE for latency, vendor figure for rate: port_gbs is the B300 NVLink5 per-direction rate used by specs/b300_4x8.json (link.nvlink5); latency_us is the fabric calendar's per-hop alpha, not a measured switch hop (that is UNMODELLED -- see FINDINGS)",
+      "latency_us": 1.0,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "device": 6,
+        "node": "rack6"
+      },
+      "b": {
+        "port": 6,
+        "switch": "leaf6"
+      },
+      "jitter_us": 0,
+      "kind": "nvlink5",
+      "latency_source": "MODELLING CHOICE for latency, vendor figure for rate: port_gbs is the B300 NVLink5 per-direction rate used by specs/b300_4x8.json (link.nvlink5); latency_us is the fabric calendar's per-hop alpha, not a measured switch hop (that is UNMODELLED -- see FINDINGS)",
+      "latency_us": 1.0,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "device": 7,
+        "node": "rack6"
+      },
+      "b": {
+        "port": 7,
+        "switch": "leaf6"
+      },
+      "jitter_us": 0,
+      "kind": "nvlink5",
+      "latency_source": "MODELLING CHOICE for latency, vendor figure for rate: port_gbs is the B300 NVLink5 per-direction rate used by specs/b300_4x8.json (link.nvlink5); latency_us is the fabric calendar's per-hop alpha, not a measured switch hop (that is UNMODELLED -- see FINDINGS)",
+      "latency_us": 1.0,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "switch": "leaf6",
+        "uplink": 0
+      },
+      "b": {
+        "port": 6,
+        "switch": "spine0"
+      },
+      "jitter_us": 0,
+      "kind": "ib",
+      "latency_source": "MODELLING CHOICE: the leaf->spine link is priced as an IB-class port at the declared port_gbs; the per-hop latency is the calendar's alpha, not a measured switch hop (UNMODELLED: switch queueing and arbitration)",
+      "latency_us": 1.5,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "switch": "leaf6",
+        "uplink": 1
+      },
+      "b": {
+        "port": 6,
+        "switch": "spine0"
+      },
+      "jitter_us": 0,
+      "kind": "ib",
+      "latency_source": "MODELLING CHOICE: the leaf->spine link is priced as an IB-class port at the declared port_gbs; the per-hop latency is the calendar's alpha, not a measured switch hop (UNMODELLED: switch queueing and arbitration)",
+      "latency_us": 1.5,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "switch": "leaf6",
+        "uplink": 2
+      },
+      "b": {
+        "port": 6,
+        "switch": "spine0"
+      },
+      "jitter_us": 0,
+      "kind": "ib",
+      "latency_source": "MODELLING CHOICE: the leaf->spine link is priced as an IB-class port at the declared port_gbs; the per-hop latency is the calendar's alpha, not a measured switch hop (UNMODELLED: switch queueing and arbitration)",
+      "latency_us": 1.5,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "switch": "leaf6",
+        "uplink": 3
+      },
+      "b": {
+        "port": 6,
+        "switch": "spine0"
+      },
+      "jitter_us": 0,
+      "kind": "ib",
+      "latency_source": "MODELLING CHOICE: the leaf->spine link is priced as an IB-class port at the declared port_gbs; the per-hop latency is the calendar's alpha, not a measured switch hop (UNMODELLED: switch queueing and arbitration)",
+      "latency_us": 1.5,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "switch": "leaf6",
+        "uplink": 4
+      },
+      "b": {
+        "port": 6,
+        "switch": "spine0"
+      },
+      "jitter_us": 0,
+      "kind": "ib",
+      "latency_source": "MODELLING CHOICE: the leaf->spine link is priced as an IB-class port at the declared port_gbs; the per-hop latency is the calendar's alpha, not a measured switch hop (UNMODELLED: switch queueing and arbitration)",
+      "latency_us": 1.5,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "switch": "leaf6",
+        "uplink": 5
+      },
+      "b": {
+        "port": 6,
+        "switch": "spine0"
+      },
+      "jitter_us": 0,
+      "kind": "ib",
+      "latency_source": "MODELLING CHOICE: the leaf->spine link is priced as an IB-class port at the declared port_gbs; the per-hop latency is the calendar's alpha, not a measured switch hop (UNMODELLED: switch queueing and arbitration)",
+      "latency_us": 1.5,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "switch": "leaf6",
+        "uplink": 6
+      },
+      "b": {
+        "port": 6,
+        "switch": "spine0"
+      },
+      "jitter_us": 0,
+      "kind": "ib",
+      "latency_source": "MODELLING CHOICE: the leaf->spine link is priced as an IB-class port at the declared port_gbs; the per-hop latency is the calendar's alpha, not a measured switch hop (UNMODELLED: switch queueing and arbitration)",
+      "latency_us": 1.5,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "switch": "leaf6",
+        "uplink": 7
+      },
+      "b": {
+        "port": 6,
+        "switch": "spine0"
+      },
+      "jitter_us": 0,
+      "kind": "ib",
+      "latency_source": "MODELLING CHOICE: the leaf->spine link is priced as an IB-class port at the declared port_gbs; the per-hop latency is the calendar's alpha, not a measured switch hop (UNMODELLED: switch queueing and arbitration)",
+      "latency_us": 1.5,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "device": 0,
+        "node": "rack7"
+      },
+      "b": {
+        "port": 0,
+        "switch": "leaf7"
+      },
+      "jitter_us": 0,
+      "kind": "nvlink5",
+      "latency_source": "MODELLING CHOICE for latency, vendor figure for rate: port_gbs is the B300 NVLink5 per-direction rate used by specs/b300_4x8.json (link.nvlink5); latency_us is the fabric calendar's per-hop alpha, not a measured switch hop (that is UNMODELLED -- see FINDINGS)",
+      "latency_us": 1.0,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "device": 1,
+        "node": "rack7"
+      },
+      "b": {
+        "port": 1,
+        "switch": "leaf7"
+      },
+      "jitter_us": 0,
+      "kind": "nvlink5",
+      "latency_source": "MODELLING CHOICE for latency, vendor figure for rate: port_gbs is the B300 NVLink5 per-direction rate used by specs/b300_4x8.json (link.nvlink5); latency_us is the fabric calendar's per-hop alpha, not a measured switch hop (that is UNMODELLED -- see FINDINGS)",
+      "latency_us": 1.0,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "device": 2,
+        "node": "rack7"
+      },
+      "b": {
+        "port": 2,
+        "switch": "leaf7"
+      },
+      "jitter_us": 0,
+      "kind": "nvlink5",
+      "latency_source": "MODELLING CHOICE for latency, vendor figure for rate: port_gbs is the B300 NVLink5 per-direction rate used by specs/b300_4x8.json (link.nvlink5); latency_us is the fabric calendar's per-hop alpha, not a measured switch hop (that is UNMODELLED -- see FINDINGS)",
+      "latency_us": 1.0,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "device": 3,
+        "node": "rack7"
+      },
+      "b": {
+        "port": 3,
+        "switch": "leaf7"
+      },
+      "jitter_us": 0,
+      "kind": "nvlink5",
+      "latency_source": "MODELLING CHOICE for latency, vendor figure for rate: port_gbs is the B300 NVLink5 per-direction rate used by specs/b300_4x8.json (link.nvlink5); latency_us is the fabric calendar's per-hop alpha, not a measured switch hop (that is UNMODELLED -- see FINDINGS)",
+      "latency_us": 1.0,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "device": 4,
+        "node": "rack7"
+      },
+      "b": {
+        "port": 4,
+        "switch": "leaf7"
+      },
+      "jitter_us": 0,
+      "kind": "nvlink5",
+      "latency_source": "MODELLING CHOICE for latency, vendor figure for rate: port_gbs is the B300 NVLink5 per-direction rate used by specs/b300_4x8.json (link.nvlink5); latency_us is the fabric calendar's per-hop alpha, not a measured switch hop (that is UNMODELLED -- see FINDINGS)",
+      "latency_us": 1.0,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "device": 5,
+        "node": "rack7"
+      },
+      "b": {
+        "port": 5,
+        "switch": "leaf7"
+      },
+      "jitter_us": 0,
+      "kind": "nvlink5",
+      "latency_source": "MODELLING CHOICE for latency, vendor figure for rate: port_gbs is the B300 NVLink5 per-direction rate used by specs/b300_4x8.json (link.nvlink5); latency_us is the fabric calendar's per-hop alpha, not a measured switch hop (that is UNMODELLED -- see FINDINGS)",
+      "latency_us": 1.0,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "device": 6,
+        "node": "rack7"
+      },
+      "b": {
+        "port": 6,
+        "switch": "leaf7"
+      },
+      "jitter_us": 0,
+      "kind": "nvlink5",
+      "latency_source": "MODELLING CHOICE for latency, vendor figure for rate: port_gbs is the B300 NVLink5 per-direction rate used by specs/b300_4x8.json (link.nvlink5); latency_us is the fabric calendar's per-hop alpha, not a measured switch hop (that is UNMODELLED -- see FINDINGS)",
+      "latency_us": 1.0,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "device": 7,
+        "node": "rack7"
+      },
+      "b": {
+        "port": 7,
+        "switch": "leaf7"
+      },
+      "jitter_us": 0,
+      "kind": "nvlink5",
+      "latency_source": "MODELLING CHOICE for latency, vendor figure for rate: port_gbs is the B300 NVLink5 per-direction rate used by specs/b300_4x8.json (link.nvlink5); latency_us is the fabric calendar's per-hop alpha, not a measured switch hop (that is UNMODELLED -- see FINDINGS)",
+      "latency_us": 1.0,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "switch": "leaf7",
+        "uplink": 0
+      },
+      "b": {
+        "port": 7,
+        "switch": "spine0"
+      },
+      "jitter_us": 0,
+      "kind": "ib",
+      "latency_source": "MODELLING CHOICE: the leaf->spine link is priced as an IB-class port at the declared port_gbs; the per-hop latency is the calendar's alpha, not a measured switch hop (UNMODELLED: switch queueing and arbitration)",
+      "latency_us": 1.5,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "switch": "leaf7",
+        "uplink": 1
+      },
+      "b": {
+        "port": 7,
+        "switch": "spine0"
+      },
+      "jitter_us": 0,
+      "kind": "ib",
+      "latency_source": "MODELLING CHOICE: the leaf->spine link is priced as an IB-class port at the declared port_gbs; the per-hop latency is the calendar's alpha, not a measured switch hop (UNMODELLED: switch queueing and arbitration)",
+      "latency_us": 1.5,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "switch": "leaf7",
+        "uplink": 2
+      },
+      "b": {
+        "port": 7,
+        "switch": "spine0"
+      },
+      "jitter_us": 0,
+      "kind": "ib",
+      "latency_source": "MODELLING CHOICE: the leaf->spine link is priced as an IB-class port at the declared port_gbs; the per-hop latency is the calendar's alpha, not a measured switch hop (UNMODELLED: switch queueing and arbitration)",
+      "latency_us": 1.5,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "switch": "leaf7",
+        "uplink": 3
+      },
+      "b": {
+        "port": 7,
+        "switch": "spine0"
+      },
+      "jitter_us": 0,
+      "kind": "ib",
+      "latency_source": "MODELLING CHOICE: the leaf->spine link is priced as an IB-class port at the declared port_gbs; the per-hop latency is the calendar's alpha, not a measured switch hop (UNMODELLED: switch queueing and arbitration)",
+      "latency_us": 1.5,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "switch": "leaf7",
+        "uplink": 4
+      },
+      "b": {
+        "port": 7,
+        "switch": "spine0"
+      },
+      "jitter_us": 0,
+      "kind": "ib",
+      "latency_source": "MODELLING CHOICE: the leaf->spine link is priced as an IB-class port at the declared port_gbs; the per-hop latency is the calendar's alpha, not a measured switch hop (UNMODELLED: switch queueing and arbitration)",
+      "latency_us": 1.5,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "switch": "leaf7",
+        "uplink": 5
+      },
+      "b": {
+        "port": 7,
+        "switch": "spine0"
+      },
+      "jitter_us": 0,
+      "kind": "ib",
+      "latency_source": "MODELLING CHOICE: the leaf->spine link is priced as an IB-class port at the declared port_gbs; the per-hop latency is the calendar's alpha, not a measured switch hop (UNMODELLED: switch queueing and arbitration)",
+      "latency_us": 1.5,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "switch": "leaf7",
+        "uplink": 6
+      },
+      "b": {
+        "port": 7,
+        "switch": "spine0"
+      },
+      "jitter_us": 0,
+      "kind": "ib",
+      "latency_source": "MODELLING CHOICE: the leaf->spine link is priced as an IB-class port at the declared port_gbs; the per-hop latency is the calendar's alpha, not a measured switch hop (UNMODELLED: switch queueing and arbitration)",
+      "latency_us": 1.5,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    },
+    {
+      "a": {
+        "switch": "leaf7",
+        "uplink": 7
+      },
+      "b": {
+        "port": 7,
+        "switch": "spine0"
+      },
+      "jitter_us": 0,
+      "kind": "ib",
+      "latency_source": "MODELLING CHOICE: the leaf->spine link is priced as an IB-class port at the declared port_gbs; the per-hop latency is the calendar's alpha, not a measured switch hop (UNMODELLED: switch queueing and arbitration)",
+      "latency_us": 1.5,
+      "loss_ppm": 0,
+      "mtu": 4096,
+      "units": "GB/s per direction"
+    }
+  ],
+  "models": {
+    "spine_leaf": {
+      "source": "this generator; the description below is the only input"
+    }
+  },
+  "nodes": [
+    {
+      "devices": [
+        {
+          "id": 0
+        },
+        {
+          "id": 1
+        },
+        {
+          "id": 2
+        },
+        {
+          "id": 3
+        },
+        {
+          "id": 4
+        },
+        {
+          "id": 5
+        },
+        {
+          "id": 6
+        },
+        {
+          "id": 7
+        }
+      ],
+      "name": "rack0"
+    },
+    {
+      "devices": [
+        {
+          "id": 0
+        },
+        {
+          "id": 1
+        },
+        {
+          "id": 2
+        },
+        {
+          "id": 3
+        },
+        {
+          "id": 4
+        },
+        {
+          "id": 5
+        },
+        {
+          "id": 6
+        },
+        {
+          "id": 7
+        }
+      ],
+      "name": "rack1"
+    },
+    {
+      "devices": [
+        {
+          "id": 0
+        },
+        {
+          "id": 1
+        },
+        {
+          "id": 2
+        },
+        {
+          "id": 3
+        },
+        {
+          "id": 4
+        },
+        {
+          "id": 5
+        },
+        {
+          "id": 6
+        },
+        {
+          "id": 7
+        }
+      ],
+      "name": "rack2"
+    },
+    {
+      "devices": [
+        {
+          "id": 0
+        },
+        {
+          "id": 1
+        },
+        {
+          "id": 2
+        },
+        {
+          "id": 3
+        },
+        {
+          "id": 4
+        },
+        {
+          "id": 5
+        },
+        {
+          "id": 6
+        },
+        {
+          "id": 7
+        }
+      ],
+      "name": "rack3"
+    },
+    {
+      "devices": [
+        {
+          "id": 0
+        },
+        {
+          "id": 1
+        },
+        {
+          "id": 2
+        },
+        {
+          "id": 3
+        },
+        {
+          "id": 4
+        },
+        {
+          "id": 5
+        },
+        {
+          "id": 6
+        },
+        {
+          "id": 7
+        }
+      ],
+      "name": "rack4"
+    },
+    {
+      "devices": [
+        {
+          "id": 0
+        },
+        {
+          "id": 1
+        },
+        {
+          "id": 2
+        },
+        {
+          "id": 3
+        },
+        {
+          "id": 4
+        },
+        {
+          "id": 5
+        },
+        {
+          "id": 6
+        },
+        {
+          "id": 7
+        }
+      ],
+      "name": "rack5"
+    },
+    {
+      "devices": [
+        {
+          "id": 0
+        },
+        {
+          "id": 1
+        },
+        {
+          "id": 2
+        },
+        {
+          "id": 3
+        },
+        {
+          "id": 4
+        },
+        {
+          "id": 5
+        },
+        {
+          "id": 6
+        },
+        {
+          "id": 7
+        }
+      ],
+      "name": "rack6"
+    },
+    {
+      "devices": [
+        {
+          "id": 0
+        },
+        {
+          "id": 1
+        },
+        {
+          "id": 2
+        },
+        {
+          "id": 3
+        },
+        {
+          "id": 4
+        },
+        {
+          "id": 5
+        },
+        {
+          "id": 6
+        },
+        {
+          "id": 7
+        }
+      ],
+      "name": "rack7"
+    }
+  ],
+  "oversubscription": "1:1",
+  "ranks": [
+    {
+      "device": 0,
+      "node": "rack0",
+      "rank": 0
+    },
+    {
+      "device": 1,
+      "node": "rack0",
+      "rank": 1
+    },
+    {
+      "device": 2,
+      "node": "rack0",
+      "rank": 2
+    },
+    {
+      "device": 3,
+      "node": "rack0",
+      "rank": 3
+    },
+    {
+      "device": 4,
+      "node": "rack0",
+      "rank": 4
+    },
+    {
+      "device": 5,
+      "node": "rack0",
+      "rank": 5
+    },
+    {
+      "device": 6,
+      "node": "rack0",
+      "rank": 6
+    },
+    {
+      "device": 7,
+      "node": "rack0",
+      "rank": 7
+    },
+    {
+      "device": 0,
+      "node": "rack1",
+      "rank": 8
+    },
+    {
+      "device": 1,
+      "node": "rack1",
+      "rank": 9
+    },
+    {
+      "device": 2,
+      "node": "rack1",
+      "rank": 10
+    },
+    {
+      "device": 3,
+      "node": "rack1",
+      "rank": 11
+    },
+    {
+      "device": 4,
+      "node": "rack1",
+      "rank": 12
+    },
+    {
+      "device": 5,
+      "node": "rack1",
+      "rank": 13
+    },
+    {
+      "device": 6,
+      "node": "rack1",
+      "rank": 14
+    },
+    {
+      "device": 7,
+      "node": "rack1",
+      "rank": 15
+    },
+    {
+      "device": 0,
+      "node": "rack2",
+      "rank": 16
+    },
+    {
+      "device": 1,
+      "node": "rack2",
+      "rank": 17
+    },
+    {
+      "device": 2,
+      "node": "rack2",
+      "rank": 18
+    },
+    {
+      "device": 3,
+      "node": "rack2",
+      "rank": 19
+    },
+    {
+      "device": 4,
+      "node": "rack2",
+      "rank": 20
+    },
+    {
+      "device": 5,
+      "node": "rack2",
+      "rank": 21
+    },
+    {
+      "device": 6,
+      "node": "rack2",
+      "rank": 22
+    },
+    {
+      "device": 7,
+      "node": "rack2",
+      "rank": 23
+    },
+    {
+      "device": 0,
+      "node": "rack3",
+      "rank": 24
+    },
+    {
+      "device": 1,
+      "node": "rack3",
+      "rank": 25
+    },
+    {
+      "device": 2,
+      "node": "rack3",
+      "rank": 26
+    },
+    {
+      "device": 3,
+      "node": "rack3",
+      "rank": 27
+    },
+    {
+      "device": 4,
+      "node": "rack3",
+      "rank": 28
+    },
+    {
+      "device": 5,
+      "node": "rack3",
+      "rank": 29
+    },
+    {
+      "device": 6,
+      "node": "rack3",
+      "rank": 30
+    },
+    {
+      "device": 7,
+      "node": "rack3",
+      "rank": 31
+    },
+    {
+      "device": 0,
+      "node": "rack4",
+      "rank": 32
+    },
+    {
+      "device": 1,
+      "node": "rack4",
+      "rank": 33
+    },
+    {
+      "device": 2,
+      "node": "rack4",
+      "rank": 34
+    },
+    {
+      "device": 3,
+      "node": "rack4",
+      "rank": 35
+    },
+    {
+      "device": 4,
+      "node": "rack4",
+      "rank": 36
+    },
+    {
+      "device": 5,
+      "node": "rack4",
+      "rank": 37
+    },
+    {
+      "device": 6,
+      "node": "rack4",
+      "rank": 38
+    },
+    {
+      "device": 7,
+      "node": "rack4",
+      "rank": 39
+    },
+    {
+      "device": 0,
+      "node": "rack5",
+      "rank": 40
+    },
+    {
+      "device": 1,
+      "node": "rack5",
+      "rank": 41
+    },
+    {
+      "device": 2,
+      "node": "rack5",
+      "rank": 42
+    },
+    {
+      "device": 3,
+      "node": "rack5",
+      "rank": 43
+    },
+    {
+      "device": 4,
+      "node": "rack5",
+      "rank": 44
+    },
+    {
+      "device": 5,
+      "node": "rack5",
+      "rank": 45
+    },
+    {
+      "device": 6,
+      "node": "rack5",
+      "rank": 46
+    },
+    {
+      "device": 7,
+      "node": "rack5",
+      "rank": 47
+    },
+    {
+      "device": 0,
+      "node": "rack6",
+      "rank": 48
+    },
+    {
+      "device": 1,
+      "node": "rack6",
+      "rank": 49
+    },
+    {
+      "device": 2,
+      "node": "rack6",
+      "rank": 50
+    },
+    {
+      "device": 3,
+      "node": "rack6",
+      "rank": 51
+    },
+    {
+      "device": 4,
+      "node": "rack6",
+      "rank": 52
+    },
+    {
+      "device": 5,
+      "node": "rack6",
+      "rank": 53
+    },
+    {
+      "device": 6,
+      "node": "rack6",
+      "rank": 54
+    },
+    {
+      "device": 7,
+      "node": "rack6",
+      "rank": 55
+    },
+    {
+      "device": 0,
+      "node": "rack7",
+      "rank": 56
+    },
+    {
+      "device": 1,
+      "node": "rack7",
+      "rank": 57
+    },
+    {
+      "device": 2,
+      "node": "rack7",
+      "rank": 58
+    },
+    {
+      "device": 3,
+      "node": "rack7",
+      "rank": 59
+    },
+    {
+      "device": 4,
+      "node": "rack7",
+      "rank": 60
+    },
+    {
+      "device": 5,
+      "node": "rack7",
+      "rank": 61
+    },
+    {
+      "device": 6,
+      "node": "rack7",
+      "rank": 62
+    },
+    {
+      "device": 7,
+      "node": "rack7",
+      "rank": 63
+    }
+  ],
+  "sources": {
+    "link.ib": "MODELLING CHOICE: the leaf->spine link is priced as an IB-class port at the declared port_gbs; the per-hop latency is the calendar's alpha, not a measured switch hop (UNMODELLED: switch queueing and arbitration)",
+    "link.nvlink5": "MODELLING CHOICE for latency, vendor figure for rate: port_gbs is the B300 NVLink5 per-direction rate used by specs/b300_4x8.json (link.nvlink5); latency_us is the fabric calendar's per-hop alpha, not a measured switch hop (that is UNMODELLED -- see FINDINGS)",
+    "switch.port_gbs": "modelling parameter of the DESCRIPTION (leaf.port_gbs); the B300 NVLink5 per-direction rate is the figure specs/b300_4x8.json already carries"
+  },
+  "switches": [
+    {
+      "kind": "nvlink5",
+      "latency_us": 1.0,
+      "name": "leaf0",
+      "node": "rack0",
+      "oversubscription": "1:1",
+      "port_gbs": 1800.0,
+      "ports": 8,
+      "role": "leaf",
+      "shared_group": "leaf0/uplinks",
+      "uplinks": 8
+    },
+    {
+      "kind": "nvlink5",
+      "latency_us": 1.0,
+      "name": "leaf1",
+      "node": "rack1",
+      "oversubscription": "1:1",
+      "port_gbs": 1800.0,
+      "ports": 8,
+      "role": "leaf",
+      "shared_group": "leaf1/uplinks",
+      "uplinks": 8
+    },
+    {
+      "kind": "nvlink5",
+      "latency_us": 1.0,
+      "name": "leaf2",
+      "node": "rack2",
+      "oversubscription": "1:1",
+      "port_gbs": 1800.0,
+      "ports": 8,
+      "role": "leaf",
+      "shared_group": "leaf2/uplinks",
+      "uplinks": 8
+    },
+    {
+      "kind": "nvlink5",
+      "latency_us": 1.0,
+      "name": "leaf3",
+      "node": "rack3",
+      "oversubscription": "1:1",
+      "port_gbs": 1800.0,
+      "ports": 8,
+      "role": "leaf",
+      "shared_group": "leaf3/uplinks",
+      "uplinks": 8
+    },
+    {
+      "kind": "nvlink5",
+      "latency_us": 1.0,
+      "name": "leaf4",
+      "node": "rack4",
+      "oversubscription": "1:1",
+      "port_gbs": 1800.0,
+      "ports": 8,
+      "role": "leaf",
+      "shared_group": "leaf4/uplinks",
+      "uplinks": 8
+    },
+    {
+      "kind": "nvlink5",
+      "latency_us": 1.0,
+      "name": "leaf5",
+      "node": "rack5",
+      "oversubscription": "1:1",
+      "port_gbs": 1800.0,
+      "ports": 8,
+      "role": "leaf",
+      "shared_group": "leaf5/uplinks",
+      "uplinks": 8
+    },
+    {
+      "kind": "nvlink5",
+      "latency_us": 1.0,
+      "name": "leaf6",
+      "node": "rack6",
+      "oversubscription": "1:1",
+      "port_gbs": 1800.0,
+      "ports": 8,
+      "role": "leaf",
+      "shared_group": "leaf6/uplinks",
+      "uplinks": 8
+    },
+    {
+      "kind": "nvlink5",
+      "latency_us": 1.0,
+      "name": "leaf7",
+      "node": "rack7",
+      "oversubscription": "1:1",
+      "port_gbs": 1800.0,
+      "ports": 8,
+      "role": "leaf",
+      "shared_group": "leaf7/uplinks",
+      "uplinks": 8
+    },
+    {
+      "kind": "ib",
+      "latency_us": 1.5,
+      "name": "spine0",
+      "oversubscription": "1:1",
+      "port_gbs": 1800.0,
+      "ports": 64,
+      "role": "spine",
+      "shared_group": null,
+      "uplinks": 0
+    }
+  ],
+  "unverified": [
+    "switch queueing/arbitration (UNMODELLED: the model prices bandwidth sharing and per-hop latency, not a load curve)"
+  ]
+}

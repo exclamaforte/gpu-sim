@@ -1,0 +1,11 @@
+{
+  "name": "vg7i_ports_required",
+  "beads": [
+    "gpu-sim-vg7i"
+  ],
+  "state": "passing",
+  "test": "tests/test_vg7i_switch_spec.py::SwitchSpecTest::test_a_switch_without_a_declared_port_count_fails_the_load",
+  "bound_calls": 1,
+  "mutation": "vg7i_ports_defaulted",
+  "verification": "mutation_plant"
+}
