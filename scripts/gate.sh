@@ -179,7 +179,7 @@ _DECLARED_ALL=("pytest tests/" "docs section 0 vs model" "append-only records"
   "claims register" "radius prose" "no vacuous assertions" "gate citations"
   "trunk refs agree" "shard format" "fs metadata headroom" "blob size"
   "metrics staleness (re-measured)"
-    "nccl demo control"
+    "nccl demo control" "gate citation scope"
   "deletes landed")
 run_hard() {  # name, command...
   local name="$1"; shift
@@ -295,6 +295,11 @@ run_hard "metrics staleness (re-measured)" python3 scripts/check_metrics_stalene
 # (it needs the queue), so it refuses to let the shim layer change without a recorded demo run after it.
 run_hard "nccl demo control" python3 scripts/check_nccl_demo_control.py
 run_hard "gate citations" python3 scripts/check_gate_citations.py
+# gpu-sim-hkro: a --fast gate directory is a perfect record of the STATIC stages and no evidence
+# about the pytest suite, which it skips. scripts/gate_record.py now writes RUN.json (+ a
+# skipped_suite marker in fast mode) into the gate dir, and this stage refuses a citation that
+# points at such a dir without saying the suite did not run (gpu-sim-vuoq -> gpu-sim-als2).
+run_hard "gate citation scope" python3 scripts/check_gate_citation_scope.py
 run_hard "trunk refs agree" python3 scripts/check_trunk_refs.py
 run_hard "shard format" python3 scripts/check_shard_format.py
 # gpu-sim-cywp: on btrfs, 'df' reports the DATA profile.  A full METADATA block
@@ -307,6 +312,9 @@ run_hard "blob size" python3 scripts/check_blob_size.py
 # ASSERT-LOSS-OK token only covers assertions in tests/, and a wholesale "resolve ours" on
 # a file another bead just changed passed every other guard (measured on gpu-sim-wknt).
 run_hard "deletes landed" python3 scripts/check_deletes_landed.py --strict
+# gpu-sim-hkro: the record of the last post-land suite, so "main was red at tip X" is readable
+# before more work stacks on it. Advisory: an unrecorded suite is a gap, not a branch defect.
+run_advisory "suite record" python3 scripts/record_suite.py --check
 run_advisory "worktree hygiene" python3 scripts/check_worktree_hygiene.py
 run_advisory "byte reconciliation" python3 scripts/reconcile_bytes.py --trace experiments/gpu-sim-wrvw/trace_fixture.jsonl --tp 2 --pp 1 --cp 1 --dp 2 --zero 3 --steps 2 --batch 8
 run_advisory "byte reconciliation cp" python3 scripts/reconcile_bytes.py --trace experiments/gpu-sim-juzb/trace_fixture.jsonl --tp 1 --pp 1 --cp 2 --dp 1 --zero 0 --steps 2 --batch 8 --cp-grad-mode production
@@ -341,6 +349,13 @@ fi
 echo
 print_summary
 summary_printed=1
+# gpu-sim-hkro: write down WHAT THIS RUN WAS before any verdict. A gate dir that skipped the suite
+# must be distinguishable from one that ran it by looking at the directory alone.
+python3 scripts/gate_record.py --dir "$GATE_RUN_LOG_DIR" \
+  --mode "$([ $FAST -eq 1 ] && echo fast || echo full)" \
+  --passed "$pass" --failed "$fail" --advisory "$advisory" \
+  --tip "$gate_tip" --started "$gate_ts" || \
+  echo "GATE RECORD: could not write RUN.json into $GATE_RUN_LOG_DIR (the gate continues)" >&2
 if [ $fail -ne 0 ]; then
   exit 1
 fi
@@ -351,4 +366,10 @@ if [ "$deferred" -gt 0 ]; then
   echo "GATE DEFERRED (not a pass): ${DEFERRED_STAGES[*]}"
   exit 3
 fi
-echo "GATE OK"
+if [ $FAST -eq 1 ]; then
+  # gpu-sim-hkro: this line is what gets quoted in verdicts. A --fast run is a statement about the
+  # static stages ONLY, so it says so -- 15/15 once meant "suite never ran" and was read as "green".
+  echo "GATE OK (fast mode: hard stages only, the pytest suite did NOT run -- cite accordingly)"
+else
+  echo "GATE OK (full: hard stages + the pytest suite)"
+fi

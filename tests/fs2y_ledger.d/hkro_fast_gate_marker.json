@@ -1,0 +1,11 @@
+{
+  "name": "hkro_fast_gate_marker",
+  "beads": [
+    "gpu-sim-hkro"
+  ],
+  "state": "passing",
+  "test": "tests/test_hkro_gate_scope.py::test_fast_mode_writes_the_marker_and_run_json",
+  "bound_calls": 1,
+  "mutation": "hkro_fast_marker_dropped",
+  "verification": "mutation_plant"
+}

@@ -1,0 +1,229 @@
+"""gpu-sim-hkro: a gate record must say what it ran, and the next land must be able to read it.
+
+The defect: `scripts/gate.sh --fast` runs every static stage and SKIPS the pytest suite, and nothing
+in the gate's log directory said so. A green `--fast 15/15` was recorded and cited as if it covered
+the suite; gpu-sim-vuoq landed that way with a post-land suite of 4 failed / 1333 passed.
+
+These arms pin the three pieces that close it:
+  * `scripts/gate_record.py` writes RUN.json into the gate dir, and a `skipped_suite` marker in fast
+    mode only (so `ls` answers the question without parsing JSON);
+  * `scripts/check_gate_citation_scope.py` refuses a citation that points at a fast gate dir without
+    saying the suite did not run, reports a legacy dir as unknown, and passes a full-run citation;
+  * `scripts/record_suite.py` parses a real pytest summary, records it, and its --check refuses a
+    missing record, a failing record and a record whose tip is not in this branch's history.
+"""
+import importlib.util
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def _git(root, *args):
+    out = subprocess.run(["git"] + list(args), cwd=str(root), capture_output=True, text=True)
+    assert out.returncode == 0, (args, out.stdout, out.stderr)
+    return out.stdout.strip()
+
+
+def _init_repo(td):
+    root = Path(td) / "repo"
+    root.mkdir()
+    _git(root, "init", "-q", "-b", "main")
+    _git(root, "config", "user.email", "t@e.com")
+    _git(root, "config", "user.name", "t")
+    (root / "README").write_text("x\n")
+    _git(root, "add", "README")
+    _git(root, "commit", "-qm", "initial")
+    return root
+
+
+def _load(name, path):
+    sys.path.insert(0, str(ROOT))
+    spec = importlib.util.spec_from_file_location(name, path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+# ---------------------------------------------------------------- gate_record
+
+def test_fast_mode_writes_the_marker_and_run_json():
+    gr = _load("hkro_gate_record", ROOT / "scripts" / "gate_record.py")
+    with tempfile.TemporaryDirectory() as td:
+        written = gr.write_record(td, "fast", passed=17, failed=0, advisory=2, tip="abc1234")
+        assert (Path(td) / "skipped_suite").exists(), written
+        doc = json.loads((Path(td) / "RUN.json").read_text())
+        assert doc["mode"] == "fast" and doc["suite_ran"] is False, doc
+        assert doc["stages_passed"] == 17 and doc["advisory"] == 2, doc
+        assert any("did NOT run" in c for c in doc["criteria"]), doc
+
+
+def test_full_mode_records_that_the_suite_ran():
+    gr = _load("hkro_gate_record2", ROOT / "scripts" / "gate_record.py")
+    with tempfile.TemporaryDirectory() as td:
+        gr.write_record(td, "full", passed=18, failed=0)
+        assert not (Path(td) / "skipped_suite").exists()
+        doc = json.loads((Path(td) / "RUN.json").read_text())
+        assert doc["suite_ran"] is True and doc["mode"] == "full", doc
+
+
+def test_a_full_rerun_clears_a_stale_marker():
+    """A directory reused for a full run must not keep claiming the suite was skipped."""
+    gr = _load("hkro_gate_record3", ROOT / "scripts" / "gate_record.py")
+    with tempfile.TemporaryDirectory() as td:
+        gr.write_record(td, "fast")
+        assert (Path(td) / "skipped_suite").exists()
+        gr.write_record(td, "full")
+        assert not (Path(td) / "skipped_suite").exists()
+        assert json.loads((Path(td) / "RUN.json").read_text())["suite_ran"] is True
+
+
+# ---------------------------------------------------- check_gate_citation_scope
+
+def _scope_repo(td, gate_text):
+    """A repo with one artifact whose `gate` field is `gate_text`, committed on a branch."""
+    root = _init_repo(td)
+    (root / "scripts").mkdir()
+    shutil.copy(str(ROOT / "scripts" / "check_gate_citation_scope.py"),
+                str(root / "scripts" / "check_gate_citation_scope.py"))
+    _git(root, "checkout", "-q", "-b", "lab/t")
+    art = root / "experiments" / "gpu-sim-x"
+    art.mkdir(parents=True)
+    (art / "metrics.json").write_text(json.dumps({"gate": gate_text}, indent=2) + "\n")
+    _git(root, "add", ".")
+    _git(root, "commit", "-qm", "artifact")
+    return root
+
+
+def _run_scope(root):
+    return subprocess.run([sys.executable, str(root / "scripts" / "check_gate_citation_scope.py"),
+                           "--base", "main"], cwd=str(root), capture_output=True, text=True)
+
+
+def test_a_citation_of_a_fast_gate_must_say_the_suite_did_not_run():
+    with tempfile.TemporaryDirectory() as td:
+        root = _scope_repo(td, "scripts/gate.sh --fast PASS; gate logs .lab/gate-logs/abc12345-20261202T000000Z")
+        d = root / ".lab" / "gate-logs" / "abc12345-20261202T000000Z"
+        d.mkdir(parents=True)
+        (d / "skipped_suite").write_text("suite NOT RUN\n")
+        r = _run_scope(root)
+        assert r.returncode == 1, (r.returncode, r.stdout, r.stderr)
+        assert "did NOT run" in r.stdout and "abc12345-20261202T000000Z" in r.stdout, r.stdout
+
+
+def test_a_citation_that_says_the_suite_did_not_run_passes():
+    with tempfile.TemporaryDirectory() as td:
+        root = _scope_repo(td, "scripts/gate.sh --fast PASS, 18 hard stages; suite NOT RUN; "
+                                 "gate logs .lab/gate-logs/beef1234-20261202T000000Z")
+        d = root / ".lab" / "gate-logs" / "beef1234-20261202T000000Z"
+        d.mkdir(parents=True)
+        (d / "skipped_suite").write_text("suite NOT RUN\n")
+        r = _run_scope(root)
+        assert r.returncode == 0, (r.returncode, r.stdout, r.stderr)
+        assert "OK: gate citation scope: 1 citation(s)" in r.stdout, r.stdout
+
+
+def test_a_full_run_citation_needs_no_qualification():
+    with tempfile.TemporaryDirectory() as td:
+        root = _scope_repo(td, "gate logs .lab/gate-logs/cafe1234-20261202T000000Z")
+        d = root / ".lab" / "gate-logs" / "cafe1234-20261202T000000Z"
+        d.mkdir(parents=True)
+        (d / "RUN.json").write_text(json.dumps({"mode": "full", "suite_ran": True}) + "\n")
+        r = _run_scope(root)
+        assert r.returncode == 0, (r.returncode, r.stdout, r.stderr)
+
+
+def test_a_legacy_gate_dir_is_unknown_not_failed():
+    """A gate dir written before this bead has no marker: report it, do not blame the branch."""
+    with tempfile.TemporaryDirectory() as td:
+        root = _scope_repo(td, "gate logs .lab/gate-logs/d00d1234-20260101T000000Z")
+        (root / ".lab" / "gate-logs" / "d00d1234-20260101T000000Z").mkdir(parents=True)
+        r = _run_scope(root)
+        assert r.returncode == 0, (r.returncode, r.stdout, r.stderr)
+        assert "UNVERIFIABLE" in r.stdout, r.stdout
+
+
+# ------------------------------------------------------------- record_suite
+
+def test_pytest_summary_is_parsed():
+    rs = _load("hkro_record_suite", ROOT / "scripts" / "record_suite.py")
+    counts, elapsed = rs.parse_pytest_output(
+        "some output\n4 failed, 1333 passed, 21 skipped in 1039.00s\n")
+    assert counts == {"failed": 4, "passed": 1333, "skipped": 21}, counts
+    assert elapsed == 1039.0, elapsed
+
+
+def test_pytest_summary_that_is_absent_records_nothing():
+    rs = _load("hkro_record_suite2", ROOT / "scripts" / "record_suite.py")
+    assert rs.parse_pytest_output("killed before the summary\n") == (None, None)
+
+
+def _suite_mod(root):
+    rs = _load("hkro_record_suite_mod", ROOT / "scripts" / "record_suite.py")
+    rs.ROOT = root
+    rs.RECORD = Path(root) / "docs" / "suite_record.json"
+    return rs
+
+
+def test_check_refuses_a_missing_record():
+    with tempfile.TemporaryDirectory() as td:
+        root = _init_repo(td)
+        rs = _suite_mod(root)
+        assert rs.do_check() == 1
+        assert rs.RECORD.parent.exists() is False or not rs.RECORD.exists()
+
+
+def test_check_refuses_a_record_from_a_tip_not_in_this_history():
+    """A record from a rewritten tip is not evidence about this branch."""
+    with tempfile.TemporaryDirectory() as td:
+        root = _init_repo(td)
+        _git(root, "checkout", "-q", "--orphan", "side")
+        (root / "side").write_text("y\n")
+        _git(root, "add", "side")
+        _git(root, "commit", "-qm", "side")
+        side = _git(root, "rev-parse", "HEAD")
+        _git(root, "checkout", "-q", "main")
+        rs = _suite_mod(root)
+        rs.RECORD.parent.mkdir(parents=True, exist_ok=True)
+        rs.RECORD.write_text(json.dumps({"tip": side, "rc": 0, "passed": 1, "failed": 0}) + "\n")
+        assert rs.do_check() == 1
+
+
+def test_check_refuses_a_record_of_a_failing_suite():
+    """'main was red at tip X' must be visible, not converted into a pass by being recorded."""
+    with tempfile.TemporaryDirectory() as td:
+        root = _init_repo(td)
+        head = _git(root, "rev-parse", "HEAD")
+        rs = _suite_mod(root)
+        rs.RECORD.parent.mkdir(parents=True, exist_ok=True)
+        rs.RECORD.write_text(json.dumps({"tip": head, "rc": 1, "passed": 1333, "failed": 4,
+                                         "skipped": 21}) + "\n")
+        assert rs.do_check() == 1
+
+
+def test_check_accepts_a_green_record_on_this_history():
+    with tempfile.TemporaryDirectory() as td:
+        root = _init_repo(td)
+        head = _git(root, "rev-parse", "HEAD")
+        rs = _suite_mod(root)
+        rs.RECORD.parent.mkdir(parents=True, exist_ok=True)
+        rs.RECORD.write_text(json.dumps({"tip": head, "rc": 0, "passed": 1500, "failed": 0,
+                                         "skipped": 21, "recorded_at": "2026-12-02T00:00:00Z"}) + "\n")
+        assert rs.do_check() == 0
+
+
+def test_from_log_records_a_run_that_already_happened():
+    """The land path already runs the suite; recording must not require running it twice."""
+    with tempfile.TemporaryDirectory() as td:
+        root = _init_repo(td)
+        log = Path(td) / "suite.log"
+        log.write_text("....\n1500 passed, 21 skipped in 480.00s\n")
+        rs = _suite_mod(root)
+        assert rs.do_from_log(str(log)) == 0
+        doc = json.loads(rs.RECORD.read_text())
+        assert doc["passed"] == 1500 and doc["skipped"] == 21 and doc["rc"] == 0, doc
+        assert doc["tip"] == _git(root, "rev-parse", "HEAD"), doc
