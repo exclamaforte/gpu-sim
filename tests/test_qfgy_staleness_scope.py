@@ -1,0 +1,146 @@
+#!/usr/bin/env python3
+"""The staleness stage is scoped to RECORDS, not to every file under experiments/<id>/ (gpu-sim-qfgy).
+
+PI ruling 2026-12-02: "Scope the stage to artifacts whose RECORDS the branch CHANGES (metrics/journal
+rows), not every artifact whose files it touches ... demanding a declared measuring mode for 8zqr forces a
+FABRICATION -- its metrics.json embeds gpqueue job ids/states/timestamps and hand-authored prose, so a
+generator would have to invent queue state."
+
+Every arm here drives the CHECKER'S CLI in a scratch git repo and asserts its verdict -- exit status and the
+sentence it prints -- because the property is about what the gate refuses, not about a helper's return value
+(the lesson from gpu-sim-hyhk).
+"""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+CHECKER = REPO / "scripts" / "check_metrics_staleness.py"
+
+
+def _git(root, *args):
+    env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@example.invalid",
+               GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@example.invalid")
+    out = subprocess.run(["git", "-C", str(root)] + list(args), capture_output=True, text=True, env=env)
+    if out.returncode != 0:
+        raise AssertionError("git %s failed: %s%s" % (" ".join(args), out.stdout, out.stderr))
+    return out.stdout
+
+
+class _ScratchRepo:
+    """A throwaway git repo holding one artifact, so 'the branch changes X' is a fact, not a mock."""
+
+    def __init__(self, tmp):
+        self.root = Path(tmp)
+        _git(self.root, "init", "-q", "-b", "main")
+        _git(self.root, "config", "user.email", "t@example.invalid")
+        _git(self.root, "config", "user.name", "t")
+        (self.root / "scripts").mkdir()
+        (self.root / "scripts" / "resolve_trunk.py").write_text("print('main')\n")
+
+    def write(self, rel, text):
+        path = self.root / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+
+    def commit(self, msg):
+        _git(self.root, "add", "-A")
+        _git(self.root, "commit", "-q", "-m", msg)
+
+    def branch_and_commit(self, rel, text, msg):
+        _git(self.root, "checkout", "-q", "-b", "lab/x")
+        self.write(rel, text)
+        self.commit(msg)
+
+    def run_checker(self):
+        env = dict(os.environ, CUDA_VISIBLE_DEVICES="", PYTHONDONTWRITEBYTECODE="1")
+        return subprocess.run([sys.executable, str(CHECKER), "--root", str(self.root), "--base", "main"],
+                              capture_output=True, text=True, env=env, timeout=300)
+
+
+class QfgyStalenessScopeTest(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory(prefix="qfgy-scope-")
+        self.repo = _ScratchRepo(self._tmp.name)
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def _base_artifact(self, name="demo"):
+        """An artifact with a record and NO measure.json -- the state 8zqr is actually in."""
+        self.repo.write("experiments/%s/metrics.json" % name, json.dumps({"n": 1}, indent=2) + "\n")
+        self.repo.write("experiments/%s/run.sh" % name, "#!/bin/bash\necho ran\n")
+        self.repo.commit("base")
+
+    def test_a_code_only_edit_is_not_asked_for_a_declaration(self):
+        """The plant: a branch that only edits an artifact's code must NOT be refused for a declaration."""
+        self._base_artifact()
+        self.repo.branch_and_commit("experiments/demo/run.sh", "#!/bin/bash\necho changed\n", "code only")
+        out = self.repo.run_checker()
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertNotIn("declares no measuring mode", out.stdout)
+        self.assertIn("code-only: experiments/demo changes no record (run.sh)", out.stdout)
+
+    def test_a_record_edit_still_demands_a_declaration(self):
+        """The rule is NOT loosened: change the record and the missing declaration still refuses, by name."""
+        self._base_artifact()
+        self.repo.branch_and_commit("experiments/demo/metrics.json", json.dumps({"n": 2}, indent=2) + "\n",
+                                    "record only")
+        out = self.repo.run_checker()
+        self.assertEqual(out.returncode, 1, out.stdout + out.stderr)
+        self.assertIn("demo: declares no measuring mode", out.stdout)
+
+    def test_editing_a_shared_measurer_is_code_not_a_record(self):
+        """8zqr's exact shape: a measurer living in another artifact's directory, edited by a branch."""
+        self._base_artifact("shared")
+        self._base_artifact("target")
+        self.repo.write("experiments/shared/measure.py", "THRESHOLD = 1\n")
+        self.repo.commit("add the shared measurer")
+        self.repo.branch_and_commit("experiments/shared/measure.py", "THRESHOLD = 2\n", "shared code")
+        out = self.repo.run_checker()
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertIn("code-only: experiments/shared changes no record (measure.py)", out.stdout)
+
+    def test_a_new_row_file_is_a_record(self):
+        """Journal rows are records: adding one claims measurements, so the declaration is required."""
+        self._base_artifact()
+        self.repo.branch_and_commit("experiments/demo/measured_rows_v2.jsonl", '{"cell": 0}\n', "rows")
+        out = self.repo.run_checker()
+        self.assertEqual(out.returncode, 1, out.stdout + out.stderr)
+        self.assertIn("demo: declares no measuring mode", out.stdout)
+
+    def test_a_declared_output_is_a_record_even_if_it_is_code_shaped(self):
+        """measure.json may declare any file as generated; editing that file then IS a record change."""
+        self._base_artifact()
+        self.repo.write("experiments/demo/measure.json", json.dumps({
+            "command": ["bash", "-c", "python3 gen.py"], "gpu": False, "wall_bound_s": 60,
+            "outputs": ["metrics.json", "gen.py"]}, indent=2) + "\n")
+        self.repo.write("experiments/demo/gen.py", "print('nope')\n")
+        self.repo.commit("declare gen.py as an output")
+        self.repo.branch_and_commit("experiments/demo/gen.py", "print('generated')\n", "edit declared output")
+        out = self.repo.run_checker()
+        # the artifact has a declaration, so it is CHECKED (and fails, because gen.py above does not write
+        # metrics.json) -- the point is that it was NOT skipped as code-only
+        self.assertNotIn("code-only: experiments/demo", out.stdout)
+
+    def test_every_record_name_says_why_it_is_a_record(self):
+        """The registry is the rule: a name that cannot state its reason is not a record."""
+        sys.path.insert(0, str(REPO / "scripts"))
+        try:
+            import check_metrics_staleness as S
+        finally:
+            sys.path.pop(0)
+        self.assertEqual(sorted(S.RECORD_NAMES), ["RUN.json", "job.json", "manifest.json",
+                                                  "measure.json", "metrics.json"])
+        for name, why in S.RECORD_NAMES.items():
+            with self.subTest(name=name):
+                self.assertTrue(why.strip(), "%s must state why it is a record" % name)
+        self.assertEqual(sorted(S.RECORD_SUFFIXES), [".csv", ".jsonl"])
+
+
+if __name__ == "__main__":
+    unittest.main()
