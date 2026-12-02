@@ -21,6 +21,13 @@ ACCEPTANCE (b) declared oversubscription, measured through the same path search:
 
 ACCEPTANCE (c) no silent direct-link fallback: removing all 8 leaf<->spine links makes the same transfer RAISE (no path between rank 0 and 8); it does not route through an implied direct link (PASS)
 
+NCCL TOPOLOGY (piece 3): the device and rack view comes from the same description as the spec (64/32/16 GPUs with one NUMA domain per rack and unique PCI buses); the leaf/spine graph itself has NO element in the captured NCCL schema, so it is not faked
+
+  8x8           64 GPUs, buses 0000:01:00.0..0000:e8:00.0, tags cpu,gpu,pci,system
+  4x8           32 GPUs, buses 0000:01:00.0..0000:68:00.0, tags cpu,gpu,pci,system
+  uneven_6_10   16 GPUs, buses 0000:01:00.0..0000:2a:00.0, tags cpu,gpu,pci,system
+  UNREPRESENTED in NCCL's schema: the leaf/spine graph (ports, uplinks, declared oversubscription ratio) -- NCCL's topology schema, as captured on this box, has no element for a modelled switch; we emit the device and rack view only and price the switch graph ourselves (GPUSIM_TOPOLOGY)
+
 UNMODELLED (stated, not implied):
   - QUEUEING: two flows on one uplink serialise (the calendar is correct) but latency does not grow superlinearly as utilisation approaches capacity. There is no load curve in this model.
   - switch arbitration and buffering: the switch is a vertex with a port rate and a per-hop latency, not a device with queues.
@@ -173,6 +180,68 @@ METRICS JSON:
       "silent_fallback": false,
       "statement": "removing all 8 leaf<->spine links makes the same transfer RAISE (no path between rank 0 and 8); it does not route through an implied direct link"
     }
+  },
+  "nccl_topology": {
+    "instances": {
+      "8x8": {
+        "gpus": 64,
+        "racks": 8,
+        "numa_ids": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "first_bus": "0000:01:00.0",
+        "last_bus": "0000:e8:00.0",
+        "tags": [
+          "cpu",
+          "gpu",
+          "pci",
+          "system"
+        ]
+      },
+      "4x8": {
+        "gpus": 32,
+        "racks": 4,
+        "numa_ids": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "first_bus": "0000:01:00.0",
+        "last_bus": "0000:68:00.0",
+        "tags": [
+          "cpu",
+          "gpu",
+          "pci",
+          "system"
+        ]
+      },
+      "uneven_6_10": {
+        "gpus": 16,
+        "racks": 2,
+        "numa_ids": [
+          0,
+          1
+        ],
+        "first_bus": "0000:01:00.0",
+        "last_bus": "0000:2a:00.0",
+        "tags": [
+          "cpu",
+          "gpu",
+          "pci",
+          "system"
+        ]
+      }
+    },
+    "unrepresented": "the leaf/spine graph (ports, uplinks, declared oversubscription ratio) -- NCCL's topology schema, as captured on this box, has no element for a modelled switch; we emit the device and rack view only and price the switch graph ourselves (GPUSIM_TOPOLOGY)",
+    "statement": "the device and rack view comes from the same description as the spec (64/32/16 GPUs with one NUMA domain per rack and unique PCI buses); the leaf/spine graph itself has NO element in the captured NCCL schema, so it is not faked"
   },
   "unmodelled": [
     "QUEUEING: two flows on one uplink serialise (the calendar is correct) but latency does not grow superlinearly as utilisation approaches capacity. There is no load curve in this model.",

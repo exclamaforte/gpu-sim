@@ -72,6 +72,32 @@ Removing all 32 leaf↔spine links from the 2:1 spec makes the same transfer **r
 and rank 8`). It does not route through an implied direct link; `acceptance.py` refuses to produce a record if
 it ever does.
 
+## Piece 3 — NCCL's own view, from the same description
+
+`epic_cluster/nccl_topo.py` emits the topology XML from the SAME description the spec generator uses, and it is
+the single emitter: the pre-existing C-header-driven generator
+(`experiments/gpu-sim-s2vc/gen_topo_xml.py`) now delegates to it, and an arm asserts the two paths produce the
+same bytes.
+
+The vocabulary is the captured dump's, not invented — `experiments/gpu-sim-m3d.8/topo_dump.xml` (taken with
+`NCCL_TOPO_DUMP_FILE` and no shims) uses `<system><cpu><pci><gpu/>` and `<nic><net/>`. A `<switch>` element does
+not appear there, so none is emitted, and the validator REFUSES any tag outside that set (an arm plants a
+`<switch>` and requires the refusal). What the emitter does say, from the description:
+
+| instance | GPUs | buses | tags |
+|---|---|---|---|
+| 8x8 | 64 | 0000:01:00.0 .. 0000:e8:00.0 | cpu, gpu, pci, system |
+| 4x8 | 32 | 0000:01:00.0 .. 0000:68:00.0 | cpu, gpu, pci, system |
+| uneven 6+10 | 16 | 0000:01:00.0 .. 0000:2a:00.0 | cpu, gpu, pci, system |
+
+one NUMA domain per rack, in rack order, with unique PCI buses — the library's device view and our model's rack
+layout are the same view.
+
+**Not represented, and not faked:** the leaf/spine graph itself (ports, uplinks, declared oversubscription) has
+no element in that schema. The record carries the gap in an `unrepresented` field and the module carries it in
+`UNREPRESENTED`, so "NCCL agrees with our model" is claimed for the part both can express and named as a
+boundary for the part only ours can.
+
 ## UNMODELLED — stated here, not left as an omission
 
 * **Queueing.** The model prices bandwidth sharing and per-hop latency. It gives correct serialisation (two

@@ -21,6 +21,7 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(REPO))
 
 import acceptance   # noqa: E402
+from epic_cluster import nccl_topo   # noqa: E402
 
 GATE_RULE = (
     "scripts/gate.sh --fast runs in the pre-submit at the tip being submitted; this record commits the RULE, "
@@ -54,6 +55,25 @@ def build():
             raise SystemExit("%s: the spec's derived share %r is not port_gbs*uplinks/ports (%r)"
                              % (name, got, expected))
 
+    # piece 3: NCCL's own view, from the SAME description. The assertions below are what makes the record a
+    # measurement of the emitter rather than a restatement of it.
+    topo = {}
+    for name, desc in (("8x8", acceptance.spine_leaf.eight_by_eight()),
+                       ("4x8", acceptance.spine_leaf.four_by_eight()),
+                       ("uneven_6_10", acceptance.spine_leaf.uneven_6_10())):
+        xml = nccl_topo.emit(desc)
+        tags = nccl_topo.validate(xml)
+        gpus = xml.count("<gpu ")
+        s_summary = nccl_topo.summary(desc)
+        if gpus != sum(desc["racks"]) or s_summary["gpus"] != gpus:
+            raise SystemExit("%s: the XML has %d GPUs for a description of %d" % (name, gpus, sum(desc["racks"])))
+        if not s_summary["buses_unique"]:
+            raise SystemExit("%s: two devices share a PCI bus in the emitted XML" % name)
+        if "switch" in tags:
+            raise SystemExit("%s: the XML invented a <switch> element the reference dump never emits" % name)
+        topo[name] = {"gpus": gpus, "racks": s_summary["racks"], "numa_ids": s_summary["numa_ids"],
+                      "first_bus": s_summary["first_bus"], "last_bus": s_summary["last_bus"],
+                      "tags": sorted(tags)}
     intra = m["intra_rack"]
     cross = m["cross_rack"]
     fallback = m["no_silent_fallback"]
@@ -96,6 +116,14 @@ def build():
                               % (fallback["removed_links"], fallback["message"])),
             },
         },
+        "nccl_topology": {
+            "instances": topo,
+            "unrepresented": nccl_topo.UNREPRESENTED,
+            "statement": ("the device and rack view comes from the same description as the spec (%d/%d/%d GPUs "
+                          "with one NUMA domain per rack and unique PCI buses); the leaf/spine graph itself has "
+                          "NO element in the captured NCCL schema, so it is not faked"
+                          % (topo["8x8"]["gpus"], topo["4x8"]["gpus"], topo["uneven_6_10"]["gpus"])),
+        },
         "unmodelled": UNMODELLED,
         "reproduce": "bash run.sh --measure (or --verify); every number is derived from the committed description",
         "gate": GATE_RULE,
@@ -130,7 +158,12 @@ def render(doc):
     c = doc["acceptance"]["c_no_silent_direct_link_fallback"]
     lines += ["", "ACCEPTANCE (c) no silent direct-link fallback: %s (%s)"
               % (c["statement"], "PASS" if not c["silent_fallback"] else "FAIL"), "",
-              "UNMODELLED (stated, not implied):"]
+              "NCCL TOPOLOGY (piece 3): " + doc["nccl_topology"]["statement"], ""]
+    for name, t in doc["nccl_topology"]["instances"].items():
+        lines.append("  %-13s %2d GPUs, buses %s..%s, tags %s"
+                     % (name, t["gpus"], t["first_bus"], t["last_bus"], ",".join(t["tags"])))
+    lines += ["  UNREPRESENTED in NCCL's schema: " + doc["nccl_topology"]["unrepresented"],
+              "", "UNMODELLED (stated, not implied):"]
     lines += ["  - " + u for u in doc["unmodelled"]]
     lines += ["", "METRICS JSON:", json.dumps(doc, indent=2) + ""]
     return "\n".join(lines)

@@ -135,3 +135,58 @@ class SwitchSpecTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class NcclTopologyTest(unittest.TestCase):
+    """Piece 3: NCCL's own view comes from the SAME description, and the gap is stated, not invented."""
+
+    def _topo(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("vg7i_nccl_topo", REPO / "epic_cluster" / "nccl_topo.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+
+    def test_the_xml_covers_exactly_the_description_s_devices_and_racks(self):
+        topo = self._topo()
+        import xml.etree.ElementTree as ET
+        for desc in (spine_leaf.eight_by_eight(), spine_leaf.four_by_eight(), spine_leaf.uneven_6_10()):
+            with self.subTest(racks=desc["racks"]):
+                xml = topo.emit(desc)
+                topo.validate(xml)
+                root = ET.fromstring(xml)
+                gpus = root.findall(".//gpu")
+                self.assertEqual(len(gpus), sum(desc["racks"]))
+                numa = [int(g.get("numa")) for g in gpus]
+                # one NUMA domain per RACK, in order: the library sees the rack layout our model prices
+                self.assertEqual(numa, [r for r, n in enumerate(desc["racks"]) for _ in range(n)])
+                buses = [p.get("busid") for p in root.findall(".//pci")]
+                self.assertEqual(len(set(buses)), len(buses), "two GPUs share a PCI bus")
+
+    def test_the_xml_vocabulary_is_the_reference_dump_s_and_nothing_else(self):
+        """A `<switch>` element does not appear in the captured dump, so emitting one would be invented."""
+        topo = self._topo()
+        ok = topo.emit(spine_leaf.eight_by_eight())
+        topo.validate(ok)
+        with self.assertRaises(ValueError) as ctx:
+            topo.validate(ok.replace("</cpu>", "  <switch name='leaf0'/>\n  </cpu>"))
+        self.assertIn("switch", str(ctx.exception))
+        self.assertIn("UNREPRESENTED" if False else "never emits", str(ctx.exception))
+        # and the gap is NAMED in the module and in the record rather than left implicit
+        self.assertIn("leaf/spine graph", topo.UNREPRESENTED)
+
+    def test_the_header_generator_and_a_description_share_one_emitter(self):
+        """'one source' as a property of the code: the old CLI's XML is the shared emitter's output."""
+        topo = self._topo()
+        import subprocess
+        tmp = Path(tempfile.mkdtemp(prefix="vg7i-hdr-"))
+        (tmp / "b300_spec.h").write_text(
+            "#define B300_NVDEV 8\n#define B300_NODES 4\n#define B300_SM_COUNT 120\n"
+            "#define B300_PCI_BUS_BASE 1\n#define B300_PCI_BUS_NODE_STRIDE 32\n")
+        r = subprocess.run([sys.executable, str(REPO / "experiments" / "gpu-sim-s2vc" / "gen_topo_xml.py"),
+                            str(tmp), str(tmp / "out.xml")], capture_output=True, text=True, timeout=120)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        derived = topo.from_header(tmp / "b300_spec.h")
+        shared = topo.emit(derived, base_bus=derived["base_bus"], node_stride=derived["node_stride"],
+                           sm=derived["sm"])
+        self.assertEqual((tmp / "out.xml").read_text().strip(), shared.strip())
