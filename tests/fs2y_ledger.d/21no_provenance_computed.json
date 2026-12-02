@@ -1,0 +1,11 @@
+{
+  "name": "21no_provenance_computed",
+  "beads": [
+    "gpu-sim-21no"
+  ],
+  "state": "passing",
+  "test": "tests/test_21no_multiplier.py::GpuSim21noMultiplierTest::test_the_provenance_is_computed_and_the_absent_case_is_reachable",
+  "bound_calls": 1,
+  "mutation": "21no_provenance_flat",
+  "verification": "mutation_plant"
+}
