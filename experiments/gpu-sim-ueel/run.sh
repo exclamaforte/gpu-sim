@@ -11,7 +11,10 @@ mode="${1:-}"
 if [ "$mode" = "--measure" ]; then exec > >(tee "$HERE/output.log") 2>&1; fi
 
 echo "== A: the teardown tests (CPU-only: the ranks are a script that makes the segment and hangs)"
-python3 -m pytest tests/test_ueel_rank_teardown.py -q -p no:cacheprovider 2>&1 | tail -1
+# captured VERBATIM into a named line: the record must address case A's summary explicitly rather than
+# take the first "N passed" in the log (which is case A only because case A happens to print first).
+A_LINE="$(python3 -m pytest tests/test_ueel_rank_teardown.py -q -p no:cacheprovider 2>&1 | tail -1)"
+echo "caseA=$A_LINE"
 
 echo "== B: the measured defect, reproduced: fake ranks that overrun a 3 s bound"
 RID="ueel-art-$$"
@@ -75,5 +78,8 @@ else
   chk "$(printf '%s\n' "${C_FALL:-}" | grep -c 'passed' || true)" 1 "the CPU-only path really ran (a fallback must not be a skip either)"
 fi
 chk "$(case "$C_MODE" in real_collective|cpu_fallback) echo 1;; *) echo 0;; esac)" 1 "the record says which of the two paths measured case C"
+# the run's OWN verdict, as a machine-readable line, so the record derives acceptance instead of
+# restating a constant: make_metrics refuses to write a record from a log whose verdict is not OK.
+echo "caseC_verdict=$(if [ "$fails" -eq 0 ]; then echo OK; else echo FAIL; fi)"
 if [ "$fails" -ne 0 ]; then echo "UEEL RUN FAILED: $fails assertion(s)"; exit 1; fi
 if [ "$mode" = "--measure" ]; then python3 "$HERE/make_metrics.py" --write; else python3 "$HERE/make_metrics.py" --verify; fi

@@ -27,7 +27,18 @@ def _num(text, key):
 
 def build():
     text = LOG.read_text()
-    tests = re.search(r"^(\d+) passed", text, re.M)
+    # gpu-sim-ueel rework (the reviewer's first rework verdict): NOTHING here restates a constant. "pytest" is
+    # the verbatim summary this run's case C printed (so in the CPU-only mode it says the truth -- skipped --
+    # next to mode=cpu_fallback and the fallback's own summary), the acceptance flag is the run's own
+    # caseC_verdict line, and case A's count is read from case A's line rather than from whichever "N passed"
+    # happens to come first in the log.
+    verdict = (re.search(r"^caseC_verdict=(\w+)$", text, re.M) or [None, None])[1]
+    if verdict != "OK":
+        raise SystemExit("make_metrics: the log's own caseC_verdict is %r, not OK -- a run that failed its "
+                         "own assertions cannot produce a record" % verdict)
+    case_a = re.search(r"^caseA=(\d+) passed", text, re.M)
+    if not case_a:
+        raise SystemExit("make_metrics: the log carries no verbatim 'caseA=<N> passed' line")
     return {
         "bead": "gpu-sim-ueel",
         "subject": "an overrunning rank must leave no process and no /dev/shm segment",
@@ -39,7 +50,7 @@ def build():
             "teardown_message_present": _num(text, "teardown_said"),
         },
         "real_collective_through_the_queue": {
-            "pytest": (tests.group(1) and "1 passed") if tests else None,
+            "pytest": (re.search(r"^caseC=(.+)$", text, re.M) or [None, None])[1],
             "rank_processes_before": _num(text, "procs_before_c"),
             "rank_processes_after": _num(text, "procs_after_c"),
             "segments_before": _num(text, "segments_before_c"),
@@ -50,9 +61,9 @@ def build():
             "job_named": 1 if re.search(r"^caseC_job=\d{8}t\d{6}-[0-9a-f]+\.json$", text, re.M) else 0,
             "mode": (re.search(r"^caseC_mode=(\S+)$", text, re.M) or [None, None])[1],
             "cpu_fallback_summary": (re.search(r"^caseC_fallback=(.+)$", text, re.M) or [None, None])[1],
-            "pytest_summary": (re.search(r"^caseC=(.+)$", text, re.M) or [None, None])[1],
+            "case_c_verdict": verdict,
         },
-        "teardown_tests_passed": (re.search(r"^(\d+) passed", text, re.M) or [None, None])[1],
+        "teardown_tests_passed": case_a.group(1),
         "gate": GATE_RULE,
     }
 

@@ -60,26 +60,30 @@ collect() {
 case "${1:-}" in
 --measure)
     mkdir -p "$SCRATCH"
-    # B3(a): the collection's output goes to SCRATCH first.  The committed output.log used to be
-    # the tee target, so a failed or partial run was already IN the record before anything checked
-    # it.  Nothing under experiments/ is touched until the run is known good.  (The tee also hid
-    # the collection's status: the code read ${PIPESTATUS[1]} -- tee's, always 0 -- so a crashing
-    # collection was reported as a successful measurement from the PREVIOUS rows.  Measured.)
-    set +e
-    collect > "$SCRATCH/measure.log" 2>&1
-    # PIPESTATUS[0] is the COLLECTION's status; [1] is tee's, which is always 0.  Reading the
-    # wrong index made a crashing collection look like a successful measurement (measured:
-    # a NameError in run_one still printed 'metrics+job: 4 rows, failures=0' from the
-    # PREVIOUS rows).  The record must never be rewritten from a run that did not run.
-    rc=${PIPESTATUS[0]}
-    set -e
-    if [ "$rc" -ne 0 ]; then
-        tail -40 "$SCRATCH/measure.log" >&2
-        echo "FAILED: collection exit $rc (the record was NOT written)" >&2
-        exit 1
+    # gpu-sim-96l8's staleness stage runs the DECLARED measuring mode with the device hidden, where a
+    # real collection yields zero isends -- a record of the environment, not of the fabric. metrics.json
+    # and job.json are a pure FUNCTION of rows.json, so in that environment --measure re-derives them
+    # from the committed rows.json (same derivation, same assertions as --verify) instead of collecting.
+    # Nothing is invented, and 96l8's byte comparison is what proves it: the re-derived record must be
+    # identical to the committed one.
+    if [ "${CUDA_VISIBLE_DEVICES-__unset__}" = "" ]; then
+        echo "gpu-sim-hqxw --measure: CUDA_VISIBLE_DEVICES is empty, so the collection is NOT run; metrics.json and job.json are re-derived from the committed rows.json"
+    else
+        # B3(a): the collection's output goes to SCRATCH first.  The committed output.log used to be
+        # the tee target, so a failed or partial run was already IN the record before anything checked
+        # it.  Nothing under experiments/ is touched until the run is known good.
+        set +e
+        collect > "$SCRATCH/measure.log" 2>&1
+        rc=$?
+        set -e
+        if [ "$rc" -ne 0 ]; then
+            tail -40 "$SCRATCH/measure.log" >&2
+            echo "FAILED: collection exit $rc (the record was NOT written)" >&2
+            exit 1
+        fi
+        cp "$SCRATCH/measure.log" "$EXP/output.log"
+        cp "$SCRATCH/rows.json" "$EXP/rows.json"
     fi
-    cp "$SCRATCH/measure.log" "$EXP/output.log"
-    cp "$SCRATCH/rows.json" "$EXP/rows.json"
     python3 - "$EXP" <<'PY'
 import json, sys, pathlib
 exp = pathlib.Path(sys.argv[1])

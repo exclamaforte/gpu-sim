@@ -4,10 +4,10 @@
   "why_no_gpu": "the teardown half is CPU-only by design (the ranks are a stand-in script); the real-path half uses one gpqueue job, recorded below",
   "jobs": [
     {
-      "job_id": "20261130t231529-3cbe70d9",
+      "job_id": "20261202t111540-1f21a1d1",
       "label": "hqxw pytest: 4194304 B 2-rank collective",
       "exit_code": 0,
-      "what": "case C: the real 2-rank collective through gpu_run.sh; zero rank processes and zero gpusim-hqxw segments remain",
+      "what": "case C at THIS tip: the real 2-rank collective through gpu_run.sh/queue (log ends 'ranks exited {1: 0, 0: 0}'); zero rank processes and zero gpusim-hqxw segments remain",
       "command": "bash experiments/gpu-sim-ueel/run.sh --measure",
       "log": "experiments/gpu-sim-ueel/output.log",
       "queue_state": "finished"

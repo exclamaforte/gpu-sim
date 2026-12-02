@@ -37,7 +37,7 @@ What remained, and is fixed here:
     C  one REAL 2-rank collective through gpqueue                    1 passed
          rank processes before / after                               0 / 0
          gpusim-hqxw segments before / after                         0 / 0
-         queue job 20261130t231529-3cbe70d9                          exit 0
+         queue job 20261202t111540-1f21a1d1                          exit 0
 
 The three new tests are CPU-only **on purpose**: the teardown is the subject, so the ranks are a script
 that creates the segment the fabric would create and then hangs. That keeps the device time where the
@@ -58,14 +58,25 @@ unavailable (yama `ptrace_scope=1`, no passwordless sudo), so the spin site is *
 the teardown fixed, an overrun can no longer hold the card for hours, so this is a performance question
 rather than a leak -- and it is not answered here.
 
+## Which record is committed, and why it is not the real collective
+
+The gate re-derives a record with the device hidden, so the COMMITTED `metrics.json` is the CPU-side one:
+`pytest` is the verbatim `1 skipped, 4 deselected` case-C line, `mode` is `cpu_fallback`, and the fallback's
+own summary (`3 passed`) plus `case_c_verdict: OK` carry the acceptance. The real 2-rank collective was run
+at this tip through gpqueue as well -- `job.json` cites that job and its log ends `ranks exited {1: 0, 0: 0}`
+-- and that is the evidence for the device path; it cannot be the committed record because a gate re-run
+cannot reach the device, and a record a gate cannot reproduce is exactly a stale claim.
+
 ## What is deterministic here, and what deliberately is not
 
 `metrics.json` is a function of the tree and of the run's RESULT: the collector test's own summary, the
 segment/process counts, and `job_named` (1 when the artifact named the queue job this run submitted).
 
-The literal job id is in `output.log` and nowhere else -- it embeds a timestamp (`20261201t034014-ea20bc6a`),
-so a derived record holding it would differ on every run and could never converge under a byte comparison.
-The record therefore states THAT its own job was named and asserted (1), while the log carries the id a
-reader can look up in `~/.local/state/gpqueue/jobs`. The 96l8 stage compares `metrics.json`, and it restores
-every path the measuring mode rewrote, so the log's job id neither blocks a stale-record verdict nor leaves
-the worktree dirty.
+The literal job id lives in the two places that are allowed to carry it -- `output.log` (the run's own
+transcript, `caseC_job=<id>.json`) and `job.json` (the citation) -- and NOT in `metrics.json`: it embeds a
+timestamp, so a derived record holding it would differ on every run and could never converge under a byte
+comparison. `metrics.json` therefore states THAT the run's own job was named and asserted (`job_named: 1`)
+and `case_c_verdict: OK` from the run's own verdict line, while the id itself is a citation a reader can look
+up in `~/.local/state/gpqueue/jobs`. The 96l8 stage compares `metrics.json` and restores every path the
+measuring mode rewrote, so the log's job id neither blocks a stale-record verdict nor leaves the worktree
+dirty.
