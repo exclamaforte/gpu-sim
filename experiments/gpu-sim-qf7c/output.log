@@ -9,8 +9,13 @@ qf7c: arm a_token_without_a_reason_does_not_exempt -> ok (test_a_token_without_a
 qf7c: arm a_near_miss_token_is_named_back -> ok (test_a_near_miss_token_is_named_back_to_the_author)
 qf7c: arm assert_loss_ok_alone_does_not_exempt -> ok (test_assert_loss_ok_alone_does_not_exempt)
 qf7c: arm a_line_outside_the_window_is_not_protected -> ok (test_a_line_added_before_the_window_is_not_protected)
-qf7c: pytest test_qf7c_deletes_landed.py -> 11 passed in 1.04s
-qf7c: guard | VERIFIED scripts/gate.sh: '"metrics staleness (re-measured)")' is covered by land eb1385760ba4 "96l8: declare the new stage in the one list, and declare this artifact's measuri" (this token names an ancestor of HEAD that added exactly this line)
+qf7c: arm a_branch_deleting_only_old_code_passes -> ok (test_a_branch_that_deletes_old_code_passes_with_no_token)
+qf7c: pytest test_qf7c_deletes_landed.py -> 12 passed in 1.20s
+qf7c: guard | VERIFIED experiments/gpu-sim-qf7c/metrics.json: '"arms_measured": 11,' is covered by land dc926820 "qf7c rework: the artifact measures the elevated arms, and names the land whose l" (this token names an ancestor of HEAD that added exactly this line)
+qf7c: guard | VERIFIED experiments/gpu-sim-qf7c/metrics.json: '"guard_tests_passed": 11,' is covered by land dc926820 "qf7c rework: the artifact measures the elevated arms, and names the land whose l" (this token names an ancestor of HEAD that added exactly this line)
+qf7c: guard | VERIFIED experiments/gpu-sim-qf7c/output.log: 'qf7c: pytest test_qf7c_deletes_landed.py -> 11 passed in 1.04s' is covered by land dc926820 "qf7c rework: the artifact measures the elevated arms, and names the land whose l" (this token names an ancestor of HEAD that added exactly this line)
+qf7c: guard | VERIFIED experiments/gpu-sim-qf7c/output.log: 'qf7c: guard | VERIFIED scripts/gate.sh: \'"metrics staleness (re-measur' is covered by land dc926820 "qf7c rework: the artifact measures the elevated arms, and names the land whose l" (this token names an ancestor of HEAD that added exactly this line)
+qf7c: guard | VERIFIED experiments/gpu-sim-qf7c/output.log: 'qf7c: metrics reproduce byte-for-byte from committed code' is covered by land a1006e0a "qf7c: the log of the run that reproduces its own metrics byte-for-byte" (this token names an ancestor of HEAD that added exactly this line)
 qf7c: guard | deletes-landed OK: no recently-added line is deleted by HEAD without a token naming the land that added it
 qf7c: guard on this tree rc=0: deletes-landed OK: no recently-added line is deleted by HEAD without a token naming the land that added it
 qf7c: metrics.json written; bytes unchanged

@@ -38,6 +38,9 @@ ARMS = (
     ("a_near_miss_token_is_named_back", "test_a_near_miss_token_is_named_back_to_the_author"),
     ("assert_loss_ok_alone_does_not_exempt", "test_assert_loss_ok_alone_does_not_exempt"),
     ("a_line_outside_the_window_is_not_protected", "test_a_line_added_before_the_window_is_not_protected"),
+    # gpu-sim-hyhk: the same property asserted on the guard's VERDICT (the helper-only arm above let
+    # the window condition be dropped from the verdict without any test going red)
+    ("a_branch_deleting_only_old_code_passes", "test_a_branch_that_deletes_old_code_passes_with_no_token"),
 )
 
 

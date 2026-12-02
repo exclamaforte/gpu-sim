@@ -1,0 +1,10 @@
+hyhk: arm a_branch_deleting_only_old_code_passes -> ok (test_a_branch_that_deletes_old_code_passes_with_no_token)
+hyhk: arm a_recent_land_line_is_still_refused -> ok (test_deletes_recent_line_refused)
+hyhk: pytest test_qf7c_deletes_landed.py -> 12 passed in 1.24s
+hyhk: guard | VERIFIED experiments/gpu-sim-qf7c/metrics.json: '"arms_measured": 11,' is covered by land dc926820 "qf7c rework: the artifact measures the elevated arms, and names the land whose l" (this token names an ancestor of HEAD that added exactly this line)
+hyhk: guard | VERIFIED experiments/gpu-sim-qf7c/metrics.json: '"guard_tests_passed": 11,' is covered by land dc926820 "qf7c rework: the artifact measures the elevated arms, and names the land whose l" (this token names an ancestor of HEAD that added exactly this line)
+hyhk: guard | VERIFIED experiments/gpu-sim-qf7c/output.log: 'qf7c: pytest test_qf7c_deletes_landed.py -> 11 passed in 1.04s' is covered by land dc926820 "qf7c rework: the artifact measures the elevated arms, and names the land whose l" (this token names an ancestor of HEAD that added exactly this line)
+hyhk: guard | VERIFIED experiments/gpu-sim-qf7c/output.log: 'qf7c: guard | VERIFIED scripts/gate.sh: \'"metrics staleness (re-measur' is covered by land dc926820 "qf7c rework: the artifact measures the elevated arms, and names the land whose l" (this token names an ancestor of HEAD that added exactly this line)
+hyhk: guard | deletes-landed OK: no recently-added line is deleted by HEAD without a token naming the land that added it
+hyhk: metrics.json written; bytes unchanged
+hyhk: metrics reproduce byte-for-byte from committed code

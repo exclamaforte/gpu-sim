@@ -205,6 +205,7 @@ def main(argv=None) -> int:
     deleted = branch_deleted_lines(branch, base, merge_base)
     violations: list[tuple[str, str, str, list[Token]]] = []
     verified: list[tuple[str, str, Token]] = []
+    outside_window: list[tuple[str, str]] = []
 
     for path, lines in deleted.items():
         cands = by_path.get(path, [])
@@ -220,12 +221,23 @@ def main(argv=None) -> int:
                 continue
             recent = recent_added_lines(path, base)
             land = recent.get(line, "")
+            if not land:
+                # THE WINDOW IS THE POINT (gpu-sim-hyhk): a line older than the last N lands touching
+                # this path is not protected, and no token could cover it -- there is no land to name.
+                # The first cut had this condition; the rework that made the exemption a verified
+                # claim about a land dropped it, so every legitimate refactor of old code was refused.
+                outside_window.append((path, line))
+                continue
             violations.append((path, line, land, cands))
 
     for path, line, t in verified:
         print("VERIFIED %s: %r is covered by land %s \"%s\" (this token names an ancestor of %s "
               "that added exactly this line)"
               % (path, line.strip()[:70], t.short, subject(t.sha)[:80], branch))
+
+    for path, line in outside_window:
+        print("NOT PROTECTED %s: %r was not added by any of the last %d lands touching this path, "
+              "so deleting it needs no token" % (path, line.strip()[:70], N_COMMITS))
 
     if not violations:
         print(f"deletes-landed OK: no recently-added line is deleted by {branch} without a token "
