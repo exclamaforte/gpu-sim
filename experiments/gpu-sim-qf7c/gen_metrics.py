@@ -91,6 +91,10 @@ def main(argv=None):
     # and a guard that refused its own branch would be unusable.  Keep the output for the log.
     run = subprocess.run([sys.executable, str(GUARD), "--strict"],
                          cwd=str(ROOT), capture_output=True, text=True)
+    # Print what the guard SAID, not just its last line: the point of the structured token is that
+    # the guard names the land it verified, so the transcript has to carry that sentence.
+    for line in (run.stdout or run.stderr).strip().splitlines():
+        print("qf7c: guard | %s" % line)
     print("qf7c: guard on this tree rc=%d: %s"
           % (run.returncode, (run.stdout or run.stderr).strip().splitlines()[-1]))
     if run.returncode != 0:
