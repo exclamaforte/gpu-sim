@@ -2,8 +2,8 @@
 """gpu-sim-21no: how much repetition inside the timed region does a small cell need?
 
 THE QUESTION (the bead's, from the reviewer): the v2 arm's small cells do 1-2 us of kernel work per dispatch
-against an empty-launch floor that jitters by ~1-5 us, so their signal sits INSIDE the noise (admission under
-the session-floor estimator: 2 of 56 on the measured corpus). Option A is to accept that and rescope
+against an empty-launch floor that jitters by ~1-5 us, so their signal sits INSIDE the noise. Option A is to
+accept that and rescope
 "in-range"; option B is to raise the work per cell. Option B needs ONE number: the batch multiplier m such
 that the SMALLEST cell's measured work clears the floor by a wide margin -- the SAME m for every cell, since a
 per-cell m would make the axis incomparable by construction.

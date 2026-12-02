@@ -25,6 +25,7 @@ does not apply. Outputs: metrics.json (CPU-derived, byte-reproducible) and outpu
 readable). No clock, no host fact, no device.
 """
 import json
+import os
 import statistics
 import sys
 from pathlib import Path
@@ -43,34 +44,44 @@ def rows(path):
     return [json.loads(l) for l in path.read_text().splitlines() if l.strip()]
 
 
-CONTRACT_FACTOR = 1.4826   # the gpu-sim-qfgy contract's MAD->sigma constant, and the fallback below
+CONTRACT_FACTOR = 1.4826   # the typed contract constant: 1.4826 * MAD == sigma for a normal sample
+MEASURE_PATH = ROOT / "experiments" / "gpu-sim-8zqr" / "measure.py"
 
 
-def _qfgy_factor():
-    """The MAD->sigma factor of the gpu-sim-qfgy contract, READ FROM THAT MODULE when this tree carries it.
+def qfgy_estimator(measure_path=None):
+    """(factor, provenance): the MAD->sigma factor and a COMPUTED statement of where it came from.
 
-    Typing 1.4826 alone would be a copy nothing can check, and a docstring claiming an import that does not
-    happen is exactly what the reviewer caught. So: the factor is derived by CALLING qfgy's
-    robust_sigma_us on a sample whose MAD is known, whenever that function is in this tree; when it is not
-    (qfgy not landed yet) the contract constant is used, and the value recorded is the SAME either way --
-    the record stays a function of the code and does not flip its bytes when qfgy lands. An arm checks the
-    two agree whenever the function becomes present, so contract drift cannot silently move the threshold.
+    PI RULING (2026-12-02): a commit that does not carry experiments/gpu-sim-8zqr/measure.py:robust_sigma_us
+    must say so -- the record used to name that function and claim it was called, which is invented
+    provenance. Two states, and the record can only be in one of them:
+
+      * the function IS in this tree  -> it is CALLED, on a sample whose MAD is known (kept sample [1..7] ms:
+        median 4, MAD 2 ms; that function returns microseconds, hence /2000 for the dimensionless factor), and
+        the provenance says so;
+      * it is ABSENT                  -> the typed contract constant is used, and the provenance says THAT, in
+        words, including that the qfgy estimator is not in the tree at this commit.
+
+    The path is overridable so an arm can drive BOTH states with stub modules instead of asserting that a
+    literal equals itself.
     """
-    path = ROOT / "experiments" / "gpu-sim-8zqr" / "measure.py"
-    if not path.is_file():
-        return CONTRACT_FACTOR
-    import importlib.util
-    spec = importlib.util.spec_from_file_location("qfgy_measure_contract", path)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    fn = getattr(mod, "robust_sigma_us", None)
+    path = Path(measure_path) if measure_path else Path(os.environ.get("QFGY_MEASURE_PATH") or MEASURE_PATH)
+    fn = None
+    if path.is_file():
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("qfgy_measure_contract", str(path))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        fn = getattr(mod, "robust_sigma_us", None)
     if fn is None:
-        return CONTRACT_FACTOR
-    # warm() drops the first 5; the kept sample is [1..7] ms: median 4, MAD 2 ms, returned in MICROSECONDS.
-    return round(fn([99.0] * 5 + [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0]) / 2000.0, 6)
+        return (CONTRACT_FACTOR,
+                "contract-constant: the typed 1.4826 * MAD contract constant, NOT the gpu-sim-qfgy estimator "
+                "-- that function does not exist in this tree at this commit (%s has no robust_sigma_us)" % path)
+    return (round(fn([99.0] * 5 + [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0]) / 2000.0, 6),
+            "called: %s:robust_sigma_us -- the function is present in this tree and was CALLED to obtain the "
+            "factor" % path)
 
 
-MAD_FACTOR = _qfgy_factor()
+MAD_FACTOR, ESTIMATOR_PROVENANCE = qfgy_estimator()
 
 
 def mad_sigma_us(values):
@@ -187,13 +198,14 @@ def build():
                             "gpu-sim-qfgy established" % (MAD_FACTOR, len(small_empties))),
         "sigma_us": sigma_us,
         "estimator": {
-            "source": ("the gpu-sim-qfgy contract: experiments/gpu-sim-8zqr/measure.py:robust_sigma_us "
-                       "(1.4826 * MAD)"),
+            # COMPUTED, never a claim: which of the two states this tree is in, and the factor that was used
+            "source": ESTIMATOR_PROVENANCE,
+            "factor": MAD_FACTOR,
             "formula": "%s * median(|x - median(x)|)" % MAD_FACTOR,
             "warm_discard_applies": False,
-            "why": ("qfgy discards 5 cold launches from RAW trials (>= 10 needed); this sample is 7 cells "
-                    "that are already medians, so the discard has nothing to remove and the factor is the part "
-                    "that transfers"),
+            "why": ("qfgy discards 5 cold launches from RAW trials (>= 10 needed); this sample is 7 cells that "
+                    "are already medians, so the discard has nothing to remove and the factor is the part that "
+                    "transfers"),
         },
         "target_us": TARGET_US,
         "first_measured_point_over_target": {"passes": first, "kernel_us": dict(small)[first],

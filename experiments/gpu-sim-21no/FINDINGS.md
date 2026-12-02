@@ -3,10 +3,12 @@
 ## The question this bead owns
 
 v2's small cells do 1–4 µs of kernel work per dispatch against an empty-launch floor that jitters by a few
-microseconds, so their signal sits INSIDE the noise (under the session-floor estimator the arm admitted 2 of
-56 cells on the measured corpus). The bead's two options: **A** accept that and rescope "in-range", or **B**
-raise the work per cell. Option B needs one number — the multiplier that lifts the SMALLEST cell clear of the
-floor, applied to every cell so the sweep axis stays comparable — and this artifact measures it.
+microseconds, so their signal sits INSIDE the noise. The bead's two options: **A** accept that and rescope
+"in-range", or **B** raise the work per cell. Option B needs one number — the multiplier that lifts the
+SMALLEST cell clear of the floor, applied to every cell so the sweep axis stays comparable — and this artifact
+measures the two candidate knobs. No admission count is claimed here: the arm's corpus and its numbers belong
+to the follow-up bead, and quoting them from another corpus would be exactly the provenance defect the rest of
+this record was rewritten to remove.
 
 ## Sweep 1 — repeating the dispatch does NOT work (job `20261202t144221-268ee7cf`)
 
@@ -50,7 +52,17 @@ single-dispatch empty medians = **2.61 µs** (the earlier basis string said "11 
 computed over the 7 filtered medians, and the record now says so). The first measured point over the 40 µs
 target (K=64, 81.79 µs) is **31.3×** the threshold, and even K=32 (39.42 µs) is 15.1×. The factor is read from
 `experiments/gpu-sim-8zqr/measure.py:robust_sigma_us` when that module carries it, and falls back to the same
-contract constant when the tree predates gpu-sim-qfgy; an arm requires the two to agree once it lands.
+contract constant when the tree predates gpu-sim-qfgy.
+
+At THIS commit that second state is the one: `experiments/gpu-sim-8zqr/measure.py` defines no
+`robust_sigma_us`, so the record uses the typed constant and says in words that the qfgy estimator is not in
+the tree -- `estimator.source` is a COMPUTED field ('contract-constant: ... does not exist in this tree at this
+commit'), not a claim about a function. The moment gpu-sim-qfgy lands, the same code path calls that function
+and the provenance flips to 'called: ...'; `test_if_the_tree_defines_the_estimator_the_record_must_call_it`
+inspects the tree at HEAD and FAILS if the function is present while the record still uses the literal. That is
+what makes "import it, do not copy it" enforced by a test instead of by a reviewer remembering. The absent case
+is driven too (`test_the_provenance_is_computed_and_the_absent_case_is_reachable` runs both states through stub
+modules, so the arm is not a literal checking itself).
 
 ## What this measures, and what it deliberately does not decide
 

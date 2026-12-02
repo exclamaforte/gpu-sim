@@ -103,7 +103,8 @@
   "threshold_basis": "5 x 1.4826 * MAD of THIS run's 7 small-cell single-dispatch empty medians (the sample the sigma is computed over), the same estimator and multiplier gpu-sim-qfgy established",
   "sigma_us": 0.5219,
   "estimator": {
-    "source": "the gpu-sim-qfgy contract: experiments/gpu-sim-8zqr/measure.py:robust_sigma_us (1.4826 * MAD)",
+    "source": "contract-constant: the typed 1.4826 * MAD contract constant, NOT the gpu-sim-qfgy estimator -- that function does not exist in this tree at this commit (/home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-21no/experiments/gpu-sim-8zqr/measure.py has no robust_sigma_us)",
+    "factor": 1.4826,
     "formula": "1.4826 * median(|x - median(x)|)",
     "warm_discard_applies": false,
     "why": "qfgy discards 5 cold launches from RAW trials (>= 10 needed); this sample is 7 cells that are already medians, so the discard has nothing to remove and the factor is the part that transfers"

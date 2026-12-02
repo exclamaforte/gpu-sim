@@ -119,30 +119,70 @@ class GpuSim21noMultiplierTest(unittest.TestCase):
         self.assertNotAlmostEqual(cross["least_squares_line_k"], cross["through_origin_k"], places=1,
                                   msg="the two crossings are being conflated; the report must tell them apart")
 
-    def test_the_estimator_factor_is_pinned_to_the_qfgy_contract(self):
-        """The reviewer's item: the docstring claimed an import that did not exist. The factor is the qfgy
-        contract's 1.4826*MAD, and when that module's estimator is in this tree the two must agree."""
+    def test_the_provenance_is_computed_and_the_absent_case_is_reachable(self):
+        """PI ruling (iii): the contract arm must DISTINGUISH the absent case.
+
+        Before this arm the record's factor and the arm's expectation were the same literal, so the arm could
+        not fail. Both states are driven here with stub modules through the generator's own seam: a module
+        WITHOUT the function must produce the contract-constant provenance, and a module WITH it must be
+        CALLED and must yield that function's factor (the stub's 3.0, not 1.4826).
+        """
+        import tempfile
+        M = _module()
+        absent = Path(tempfile.mkdtemp(prefix="21no-absent-")) / "measure.py"
+        absent.write_text("def something_else():\n    return None\n")
+        factor, prov = M.qfgy_estimator(absent)
+        self.assertEqual(factor, M.CONTRACT_FACTOR,
+                         "with no estimator in the tree the typed contract constant is what must be used")
+        self.assertTrue(prov.startswith("contract-constant:"), prov)
+        self.assertIn("does not exist", prov, "the provenance must SAY the function is absent")
+        self.assertIn("NOT the gpu-sim-qfgy estimator", prov)
+
+        present = Path(tempfile.mkdtemp(prefix="21no-present-")) / "measure.py"
+        present.write_text("def robust_sigma_us(trials):\n    return 6000.0\n")   # 3.0 after /2000
+        factor, prov = M.qfgy_estimator(present)
+        self.assertEqual(factor, 3.0, "the present estimator must be CALLED and its value used")
+        self.assertTrue(prov.startswith("called:"), prov)
+        self.assertIn("robust_sigma_us", prov)
+
+    def test_if_the_tree_defines_the_estimator_the_record_must_call_it(self):
+        """PI ruling (iv): the FUTURE-FACING arm -- a copy is legal only while the dependency is absent.
+
+        experiments/gpu-sim-8zqr/measure.py is inspected AT THIS COMMIT: if it defines robust_sigma_us, this
+        record must have called it (provenance 'called:') and the factor must be that function's; if it does
+        not, the record must say so. Written this way the arm flips from pass to FAIL by itself when
+        gpu-sim-qfgy lands, which is the point: the test, not a reviewer's memory, enforces the import.
+        """
         M = _module()
         doc = M.build()
-        self.assertEqual(M.CONTRACT_FACTOR, 1.4826)
-        self.assertIn("1.4826", doc["estimator"]["formula"])
-        self.assertIn("gpu-sim-qfgy", doc["estimator"]["source"])
-        factor_from_qfgy = M._qfgy_factor()
-        self.assertAlmostEqual(factor_from_qfgy, M.CONTRACT_FACTOR, places=6,
-                               msg="the factor from experiments/gpu-sim-8zqr/measure.py no longer matches the "
-                                   "contract this record uses (if qfgy has not landed the fallback constant "
-                                   "is what runs; once it lands both must agree)")
-        # and the sigma the threshold is built from is recomputed here, independently of the generator
+        tree_measure = M.MEASURE_PATH
+        defines = tree_measure.is_file() and "def robust_sigma_us" in tree_measure.read_text()
+        source = doc["estimator"]["source"]
+        if defines:
+            self.assertTrue(source.startswith("called:"),
+                            "this tree DOES define robust_sigma_us, so the record must call it and say so; "
+                            "it says %r" % source[:120])
+            self.assertAlmostEqual(doc["estimator"]["factor"], M.qfgy_estimator()[0], places=6,
+                                   msg="the record's factor is not what the tree's estimator returns")
+        else:
+            self.assertTrue(source.startswith("contract-constant:"),
+                            "this tree does NOT define robust_sigma_us, so the record must say it uses the "
+                            "contract constant; it says %r" % source[:120])
+            self.assertIn("does not exist", source)
+
+    def test_the_threshold_is_the_factor_times_the_mad_of_the_seven_medians(self):
+        """The number the threshold is built from, recomputed here from the rows (not from the record)."""
         import json
         import statistics
+        M = _module()
+        doc = M.build()
         rows = [json.loads(l) for l in (ART / "rows_inner.jsonl").read_text().splitlines() if l.strip()]
         empties = [r["empty_ms"] * 1000.0 for r in rows if r["cell"] == "small" and r["dispatches"] == 1]
+        self.assertEqual(len(empties), 7, "the sigma's sample is the 7 filtered small-cell empty medians")
         med = statistics.median(empties)
-        sigma = round(M.CONTRACT_FACTOR * statistics.median([abs(x - med) for x in empties]), 4)
-        self.assertAlmostEqual(doc["sigma_us"], sigma, places=4,
-                               msg="the recorded sigma is not 1.4826*MAD of the 7 small-cell empty medians")
+        sigma = round(doc["estimator"]["factor"] * statistics.median([abs(x - med) for x in empties]), 4)
+        self.assertAlmostEqual(doc["sigma_us"], sigma, places=4)
         self.assertAlmostEqual(doc["threshold_us"], round(5.0 * sigma, 3), places=3)
-
 
 if __name__ == "__main__":
     unittest.main()
