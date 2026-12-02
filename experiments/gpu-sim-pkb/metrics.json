@@ -38,11 +38,11 @@
     },
     {
       "S": 131072,
-      "reason": "INVALID: 1.25S, both committed runs"
+      "reason": "INVALID: 1.25S (not an exact multiple), both committed runs"
     },
     {
       "S": 262144,
-      "reason": "INVALID: 1.25S, both committed runs"
+      "reason": "INVALID: 1.25S (not an exact multiple), both committed runs"
     },
     {
       "S": 393216,
@@ -64,7 +64,7 @@
     },
     {
       "trace": "traces/negative_control_nonmultiple.log",
-      "result": "INVALID: total 6096 not an exact multiple of S 4096",
+      "result": "INVALID: rank 0: total_bytes 6096 is not an exact multiple of S 4096 (factor 1.4883)",
       "exit": 2
     }
   ],
