@@ -220,10 +220,15 @@ def build():
             % ("2x" if rep_flat else "MORE than 2x", need, k_below, dict(small).get(k_below, 0.0), first,
                dict(small)[first], FIT_MIN_K, k_cross or 0.0, max(abs(r) for r in residuals),
                k_cross_through_origin or 0.0)),
+        # the same derive-at-read-time RULE the other CPU-only artifacts carry, INCLUDING the declaration
+        # the citation checker requires: without the "UNVERIFIABLE FOR THIS TIP by design" half the checker
+        # read the field as a claim with no tip hash (measured: the gate's unit-suite delta caught it).
         "gate": ("scripts/gate.sh --fast runs in the pre-submit at the tip being submitted; this record "
                  "commits the RULE, not the result. Derive it at read time: the newest GATE OK record under "
-                 ".lab/gate-logs whose tip is an ancestor of HEAD, with drift measured by 'git diff "
-                 "--name-only <tip8>..HEAD'. A copied derived value goes stale by construction."),
+                 ".lab/gate-logs whose tip is an ancestor of HEAD (records are directories "
+                 ".lab/gate-logs/<tip8>-<timestamp>/), with drift measured by 'git diff --name-only "
+                 "<tip8>..HEAD'. UNVERIFIABLE FOR THIS TIP by design: handle none; delta derived at read "
+                 "time, not committed -- a copied derived value goes stale by construction."),
     }
 
 
