@@ -1,16 +1,21 @@
 {
   "bead": "gpu-sim-qfgy",
-  "cpu_only": true,
-  "device_evidence": {
-    "what": "one session of the v2 contract's 56 in-range cells, measured under the session-floor estimator",
-    "gpqueue_job": "20261202t122702-990b9d47",
-    "state": "finished",
-    "exit_code": 0,
-    "rows": "experiments/gpu-sim-u5r4/measured_rows_v2_sessionfloor.jsonl"
-  },
-  "commands": [
-    "bash scripts/gpu_run.sh 10m --log .lab/tmp/qfgy_measure.log --job-file .lab/tmp/qfgy_job.txt -L 'qfgy: session-floor sizescale (56 cells)' -- python3 experiments/gpu-sim-8zqr/measure.py --build-dir experiments/gpu-sim-u5r4/build_div_v2 --out experiments/gpu-sim-u5r4/measured_rows_v2_sessionfloor.jsonl",
-    "bash experiments/gpu-sim-qfgy/run.sh --measure"
+  "jobs": [
+    {
+      "job_id": "20261202t122702-990b9d47",
+      "command": "bash scripts/gpu_run.sh 10m --log .lab/tmp/qfgy_measure.log --job-file .lab/tmp/qfgy_job.txt -L 'qfgy: session-floor sizescale (56 cells)' -- python3 experiments/gpu-sim-8zqr/measure.py --build-dir experiments/gpu-sim-u5r4/build_div_v2 --out experiments/gpu-sim-u5r4/measured_rows_v2_sessionfloor.jsonl",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-qfgy/device_run.log",
+      "what": "one session of the v2 contract's 56 in-range cells under the session-floor estimator; the rows it wrote are the record's only measured input"
+    }
   ],
-  "note": "the record itself is CPU-only: every number in metrics.json is derived from the committed rows and the arms, so the staleness stage reproduces it with the device hidden. The device run is the evidence the rows exist; it is cited by queue job id, which is external state and not re-derived here."
+  "cpu_runs": [
+    {
+      "command": "bash experiments/gpu-sim-qfgy/run.sh --measure",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-qfgy/output.log",
+      "what": "the record itself: every number in metrics.json derived from committed rows, with the 11 arms executed inside this mode"
+    }
+  ],
+  "note": "metrics.json is CPU-derived and byte-reproducible with the device hidden; the device run is cited by queue job id (external state, verified by the pre-submit's gpqueue provenance check) and is not re-derived by the measuring mode."
 }
