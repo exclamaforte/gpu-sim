@@ -1,0 +1,17 @@
+qf7c: arm a_recent_land_deletion_is_refused -> ok (test_deletes_recent_line_refused)
+qf7c: arm the_refusal_names_the_land -> ok (test_the_refusal_names_the_land_and_the_base_it_measured_against)
+qf7c: arm a_token_naming_the_real_land_passes -> ok (test_structured_token_naming_the_real_land_passes_and_says_which)
+qf7c: arm a_token_naming_a_non_ancestor_land_fails -> ok (test_token_naming_a_land_that_is_not_an_ancestor_fails)
+qf7c: arm two_deletions_one_token_fails_on_the_uncovered -> ok (test_two_deletions_only_one_covered_fails_on_the_uncovered)
+qf7c: arm a_token_for_a_land_that_did_not_add_the_line_fails -> ok (test_token_for_a_land_that_did_not_add_the_line_is_refused)
+qf7c: arm a_token_for_another_path_does_not_exempt -> ok (test_a_token_for_another_path_does_not_exempt)
+qf7c: arm a_token_without_a_reason_does_not_exempt -> ok (test_a_token_without_a_reason_does_not_exempt)
+qf7c: arm a_near_miss_token_is_named_back -> ok (test_a_near_miss_token_is_named_back_to_the_author)
+qf7c: arm assert_loss_ok_alone_does_not_exempt -> ok (test_assert_loss_ok_alone_does_not_exempt)
+qf7c: arm a_line_outside_the_window_is_not_protected -> ok (test_a_line_added_before_the_window_is_not_protected)
+qf7c: pytest test_qf7c_deletes_landed.py -> 11 passed in 1.04s
+qf7c: guard | VERIFIED scripts/gate.sh: '"metrics staleness (re-measured)")' is covered by land eb1385760ba4 "96l8: declare the new stage in the one list, and declare this artifact's measuri" (this token names an ancestor of HEAD that added exactly this line)
+qf7c: guard | deletes-landed OK: no recently-added line is deleted by HEAD without a token naming the land that added it
+qf7c: guard on this tree rc=0: deletes-landed OK: no recently-added line is deleted by HEAD without a token naming the land that added it
+qf7c: metrics.json written; bytes unchanged
+qf7c: metrics reproduce byte-for-byte from committed code

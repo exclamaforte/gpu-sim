@@ -134,7 +134,8 @@ _DECLARED_ALL=("pytest tests/" "docs section 0 vs model" "append-only records"
   "interposer guard uniqueness" "libfakegpu freshness" "prose-number provenance"
   "claims register" "radius prose" "no vacuous assertions" "gate citations"
   "trunk refs agree" "shard format" "fs metadata headroom" "blob size"
-  "metrics staleness (re-measured)")
+  "metrics staleness (re-measured)"
+  "deletes landed")
 run_hard() {  # name, command...
   local name="$1"; shift
   RAN+=("$name")
@@ -255,6 +256,10 @@ run_hard "shard format" python3 scripts/check_shard_format.py
 # and the remedy instead of letting the next agent debug a lying error message.
 run_hard "fs metadata headroom" python3 scripts/check_fs_headroom.py
 run_hard "blob size" python3 scripts/check_blob_size.py
+# gpu-sim-qf7c: a branch must not silently delete lines a RECENT land added -- the
+# ASSERT-LOSS-OK token only covers assertions in tests/, and a wholesale "resolve ours" on
+# a file another bead just changed passed every other guard (measured on gpu-sim-wknt).
+run_hard "deletes landed" python3 scripts/check_deletes_landed.py --strict
 run_advisory "worktree hygiene" python3 scripts/check_worktree_hygiene.py
 run_advisory "byte reconciliation" python3 scripts/reconcile_bytes.py --trace experiments/gpu-sim-wrvw/trace_fixture.jsonl --tp 2 --pp 1 --cp 1 --dp 2 --zero 3 --steps 2 --batch 8
 run_advisory "byte reconciliation cp" python3 scripts/reconcile_bytes.py --trace experiments/gpu-sim-juzb/trace_fixture.jsonl --tp 1 --pp 1 --cp 2 --dp 1 --zero 0 --steps 2 --batch 8 --cp-grad-mode production
