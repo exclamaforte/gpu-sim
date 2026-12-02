@@ -17,7 +17,9 @@ def apply(root):
     # json is dumped with sort_keys, so the row's field is '"ties": 2,' and it is the only row
     # with that value (the record row is 5, the rest are 1).
     needle = '"ties": 2,'
-    mutated = backup.replace(needle, '"ties": 9,', 1)
+    # 96uk: 2 -> 99 (NOT -> 9) so the file's byte length changes. A same-length rewrite
+    # leaves the mutated .pyc valid for the restored source inside one clock second.
+    mutated = backup.replace(needle, '"ties": 99,', 1)
     if mutated == backup:
         raise RuntimeError("3v6d4_model_history mutation did not apply: the row's ties not found")
     with open(path, "w") as f:

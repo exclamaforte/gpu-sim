@@ -10,6 +10,9 @@ def apply(root):
         d["n_cells_total"] = 999
     except Exception:
         pass
+    # 96uk: add a key, so the rewrite cannot come out byte-identical to the original
+    # (a same-length json rewrite is the defect's exact precondition).
+    d["mutation_note"] = "gpu-sim-96uk"
     with open(path, "w") as f:
         json.dump(d, f, indent=2)
     return backup, path
