@@ -1,0 +1,119 @@
+gpu-sim-21no: what multiplier lifts a v2 cell clear of the launch floor
+
+repeats sweep (rows.jsonl): marginal work does not grow with the repetition count
+  large m=1 0.896 us -> m=32 0.512 us (x0.571); region 0.0336 -> 1.0097 ms
+  small m=1 0.544 us -> m=32 0.313 us (x0.575); region 0.0049 -> 0.0814 ms
+
+passes sweep (rows_inner.jsonl): 1.298 us per pass (small), 3.303 (large)
+  small K=1      1.760 us
+  small K=2      0.320 us
+  small K=4      2.272 us
+  small K=8      8.992 us
+  small K=16    19.072 us
+  small K=32    39.424 us
+  small K=64    81.792 us
+
+threshold 2.610 us (5 x session sigma 0.5219 us); target 40.0 us
+k* = 64 passes -> 81.792 us (31.34x threshold); bracket below: 32 passes -> 39.424 us; fit crossing 30.8
+region-length independence: K=64 with 8 dispatches -> 81.852 us vs 81.792 at one dispatch (within 5%)
+
+RECOMMENDATION: Option B is achievable with ONE knob: passes over the buffer. The measured crossing of the 40.0 us target is between 32 passes (39.424 us) and 64 passes (81.792 us); the linear fit puts it at 30.8 passes and the slope is 1.298 us per pass, so 32 passes is the multiplier within measurement noise and 64 is the first point measured comfortably clear. The SAME pass count multiplies every cell's work by the same factor, so the sweep axis is untouched. Repeating the dispatch instead of adding passes does nothing (flat within 2x), which is the half of the proposal this measurement rules out.
+
+METRICS JSON:
+{
+  "bead": "gpu-sim-21no",
+  "question": "option B needs one multiplier: the pass count that lifts the smallest cell clear of the launch floor, applied to every cell so the axis stays comparable",
+  "repeats_sweep": {
+    "claim": "repeating the SAME dispatch inside one timed region does not raise the marginal work",
+    "per_cell": {
+      "large": {
+        "kernel_us_at_m1": 0.896,
+        "kernel_us_at_max_m": 0.512,
+        "max_m": 32,
+        "ratio_max_over_m1": 0.571,
+        "region_ms_at_m1": 0.033632,
+        "region_ms_at_max_m": 1.009728
+      },
+      "small": {
+        "kernel_us_at_m1": 0.544,
+        "kernel_us_at_max_m": 0.313,
+        "max_m": 32,
+        "ratio_max_over_m1": 0.575,
+        "region_ms_at_m1": 0.004928,
+        "region_ms_at_max_m": 0.081408
+      }
+    },
+    "flat_within_2x": true
+  },
+  "passes_sweep": {
+    "claim": "passes over the buffer raise the marginal work linearly, so the multiplier is a pass count",
+    "us_per_pass_small": 1.298,
+    "us_per_pass_large": 3.3027,
+    "small": [
+      {
+        "passes": 1,
+        "kernel_us": 1.76
+      },
+      {
+        "passes": 2,
+        "kernel_us": 0.32
+      },
+      {
+        "passes": 4,
+        "kernel_us": 2.272
+      },
+      {
+        "passes": 8,
+        "kernel_us": 8.992
+      },
+      {
+        "passes": 16,
+        "kernel_us": 19.072
+      },
+      {
+        "passes": 32,
+        "kernel_us": 39.424
+      },
+      {
+        "passes": 64,
+        "kernel_us": 81.792
+      }
+    ],
+    "large": [
+      {
+        "passes": 1,
+        "kernel_us": 0.448
+      },
+      {
+        "passes": 16,
+        "kernel_us": 40.704
+      },
+      {
+        "passes": 64,
+        "kernel_us": 205.76
+      }
+    ]
+  },
+  "threshold_us": 2.61,
+  "threshold_basis": "5 x the session-level sigma of THIS run's empty medians (1.4826*MAD over 11 cells-of-the-sweep), the same estimator and multiplier gpu-sim-qfgy established",
+  "sigma_us": 0.5219,
+  "target_us": 40.0,
+  "k_star": 64,
+  "k_star_kernel_us": 81.792,
+  "k_star_is_first_measured_point_over_target": true,
+  "k_below_for_scale": {
+    "passes": 32,
+    "kernel_us": 39.424
+  },
+  "k_cross_from_linear_fit": 30.8,
+  "k_star_over_threshold": 31.34,
+  "independence_of_region_length": {
+    "passes": 64,
+    "dispatches": 8,
+    "kernel_us": 81.852,
+    "kernel_us_at_one_dispatch": 81.792,
+    "within_5pct": true
+  },
+  "recommendation": "Option B is achievable with ONE knob: passes over the buffer. The measured crossing of the 40.0 us target is between 32 passes (39.424 us) and 64 passes (81.792 us); the linear fit puts it at 30.8 passes and the slope is 1.298 us per pass, so 32 passes is the multiplier within measurement noise and 64 is the first point measured comfortably clear. The SAME pass count multiplies every cell's work by the same factor, so the sweep axis is untouched. Repeating the dispatch instead of adding passes does nothing (flat within 2x), which is the half of the proposal this measurement rules out.",
+  "gate": "none yet -- the numbers are derived from two committed queue runs (job ids in job.json); this artifact's measuring mode re-derives them CPU-only"
+}

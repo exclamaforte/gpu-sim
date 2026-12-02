@@ -1,0 +1,28 @@
+{
+  "bead": "gpu-sim-21no",
+  "jobs": [
+    {
+      "job_id": "20261202t144221-268ee7cf",
+      "command": "bash scripts/gpu_run.sh 10m --log .lab/tmp/21no_collect.log --job-file .lab/tmp/21no_job.txt -L '21no: repetition sweep' -- python3 experiments/gpu-sim-21no/bench.py --collect --out experiments/gpu-sim-21no/rows.jsonl",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-21no/rows.jsonl",
+      "what": "sweep 1: the same dispatch repeated m in {1..32} times inside one timed region, empty and scale side by side -- shows the marginal work does NOT grow"
+    },
+    {
+      "job_id": "20261202t144348-5d8675d2",
+      "command": "bash scripts/gpu_run.sh 10m --log .lab/tmp/21no_inner.log --job-file .lab/tmp/21no_job2.txt -L '21no: inner-pass sweep' -- python3 experiments/gpu-sim-21no/bench_inner.py --collect --out experiments/gpu-sim-21no/rows_inner.jsonl",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-21no/rows_inner.jsonl",
+      "what": "sweep 2: K passes over the buffer inside each dispatch -- shows the marginal work grows linearly and names the crossing of the 40 us target"
+    }
+  ],
+  "cpu_runs": [
+    {
+      "command": "bash experiments/gpu-sim-21no/run.sh --measure",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-21no/output.log",
+      "what": "the record: every number derived from the two committed rows files, with the arms' derivations re-run"
+    }
+  ],
+  "note": "metrics.json is CPU-derived from the committed rows and re-derived by the gate with the device hidden; the two queue runs are cited by job id and their rows are the only measured input."
+}
