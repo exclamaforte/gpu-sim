@@ -1,5 +1,6 @@
 {
   "bead": "gpu-sim-eut",
+  "gate": "none -- CPU-only reduction from committed traces; there is no gate run of its own. This branch adds the missing measuring mode (measure.json -> gen_metrics.py --write) plus a --check that re-derives every number in this file.",
   "verdict": "FACTOR-1.0-ABOVE-512KiB (the earlier NO-STEP is WITHDRAWN as overclaiming)",
   "supersedes": "NO-STEP verdict at 99124d6/e4a8a86, rejected by review for hand-typed numbers, unverifiable run counts and a false digest claim",
   "source_of_truth": "reduction_output.txt -- verbatim output of reduce_trace.py on the 16 committed traces + 2 negative controls; no number in results.md is hand-derived",

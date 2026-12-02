@@ -28,6 +28,11 @@ OUT = HERE / "metrics.json"
 # the prose the record carries; not derivable from the traces, so asserted here
 PROSE = {
     "bead": "gpu-sim-eut",
+    # the citation checker (gpu-sim-dliz) demands one from every artifact a branch touches; pkb
+    # never had one, and inventing a gate run it did not have would be worse than declaring none
+    "gate": ("none -- CPU-only reduction from committed traces; there is no gate run of its own. "
+             "This branch adds the missing measuring mode (measure.json -> gen_metrics.py --write) "
+             "plus a --check that re-derives every number in this file."),
     "verdict": "FACTOR-1.0-ABOVE-512KiB (the earlier NO-STEP is WITHDRAWN as overclaiming)",
     "supersedes": ("NO-STEP verdict at 99124d6/e4a8a86, rejected by review for hand-typed "
                    "numbers, unverifiable run counts and a false digest claim"),
@@ -133,7 +138,7 @@ def build():
 
     record = PROSE
     out = {}
-    for key in ("bead", "verdict", "supersedes", "source_of_truth"):
+    for key in ("bead", "gate", "verdict", "supersedes", "source_of_truth"):
         out[key] = record[key]
     out["committed_runs_per_size"] = per_size.pop()
     out["usable_measurements"] = usable
