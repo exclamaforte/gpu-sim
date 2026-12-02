@@ -319,6 +319,14 @@ run_advisory "worktree hygiene" python3 scripts/check_worktree_hygiene.py
 run_advisory "byte reconciliation" python3 scripts/reconcile_bytes.py --trace experiments/gpu-sim-wrvw/trace_fixture.jsonl --tp 2 --pp 1 --cp 1 --dp 2 --zero 3 --steps 2 --batch 8
 run_advisory "byte reconciliation cp" python3 scripts/reconcile_bytes.py --trace experiments/gpu-sim-juzb/trace_fixture.jsonl --tp 1 --pp 1 --cp 2 --dp 1 --zero 0 --steps 2 --batch 8 --cp-grad-mode production
 
+# gpu-sim-hkro: write down WHAT THIS RUN WAS before any verdict. A gate dir that skipped the suite
+# must be distinguishable from one that ran it by looking at the directory alone.
+python3 scripts/gate_record.py --dir "$GATE_RUN_LOG_DIR" \
+  --mode "$([ $FAST -eq 1 ] && echo fast || echo full)" \
+  --passed "$pass" --failed "$fail" --advisory "$advisory" \
+  --tip "$gate_tip" --started "$gate_ts" || \
+  echo "GATE RECORD: could not write RUN.json into $GATE_RUN_LOG_DIR (the gate continues)" >&2
+
 # gpu-sim-gman: manifest comparison via unit.
 manifest_fail=0
 declared_csv=$(IFS=,; echo "${DECLARED[*]}")
@@ -349,13 +357,6 @@ fi
 echo
 print_summary
 summary_printed=1
-# gpu-sim-hkro: write down WHAT THIS RUN WAS before any verdict. A gate dir that skipped the suite
-# must be distinguishable from one that ran it by looking at the directory alone.
-python3 scripts/gate_record.py --dir "$GATE_RUN_LOG_DIR" \
-  --mode "$([ $FAST -eq 1 ] && echo fast || echo full)" \
-  --passed "$pass" --failed "$fail" --advisory "$advisory" \
-  --tip "$gate_tip" --started "$gate_ts" || \
-  echo "GATE RECORD: could not write RUN.json into $GATE_RUN_LOG_DIR (the gate continues)" >&2
 if [ $fail -ne 0 ]; then
   exit 1
 fi
