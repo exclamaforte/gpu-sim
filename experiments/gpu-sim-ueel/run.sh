@@ -43,7 +43,9 @@ echo "== C: one REAL collective through gpqueue (the subject this bead's accepta
 # name only this run can produce: a foreign gpusim-hqxw-* segment (another run's, or a leftover -- exactly
 # the host state this bead exists to clean) can no longer enter the record. The test's own assertion that
 # its rid is empty after the collective is the same fact from the inside.
-C_RID="hqxw-4mib-ueel-$$"
+# still UNIQUE per invocation (gpu-sim-hqxw 1b038a99: a reused rid would let a previous run's segment
+# mask a leak): the pid alone can collide across worktrees, so a random suffix rides along.
+C_RID="hqxw-4mib-ueel-$$-${RANDOM}"
 export UEEL_CASE_C_RID="$C_RID"
 echo "caseC_rid=$C_RID"
 SEG_C_BEFORE="$(ls /dev/shm 2>/dev/null | grep -c "^gpusim-${C_RID}" || true)"
