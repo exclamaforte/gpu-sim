@@ -65,6 +65,11 @@ def qfgy_estimator(measure_path=None):
     literal equals itself.
     """
     path = Path(measure_path) if measure_path else Path(os.environ.get("QFGY_MEASURE_PATH") or MEASURE_PATH)
+    # A RECORD MAY NOT CARRY A PRUNABLE PATH: under a worktree the absolute module path contains .lab/wt, and a
+    # record must outlive the tree it was taken in (the pre-submit refuses it, correctly). The provenance keeps
+    # the part that is a function of the CODE -- the repo-relative module and the state -- and drops where this
+    # checkout happens to live.
+    shown = os.path.relpath(str(path), str(ROOT)) if str(path).startswith(str(ROOT)) else str(path)
     fn = None
     if path.is_file():
         import importlib.util
@@ -75,10 +80,11 @@ def qfgy_estimator(measure_path=None):
     if fn is None:
         return (CONTRACT_FACTOR,
                 "contract-constant: the typed 1.4826 * MAD contract constant, NOT the gpu-sim-qfgy estimator "
-                "-- that function does not exist in this tree at this commit (%s has no robust_sigma_us)" % path)
+                "-- that function does not exist in this tree at this commit (%s has no robust_sigma_us)"
+                % shown)
     return (round(fn([99.0] * 5 + [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0]) / 2000.0, 6),
             "called: %s:robust_sigma_us -- the function is present in this tree and was CALLED to obtain the "
-            "factor" % path)
+            "factor" % shown)
 
 
 MAD_FACTOR, ESTIMATOR_PROVENANCE = qfgy_estimator()
