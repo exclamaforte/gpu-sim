@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Evidence metrics for gpu-sim-qf7c -- every number is COMPUTED by running the guard.
 
-The claim: a branch that deletes a line a RECENT land added is refused, and the refusal
-NAMES THE LAND; a DELETES-LANDED:<path>:<reason> token in the branch's own commits exempts
-that path and only that path; a line older than the window is not protected; and the guard
-passes on this tree (which deletes nothing recently landed).
+The claim: a branch that deletes a line a RECENT land added is refused, and the refusal NAMES
+THE LAND; the exemption is DELETES-LANDED:<path>:<land-sha>:<reason>, and the guard verifies the
+land (exists, is an ancestor of the branch, touches the path, and ADDED that exact line) before it
+exempts anything -- so a token covers only its own land's lines, a token whose land is not on the
+branch is refused as stale, and a free-text ASSERT-LOSS-OK exempts nothing here; a line older than
+the window is not protected; and the guard passes on this tree.
 
 The arms are not re-implemented here: they are the tests in
 tests/test_qf7c_deletes_landed.py, called directly so that a failure of any arm raises here
@@ -27,9 +29,14 @@ TESTS = ROOT / "tests" / "test_qf7c_deletes_landed.py"
 ARMS = (
     ("a_recent_land_deletion_is_refused", "test_deletes_recent_line_refused"),
     ("the_refusal_names_the_land", "test_the_refusal_names_the_land_and_the_base_it_measured_against"),
-    ("a_token_for_the_path_exempts", "test_token_exempts"),
+    ("a_token_naming_the_real_land_passes", "test_structured_token_naming_the_real_land_passes_and_says_which"),
+    ("a_token_naming_a_non_ancestor_land_fails", "test_token_naming_a_land_that_is_not_an_ancestor_fails"),
+    ("two_deletions_one_token_fails_on_the_uncovered", "test_two_deletions_only_one_covered_fails_on_the_uncovered"),
+    ("a_token_for_a_land_that_did_not_add_the_line_fails", "test_token_for_a_land_that_did_not_add_the_line_is_refused"),
     ("a_token_for_another_path_does_not_exempt", "test_a_token_for_another_path_does_not_exempt"),
     ("a_token_without_a_reason_does_not_exempt", "test_a_token_without_a_reason_does_not_exempt"),
+    ("a_near_miss_token_is_named_back", "test_a_near_miss_token_is_named_back_to_the_author"),
+    ("assert_loss_ok_alone_does_not_exempt", "test_assert_loss_ok_alone_does_not_exempt"),
     ("a_line_outside_the_window_is_not_protected", "test_a_line_added_before_the_window_is_not_protected"),
 )
 
