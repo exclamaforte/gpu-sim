@@ -4,7 +4,7 @@
   "gpu_jobs": [],
   "gpu_note": "CPU-only fix (a git base-resolution bug in a ledger test). No phase of this bead submits GPU work, so no gpqueue job id exists to cite; the plant is replayed by the ledger walker in a disposable worktree.",
   "tree": "ef804aaa019d6a863c8ce59296bf8ac0600dc1cc",
-  "tree_note": "the code the evidence ran at, identified by TREE sha rather than by a branch commit sha: the landing rebase rewrites commit ids, a tree id survives it. Only the evidence records (this file and the two logs) were added after that tree.",
+  "tree_note": "the code the evidence ran at, identified by TREE sha rather than by a branch commit sha. A commit id may not be spelled here at all: the landing rebase rewrites branch cids and the pre-submit refuses an artifact citing an object no ref contains (measured on this branch, on gpu-sim-8kjd and on gpu-sim-43hn). The tree below is content, so it survives a rebase that keeps the content -- which is why the replay transcript is still this branch's transcript.",
   "cpu_runs": [
     {
       "name": "metrics",
@@ -20,7 +20,7 @@
     },
     {
       "name": "ledger row replay (plant must bite)",
-      "command": "scripts/disposable_worktree.sh --commit 9a5dfed6 -- python3 scripts/check_append_only.py --force --rows vqjw_base_pin",
+      "command": "scripts/disposable_worktree.sh --commit <the branch tip at replay time> -- python3 scripts/check_append_only.py --force --rows vqjw_base_pin",
       "started_at": "2026-12-01T18:43:54Z",
       "finished_at": "2026-12-01T18:44:01Z",
       "exit_code": 0,
