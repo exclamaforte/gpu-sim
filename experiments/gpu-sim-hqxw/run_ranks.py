@@ -61,6 +61,49 @@ def kill_group(p):
         pass
 
 
+def reap_segments(run_id, pids):
+    """Unlink the /dev/shm segments THIS run created, and only those.
+
+    gpu-sim-ueel: killing the processes was not enough. On 2026-11-30 nine abandoned ranks held
+    8.5 GB of VRAM for 11.7 h AND left 19 `gpusim-hqxw-4mib-*` segments (1.8 GB) in /dev/shm that
+    nobody owned -- the ranks' names were known to the run and never removed.
+
+    Two shapes must both be handled, because the naming contract changed underneath us (a landed
+    branch appends the owner pid; older builds do not):
+      /gpusim-<run_id>            no owner in the name -- the run's name, unlink it
+      /gpusim-<run_id>-<pid>      owner in the name -- unlink only when <pid> is a rank WE spawned
+    A name we cannot attribute is REPORTED and left alone. A blanket rm of /dev/shm by prefix is
+    exactly what the sweeper (gpu-sim-a8mb) must not do, and doing it here would be worse: this
+    runs inside every hqxw test.
+
+    The LAUNCHER is an owner too: since gpu-sim-64tp landed, the fabric appends the owner pid to the run
+    id, and for a plain `run_ranks.py` launch that owner is THIS process (the ranks compute the name from
+    their parent, so they agree on it). Measured the moment the landing reached this branch's base: the
+    collective left /dev/shm/gpusim-hqxw-4mib-<rid>-<run_ranks pid> behind, and the test's own assertion
+    named it.
+    """
+    import glob
+    removed, kept = [], []
+    names = ["/dev/shm/gpusim-" + run_id, "/dev/shm/gpusim-" + run_id + "-*"]
+    for path in {p for pat in names for p in glob.glob(pat)}:
+        tail = path.rsplit("-", 1)[-1]
+        owned = path == "/dev/shm/gpusim-" + run_id or (tail.isdigit() and int(tail) in pids)
+        if not owned:
+            kept.append(path)
+            continue
+        try:
+            os.unlink(path)
+            removed.append(path)
+        except FileNotFoundError:
+            pass
+        except OSError as exc:
+            kept.append("%s (%s)" % (path, exc))
+    if kept:
+        print("run_ranks: segments NOT removed (not attributable to this run): %s"
+              % ", ".join(kept), file=sys.stderr)
+    return removed
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--bin", required=True)
@@ -78,6 +121,12 @@ def main(argv=None):
         k, _, v = kv.partition("=")
         env[k] = v
 
+    run_id = None
+    for kv in args.env:
+        if kv.startswith("GPUSIM_RUN_ID="):
+            run_id = kv.split("=", 1)[1]
+    if run_id is None:
+        run_id = env.get("GPUSIM_RUN_ID")
     procs = {}
     try:
         for rank in (1, 0):                       # the waiting rank starts first
@@ -108,6 +157,11 @@ def main(argv=None):
         for p in procs.values():
             if p.poll() is None:
                 kill_group(p)
+        # gpu-sim-ueel: the ranks are gone, so their segments are garbage -- including on a CLEAN
+        # exit, because allreduce_test_size ends in _exit(0) and skips the library's atexit unlink
+        # (gpu-sim-k4k9). Unlink only names this run owns; report the rest.
+        if run_id:
+            reap_segments(run_id, {p.pid for p in procs.values()} | {os.getpid()})
 
     print(f"run_ranks: ranks exited {rcs}")
     return 0 if all(rc == 0 for rc in rcs.values()) else 1

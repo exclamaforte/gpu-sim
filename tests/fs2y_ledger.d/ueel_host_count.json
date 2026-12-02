@@ -1,0 +1,11 @@
+{
+  "name": "ueel_host_count",
+  "beads": [
+    "gpu-sim-ueel"
+  ],
+  "state": "passing",
+  "test": "tests/test_ueel_run_scope.py::UeelRunScopeTest::test_a_host_wide_observation_cannot_move_the_record",
+  "bound_calls": 1,
+  "mutation": "ueel_host_count_restored",
+  "verification": "mutation_plant"
+}
