@@ -1,0 +1,14 @@
+{
+  "bead": "gpu-sim-hyhk",
+  "cpu_only": true,
+  "jobs": [],
+  "why_no_gpu": "a git-history check over throwaway repositories: no device, no CUDA context, no NCCL, so a queue slot would be wasted and the job would be killed for ~0% GPU use",
+  "cpu_runs": [
+    {
+      "command": "bash experiments/gpu-sim-hyhk/run.sh",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-hyhk/output.log",
+      "what": "the two window arms run as programs (a branch deleting only old code passes and the guard says the line was not protected; a recent land's line is still refused without a token), the guard applied to this tree, and the module's own pytest count"
+    }
+  ]
+}

@@ -190,6 +190,33 @@ def test_assert_loss_ok_alone_does_not_exempt():
         assert "guard_line" in r.stdout, r.stdout
 
 
+def test_a_branch_that_deletes_old_code_passes_with_no_token():
+    """gpu-sim-hyhk: the WINDOW asserted on the guard's VERDICT, not only on its helper.
+
+    The rework that made the exemption a verified claim about a land dropped the window condition, so
+    every deleted line became a violation -- and a line older than the window can never be covered by
+    a token, because there is no land to name. A branch refactoring old code was therefore
+    impossible to gate. This arm fails on that guard and passes on this one; the previous arm only
+    asserted on recent_added_lines(), which is why the regression got through.
+    """
+    from scripts.check_deletes_landed import N_COMMITS
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td) / "repo"
+        root.mkdir()
+        _git(root, "init", "-q", "-b", "main")
+        _git(root, "config", "user.email", "t@e.com")
+        _git(root, "config", "user.name", "t")
+        _commit(root, "add old_line", text="old_line\nkeep\n")
+        for i in range(N_COMMITS + 2):
+            _commit(root, "churn %d" % i, text="old_line\nkeep\no%d\n" % i)
+        _git(root, "checkout", "-q", "-b", "lab/t11")
+        _commit(root, "refactor old code away", text="keep\no%d\n" % (N_COMMITS + 1))
+        r = _guard(root, "lab/t11")
+        assert r.returncode == 0, (r.returncode, r.stdout, r.stderr)
+        assert "NOT PROTECTED" in r.stdout, r.stdout
+        assert "old_line" in r.stdout, r.stdout
+
+
 def test_a_line_added_before_the_window_is_not_protected():
     """The guard protects RECENT additions: an old line may be deleted without a token.
 
