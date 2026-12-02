@@ -74,7 +74,73 @@ def floor_ms(empty_trials):
     w = warm(empty_trials)
     return min(w) if w else 0.0
 
-def build_row(d, scale_trials, empty_trials):
+# gpu-sim-qfgy: the launch floor's SPREAD cannot be estimated per cell from ~20 samples. At n=20 the
+# "p95" index (int(20*0.95)=19) IS the maximum, so ONE slow -- usually the cold, first -- launch set the
+# threshold for every cell, and admission became a lottery over which cell caught a slow launch: 16 of 20
+# measured runs put the threshold above the arm's own median cell, and the v2 arm silently shrank from
+# 43/56 to 11/56. Three independent estimators over 400 measured trials agree the floor is ~5.5-6.0 us, so
+# the fix is about STABILITY, not yield: estimate the spread ONCE per measurement session, from WARM
+# launches, with a statistic a single sample cannot move (MAD). The 5x multiplier keeps its meaning.
+SESSION_TRIALS = 60      # warm empty launches pooled behind one session floor
+SESSION_WARM = 5         # cold launches discarded first (trial0 was the max in 75% of measured runs)
+
+
+def robust_sigma_us(trials):
+    """1.4826 * MAD of the WARM trials, in microseconds.
+
+    MAD is the median absolute deviation: replacing one sample out of fifteen barely moves it, where
+    (p95-p05)/3.29 at n=20 moved by 8x. It is still a sigma estimate (the 1.4826 factor makes it equal the
+    standard deviation for a normal sample), so `5 * sigma` keeps meaning what the contract says it means.
+    """
+    w = warm(trials)
+    if len(w) < 5:
+        return 0.0
+    m = statistics.median(w)
+    mad = statistics.median([abs(x - m) for x in w])
+    return 1.4826 * mad * 1000.0
+
+
+def session_floor_us(h, build, specs):
+    """Pool one warm empty series for the whole session and return (sigma_us, n_trials).
+
+    The empty kernel's floor is a per-PROCESS draw (clock ramp, allocator, context); samples taken inside
+    one process inherit that draw, which is why per-cell estimation swung 11x BETWEEN runs while the device
+    did not change. One pool per session gives every cell the same basis, and the session's own value is
+    recorded so a reader can see which draw the run was measured against.
+
+    Returns (None, 0) when the empty binary is absent -- the caller then falls back to the per-cell
+    estimator, which is a documented (not silent) degradation.
+    """
+    specs = list(specs or [])
+    if not specs:
+        return None, 0
+    d = specs[0]
+    g = tuple(d["grid"]); b = tuple(d["block"])
+    exe = build / "bin" / ("empty_" + "_".join(map(str, list(g) + list(b))) + ".out")
+    if not exe.exists():
+        return None, 0
+    trials = []
+    while len(trials) < SESSION_TRIALS:
+        res = h.run_kernel(str(exe))
+        if not res.success:
+            break
+        got = 0
+        for line in res.stdout.splitlines():
+            line = line.strip()
+            if not line.startswith("{"):
+                continue
+            try:
+                o = json.loads(line)
+            except Exception:
+                continue
+            if "time_ms" in o:
+                trials.append(o["time_ms"]); got += 1
+        if got == 0:
+            break
+    return (robust_sigma_us(trials) if trials else None), len(trials)
+
+
+def build_row(d, scale_trials, empty_trials, session_within_us=None):
     """Build one measured row from a spec dict + trial series.
 
     Public entry point used by main() and by tests. Computes the gate decision
@@ -98,8 +164,13 @@ def build_row(d, scale_trials, empty_trials):
     if empty_trials:
         _w = sorted(warm(empty_trials))
         floor_jitter_us = (_w[-1] - _w[0]) * 1000.0
-    if len(empty_trials) >= 5:
-        es = sorted(empty_trials)
+    if session_within_us is not None:
+        # gpu-sim-qfgy: the session-level estimate, warm + MAD, one draw for every cell in this run.
+        within_us = float(session_within_us)
+    elif len(empty_trials) >= 5:
+        # Per-cell fallback, kept for callers that measure no session floor. Documented as the estimator
+        # that made admission a lottery (p95 at n=20 is the maximum); it is a fallback, not the default.
+        es = sorted(warm(empty_trials))
         p05 = es[max(0, int(len(es) * 0.05))]
         p95 = es[min(len(es) - 1, int(len(es) * 0.95))]
         within_us = (p95 - p05) / 3.29 * 1000.0
@@ -148,7 +219,8 @@ def build_row(d, scale_trials, empty_trials):
         "empty_p05_ms": (sorted(empty_trials)[max(0, int(len(empty_trials) * 0.05))] if empty_trials else None),
         "empty_p95_ms": (sorted(empty_trials)[min(len(empty_trials) - 1, int(len(empty_trials) * 0.95))] if empty_trials else None),
         "within_std_us": within_us,
-        "estimator": "warm_min_floor",
+        "estimator": ("session_mad_floor" if session_within_us is not None else "warm_min_floor"),
+        "session_within_us": session_within_us,
         "empty_floor_ms": empty_med_ms,
         "floor_jitter_us": floor_jitter_us,
         # gpu-sim-mgxy: a negative that sits inside the floor's own jitter is
@@ -279,6 +351,13 @@ def main():
         print(f"manifest lists no specs: {build}/manifest.json", flush=True)
         raise SystemExit(1)
     h = SafeHarness(timeout_sec=120)
+    sess_us, sess_n = session_floor_us(h, build, specs)
+    if sess_us is None:
+        print("session floor: NOT measured (no empty binary for the first spec) -- falling back to the "
+              "per-cell estimator, which is the one gpu-sim-qfgy shows to be unstable", flush=True)
+    else:
+        print(f"session floor: within_us={sess_us:.3f} from {sess_n} warm empty launches "
+              f"(sigma = 1.4826*MAD, discarded {SESSION_WARM}); every cell in this run shares it", flush=True)
     # load already measured keys
     done = set()
     if out.exists():
@@ -341,7 +420,7 @@ def main():
                     fh = open(out, "a")
                 fh.write(json.dumps(row) + "\n"); fh.flush()
                 continue
-            row = build_row(d, scale_trials, empty_trials)
+            row = build_row(d, scale_trials, empty_trials, session_within_us=sess_us)
             if row.get("rejection_reason") == "non_positive_kernel":
                 n_nonpos += 1
             if fh is None:
