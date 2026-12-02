@@ -1,0 +1,14 @@
+{
+  "bead": "gpu-sim-hkro",
+  "cpu_only": true,
+  "jobs": [],
+  "why_no_gpu": "the subject is a gate log directory and a JSON record: no device, no CUDA context, no NCCL, so a queue slot would be wasted and the job would be killed for ~0% GPU use",
+  "cpu_runs": [
+    {
+      "command": "bash experiments/gpu-sim-hkro/run.sh",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-hkro/output.log",
+      "what": "the fourteen arms run as programs: the fast/full marker semantics, the citation-scope refusals (fast dir unqualified, qualified, full run, legacy dir), the pytest summary parser, and the three record_suite --check refusals plus --from-log -- plus the citation-scope checker applied to this tree, and the module's own pytest count"
+    }
+  ]
+}

@@ -1,0 +1,125 @@
+#!/usr/bin/env python3
+"""Evidence metrics for gpu-sim-hkro -- every number is COMPUTED by running the code.
+
+The claim: a gate directory now says which mode it was (RUN.json + a skipped_suite marker in fast
+mode), a citation that points at a fast gate dir must say the suite did not run, and the last
+post-land suite leaves a record that the next land can read (and that refuses to excuse a red run or
+a rewritten tip).
+
+The arms are the tests in tests/test_hkro_gate_scope.py, called directly so a failure of any arm
+raises here too; pytest's count for that module is measured separately.  `--write` rewrites
+metrics.json and run.sh byte-compares it on re-execution, so a hand-edited record fails the gate.
+"""
+import argparse
+import importlib.util
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+ART = ROOT / "experiments" / "gpu-sim-hkro"
+TESTS = ROOT / "tests" / "test_hkro_gate_scope.py"
+SCOPE = ROOT / "scripts" / "check_gate_citation_scope.py"
+
+ARMS = (
+    ("fast_mode_writes_marker_and_run_json", "test_fast_mode_writes_the_marker_and_run_json"),
+    ("full_mode_records_suite_ran", "test_full_mode_records_that_the_suite_ran"),
+    ("full_rerun_clears_stale_marker", "test_a_full_rerun_clears_a_stale_marker"),
+    ("fast_citation_without_qualification_refused", "test_a_citation_of_a_fast_gate_must_say_the_suite_did_not_run"),
+    ("qualified_fast_citation_passes", "test_a_citation_that_says_the_suite_did_not_run_passes"),
+    ("full_run_citation_needs_no_qualification", "test_a_full_run_citation_needs_no_qualification"),
+    ("legacy_gate_dir_is_unverifiable", "test_a_legacy_gate_dir_is_unknown_not_failed"),
+    ("pytest_summary_parsed", "test_pytest_summary_is_parsed"),
+    ("absent_summary_records_nothing", "test_pytest_summary_that_is_absent_records_nothing"),
+    ("check_refuses_missing_record", "test_check_refuses_a_missing_record"),
+    ("check_refuses_rewritten_tip", "test_check_refuses_a_record_from_a_tip_not_in_this_history"),
+    ("check_refuses_red_record", "test_check_refuses_a_record_of_a_failing_suite"),
+    ("check_accepts_green_record", "test_check_accepts_a_green_record_on_this_history"),
+    ("from_log_records_existing_run", "test_from_log_records_a_run_that_already_happened"),
+)
+
+
+def load_tests():
+    sys.path.insert(0, str(ROOT))
+    spec = importlib.util.spec_from_file_location("hkro_arms", TESTS)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def pytest_count():
+    env = {"CUDA_VISIBLE_DEVICES": "", "PATH": "/usr/bin:/bin:/usr/local/bin",
+           "HOME": str(Path.home())}
+    run = subprocess.run([sys.executable, "-m", "pytest", "-q", "--no-header", str(TESTS)],
+                         cwd=str(ROOT), env=env, capture_output=True, text=True)
+    print("hkro: pytest %s -> %s" % (TESTS.name, (run.stdout or run.stderr).strip().splitlines()[-1]))
+    if run.returncode != 0:
+        print(run.stdout + run.stderr, file=sys.stderr)
+        raise SystemExit("hkro: the module's own tests do not pass, so nothing below is measured")
+    counts = re.findall(r"(\d+) passed", run.stdout or "")
+    if not counts or int(counts[-1]) == 0:
+        raise SystemExit("hkro: pytest reported no passing tests:\n" + run.stdout)
+    return int(counts[-1])
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--write", action="store_true",
+                    help="write metrics.json in place (the mode measure.json declares)")
+    args = ap.parse_args(argv)
+
+    tests = load_tests()
+    measured = {}
+    for key, fn_name in ARMS:
+        fn = getattr(tests, fn_name)
+        try:
+            fn()
+        except Exception as exc:  # noqa: BLE001 - the arm's own assertion IS the measurement
+            raise SystemExit("hkro: arm %s (%s) failed: %s: %s"
+                             % (key, fn_name, type(exc).__name__, exc))
+        measured[key] = 1
+        print("hkro: arm %s -> ok (%s)" % (key, fn_name))
+
+    tests_passed = pytest_count()
+
+    # The citation-scope checker on THIS tree: a branch that cites no gate dir must not be refused by
+    # the stage it is adding (the same self-application the deletes-landed guard needed).
+    run = subprocess.run([sys.executable, str(SCOPE)], cwd=str(ROOT), capture_output=True, text=True)
+    for line in (run.stdout or run.stderr).strip().splitlines():
+        print("hkro: scope | %s" % line)
+    if run.returncode != 0:
+        print(run.stdout + run.stderr, file=sys.stderr)
+        raise SystemExit("hkro: the scope checker refuses THIS tree, so it cannot ship as a stage")
+
+    metrics = {
+        # gpu-sim-s2qj citation ratchet: a CPU-only repo check, no GPU job and no gate of its own.
+        "gate": "none -- CPU-only repo check, no gate run",
+        "arms_measured": len(measured),
+        "tests_passed": tests_passed,
+        "scope_checker_clean_on_this_tree": 1,
+    }
+    metrics.update(measured)
+
+    expected = {"scope_checker_clean_on_this_tree": 1, "arms_measured": len(ARMS)}
+    expected.update({k: 1 for k, _ in ARMS})
+    for key, want in expected.items():
+        if metrics[key] != want:
+            raise SystemExit("hkro: %s measured %r, expected %r -- the evidence does not support "
+                             "the claim" % (key, metrics[key], want))
+
+    blob = json.dumps(metrics, indent=2, sort_keys=True) + "\n"
+    target = ART / "metrics.json"
+    if args.write:
+        before = target.read_bytes() if target.exists() else None
+        target.write_text(blob)
+        print("hkro: metrics.json written; bytes %s"
+              % ("unchanged" if before == blob.encode() else "CHANGED"))
+    else:
+        print(blob, end="")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

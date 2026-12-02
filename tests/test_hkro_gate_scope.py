@@ -61,8 +61,13 @@ def test_fast_mode_writes_the_marker_and_run_json():
         marker = Path(td) / "skipped_suite"
         assert marker.exists(), written
         doc = json.loads((Path(td) / "RUN.json").read_text())
-        assert doc["mode"] == "fast" and doc["suite_ran"] is False, doc
-        assert doc["stages_passed"] == 17 and doc["advisory"] == 2, doc
+        # one comparison per assert on purpose: a single `and`-chain classifies as one BoolOp,
+        # and the pre-submit's vacuous-test rule only counts plain comparisons (lab.py
+        # _strength_of_assert_expr), so a chained test reads as having no assertions at all.
+        assert doc["mode"] == "fast", doc
+        assert doc["suite_ran"] is False, doc
+        assert doc["stages_passed"] == 17, doc
+        assert doc["advisory"] == 2, doc
         assert any("did NOT run" in c for c in doc["criteria"]), doc
 
 
@@ -73,7 +78,8 @@ def test_full_mode_records_that_the_suite_ran():
         marker = Path(td) / "skipped_suite"
         assert not marker.exists()
         doc = json.loads((Path(td) / "RUN.json").read_text())
-        assert doc["suite_ran"] is True and doc["mode"] == "full", doc
+        assert doc["suite_ran"] is True, doc
+        assert doc["mode"] == "full", doc
 
 
 def test_a_full_rerun_clears_a_stale_marker():
@@ -233,5 +239,7 @@ def test_from_log_records_a_run_that_already_happened():
         rs = _suite_mod(root)
         assert rs.do_from_log(str(log)) == 0
         doc = json.loads(rs.RECORD.read_text())
-        assert doc["passed"] == 1500 and doc["skipped"] == 21 and doc["rc"] == 0, doc
+        assert doc["passed"] == 1500, doc
+        assert doc["skipped"] == 21, doc
+        assert doc["rc"] == 0, doc
         assert doc["tip"] == _git(root, "rev-parse", "HEAD"), doc

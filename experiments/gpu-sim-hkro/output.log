@@ -1,0 +1,26 @@
+hkro: arm fast_mode_writes_marker_and_run_json -> ok (test_fast_mode_writes_the_marker_and_run_json)
+hkro: arm full_mode_records_suite_ran -> ok (test_full_mode_records_that_the_suite_ran)
+hkro: arm full_rerun_clears_stale_marker -> ok (test_a_full_rerun_clears_a_stale_marker)
+hkro: arm fast_citation_without_qualification_refused -> ok (test_a_citation_of_a_fast_gate_must_say_the_suite_did_not_run)
+hkro: arm qualified_fast_citation_passes -> ok (test_a_citation_that_says_the_suite_did_not_run_passes)
+hkro: arm full_run_citation_needs_no_qualification -> ok (test_a_full_run_citation_needs_no_qualification)
+hkro: arm legacy_gate_dir_is_unverifiable -> ok (test_a_legacy_gate_dir_is_unknown_not_failed)
+hkro: arm pytest_summary_parsed -> ok (test_pytest_summary_is_parsed)
+hkro: arm absent_summary_records_nothing -> ok (test_pytest_summary_that_is_absent_records_nothing)
+suite record: MISSING -- no post-land suite has been recorded (docs/suite_record.json).
+  a --fast gate says nothing about the suite; after landing, run
+  'python3 scripts/record_suite.py --write' (or --from-log <pytest log>) and commit it
+hkro: arm check_refuses_missing_record -> ok (test_check_refuses_a_missing_record)
+suite record: names tip 3eacdba7, which is NOT in this branch's history (a rewritten tip is not evidence)
+hkro: arm check_refuses_rewritten_tip -> ok (test_check_refuses_a_record_from_a_tip_not_in_this_history)
+suite record: tip 361166be rc=1, 1333 passed / 4 failed / 21 skipped, recorded ? (0 commit(s) back)
+suite record: that run FAILED -- main was red at that tip; fix forward before stacking
+hkro: arm check_refuses_red_record -> ok (test_check_refuses_a_record_of_a_failing_suite)
+suite record: tip 361166be rc=0, 1500 passed / 0 failed / 21 skipped, recorded 2026-12-02T00:00:00Z (0 commit(s) back)
+hkro: arm check_accepts_green_record -> ok (test_check_accepts_a_green_record_on_this_history)
+record_suite: wrote docs/suite_record.json from /home/gabe/Documents/gpu-sim/.lab/tmp/implementer/tmprnjum2ey/suite.log (tip 361166be, rc 0, 1500 passed / 0 failed)
+hkro: arm from_log_records_existing_run -> ok (test_from_log_records_a_run_that_already_happened)
+hkro: pytest test_hkro_gate_scope.py -> 14 passed in 0.54s
+hkro: scope | OK: gate citation scope: 0 citation(s) checked against what their runs recorded
+hkro: metrics.json written; bytes unchanged
+hkro: metrics reproduce byte-for-byte from committed code
