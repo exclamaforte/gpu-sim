@@ -1,0 +1,14 @@
+{
+  "bead": "gpu-sim-yesa",
+  "cpu_only": true,
+  "jobs": [],
+  "why_no_gpu": "the subject is a git-history guard and a record checker: no device, no CUDA context, no NCCL, so a queue slot would be wasted and the job would be killed for ~0% GPU use",
+  "cpu_runs": [
+    {
+      "command": "bash experiments/gpu-sim-yesa/run.sh",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-yesa/output.log",
+      "what": "seven staleness arms and three guard arms run as programs (a real generator passes; a hand-edited record fails naming the path; a declared output the command does not produce fails naming it; out-of-tree and metrics-less declarations are refused; the guard skips exactly the declared outputs and nothing else), plus the guard applied to this tree and both modules' pytest counts"
+    }
+  ]
+}

@@ -19,6 +19,18 @@ equal the COMMITTED bytes; a difference means the record was not produced by thi
 the stale-number class this repo keeps paying for. The committed bytes are restored afterwards, so the
 check leaves the tree as it found it.
 
+GENERATOR-OWNED OUTPUTS (gpu-sim-yesa, PI ruling 2026-12-02): a declaration may list the other files its
+command rewrites --
+
+    {"command": ["bash", "run.sh"], "gpu": false, "wall_bound_s": 600,
+     "outputs": ["metrics.json", "output.log"]}
+
+-- and then this stage is BOTH the check that they are generated and the licence for gpu-sim-qf7c's
+deletes-landed guard to skip them. Every declared output is MOVED ASIDE before the command runs and the
+command must recreate it: a declaration that claims a hand-written file is generated is itself a defect,
+and this is where it fails. Only `metrics.json` is also compared byte-for-byte (a transcript legitimately
+differs per run); the rest need only come back. Paths must stay inside the artifact directory.
+
 NO DECLARATION IS NOT A PASS: an artifact changed by a branch that declares no measuring mode FAILS with
 the remedy, because "there is nothing to re-run" is the vacuous case this bead is about.
 
@@ -81,6 +93,11 @@ def _status(root):
     seen = {}
     for line in out.stdout.splitlines():
         code, _, path = line[:2], line[2:3], line[3:]
+        # scratch and interpreter caches are not the measuring mode's product (gpu-sim-u6j5 puts scratch
+        # in .lab/tmp by policy; a PYTHONPYCACHEPREFIX makes the CHILD python write .pyc there when it runs
+        # with a different cwd). Counting them as "the run rewrote ..." made the report wrong.
+        if "/.lab/tmp/" in path or "/pycache/" in path or "__pycache__" in path:
+            continue
         seen[path] = code
     return seen
 
@@ -140,12 +157,30 @@ def check(root, exp, verbose=False):
         if isinstance(cmd, str):
             cmd = ["bash", "-lc", cmd]
         bound = float(decl.get("wall_bound_s", 600))
+        declared_outputs = decl.get("outputs") or ["metrics.json"]
+        if not isinstance(declared_outputs, list) or not all(isinstance(o, str) for o in declared_outputs):
+            return False, ["%s: measure.json 'outputs' must be a list of paths" % exp.name]
+        for out in declared_outputs:
+            if out.startswith("/") or ".." in Path(out).parts:
+                return False, ["%s: measure.json declares output %r, which is outside the artifact "
+                               "directory; a generated output is declared in place" % (exp.name, out)]
+        if "metrics.json" not in declared_outputs:
+            return False, ["%s: measure.json must list metrics.json among its outputs -- that is the "
+                           "record this stage compares" % exp.name]
     except Exception as exc:                             # noqa: BLE001
         return False, ["%s: measure.json is unusable (%s)" % (exp.name, exc)]
     committed = _committed(root, rel_metrics)
     if committed is None:
         return False, ["%s: metrics.json is not committed; there is nothing to compare against" % exp.name]
     before_status = _status(root)
+    # PI (d): the declaration has to be TRUE. Move every declared output aside and require the command
+    # to recreate it; a hand-written file declared as generated fails here, by name.
+    aside = {}
+    for out in declared_outputs:
+        path = exp / out
+        if path.exists():
+            aside[out] = path.read_bytes()
+            path.unlink()
     env = dict(os.environ, **PINS)
     if not decl.get("gpu", False):
         env["CUDA_VISIBLE_DEVICES"] = ""                 # a CPU-declared artifact must not touch a device
@@ -157,11 +192,22 @@ def check(root, exp, verbose=False):
         return False, ["%s: measuring mode exceeded its declared wall bound (%ss)" % (exp.name, bound)]
     after = metrics.read_bytes() if metrics.exists() else b""
     same = after == committed
+    not_produced = [o for o in declared_outputs if not (exp / o).exists()]
     restored, removed = _restore_touched(root, before_status)
     _restore(root, rel_metrics, committed)
+    for out, blob in aside.items():                       # anything the run did not recreate
+        if not (exp / out).exists():
+            (exp / out).write_bytes(blob)
     if run.returncode != 0:
         tail = ((run.stdout or "") + (run.stderr or ""))[-800:].strip()
         return False, ["%s: measuring mode exited %d: %s" % (exp.name, run.returncode, tail)]
+    if not_produced:
+        return False, [
+            "%s: measure.json declares %s as generated, but the declared command does not produce %s. A "
+            "declaration that claims a hand-written file is generated is a defect (gpu-sim-yesa): either "
+            "make the command write it or stop declaring it -- the deletes-landed guard skips declared "
+            "outputs precisely because this stage re-derives them."
+            % (exp.name, ", ".join(declared_outputs), ", ".join(not_produced))]
     if not same:
         before_lines = committed.decode("utf-8", "replace").splitlines()
         after_lines = after.decode("utf-8", "replace").splitlines()
@@ -170,9 +216,13 @@ def check(root, exp, verbose=False):
             "%s: the COMMITTED metrics.json is not what this tree measures. Re-run the measuring mode "
             "and commit the regenerated file. First lines only in the fresh measurement: %s"
             % (exp.name, diffs)]
-    if restored or removed:
+    # a DECLARED output being rewritten is the point, not a side effect (gpu-sim-yesa): only report what
+    # the declaration does not cover
+    declared_rel = {str((exp / out).relative_to(root)) for out in declared_outputs}
+    unexpected = [r for r in (restored + removed) if r not in declared_rel]
+    if unexpected:
         msgs.append("%s: the measuring mode also rewrote %s; restored from HEAD"
-                    % (exp.name, ", ".join(restored + removed)))
+                    % (exp.name, ", ".join(unexpected)))
     if verbose:
         msgs.append("%s: metrics.json matches a fresh measurement of this tree" % exp.name)
     return True, msgs or ["%s: metrics.json matches a fresh measurement of this tree" % exp.name]

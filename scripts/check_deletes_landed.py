@@ -42,10 +42,12 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import subprocess
 import sys
+from pathlib import Path
 
 REPO = subprocess.run(["git", "rev-parse", "--show-toplevel"],
                       capture_output=True, text=True).stdout.strip() or os.getcwd()
@@ -176,6 +178,35 @@ def parse_tokens(messages: str) -> tuple[list[Token], list[str]]:
     return tokens, near_miss
 
 
+def declared_generator_outputs(root: str | None = None) -> dict[str, tuple[str, list[str]]]:
+    """{tree-relative path: (declaration path, declared outputs)} for GENERATOR-OWNED outputs.
+
+    gpu-sim-yesa (PI ruling 2026-12-02): a record a generator rewrites is exempt from this guard, but
+    only if the artifact DECLARES it -- `experiments/<id>/measure.json` with an `outputs` list (default
+    ["metrics.json"]).  Nothing is inferred from a filename, a suffix or a comment: an undeclared path
+    keeps the token requirement, and a declaration that is false is caught by the staleness stage, which
+    re-executes the declared command and requires it to recreate every declared output.
+    """
+    base = Path(root or REPO) / "experiments"
+    owned: dict[str, tuple[str, list[str]]] = {}
+    if not base.is_dir():
+        return owned
+    for decl in sorted(base.glob("*/measure.json")):
+        try:
+            doc = json.loads(decl.read_text())
+        except (ValueError, OSError):
+            continue                       # an unreadable declaration exempts nothing
+        outs = doc.get("outputs") or ["metrics.json"]
+        if not isinstance(outs, list) or not all(isinstance(o, str) for o in outs):
+            continue
+        rel_decl = str(decl.relative_to(Path(root or REPO)))
+        for out in outs:
+            if out.startswith("/") or ".." in Path(out).parts:
+                continue                   # out-of-tree declarations are not a licence
+            owned["%s/%s" % (decl.parent.relative_to(Path(root or REPO)), out)] = (rel_decl, outs)
+    return owned
+
+
 def commit_messages(branch: str, base: str, merge_base: str) -> str:
     return git("log", f"{merge_base}..{branch}", "--format=%B")
 
@@ -202,12 +233,18 @@ def main(argv=None) -> int:
     for t in tokens:
         by_path.setdefault(t.path, []).append(t)
 
+    owned = declared_generator_outputs()
     deleted = branch_deleted_lines(branch, base, merge_base)
     violations: list[tuple[str, str, str, list[Token]]] = []
     verified: list[tuple[str, str, Token]] = []
     outside_window: list[tuple[str, str]] = []
 
+    generator_owned: list[tuple[str, str, list[str]]] = []
     for path, lines in deleted.items():
+        if path in owned:
+            decl, outs = owned[path]
+            generator_owned.append((path, decl, outs))
+            continue
         cands = by_path.get(path, [])
         for line in lines:
             covered = None
@@ -229,6 +266,11 @@ def main(argv=None) -> int:
                 outside_window.append((path, line))
                 continue
             violations.append((path, line, land, cands))
+
+    for path, decl, outs in generator_owned:
+        print("GENERATOR-OWNED %s: skipped -- declared by %s outputs=%s; the gate's staleness stage "
+              "re-executes that command and refuses a hand-edited record, so a token here would be "
+              "weaker than the check beside it (gpu-sim-yesa)" % (path, decl, outs))
 
     for path, line, t in verified:
         print("VERIFIED %s: %r is covered by land %s \"%s\" (this token names an ancestor of %s "
