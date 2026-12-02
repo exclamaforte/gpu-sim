@@ -42,7 +42,9 @@ def build(text=None):
     return {
         "bead": "gpu-sim-ueel",
         "subject": "an overrunning rank must leave no process and no /dev/shm segment",
-        "cpu_only": True,
+        # DERIVED, not asserted by fiat (PI RULE B): run.sh prints cpu_only=1 when it exported the empty device
+        # list itself, so this field fails when the mode stops being CPU-only instead of repeating a literal.
+        "cpu_only": _num(text, "cpu_only") == 1,
         "overrun_reproduced": {
             "hang_return_code": _num(text, "hang_rc"),
             # NO process count: scan_ranks.py counts every process on the HOST running the fake-rank script

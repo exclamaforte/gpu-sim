@@ -36,21 +36,32 @@ What remained, and is fixed here:
          teardown message present                                    1
          (host-wide note: rank processes running the script or the   host_note_rank_procs
           shared binary anywhere on the host -- transcript only)
-    C  one REAL 2-rank collective through gpqueue                    job 20261202t132002-b061f410
+    C  case C under the committed mode (CPU-only by construction)    caseC_job=<none>, mode=cpu_fallback
          segments for THAT RUN's rid before / after                  0 / 0
-         device citation: the queue job that ran THIS tree's code     exit 0, cited by id in job.json
+         device citation (a SEPARATE run, cited by id)               job 20261202t132002-b061f410
 
-The two files say different things on purpose, and neither claims the other's provenance. `output.log` is
-what `bash run.sh --measure` reproduces on this machine without the device. `case_c_evidence.txt` is written
-by the same script from the run's own summary, its rid and the rid-scoped counts, and it is RE-CREATED BY
-EVERY RUN -- its `mode=` line says which run wrote the copy you are reading, and the copy committed in this
-branch is the CPU fallback's, because the measuring mode the gate re-executes has the device hidden. The
-device evidence is the job `job.json` names, cited by id; its INNER ranks' line lives in the queue store and
-is not pasted into the tree.
+`<none>` in row C is not a missing citation: it is the record saying that **this run submitted no queue job**
+because `run.sh --measure`/`--verify` export `CUDA_VISIBLE_DEVICES=` themselves (see the `cpu_only=1` line that
+opens `output.log`). The device run and the CPU record are different runs, and neither claims the other's
+provenance:
 
-The three new tests are CPU-only **on purpose**: the teardown is the subject, so the ranks are a script
-that creates the segment the fabric would create and then hangs. That keeps the device time where the
-device is the subject -- one queue job here, not one per suite run.
+* the committed `output.log` / `metrics.json` are what `bash run.sh --measure` reproduces on this machine with
+  no device visible -- no environment variable to remember, no queue job, byte-reproducible under the gate;
+* the device half is queue job `20261202t132002-b061f410`, cited by id in `job.json`: its queue-store record's
+  cwd is this worktree and its command is this worktree's `run_ranks.py` (exit 0, log ends
+  `run_ranks: ranks exited {1: 0, 0: 0}`). That record holds the INNER ranks' line and **no outer pytest
+  summary**; the pytest summary in `case_c_evidence.txt` is this tree's own, printed by the committed test.
+  Nothing is re-pasted into the tree. The r1-era job `20261202t111540-1f21a1d1` is deliberately NOT cited: it
+  ran the r1-era tree, and no claim here rests on it.
+
+`case_c_evidence.txt` is RE-CREATED BY EVERY RUN: its `mode=` line says which run wrote the copy you are
+reading, and its `caseC_job_note=` line says in the same file whether that run submitted the job or whether the
+cited job is a separate run (the gate's copy is always the latter). A reviewer following the recipe with the
+device visible used to submit real queue jobs -- three of them, one of which timed out -- which is why the
+export is now in the script rather than in the instructions.
+
+The three new tests are CPU-only **on purpose**: the teardown is the subject, so the ranks are a script that
+creates the segment the fabric would create and then hangs. Device time stays a single cited run.
 
 ## Cleanup performed, and how it was checked
 
@@ -69,9 +80,10 @@ rather than a leak -- and it is not answered here.
 
 ## Which record is committed, and why it is not the real collective
 
-The gate re-derives a record with the device hidden, so the COMMITTED `metrics.json` is the CPU-side one:
-`pytest` is the verbatim `1 skipped, 4 deselected` case-C line, `mode` is `cpu_fallback`, and the fallback's
-own summary (`3 passed`) plus `case_c_verdict: OK` carry the acceptance. The device half is a separate claim
+`run.sh --measure`/`--verify` export the empty device list themselves, so the COMMITTED `metrics.json` is the
+CPU-side one on any box's re-run -- a GPU being visible changes nothing: `pytest` is the verbatim `1 skipped, 4
+deselected` case-C line, `mode` is `cpu_fallback`, `cpu_only` is derived from the run's own `cpu_only=1` line,
+and the fallback's own summary (`3 passed`) plus `case_c_verdict: OK` carry the acceptance. The device half is a separate claim
 with its own citation (PI RULE A, a citation must name the code it ran): the real 2-rank collective was run
 at THIS rework's code by queue job `20261202t132002-b061f410` -- the queue record's cwd is this worktree and
 its command is this worktree's `run_ranks.py`, exit 0, and its log ends `run_ranks: ranks exited {1: 0, 0:
@@ -90,10 +102,12 @@ record is a function of the host rather than of this tree (PI ruling, 2026-12-02
 `host_note_*` lines in `output.log`, where a reader can see them without a byte comparison promising they
 are reproducible.
 
-The literal job id lives in the two places that are allowed to carry it -- `output.log` (the run's own
-transcript, `caseC_job=<id>.json`) and `job.json` (the citation) -- and NOT in `metrics.json`: it embeds a
-timestamp, so a derived record holding it would differ on every run and could never converge under a byte
-comparison. `metrics.json` therefore states THAT the run's own job was named and asserted (`job_named: 1`)
+The literal job id lives in `job.json` (the citation) and, only when a run submitted one, in that run's
+`output.log` (`caseC_job=<id>.json`). In the committed CPU-mode record `caseC_job` is `<none>` and the line under
+it -- `caseC_job_note=this run submitted NO job ... the SEPARATE device run job.json cites is not the source of
+any number in this file` -- says so, because `<none>` beside a literal id elsewhere is exactly the "a record
+claims a provenance it lacks" defect. It cannot go in `metrics.json` at all: it embeds a timestamp, so a derived
+record holding it would differ on every run and could never converge under a byte comparison. `metrics.json` therefore states THAT the run's own job was named and asserted (`job_named: 1`)
 and `case_c_verdict: OK` from the run's own verdict line, while the id itself is a citation a reader can look
 up in `~/.local/state/gpqueue/jobs`. The 96l8 stage compares `metrics.json` and restores every path the
 measuring mode rewrote, so the log's job id neither blocks a stale-record verdict nor leaves the worktree

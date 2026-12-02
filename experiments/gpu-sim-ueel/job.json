@@ -1,14 +1,14 @@
 {
   "bead": "gpu-sim-ueel",
-  "cpu_only": false,
-  "why_no_gpu": "the teardown half is CPU-only by design (the ranks are a stand-in script); the device half is one real collective through gpqueue, cited above by the job that ran THIS tree's code",
+  "cpu_only": true,
+  "why_no_gpu": "the record's modes are CPU-only BY CONSTRUCTION: run.sh --measure/--verify export CUDA_VISIBLE_DEVICES= themselves, so the committed recipe needs no environment variable and cannot submit a queue job even on a box with a visible GPU. The device half is a SEPARATE queue run, cited below by the job that ran THIS tree's code.",
   "jobs": [
     {
       "job_id": "20261202t132002-b061f410",
       "command": "/home/gabe/pi-research-lab/bin/python3 <this bead's worktree>/experiments/gpu-sim-hqxw/run_ranks.py --bin <worktree>/experiments/gpu-sim-m3d.8/build/allreduce_test_size --size-bytes 4194304 --trace <worktree>/.lab/tmp/hqxw/4mib --log <worktree>/.lab/tmp/hqxw/4mib --timeout 60 --env GPUSIM_RUN_ID=hqxw-4mib-ueel-... --env ... (submitted by case C through scripts/gpu_run.sh)",
       "exit_code": 0,
       "log": "/home/gabe/.local/state/gpqueue/jobs/20261202t132002-b061f410.log",
-      "what": "THE device citation (PI RULE A): the real 2-rank collective run at THIS rework's code -- the queue record's cwd is this bead's worktree (branch lab/gpu-sim-ueel) and its command is that worktree's run_ranks.py, exit 0, queue log ends 'run_ranks: ranks exited {1: 0, 0: 0}'. The earlier job 20261202t111540-1f21a1d1 is NOT cited: it ran the r1-era tree, so no claim here rests on it.",
+      "what": "THE device citation (PI RULE A): the real 2-rank collective run at THIS rework's code -- the queue record's cwd is this bead's worktree (branch lab/gpu-sim-ueel) and its command is that worktree's run_ranks.py, exit 0, queue log ends 'run_ranks: ranks exited {1: 0, 0: 0}'. The earlier job 20261202t111540-1f21a1d1 is NOT cited: it ran the r1-era tree, so no claim here rests on it. THIS JOB IS A SEPARATE RUN from the committed record: the record's own caseC_job is <none> because its mode submits nothing, so the id is the device evidence and the provenance of no number in metrics.json.",
       "run_at_tree": "branch lab/gpu-sim-ueel (this bead's worktree)"
     }
   ],

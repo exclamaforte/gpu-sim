@@ -10,6 +10,22 @@ export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
 mode="${1:-}"
 if [ "$mode" = "--measure" ]; then exec > >(tee "$HERE/output.log") 2>&1; fi
 
+# CPU-ONLY BY CONSTRUCTION (item (c), PI steer 2026-12-02). The verifying and measuring modes export the
+# empty device list THEMSELVES, so the committed reproduce line is literally `bash run.sh --measure` and does
+# not depend on the reader remembering an environment variable. An EMPTY CUDA_VISIBLE_DEVICES means "no
+# devices" (that is how it silently vetoed three 8-rank runs once); the inverse mistake -- a mode advertised as
+# CPU-side that drives the device -- is what three accidental queue jobs from following the old recipe were.
+# The device half of this bead is a SEPARATE queue run, cited by id in job.json; nothing here submits one.
+case "$mode" in
+  ""|--measure|--verify)
+    export CUDA_VISIBLE_DEVICES=""
+    # the VALUE is its own parseable line (make_metrics reads it); the sentence is its own line, so the
+    # record's field can be derived from the run rather than repeated as a literal.
+    echo "cpu_only=1"
+    echo "cpu_only_note=this mode exported CUDA_VISIBLE_DEVICES= itself (empty = no device visible), so this run cannot submit a queue job; the device evidence is the queue job job.json cites, run separately"
+    ;;
+esac
+
 echo "== A: the teardown tests (CPU-only: the ranks are a script that makes the segment and hangs)"
 # captured VERBATIM into a named line: the record must address case A's summary explicitly rather than
 # take the first "N passed" in the log (which is case A only because case A happens to print first).
@@ -66,6 +82,11 @@ ls "$JOBS" > .lab/tmp/ueel_jobs_after.txt 2>/dev/null || :
 C_NEW="$(comm -13 .lab/tmp/ueel_jobs_before.txt .lab/tmp/ueel_jobs_after.txt | grep '\.json$' | tr -d '\n' || true)"
 echo "caseC_job=${C_NEW:-<none>}"
 echo "caseC_job_count=$(printf '%s' "$C_NEW" | grep -c 'json' || true)"
+if [ -n "$C_NEW" ]; then
+  echo "caseC_job_note=this run submitted that job"
+else
+  echo "caseC_job_note=this run submitted NO job (CPU-only by construction); the SEPARATE device run job.json cites is not the source of any number in this file"
+fi
 # CPU-ONLY FALLBACK. The pre-submit runs this artifact with CUDA_VISIBLE_DEVICES="" (its "run.sh exit 0
 # CPU-side" stage), where the fabric-based collective SKIPS itself and there is no job to name. Skipping is
 # not evidence, and exiting 1 makes the artifact unusable in the gate, so the CPU path measures the SAME
@@ -122,6 +143,11 @@ if [ "$mode" = "--measure" ]; then
     echo "rid=${C_RID:-<none: skipped>}"
     echo "caseC=${C_SUM:-<none>}"
     echo "caseC_job=${C_NEW:-<none>}"
+    if [ -n "$C_NEW" ]; then
+      echo "caseC_job_note=this run submitted that job, and every number above is that run's"
+    else
+      echo "caseC_job_note=this run submitted NO job (CPU-only by construction); the SEPARATE device run cited below is not the source of any number in this file"
+    fi
     echo "segments_for_this_rid_before=${SEG_C_BEFORE:-0}"
     echo "segments_for_this_rid_after=${SEG_C_AFTER:-0}"
     # The CITED device evidence is job.json's, not this run's: the committed transcript must mean the same
@@ -131,9 +157,10 @@ if [ "$mode" = "--measure" ]; then
              "$HERE/job.json" 2>/dev/null || echo "<none>")"
     echo "cited_job=$CITED"
     if [ "$CITED" != "<none>" ]; then
-      echo "external: the real collective's evidence is queue job $CITED, cited by id; its queue-store record"
-      echo "          holds the INNER ranks' line (run_ranks: ranks exited {1: 0, 0: 0}) and the run's own"
-      echo "          pytest summary. That is external evidence and is not re-pasted or re-derived here."
+      echo "external: the device citation is queue job $CITED, cited by id. What its queue-store record holds"
+      echo "          is the INNER ranks' line (run_ranks: ranks exited {1: 0, 0: 0}) and nothing else; it does"
+      echo "          NOT hold an outer pytest summary, and none is claimed here -- the caseC= line above is"
+      echo "          THIS run's own, printed by the committed test in this tree. Not re-pasted here."
     else
       echo "external: none cited in job.json"
     fi

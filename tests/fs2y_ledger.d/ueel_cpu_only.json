@@ -1,0 +1,11 @@
+{
+  "name": "ueel_cpu_only",
+  "beads": [
+    "gpu-sim-ueel"
+  ],
+  "state": "passing",
+  "test": "tests/test_ueel_run_scope.py::UeelRunScopeTest::test_the_measuring_and_verifying_modes_export_the_empty_device_list_themselves",
+  "bound_calls": 1,
+  "mutation": "ueel_cpu_only_dropped",
+  "verification": "mutation_plant"
+}

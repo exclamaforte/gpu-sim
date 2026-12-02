@@ -1,5 +1,7 @@
+cpu_only=1
+cpu_only_note=this mode exported CUDA_VISIBLE_DEVICES= itself (empty = no device visible), so this run cannot submit a queue job; the device evidence is the queue job job.json cites, run separately
 == A: the teardown tests (CPU-only: the ranks are a script that makes the segment and hangs)
-caseA=3 passed in 6.23s
+caseA=3 passed in 6.24s
 == B: the measured defect, reproduced: fake ranks that overrun a 3 s bound
 segments_before=0
 hang_rc=2
@@ -7,17 +9,18 @@ host_note_rank_procs=0
 segments_after=0
 teardown_said=1
 == C: one REAL collective through gpqueue (the subject this bead's acceptance names)
-caseC_rid=hqxw-4mib-ueel-908829-12341
+caseC_rid=hqxw-4mib-ueel-194531-17262
 segments_before_c=0
 host_note_shared_bin_procs_before=0
 caseC=1 skipped, 4 deselected
 caseC_job=<none>
 caseC_job_count=0
+caseC_job_note=this run submitted NO job (CPU-only by construction); the SEPARATE device run job.json cites is not the source of any number in this file
 caseC_fallback=3 passed
 caseC_mode=cpu_fallback
 host_note_shared_bin_procs_after=0
 segments_after_c=0
-counts_scope_note=every committed count is scoped to this run's own rid (case B gpusim-ueel-art-908829, case C gpusim-hqxw-4mib-ueel-908829-12341); host-wide observations are the host_note_* lines and live in this transcript only
+counts_scope_note=every committed count is scoped to this run's own rid (case B gpusim-ueel-art-194531, case C gpusim-hqxw-4mib-ueel-194531-17262); host-wide observations are the host_note_* lines and live in this transcript only
 ASSERT ok: case C's summary is captured verbatim and says 3 passed (cpu_fallback)
 ASSERT ok: the CPU-only path really ran (a fallback must not be a skip either)
 ASSERT ok: the record says which of the two paths measured case C
