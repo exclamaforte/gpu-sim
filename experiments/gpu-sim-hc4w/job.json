@@ -1,0 +1,14 @@
+{
+  "bead": "gpu-sim-hc4w",
+  "cpu_only": true,
+  "jobs": [],
+  "why_no_gpu": "the subject is a plant classifier and a pytest subprocess: no device, no CUDA context, no NCCL, so a queue slot would be wasted and the job would be killed for ~0% GPU use",
+  "cpu_runs": [
+    {
+      "command": "bash experiments/gpu-sim-hc4w/run.sh --measure",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-hc4w/output.log",
+      "what": "the three plant arms run as programs (a syntax break is refused by parsing the mutated module even when the collector cannot report anything; the refusal classification is identical across three runs; the acceptance refusal), the ledger's own plant applied and restored, and the module's pytest count"
+    }
+  ]
+}
