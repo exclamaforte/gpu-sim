@@ -111,6 +111,67 @@ def scratch_repo(tmp_path):
     return root
 
 
+def test_syntax_error_classifies_a_broken_module_in_process():
+    """The classifier itself, imported in process (the ledger's self-reference rule allows an import).
+
+    This is the arm the liveness row binds: a plant that blinds _classify_syntax must fail HERE, and the
+    rule's end-to-end behaviour is pinned by the verdict arms below, which drive the checker as a program.
+    """
+    import tempfile
+    sys.path.insert(0, str(REPO / "scripts"))
+    import plant_verify
+    with tempfile.TemporaryDirectory() as td:
+        bad = Path(td) / "bad_module.py"
+        bad.write_text("def f():\n    pass\n        dangling\n")
+        msg = plant_verify.syntax_error(bad)
+        assert msg.startswith("IndentationError at "), msg
+        assert "bad_module.py:3" in msg, msg
+        good = Path(td) / "good_module.py"
+        good.write_text("def f():\n    pass\n")
+        assert plant_verify.syntax_error(good) == ""
+
+
+def _replay(scratch_repo, env=None):
+    return subprocess.run(
+        [sys.executable, str(scratch_repo / "scripts" / "check_append_only.py"),
+         "--rows", "vuoq_fixture", "--dirty-ok", "--force"],
+        cwd=str(scratch_repo), capture_output=True, text=True, timeout=600, env=env)
+
+
+def test_the_syntax_refusal_does_not_depend_on_the_collector(scratch_repo):
+    """gpu-sim-hc4w: the refusal is decided by PARSING the mutated module, not by pytest's report.
+
+    With a pytest that cannot run at all (a bogus PYTEST_ADDOPTS makes every invocation a usage error)
+    the collector reports no IndentationError, so the pre-hc4w checker fell through to the mutated RUN
+    and refused with a DIFFERENT sentence. That is the mechanism that made the arm below a coin flip
+    under host pressure: the property held, the sentence did not, and the arm asserts the sentence. Here
+    the exact sentence must still appear -- which it can only do if the checker answered the syntax
+    question itself, before any subprocess.
+    """
+    env = {**os.environ, "PYTEST_ADDOPTS": "--this-option-does-not-exist"}
+    run = _replay(scratch_repo, env=env)
+    out = run.stdout + run.stderr
+    assert run.returncode != 0, out[-2000:]
+    assert "mutation left the test module unparseable" in out, out[-2000:]
+    assert "IndentationError at " in out, out[-2000:]
+    dirty = subprocess.run(["git", "-C", str(scratch_repo), "status", "--porcelain"],
+                           capture_output=True, text=True).stdout.strip()
+    assert dirty == "", dirty
+
+
+def test_the_refusal_classification_is_stable_across_runs(scratch_repo):
+    """The same plant must be classified the same way every time: a flaky classifier is worse than none."""
+    sentences = []
+    for _ in range(3):
+        run = _replay(scratch_repo)
+        out = run.stdout + run.stderr
+        assert run.returncode != 0, out[-2000:]
+        line = [ln for ln in out.splitlines() if "mutation left the test module unparseable" in ln]
+        assert line, out[-2000:]
+        sentences.append(line[0].split("(mutation")[0])
+    assert len(set(sentences)) == 1, sentences
+
+
 def test_checker_refuses_syntax_breaking_plant(scratch_repo):
     """THE acceptance case: the mutation leaves the target unparseable, so the
     checker must exit nonzero and say so -- today it returned rc=0."""

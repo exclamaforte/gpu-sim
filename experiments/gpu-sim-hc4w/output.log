@@ -1,0 +1,11 @@
+hc4w: arm the_collector_cannot_hide_a_syntax_break -> ok (test_the_syntax_refusal_does_not_depend_on_the_collector)
+hc4w: arm the_refusal_classification_is_stable -> ok (test_the_refusal_classification_is_stable_across_runs)
+hc4w: arm the_acceptance_refusal -> ok (test_checker_refuses_syntax_breaking_plant)
+hc4w: plant hc4w_syntax_parse_dropped applied and the tree was restored: True
+hc4w: pytest test_vuoq_collect_guard.py -> 5 passed in 1.85s
+hc4w: negative-link arm -> 1 passed in 0.23s
+hc4w: noise probe under load1/5/15 = ['19.29', '18.27', '17.28'] (NOT a pass/fail criterion; transcript only)
+hc4w:   raw single samples: 1 of 20 outside [0.9,1.15] ms, max 1.398 ms
+hc4w:   min-of-5          : 0 of 20 outside [0.9,1.6] ms,  max 1.117 ms (median 1.108)
+hc4w: metrics.json written; bytes unchanged
+hc4w: metrics.json regenerated

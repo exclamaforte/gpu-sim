@@ -47,6 +47,37 @@ def collection_failure(run):
     return ""
 
 
+def syntax_error(path):
+    """Return '<Error> at <path>:<line>' when `path` cannot be parsed, else '' (gpu-sim-hc4w).
+
+    Deterministic counterpart to collection_failure(): a mutation whose only effect is broken syntax
+    must be refused WITHOUT depending on a pytest subprocess.  When the host takes that subprocess away
+    (SIGBUS under memory pressure, or a timeout) the collector reports nothing, the row falls through to
+    the mutated RUN, and the refusal arrives as a DIFFERENT sentence -- which is how
+    tests/test_vuoq_collect_guard.py::test_checker_refuses_syntax_breaking_plant became the flake that
+    flipped a fresh-base-0 / branch-1 delta.  Parsing the mutated file answers the syntax question
+    locally, exactly, and even when pytest cannot report anything at all.
+    """
+    from pathlib import Path as _Path
+    return _classify_syntax(_Path(path))
+
+
+def _classify_syntax(p):
+    """The parse itself, in one place so a plant can blind it without touching the wrapper."""
+    import ast
+    if p.suffix != ".py" or not p.is_file():
+        return ""
+    try:
+        src = p.read_text()
+    except OSError:
+        return ""
+    try:
+        ast.parse(src, filename=str(p))
+    except SyntaxError as exc:
+        return f"{type(exc).__name__} at {p}:{exc.lineno or 0}"
+    return ""
+
+
 def non_assertion_failure(run):
     """Classify a nonzero mutation run that failed for a reason other than the
     rule under test, so the message names WHICH kind of not-a-plant it was

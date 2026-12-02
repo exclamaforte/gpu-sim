@@ -15,7 +15,7 @@ restored. No externally settable opt-out; recursion is broken structurally.
 """
 import json, subprocess, sys, os, argparse, ast, signal, atexit, re, difflib
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from plant_verify import (collection_failure, non_assertion_failure,
+from plant_verify import (collection_failure, non_assertion_failure, syntax_error,
                           mutation_diff)  # gpu-sim-vuoq
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -1014,10 +1014,17 @@ def check_ledger_test_ids(root, only_rows=None, resolve_only=False):
                 # COLLECTED before reading anything into a failing run.  A
                 # syntax-breaking mutation "fails" every test it never loads.
                 mdiff = mutation_diff(backup, mutated_path)
-                rcol = _run_pytest(
-                    [sys.executable, "-m", "pytest", "--collect-only", "-q", target],
-                    root, ROW_TIMEOUTS.get(name, COLLECT_ONLY_TIMEOUT), _child_env(no_bytecode=True))
-                unparseable = collection_failure(rcol)
+                # gpu-sim-hc4w: answer the SYNTAX question locally first. The pytest collection below
+                # is still the net for import-time errors, but it can be taken away by the host (SIGBUS,
+                # timeout) and then reports nothing -- the row fell through to the mutated RUN and the
+                # refusal arrived as a different sentence, which made the vuoq arm a coin flip.
+                unparseable = syntax_error(mutated_path)
+                if not unparseable:
+                    rcol = _run_pytest(
+                        [sys.executable, "-m", "pytest", "--collect-only", "-q", target],
+                        root, ROW_TIMEOUTS.get(name, COLLECT_ONLY_TIMEOUT),
+                        _child_env(no_bytecode=True))
+                    unparseable = collection_failure(rcol)
                 if unparseable:
                     errors.append(
                         f"ledger row {name!r}: mutation left the test module unparseable: "
