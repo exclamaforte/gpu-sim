@@ -1,0 +1,17 @@
+{
+  "bead": "gpu-sim-43hn",
+  "cpu_only": true,
+  "cpu_runs": [
+    {
+      "command": "bash experiments/gpu-sim-43hn/run.sh --measure",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-43hn/output.log",
+      "max_delta_pct": 0.0033,
+      "n_cells": 24,
+      "n_rows": 72,
+      "what": "72 samples over 24 (shape, nranks) cells; regime: single-collective, contention-free (one ncclAllReduce records one collective; nr changes model log-n and per-rank bytes, not concurrent transfers)"
+    }
+  ],
+  "gpu_used": false,
+  "why_no_gpu": "the hardware measured here is the MODEL: the fabric calendar and the fake NCCL enforcer. No CUDA context is created, no kernel runs, and the question is whether the NCCL path produces concurrent transfers for a contention term to price -- it does not."
+}

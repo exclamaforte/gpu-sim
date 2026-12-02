@@ -1,5 +1,6 @@
 {
   "bead": "gpu-sim-eut",
+  "gate": "none -- CPU-only reduction from committed traces; there is no gate run of its own. This branch adds the missing measuring mode (measure.json -> gen_metrics.py --write) plus a --check that re-derives every number in this file.",
   "verdict": "FACTOR-1.0-ABOVE-512KiB (the earlier NO-STEP is WITHDRAWN as overclaiming)",
   "supersedes": "NO-STEP verdict at 99124d6/e4a8a86, rejected by review for hand-typed numbers, unverifiable run counts and a false digest claim",
   "source_of_truth": "reduction_output.txt -- verbatim output of reduce_trace.py on the 16 committed traces + 2 negative controls; no number in results.md is hand-derived",
@@ -38,11 +39,11 @@
     },
     {
       "S": 131072,
-      "reason": "INVALID: 1.25S, both committed runs"
+      "reason": "INVALID: 1.25S (not an exact multiple), both committed runs"
     },
     {
       "S": 262144,
-      "reason": "INVALID: 1.25S, both committed runs"
+      "reason": "INVALID: 1.25S (not an exact multiple), both committed runs"
     },
     {
       "S": 393216,
@@ -64,7 +65,7 @@
     },
     {
       "trace": "traces/negative_control_nonmultiple.log",
-      "result": "INVALID: total 6096 not an exact multiple of S 4096",
+      "result": "INVALID: rank 0: total_bytes 6096 is not an exact multiple of S 4096 (factor 1.4883)",
       "exit": 2
     }
   ],

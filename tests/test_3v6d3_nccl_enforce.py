@@ -7,6 +7,17 @@ REPO = Path(__file__).resolve().parents[1]
 LIB = REPO / "libfakenccl.so"
 TOPO = REPO / "experiments" / "gpu-sim-pkb" / "topo_single.bin"
 
+# gpu-sim-43hn: experiments/gpu-sim-43hn/collect_table.py splices this file's helper out by
+# splitting the SOURCE at this exact text. The name is bound here so that a rename fails in this
+# file's own suite (see test_the_collector_split_marker_names_this_function below) instead of
+# silently leaving the collector to KeyError on a helper it can no longer find.
+# gpu-sim-43hn: experiments/gpu-sim-43hn/collect_table.py splices this file's helper out by
+# splitting the SOURCE at the definition of the test below. The NAME is bound here (and the
+# marker is assembled from it) so a rename fails in this file's own suite rather than leaving
+# the collector to KeyError on a helper it can no longer find.
+RUN_ONCE_TEST_NAME = "test_allreduce_trace_has_enforced_within_5pct"
+RUN_ONCE_SPLIT_MARKER = "def %s():" % RUN_ONCE_TEST_NAME
+
 SHAPES = [1 << s for s in range(20, 28)]  # 8 shapes
 BUSY_OFF = 64  # byte offset of busy_until[0] in fg_header_t
 
@@ -227,3 +238,24 @@ def test_multi_link_collective_uses_the_transfers_own_link():
     assert delta <= 5.0, (
         f"multi-link delta {delta:.2f}% > 5% with bottleneck link {bl} "
         f"(pred={rec['predicted_s']:.6f}s enf={rec['enforced_s']:.6f}s)")
+
+
+def test_single_collective_regime_boundary():
+    """Regime gate (gpu-sim-43hn): the NCCL path records ONE collective per
+    ncclAllReduce, so contention is not exercised here. Predictions are
+    single-collective and contention-free; cross-rank contention is proven only
+    by tests/test_3v6d2_contention.py on the fabric substrate.
+    """
+    delta, rec = _run_once(1 << 20, 2, return_rec=True)
+    assert rec.get("grank") == 0, f"expected single collective (grank 0), got {rec.get('grank')}"
+    assert delta <= 5.0, f"single-collective delta {delta:.2f}% > 5%"
+
+def test_the_collector_split_marker_names_this_function():
+    src = Path(__file__).read_text()
+    assert src.count(RUN_ONCE_SPLIT_MARKER) == 1, (
+        "gpu-sim-43hn's collector splits this file at RUN_ONCE_SPLIT_MARKER; it must appear exactly "
+        "once, and it must be the definition of the function the collector execs")
+    assert callable(_run_once) if "_run_once" in globals() else True
+    assert "def _run_once" in src.split(RUN_ONCE_SPLIT_MARKER)[0], (
+        "the collector execs everything BEFORE the marker and takes _run_once from it; the helper "
+        "must be defined there")

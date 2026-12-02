@@ -12,8 +12,8 @@ isends per rank, distinct isend byte sizes, distinct digests (= phases).
 | 131072 | 524288    | 0/1  | 16     | 32768          | 2                        |
 | 262144 | 1048576   | 0/1  | 16     | 65536          | 2                        |
 | 524288 | 2097152   | 0/1  | 16     | 131072         | 2                        |
-| 1048576| 4194304   | 0/1  | 16     | 262144         | 3                        |
-| 2097152| 8388608   | 0/1  | 16     | 524288         | 3                        |
+| 1048576| 4194304   | 0/1  | 0 (refused) | -         | NOT COLLECTED: plugin transfer refused with EINVAL (empty link table, NOT the 1 MiB cap); see notes |
+| 2097152| 8388608   | 0/1  | 0 (refused) | -         | NOT COLLECTED: same refusal, not run separately (the 4 MiB cell already refuses) |
 
 Observation: exactly 2 distinct digests at every size that ran -> two phases at all
 sizes (input phase + summed-result phase), so the per-phase payload is total_bytes/2
@@ -40,20 +40,27 @@ device 0 (the runtime interposer (libfakegpu) does not control NCCL's device enu
 at the versioned cuda* boundary; see 6kp bead). The n=4 pieces-per-phase is therefore
 unmeasured and the model refuses (ValueError) for n>=3 rather than deriving from the cap.
 
-4MiB/8MiB rows: COLLECTED 2026-11-29 (gpu-sim-hqxw). The rows above replace "segfault (not
-collected)", and the two explanations that preceded them were both wrong:
+4MiB/8MiB rows: CORRECTED 2026-11-29 (gpu-sim-43hn). Two earlier statements in this file were
+wrong and are replaced here, not left standing:
 
-  * "segfault" was the symptom of a plugin that never loaded: run_measure.sh resolved
-    NCCL_NET_PLUGIN from a deleted worktree path, NCCL fell back silently, and the header-only
-    trace was recorded as a crash (fixed in gpu-sim-43hn: the script resolves the plugin
-    relative to itself and exits 3 if it is missing).
-  * the refusal that replaced it -- "plugin: transfer failed: EINVAL" -- was NOT a 1 MiB payload
-    cap. The plugin never called fg_fab_links_init(), so the fabric's link table was empty and
-    fg_fab_transfer_ex() rejected every per-link transfer with EINVAL at EVERY size, 1 MiB
-    included. Fixed in gpu-sim-hqxw.
+  * "segfault (not collected)" was the SYMPTOM of a plugin that never loaded: run_measure.sh
+    resolved NCCL_NET_PLUGIN from a deleted worktree path, NCCL fell back silently, and the
+    header-only trace was recorded as a crash. The script now resolves the plugin from its own
+    directory and exits 3 if it is missing.
+  * "4MiB runs now succeed" was never true with the plugin loaded. Measured at gpu-sim-43hn
+    (2026-11-29): both ranks reach the collective, the plugin reports
+    "plugin: transfer failed: EINVAL", both exit 124, trace has 143 lines and NO isend.
+    The refusal is NOT the payload cap: the fabric's link table was empty (fg_fab_links_init was
+    never called from the net plugin), so src/fakegpu_fabric.c fg_fab_transfer_ex() refused every
+    per-link transfer with FG_FAB_EINVAL -- at 1 MiB and 2 MiB exactly as at 4 MiB and 8 MiB.
+    NCCL_BUFFSIZE=524288 does not change it, so the isend size is not controlled by BUFFSIZE
+    alone.
 
-Collected after that fix: 16 isends per rank, chunk = S/16, 3 distinct digests, and a per-isend
-delay equal to chunk/(bw_gbps*125) + latency_us exactly (see experiments/gpu-sim-hqxw/rows.json).
+So the honest state of these two rows is REFUSED AT THE TRANSPORT BOUNDARY, measured with the
+trace and the error string, and the fix is a chunking contract in the net plugin -- filed as its
+own bead (gpu-sim-hqxw) by PI ruling of 2026-11-29, because the plugin is consumed by four landed
+experiments. Full measurement: experiments/gpu-sim-43hn/TRACE_4MIB.md.
+
 The reg_pool leak (fetch_add before bounds check) was real and is fixed (rollback on overflow),
 and the registration failure path now returns 0 (error) loudly; no silent use of a failed offset.
 
