@@ -1,4 +1,19 @@
-"""Guard: lab.config.json tests.command deselects multiproc probe tests (gpu-sim-a2vi)."""
+"""Guard: lab.config.json tests.command deselects multiproc probe tests (gpu-sim-a2vi).
+
+WHY THE MARKER EXISTS (the reason, not just its effect -- reviewer REQUIRED item 1
+on gpu-sim-a2vi: the config schema has no reason field, so the why lives here):
+
+tests/test_subgroup_grank.py's four probe tests launch FOUR ranks. This box is
+cgroup-limited to a two-CPU quota. Running four ranks under that quota does not
+measure anything about the fabric -- it measures the quota, and it makes the
+suite's wall clock depend on how many probe ranks are fighting for two CPUs. So
+the gate's own suite command deselects them (`-m 'not multiproc'`) and they stay
+in the tree for a box without the quota, rather than being deleted.
+
+That is why the marker is a tests.command edit and not a skip in the test file:
+the probes must still run where the quota allows, and ynaj's skipif stays as the
+in-test guard for the rank-placement precondition.
+"""
 import json, subprocess, sys
 from pathlib import Path
 
