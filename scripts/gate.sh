@@ -131,7 +131,7 @@ EXECUTED=()
 # ONE-place edit, and the mode only decides whether "pytest tests/" is excluded.
 _DECLARED_ALL=("pytest tests/" "docs section 0 vs model" "append-only records"
   "close_audit unchanged" "close audit (concrete artifacts)"
-  "interposer guard uniqueness" "libfakegpu freshness" "prose-number provenance"
+  "interposer guard uniqueness" "all shim freshness" "prose-number provenance"
   "claims register" "radius prose" "no vacuous assertions" "gate citations"
   "trunk refs agree" "shard format" "fs metadata headroom" "blob size"
   "metrics staleness (re-measured)"
@@ -238,7 +238,7 @@ run_hard "interposer guard uniqueness" python3 scripts/check_guard_uniqueness.py
 # main and then runs this stage in that just-merged tree; the merge writes the sources, so the library
 # is out of date through no fault of the branch, and the stage's own message told the operator to run
 # `make` -- something a human could not do for the NEXT land. The stage builds its own subject first.
-run_hard "libfakegpu freshness" bash -c 'make -q libfakegpu.so || make libfakegpu.so; python3 scripts/check_libfakegpu_fresh.py'
+run_hard "all shim freshness" bash -c 'make -q all || make all; python3 scripts/check_libfakegpu_fresh.py'
 run_hard "prose-number provenance" python3 scripts/check_prose_numbers.py
 run_hard "claims register" python3 scripts/gen_claims_register.py --check
 run_hard "radius prose" python3 scripts/render_radius_prose.py --check
