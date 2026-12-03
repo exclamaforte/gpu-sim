@@ -17,6 +17,7 @@ Rows:
   21no_fit_all_points            the linear fit swallows the three points inside the floor noise
   21no_estimator_factor_one      the qfgy contract's MAD->sigma factor becomes 1.0
 """
+import ast
 import importlib.util
 import unittest
 from pathlib import Path
@@ -156,7 +157,17 @@ class GpuSim21noMultiplierTest(unittest.TestCase):
         M = _module()
         doc = M.build()
         tree_measure = M.MEASURE_PATH
-        defines = tree_measure.is_file() and "def robust_sigma_us" in tree_measure.read_text()
+        # AST, not a substring: a mention in a docstring or a comment is not a definition,
+        # and a definition this arm fails to see would let the record keep claiming the
+        # constant after qfgy lands -- which is exactly the drift the arm exists to catch.
+        defines = False
+        if tree_measure.is_file():
+            try:
+                _tree = ast.parse(tree_measure.read_text())
+                defines = any(isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
+                              and n.name == "robust_sigma_us" for n in ast.walk(_tree))
+            except SyntaxError:
+                defines = False
         source = doc["estimator"]["source"]
         if defines:
             self.assertTrue(source.startswith("called:"),

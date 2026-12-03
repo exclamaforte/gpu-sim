@@ -14,7 +14,13 @@ def apply(root):
     start = text.find("    return (round(fn(")
     if start < 0:
         raise RuntimeError("21no_provenance_flat: the called branch is not where it was")
-    end = text.index("\n", text.index('"factor" % path)', start))
+    # The called branch returns a two-line tuple ending with `factor" % <name>)`, where <name> was
+    # `path` when this recipe was written and is `shown` after the provenance began rendering the
+    # module repo-relative. Anchor on the tuple's LAST line by content, not by that variable name.
+    marker = text.find('factor" % ', start)
+    if marker < 0:
+        raise RuntimeError("21no_provenance_flat: the called branch does not end with a factor name")
+    end = text.index("\n", marker)
     new = ('    return (CONTRACT_FACTOR, "contract-constant: MUTATED (the call result is discarded)")\n')
     open(path, "w").write(text[:start] + new + text[end + 1:])
     return text, path

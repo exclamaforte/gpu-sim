@@ -17,12 +17,19 @@ WHAT THE TWO SWEEPS SAY, and this record derives both:
   ~40 us target at a pass count this record names. R=8 at the same K reproduces the R=1 value, which is the
   independence check that says the lever is K and not the region length.
 
-INPUTS are the two committed rows files and the qfgy session-floor estimator's CONTRACT: the 1.4826*MAD factor
-is READ from experiments/gpu-sim-8zqr/measure.py:robust_sigma_us (derived by calling it, not typed here), and it
-is pinned by an arm, so a change to that contract cannot silently move this threshold. qfgy's warm-discard needs
->= 10 raw trials; this sweep's sample is 7 already-medianed cells, so the factor is imported while the discard
-does not apply. Outputs: metrics.json (CPU-derived, byte-reproducible) and output.log (the same numbers,
-readable). No clock, no host fact, no device.
+INPUTS are the two committed rows files, plus the 1.4826 * MAD contract constant -- and WHERE that factor comes
+from is CONDITIONAL on the tree, recorded as estimator.source and asserted by an arm:
+
+  * if experiments/gpu-sim-8zqr/measure.py defines robust_sigma_us, the record CALLS it and says so
+    ("called: experiments/gpu-sim-8zqr/measure.py:robust_sigma_us");
+  * if it does not (the state of this tree at this commit: that function does not exist here), the record uses
+    the typed 1.4826 contract constant and says exactly that, naming the function as ABSENT rather than called.
+
+Either way the provenance is COMPUTED at derivation time, never typed into the record, and a test fails if the
+tree defines the estimator while the record still claims the constant. qfgy's warm-discard needs >= 10 raw
+trials; this sweep's sample is 7 already-medianed cells, so the factor is imported while the discard does not
+apply. Outputs: metrics.json (CPU-derived, byte-reproducible) and output.log (the same numbers, readable). No
+clock, no host fact, no device.
 """
 import json
 import os
@@ -64,7 +71,9 @@ def qfgy_estimator(measure_path=None):
     The path is overridable so an arm can drive BOTH states with stub modules instead of asserting that a
     literal equals itself.
     """
-    path = Path(measure_path) if measure_path else Path(os.environ.get("QFGY_MEASURE_PATH") or MEASURE_PATH)
+    # NO ENVIRONMENT INPUT: an env var that silently changes the recorded factor/provenance
+    # would make the record depend on the caller (reviewer on f3ad5776). Callers pass a path.
+    path = Path(measure_path) if measure_path else Path(MEASURE_PATH)
     # A RECORD MAY NOT CARRY A PRUNABLE PATH: under a worktree the absolute module path contains .lab/wt, and a
     # record must outlive the tree it was taken in (the pre-submit refuses it, correctly). The provenance keeps
     # the part that is a function of the CODE -- the repo-relative module and the state -- and drops where this
@@ -93,7 +102,9 @@ MAD_FACTOR, ESTIMATOR_PROVENANCE = qfgy_estimator()
 def mad_sigma_us(values):
     """Session-level sigma of the EMPTY measurements in this run: MAD_FACTOR * MAD.
 
-    MAD_FACTOR is read from gpu-sim-qfgy's estimator (see _qfgy_factor), not typed. Inputs are ALREADY in
+    MAD_FACTOR comes from qfgy_estimator(), which CALLS experiments/gpu-sim-8zqr/measure.py:robust_sigma_us when
+    this tree carries it and otherwise returns the typed 1.4826 contract constant, labelled as such -- either way
+    it is computed here, not typed (see the module docstring and the estimator arm). Inputs are ALREADY in
     microseconds -- an extra factor of 1000 here silently turned a 0.6 us sigma into 521 us and made the
     threshold absurd (caught by the search refusing the whole sweep).
     """
