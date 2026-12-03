@@ -1,0 +1,11 @@
+{
+  "name": "a8mb_reap_owner_check",
+  "beads": [
+    "gpu-sim-a8mb"
+  ],
+  "state": "passing",
+  "test": "tests/test_a8mb_devshm_reap.py::ReapTest::test_a_mapped_segment_is_never_reclaimed",
+  "bound_calls": 1,
+  "mutation": "a8mb_reap_owner_check",
+  "verification": "mutation_plant"
+}
