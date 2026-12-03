@@ -13,7 +13,7 @@ pytest node, collects >=1 test, executes successfully, and (when a mutation
 function is registered) fails when its mutation is applied and passes when
 restored. No externally settable opt-out; recursion is broken structurally.
 """
-import json, subprocess, sys, os, argparse, ast, signal, atexit, re, difflib
+import json, subprocess, sys, os, argparse, ast, signal, atexit, re, difflib, glob
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from plant_verify import (collection_failure, non_assertion_failure, syntax_error,
                           mutation_diff)  # gpu-sim-vuoq
@@ -125,9 +125,35 @@ def signal_name(sig):
 _ACTIVE_PGROUPS = set()
 
 
+def _mutation_length_note(backup, path):
+    """The row's byte-length line: '<path> N -> M bytes (delta +K)'.
+
+    Returns None when there is nothing measurable (the applier created or removed a
+    file, so 'length' is not the interesting number). gpu-sim-96uk: the delta is the
+    evidence a reader needs, because delta 0 is exactly the case whose .pyc can survive
+    a restore inside one clock second.
+    """
+    if not path or backup is None:
+        return None
+    try:
+        new_len = os.path.getsize(path)
+    except OSError:
+        return None
+    # BYTES, not characters: a non-ASCII mutation (a microsecond sign, a box glyph) can be
+    # the same length in characters and a different length on disk, and then a same-length
+    # mutation would print a delta and never warn (reviewer, 96uk blocking item).
+    old_len = len(backup.encode("utf-8"))
+    delta = new_len - old_len
+    tail = "SAME LENGTH -- invalidate the bytecode cache or lengthen the mutation (gpu-sim-96uk)"
+    return "%s %d -> %d bytes (delta %+d)%s" % (
+        os.path.basename(str(path)), old_len, new_len, delta,
+        "; " + tail if delta == 0 else "")
+
+
 def _restore_one(backup, path):
     if path is None:
         return
+    bytecode_cache._invalidate_bytecode(path)
     try:
         if backup is None:
             try:
@@ -311,6 +337,9 @@ def check_model_facts(base_ref):
 
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import ledger_rows  # noqa: E402  (gpu-sim-m3q6: the one definition of "what the ledger contains")
+import bytecode_cache  # noqa: E402  (gpu-sim-96uk: cache helpers in their own module, so a plant
+#                                       can target THEM while the bound arm observes this
+#                                       file's restore path -- the dependency boundary)
 
 LEDGER_DIR = os.path.join(ROOT, "tests", "fs2y_ledger.d")
 LEDGER_JSON = os.path.join(ROOT, "tests", "fs2y_ledger.json")
@@ -996,6 +1025,12 @@ def check_ledger_test_ids(root, only_rows=None, resolve_only=False):
             try:
                 backup, mutated_path = apply_fn(root)
                 _APPLIED_MUTATIONS.append((backup, mutated_path))
+                # gpu-sim-96uk: say the mutation's byte length OUT LOUD. A same-length
+                # mutation is the one shape whose stale .pyc can serve MUTATED code to the
+                # restored run, so it must be visible in the row output rather than lucky.
+                _len_note = _mutation_length_note(backup, mutated_path)
+                if _len_note:
+                    print("row %s: %s" % (name, _len_note), flush=True)
                 # gpu-sim-sxtg: the self-reference rule is about what the MUTATION
                 # edits.  A bound test that observes the checker is legitimate when the
                 # mutation edits something else (the checker's dependency, say): the

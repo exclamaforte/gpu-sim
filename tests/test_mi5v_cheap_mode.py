@@ -48,6 +48,12 @@ def _mini_repo(td, delete_key=False, row_nodes=()):
     # module must sit beside the copy or the import dies before any row runs.
     (repo / "scripts" / "plant_verify.py").write_text(
         (ROOT / "scripts" / "plant_verify.py").read_text())
+    # gpu-sim-96uk: the checker's restore now invalidates through bytecode_cache,
+    # which it imports from scripts/ (m3q6/als2 shape) -- without the module
+    # beside the copy the import dies before any row runs, and every cheap/full
+    # comparison here reads that as '(1, ())' rather than as its subject.
+    (repo / "scripts" / "bytecode_cache.py").write_text(
+        (ROOT / "scripts" / "bytecode_cache.py").read_text())
     # One real registry mutation, so a fixture row's mutation field resolves.
     for fn in ("append_only_guard.py", "append_only_guard.json"):
         (repo / "scripts" / "fs2y_mutations.d" / fn).write_text(

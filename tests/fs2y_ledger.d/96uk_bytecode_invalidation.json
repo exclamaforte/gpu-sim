@@ -1,0 +1,11 @@
+{
+  "name": "96uk_bytecode_invalidation",
+  "beads": [
+    "gpu-sim-96uk"
+  ],
+  "state": "passing",
+  "test": "tests/test_96uk_mutation_byte_length.py::BytecodeInvalidationTest::test_a_restore_invalidates_the_cached_bytecode",
+  "bound_calls": 1,
+  "mutation": "96uk_bytecode_module_noop",
+  "verification": "mutation_plant"
+}
