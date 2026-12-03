@@ -1,0 +1,11 @@
+{
+  "name": "vg7i_spine_capacity_refused",
+  "beads": [
+    "gpu-sim-vg7i"
+  ],
+  "state": "passing",
+  "test": "tests/test_vg7i_switch_spec.py::SwitchSpecTest::test_a_spine_that_cannot_host_its_uplinks_is_refused",
+  "bound_calls": 1,
+  "mutation": "vg7i_spine_capacity_unchecked",
+  "verification": "mutation_plant"
+}

@@ -21,7 +21,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 
-from epic_cluster import fabric_spec, link_model, spine_leaf   # noqa: E402
+from epic_cluster import fabric_spec, spine_leaf   # noqa: E402
 
 MIB = 1024 * 1024
 
@@ -69,6 +69,58 @@ class SwitchSpecTest(unittest.TestCase):
             with self.assertRaises(ValueError) as ctx:
                 _load(bad, tmp)
         self.assertIn("DERIVED", str(ctx.exception))
+
+    def test_no_switch_port_carries_two_links(self):
+        """REQUIRED 1 (reviewer at c713ca0d): a declared port count is only real if the WIRING respects it.
+
+        The first generator wrote {"switch": spine, "port": r} for EVERY uplink of leaf r, so the 8x8 spec put
+        32 uplinks on 8 spine ports while declaring 32: the declared count was decorative and the instance was
+        not a physically consistent spine-leaf. No test could see it, because the instance arm counts devices.
+        """
+        import collections
+        for name, desc in (("8x8", spine_leaf.eight_by_eight()),
+                           ("4x8", spine_leaf.four_by_eight()),
+                           ("uneven6x10", spine_leaf.uneven_6_10()),
+                           ("1x1", spine_leaf.one_to_one())):
+            with self.subTest(instance=name):
+                spec = spine_leaf.build_spec(desc)
+                declared = {sw["name"]: sw["ports"] for sw in spec["switches"]}
+                used = collections.Counter()
+                for link in spec["links"]:
+                    for end in (link["a"], link["b"]):
+                        if "switch" in end and "port" in end:
+                            used[(end["switch"], end["port"])] += 1
+                twice = {k: n for k, n in used.items() if n > 1}
+                self.assertEqual(twice, {}, "a (switch, port) carries more than one link: %r" % twice)
+                over = sorted((sw, p) for (sw, p) in used if p >= declared[sw])
+                self.assertEqual(over, [], "port index beyond the switch's declared count: %r" % over)
+                # and every uplink lands on its OWN spine port, not on a shared one
+                uplinks_in = collections.Counter()
+                for link in spec["links"]:
+                    if "uplink" in link["a"]:
+                        uplinks_in[link["b"]["switch"]] += 1
+                for sw, n in uplinks_in.items():
+                    self.assertLessEqual(n, declared[sw],
+                                         "%s receives %d uplinks on %d declared ports" % (sw, n, declared[sw]))
+
+    def test_a_spine_that_cannot_host_its_uplinks_is_refused(self):
+        """The port rule's other half: a description whose uplinks cannot each get a port fails loudly."""
+        with self.assertRaises(ValueError) as ctx:
+            spine_leaf.describe(4, 8, 8, 4, spines=1, spine_ports_per_leaf=2)
+        self.assertIn("must cover the uplinks", str(ctx.exception))
+        # the same shape with enough ports builds: the refusal is about capacity, not about the shape
+        spine_leaf.build_spec(spine_leaf.describe(4, 8, 8, 4, spines=1, spine_ports_per_leaf=4))
+
+    def test_the_committed_specs_equal_the_generator_s_output(self):
+        """A committed spec that no longer matches the generator is a stale artifact, not a description."""
+        gen = REPO / "specs" / "generated"
+        for inst, fn in (("8x8", spine_leaf.eight_by_eight), ("4x8", spine_leaf.four_by_eight),
+                         ("uneven6x10", spine_leaf.uneven_6_10), ("1x1", spine_leaf.one_to_one)):
+            with self.subTest(instance=inst):
+                fresh = spine_leaf.build_spec(fn())
+                committed = json.loads((gen / ("spine_leaf_%s.json" % inst)).read_text())
+                self.assertEqual(committed, fresh,
+                                 "specs/generated/spine_leaf_%s.json is stale: re-run spine_leaf.py" % inst)
 
     def test_one_description_generates_every_instance(self):
         """8x8, 4x8 and the UNEVEN 6+10 all come from describe()/build_spec() -- and the description moves the
@@ -133,10 +185,6 @@ class SwitchSpecTest(unittest.TestCase):
         self.assertTrue(any("QUEUEING" in u for u in fresh["unmodelled"]))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class NcclTopologyTest(unittest.TestCase):
     """Piece 3: NCCL's own view comes from the SAME description, and the gap is stated, not invented."""
 
@@ -175,18 +223,32 @@ class NcclTopologyTest(unittest.TestCase):
         # and the gap is NAMED in the module and in the record rather than left implicit
         self.assertIn("leaf/spine graph", topo.UNREPRESENTED)
 
-    def test_the_header_generator_and_a_description_share_one_emitter(self):
-        """'one source' as a property of the code: the old CLI's XML is the shared emitter's output."""
-        topo = self._topo()
+    def test_the_header_generator_cannot_emit_without_the_shared_emitter(self):
+        """The byte-equality arm above cannot see a BYPASS on its own: the pre-vg7i emitter produced the same
+        bytes for a uniform header, so a legacy path would pass it. This arm POISONS the shared emitter and
+        requires the CLI to fail -- i.e. the CLI has no second way to produce XML."""
+        import os
         import subprocess
-        tmp = Path(tempfile.mkdtemp(prefix="vg7i-hdr-"))
-        (tmp / "b300_spec.h").write_text(
-            "#define B300_NVDEV 8\n#define B300_NODES 4\n#define B300_SM_COUNT 120\n"
-            "#define B300_PCI_BUS_BASE 1\n#define B300_PCI_BUS_NODE_STRIDE 32\n")
-        r = subprocess.run([sys.executable, str(REPO / "experiments" / "gpu-sim-s2vc" / "gen_topo_xml.py"),
-                            str(tmp), str(tmp / "out.xml")], capture_output=True, text=True, timeout=120)
-        self.assertEqual(r.returncode, 0, r.stderr)
-        derived = topo.from_header(tmp / "b300_spec.h")
-        shared = topo.emit(derived, base_bus=derived["base_bus"], node_stride=derived["node_stride"],
-                           sm=derived["sm"])
-        self.assertEqual((tmp / "out.xml").read_text().strip(), shared.strip())
+        with tempfile.TemporaryDirectory(prefix="vg7i-poison-") as tmpd:
+            tmp = Path(tmpd)
+            (tmp / "b300_spec.h").write_text(
+                "#define B300_NVDEV 8\n#define B300_NODES 4\n#define B300_SM_COUNT 120\n"
+                "#define B300_PCI_BUS_BASE 1\n#define B300_PCI_BUS_NODE_STRIDE 32\n")
+            (tmp / "sitecustomize.py").write_text(
+                "import epic_cluster.nccl_topo as t\n"
+                "def _boom(*a, **k):\n"
+                "    raise RuntimeError('the shared emitter must be consulted')\n"
+                "t.emit = _boom\n")
+            env = dict(os.environ)
+            env["PYTHONPATH"] = str(tmp) + os.pathsep + str(REPO)
+            r = subprocess.run([sys.executable, str(REPO / "experiments" / "gpu-sim-s2vc" / "gen_topo_xml.py"),
+                                str(tmp), str(tmp / "out.xml")],
+                               capture_output=True, text=True, timeout=120, env=env)
+            self.assertNotEqual(r.returncode, 0,
+                                "the CLI produced XML while the shared emitter was refusing: it must have a "
+                                "second emitter of its own\n" + r.stdout + r.stderr)
+            self.assertIn("must be consulted", r.stderr + r.stdout)
+            self.assertFalse((tmp / "out.xml").exists(), "XML was written without the shared emitter")
+
+if __name__ == "__main__":
+    unittest.main()

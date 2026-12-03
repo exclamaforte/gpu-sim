@@ -68,9 +68,11 @@ and the share each time is `port_gbs · uplinks / ports`, recomputed in the reco
 
 ## Acceptance (c) — no silent direct-link fallback
 
-Removing all 32 leaf↔spine links from the 2:1 spec makes the same transfer **raise** (`no path between rank 0
-and rank 8`). It does not route through an implied direct link; `acceptance.py` refuses to produce a record if
-it ever does.
+Removing all 8 leaf↔spine links from the 2:1 acceptance spec (`describe(2, 8, 8, 4)`: two racks × four
+uplinks) makes the same transfer **raise** (`no path between rank 0 and rank 8`). It does not route through an
+implied direct link; `acceptance.py` refuses to produce a record if it ever does. (The reviewer caught this
+number: 32 is the 8x8 instance's uplink count, not the acceptance spec's — `metrics.json` recorded
+`removed_links: 8` all along, and the prose is now the same number as the record.)
 
 ## Piece 3 — NCCL's own view, from the same description
 

@@ -56,6 +56,18 @@ def describe(racks, devices_per_rack, leaf_ports, uplinks, port_gbs=1800.0, *, s
                          % (leaf_ports, max(per_rack)))
     if uplinks <= 0:
         raise ValueError("describe: a leaf needs at least one uplink")
+    spines = int(spines)
+    if spines < 1:
+        raise ValueError("describe: a spine-leaf needs at least one spine")
+    per_leaf = int(spine_ports_per_leaf or uplinks)
+    # gpu-sim-vg7i REQUIRED 1: the uplinks must land on DISTINCT declared spine ports. If the spines cannot
+    # host one port per uplink, the declared port count cannot cover the wiring and the port identity in the
+    # spec is decorative -- the same failure mode as a switch whose port count is a default. Refuse instead.
+    if uplinks > per_leaf * spines:
+        raise ValueError(
+            "describe: %d uplinks cannot be wired one-per-port across %d spine(s) declaring %d port(s) each "
+            "per leaf (%d available): the declared spine ports must cover the uplinks"
+            % (uplinks, spines, per_leaf, per_leaf * spines))
     return {
         "name": name,
         "racks": per_rack,
@@ -117,9 +129,17 @@ def build_spec(desc):
                 "units": "GB/s per direction", "latency_source": PROV_INTRA,
             })
         for u in range(leaf["uplinks"]):
-            spine = "spine%d" % (u % desc["spines"])
+            spine_idx = u % desc["spines"]
+            spine = "spine%d" % spine_idx
+            # DISTINCT declared spine port per uplink (gpu-sim-vg7i REQUIRED 1). The first version wrote
+            # {"switch": spine, "port": r} for every uplink of leaf r, so an 8x8 spec put 32 uplinks on 8
+            # ports (4 links each) while the spine DECLARED 32 ports: the declared count was decorative and
+            # the instance was not a physically consistent spine-leaf. Each leaf gets spine_ports_per_leaf
+            # consecutive ports on every spine, and uplink u lands on its (u // spines)-th one.
             links.append({
-                "a": {"switch": leaf_name, "uplink": u}, "b": {"switch": spine, "port": r},
+                "a": {"switch": leaf_name, "uplink": u},
+                "b": {"switch": spine,
+                      "port": r * desc["spine_ports_per_leaf"] + (u // desc["spines"])},
                 "kind": "ib", "latency_us": desc["cross_us"], "jitter_us": 0, "loss_ppm": 0, "mtu": 4096,
                 # CONTENTION IS REAL, and derived: the loader puts every uplink of this leaf in the leaf's
                 # pool shared_group with the POOL capacity, so the model's own rule (bw / group size) yields
@@ -174,7 +194,13 @@ def uneven_6_10():
 
 
 def one_to_one():
-    """16 racks... no: same 8x8 rack shape but a 1:1 leaf (ports == uplinks), for the oversubscription arm."""
+    """The 1:1 CONTROL: the same 8x8 rack shape (8 racks x 8 devices) with ports == uplinks (8), so crossing
+    the leaf costs the port rate and the oversubscription arm has something to compare against.
+
+    The `--instance 1x1` CLI label is historical and misleading -- it is NOT a one-rack-one-device topology.
+    The label is kept (the committed artifact is specs/generated/spine_leaf_1x1.json) and the help text says
+    what it emits, because a rename would move a file the record names.
+    """
     return describe(8, 8, 8, 8)
 
 
@@ -189,7 +215,9 @@ if __name__ == "__main__":
     import argparse
     ap = argparse.ArgumentParser(description="emit a spine-leaf spec from one description")
     ap.add_argument("--instance", required=True,
-                    choices=["8x8", "4x8", "uneven6x10", "1x1"])
+                    choices=["8x8", "4x8", "uneven6x10", "1x1"],
+                    help="1x1 is the 1:1 CONTROL (8x8 rack shape, ports == uplinks), not a 1 rack/1 device "
+                         "topology; the label is historical and the file the record names")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
     desc = {"8x8": eight_by_eight, "4x8": four_by_eight, "uneven6x10": uneven_6_10,
