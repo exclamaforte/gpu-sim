@@ -1,0 +1,11 @@
+{
+  "name": "vg7i_topo_one_source",
+  "beads": [
+    "gpu-sim-vg7i"
+  ],
+  "state": "passing",
+  "test": "tests/test_vg7i_switch_spec.py::NcclTopologyTest::test_the_xml_covers_exactly_the_description_s_devices_and_racks",
+  "bound_calls": 1,
+  "mutation": "vg7i_topo_ignores_description",
+  "verification": "mutation_plant"
+}

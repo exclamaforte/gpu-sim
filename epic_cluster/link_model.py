@@ -34,22 +34,39 @@ def _load_spec(path: str) -> Any:
 _DEV_INDEX_CACHE = {}
 _ADJ_CACHE = {}
 
-def _dev_index(spec: Any) -> Dict[Tuple[str, int], int]:
-    out = {}
+def _dev_index(spec: Any) -> Dict[Tuple[str, Any], int]:
+    """Vertex ids for the path search: every device, then every SWITCH (gpu-sim-vg7i).
+
+    A switch is a vertex, not an implied corner: `resolve_switches` (epic_cluster/fabric_spec.py) has already
+    derived its links' bandwidth and shared groups, so the search below prices a spine-leaf the same way it
+    prices a GPU-to-GPU link. Devices come first so an existing spec's indices are unchanged; a spec without
+    `switches` produces exactly the old index.
+    """
+    out: Dict[Tuple[str, Any], int] = {}
     idx = 0
     for node in spec["nodes"]:
         for dev in node["devices"]:
             out[(node["name"], dev["id"])] = idx
             idx += 1
+    for sw in spec.get("switches") or []:
+        out[("switch", sw["name"])] = idx
+        idx += 1
     return out
 
 
-def _adjacency(spec: Any, dev_idx: Dict[Tuple[str, int], int]):
+def _endpoint_index(end: Any, dev_idx: Dict[Tuple[str, Any], int]) -> int:
+    """One link end -> vertex id. A switch end is named {switch: <name>}; a device end {node, device}."""
+    if "switch" in end:
+        return dev_idx[("switch", end["switch"])]
+    return dev_idx[(end["node"], end["device"])]
+
+
+def _adjacency(spec: Any, dev_idx: Dict[Tuple[str, Any], int]):
     n = len(dev_idx)
     adj: List[List[Tuple[int, int]]] = [[] for _ in range(n)]
     for li, link in enumerate(spec["links"]):
-        a = dev_idx[(link["a"]["node"], link["a"]["device"])]
-        b = dev_idx[(link["b"]["node"], link["b"]["device"])]
+        a = _endpoint_index(link["a"], dev_idx)
+        b = _endpoint_index(link["b"], dev_idx)
         adj[a].append((b, li))
         adj[b].append((a, li))
     return adj

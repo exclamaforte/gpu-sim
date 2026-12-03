@@ -38,6 +38,26 @@ def header(path):
 
 
 def main():
+    """gpu-sim-vg7i piece 3: the C-header view and the spine-leaf descriptions now share ONE emitter
+    (epic_cluster/nccl_topo.py). This script keeps its CLI and its refusal messages; the XML comes from the
+    same code the generated instances use, so the two views cannot drift."""
+    build, out_file = Path(sys.argv[1]), Path(sys.argv[2])
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    from epic_cluster import nccl_topo
+    try:
+        derived = nccl_topo.from_header(build / "b300_spec.h")
+    except ValueError as exc:            # keeps the old refusal wording for a missing #define
+        sys.exit("gen_topo_xml: %s" % exc)
+    xml = nccl_topo.emit(derived, base_bus=derived["base_bus"], node_stride=derived["node_stride"],
+                         sm=derived["sm"])
+    nccl_topo.validate(xml)
+    out_file.write_text(xml)
+    s = nccl_topo.summary(derived, base_bus=derived["base_bus"], node_stride=derived["node_stride"])
+    print(f"gen_topo_xml: {s['gpus']} gpus, buses {s['first_bus']}..{s['last_bus']}")
+    return
+
+
+def _legacy_main():
     build, out_file = Path(sys.argv[1]), Path(sys.argv[2])
     h = header(build / "b300_spec.h")
     base, stride = h["B300_PCI_BUS_BASE"], h["B300_PCI_BUS_NODE_STRIDE"]

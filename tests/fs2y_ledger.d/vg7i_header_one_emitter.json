@@ -1,0 +1,11 @@
+{
+  "name": "vg7i_header_one_emitter",
+  "beads": [
+    "gpu-sim-vg7i"
+  ],
+  "state": "passing",
+  "test": "tests/test_vg7i_switch_spec.py::NcclTopologyTest::test_the_header_generator_cannot_emit_without_the_shared_emitter",
+  "bound_calls": 1,
+  "mutation": "vg7i_header_bypasses_emitter",
+  "verification": "mutation_plant"
+}

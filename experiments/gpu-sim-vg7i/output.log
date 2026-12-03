@@ -1,0 +1,254 @@
+gpu-sim-vg7i: switch-aware spine-leaf -- the abstraction measured, not asserted
+
+INSTANCES (all from spine_leaf.describe/build_spec; nothing hand-authored):
+  8x8           racks=[8, 8, 8, 8, 8, 8, 8, 8] devices=64  switches=9 downlinks=64 uplinks=32 declared=2:1 share=900.0 GB/s
+  4x8           racks=[8, 8, 8, 8] devices=32  switches=5 downlinks=32 uplinks=16 declared=2:1 share=900.0 GB/s
+  uneven_6_10   racks=[6, 10]   devices=16  switches=3 downlinks=16 uplinks=10 declared=2:1 share=900.0 GB/s
+  one_to_one    racks=[8, 8, 8, 8, 8, 8, 8, 8] devices=64  switches=9 downlinks=64 uplinks=64 declared=1:1 share=1800.0 GB/s
+
+ACCEPTANCE (a) intra-rack line rate as the rack grows:
+   2 devices/rack:  598.523 us   1794.0 GB/s  kind=nvlink5
+   4 devices/rack:  598.523 us   1794.0 GB/s  kind=nvlink5
+   8 devices/rack:  598.523 us   1794.0 GB/s  kind=nvlink5
+  16 devices/rack:  598.523 us   1794.0 GB/s  kind=nvlink5
+  spread across rack sizes: 0.000%
+
+ACCEPTANCE (b) declared oversubscription, measured through the same path search:
+  2:1 leaf:  303.262 us (share 900.0 GB/s)
+  1:1 leaf:  154.131 us (share 1800.0 GB/s)
+  measured 2:1 / 1:1 = 1.968 (latency term 5.000 us recovered from both leaves)
+  editing the DECLARATION moves the cost: 8:3 -> 402.7 us @ 675 GB/s, 2:1 -> 303.3 us @ 900 GB/s, 1:1 -> 154.1 us @ 1800 GB/s
+
+ACCEPTANCE (c) no silent direct-link fallback: removing all 8 leaf<->spine links makes the same transfer RAISE (no path between rank 0 and 8); it does not route through an implied direct link (PASS)
+
+NCCL TOPOLOGY (piece 3): the device and rack view comes from the same description as the spec (64/32/16 GPUs with one NUMA domain per rack and unique PCI buses); the leaf/spine graph itself has NO element in the captured NCCL schema, so it is not faked
+
+  8x8           64 GPUs, buses 0000:01:00.0..0000:e8:00.0, tags cpu,gpu,pci,system
+  4x8           32 GPUs, buses 0000:01:00.0..0000:68:00.0, tags cpu,gpu,pci,system
+  uneven_6_10   16 GPUs, buses 0000:01:00.0..0000:2a:00.0, tags cpu,gpu,pci,system
+  UNREPRESENTED in NCCL's schema: the leaf/spine graph (ports, uplinks, declared oversubscription ratio) -- NCCL's topology schema, as captured on this box, has no element for a modelled switch; we emit the device and rack view only and price the switch graph ourselves (GPUSIM_TOPOLOGY)
+
+UNMODELLED (stated, not implied):
+  - QUEUEING: two flows on one uplink serialise (the calendar is correct) but latency does not grow superlinearly as utilisation approaches capacity. There is no load curve in this model.
+  - switch arbitration and buffering: the switch is a vertex with a port rate and a per-hop latency, not a device with queues.
+  - the per-hop switch latency is the fabric calendar's alpha (a modelling choice), not a measured switch hop.
+  - anything about a real NIC or a real spine: this measures the MODEL's declared topology, and the device half of a spine-leaf is not exercised here at all.
+
+METRICS JSON:
+{
+  "bead": "gpu-sim-vg7i",
+  "claim": "a leaf switch is an OBJECT in the spec: the generator emits it from one description, its links' rates are DERIVED from the declared ports and oversubscription, and the three acceptance measurements below can each fail",
+  "instances": {
+    "8x8": {
+      "racks": [
+        8,
+        8,
+        8,
+        8,
+        8,
+        8,
+        8,
+        8
+      ],
+      "devices": 64,
+      "switches": 9,
+      "downlinks": 64,
+      "uplinks": 32,
+      "declared": "2:1",
+      "share_gbs": 900.0
+    },
+    "4x8": {
+      "racks": [
+        8,
+        8,
+        8,
+        8
+      ],
+      "devices": 32,
+      "switches": 5,
+      "downlinks": 32,
+      "uplinks": 16,
+      "declared": "2:1",
+      "share_gbs": 900.0
+    },
+    "uneven_6_10": {
+      "racks": [
+        6,
+        10
+      ],
+      "devices": 16,
+      "switches": 3,
+      "downlinks": 16,
+      "uplinks": 10,
+      "declared": "2:1",
+      "share_gbs": 900.0
+    },
+    "one_to_one": {
+      "racks": [
+        8,
+        8,
+        8,
+        8,
+        8,
+        8,
+        8,
+        8
+      ],
+      "devices": 64,
+      "switches": 9,
+      "downlinks": 64,
+      "uplinks": 64,
+      "declared": "1:1",
+      "share_gbs": 1800.0
+    }
+  },
+  "acceptance": {
+    "a_intra_rack_line_rate": {
+      "payload_mib": 1024,
+      "port_gbs": 1800.0,
+      "rows": [
+        {
+          "rack_devices": 2,
+          "us": 598.523,
+          "gbs": 1794.0,
+          "kind": "nvlink5"
+        },
+        {
+          "rack_devices": 4,
+          "us": 598.523,
+          "gbs": 1794.0,
+          "kind": "nvlink5"
+        },
+        {
+          "rack_devices": 8,
+          "us": 598.523,
+          "gbs": 1794.0,
+          "kind": "nvlink5"
+        },
+        {
+          "rack_devices": 16,
+          "us": 598.523,
+          "gbs": 1794.0,
+          "kind": "nvlink5"
+        }
+      ],
+      "spread_pct": 0.0,
+      "statement": "an intra-rack transfer keeps the port rate as the rack grows: 2 racks x {2,4,8,16} devices all measure 1794.0 GB/s at 1024 MiB (spread 0.000%), and the time equals S/B + 2 hops of alpha on every size"
+    },
+    "b_cross_rack_oversubscription": {
+      "payload_mib": 256,
+      "two_to_one": {
+        "declared": "2:1",
+        "share_gbs": 900.0,
+        "us": 303.262,
+        "gbs": 885.2
+      },
+      "one_to_one": {
+        "declared": "1:1",
+        "share_gbs": 1800.0,
+        "us": 154.131,
+        "gbs": 1741.6
+      },
+      "measured_ratio": 1.968,
+      "bandwidth_ratio": 0.5,
+      "latency_term_us": 5.0,
+      "declared_ratio_probe": [
+        {
+          "uplinks": 3,
+          "declared": "8:3",
+          "share_gbs": 675.0,
+          "us": 402.682
+        },
+        {
+          "uplinks": 4,
+          "declared": "2:1",
+          "share_gbs": 900.0,
+          "us": 303.262
+        },
+        {
+          "uplinks": 8,
+          "declared": "1:1",
+          "share_gbs": 1800.0,
+          "us": 154.131
+        }
+      ],
+      "statement": "a 2:1 leaf costs 1.968x a 1:1 leaf on 256 MiB (303.3 us vs 154.1 us); the residual is the shared 5.0 us latency term, which the declaration does not scale. Editing the declaration moves the cost: 8:3, 2:1 and 1:1 measure [402.682, 303.262, 154.131] us at shares [675.0, 900.0, 1800.0] GB/s."
+    },
+    "c_no_silent_direct_link_fallback": {
+      "removed_links": 8,
+      "outcome": "raised",
+      "silent_fallback": false,
+      "statement": "removing all 8 leaf<->spine links makes the same transfer RAISE (no path between rank 0 and 8); it does not route through an implied direct link"
+    }
+  },
+  "nccl_topology": {
+    "instances": {
+      "8x8": {
+        "gpus": 64,
+        "racks": 8,
+        "numa_ids": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "first_bus": "0000:01:00.0",
+        "last_bus": "0000:e8:00.0",
+        "tags": [
+          "cpu",
+          "gpu",
+          "pci",
+          "system"
+        ]
+      },
+      "4x8": {
+        "gpus": 32,
+        "racks": 4,
+        "numa_ids": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "first_bus": "0000:01:00.0",
+        "last_bus": "0000:68:00.0",
+        "tags": [
+          "cpu",
+          "gpu",
+          "pci",
+          "system"
+        ]
+      },
+      "uneven_6_10": {
+        "gpus": 16,
+        "racks": 2,
+        "numa_ids": [
+          0,
+          1
+        ],
+        "first_bus": "0000:01:00.0",
+        "last_bus": "0000:2a:00.0",
+        "tags": [
+          "cpu",
+          "gpu",
+          "pci",
+          "system"
+        ]
+      }
+    },
+    "unrepresented": "the leaf/spine graph (ports, uplinks, declared oversubscription ratio) -- NCCL's topology schema, as captured on this box, has no element for a modelled switch; we emit the device and rack view only and price the switch graph ourselves (GPUSIM_TOPOLOGY)",
+    "statement": "the device and rack view comes from the same description as the spec (64/32/16 GPUs with one NUMA domain per rack and unique PCI buses); the leaf/spine graph itself has NO element in the captured NCCL schema, so it is not faked"
+  },
+  "unmodelled": [
+    "QUEUEING: two flows on one uplink serialise (the calendar is correct) but latency does not grow superlinearly as utilisation approaches capacity. There is no load curve in this model.",
+    "switch arbitration and buffering: the switch is a vertex with a port rate and a per-hop latency, not a device with queues.",
+    "the per-hop switch latency is the fabric calendar's alpha (a modelling choice), not a measured switch hop.",
+    "anything about a real NIC or a real spine: this measures the MODEL's declared topology, and the device half of a spine-leaf is not exercised here at all."
+  ],
+  "reproduce": "bash run.sh --measure (or --verify); every number is derived from the committed description",
+  "gate": "scripts/gate.sh --fast runs in the pre-submit at the tip being submitted; this record commits the RULE, not the result. Derive it at read time: the newest GATE OK record under .lab/gate-logs whose tip is an ancestor of HEAD (records are directories .lab/gate-logs/<tip8>-<timestamp>/), with drift measured by 'git diff --name-only <tip8>..HEAD'. UNVERIFIABLE FOR THIS TIP by design: handle none; delta derived at read time, not committed -- a copied derived value goes stale by construction."
+}

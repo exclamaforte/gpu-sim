@@ -1,0 +1,11 @@
+{
+  "name": "vg7i_no_direct_fallback",
+  "beads": [
+    "gpu-sim-vg7i"
+  ],
+  "state": "passing",
+  "test": "tests/test_vg7i_switch_spec.py::SwitchSpecTest::test_removing_the_spine_path_raises_instead_of_routing_direct",
+  "bound_calls": 1,
+  "mutation": "vg7i_direct_fallback",
+  "verification": "mutation_plant"
+}

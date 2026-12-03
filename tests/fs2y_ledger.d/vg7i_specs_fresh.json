@@ -1,0 +1,11 @@
+{
+  "name": "vg7i_specs_fresh",
+  "beads": [
+    "gpu-sim-vg7i"
+  ],
+  "state": "passing",
+  "test": "tests/test_vg7i_switch_spec.py::SwitchSpecTest::test_the_committed_specs_equal_the_generator_s_output",
+  "bound_calls": 1,
+  "mutation": "vg7i_committed_spec_stale",
+  "verification": "mutation_plant"
+}

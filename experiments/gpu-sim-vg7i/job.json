@@ -1,0 +1,13 @@
+{
+  "bead": "gpu-sim-vg7i",
+  "cpu_only": true,
+  "why_no_gpu": "every acceptance property is analytical: a declared spec plus the path search the runtime uses. Nothing here reads a clock or a device, so the record is a function of the code and the committed description.",
+  "cpu_runs": [
+    {
+      "command": "bash experiments/gpu-sim-vg7i/run.sh --measure",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-vg7i/output.log",
+      "what": "the three acceptance measurements: intra-rack line rate as the rack grows, the declared cross-rack oversubscription (with the declaration-moves-the-cost probe), and the spine-removal refusal"
+    }
+  ]
+}

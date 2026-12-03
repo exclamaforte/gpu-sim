@@ -1,0 +1,11 @@
+{
+  "name": "vg7i_intra_rack",
+  "beads": [
+    "gpu-sim-vg7i"
+  ],
+  "state": "passing",
+  "test": "tests/test_vg7i_switch_spec.py::SwitchSpecTest::test_intra_rack_keeps_the_port_rate_as_the_rack_grows",
+  "bound_calls": 1,
+  "mutation": "vg7i_downlink_charged_share",
+  "verification": "mutation_plant"
+}
