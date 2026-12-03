@@ -181,6 +181,34 @@ class BytecodeInvalidationTest(unittest.TestCase):
                          "invalidate the bytecode cache (gpu-sim-96uk)" % seen)
 
 
+class MutationLengthNoteTest(unittest.TestCase):
+    """The row's byte-length line, measured in BYTES (reviewer's second blocking item).
+
+    len(backup) counts CHARACTERS. A file with a microsecond sign or a box glyph can be the
+    same number of characters and a different number of bytes on disk, and then a
+    same-length mutation prints a non-zero delta and never warns -- the exact case the
+    warning exists for.
+    """
+
+    def test_a_non_ascii_same_length_mutation_reports_delta_zero(self):
+        import check_append_only as C
+        import tempfile
+
+        with tempfile.TemporaryDirectory(prefix="96uk-note-", dir=str(ROOT / ".lab" / "tmp")) as d:
+            path = Path(d) / "mod.py"
+            text = "VALUE = '\u00b5\u00b5\u00b5'\n"      # 3 chars of 2 bytes each
+            path.write_text(text)
+            original = "VALUE = '\u00b5\u00b5\u00b5'\n"
+            mutated = "VALUE = '\u00b5\u00b5\u00b5'\n".replace("VALUE", "VALUF")  # same bytes
+            path.write_text(mutated)
+            note = C._mutation_length_note(original, str(path))
+            self.assertIn("delta +0", note,
+                          "a same-LENGTH mutation must report a zero delta: %r" % (note,))
+            self.assertIn("SAME LENGTH", note,
+                          "and it must carry the warning, or the defect is invisible: %r" % (note,))
+            self.assertEqual(len(original), len(mutated))
+
+
 class MutationByteLengthTest(unittest.TestCase):
     """THE INVARIANT: every registered mutation changes its target's byte length."""
 
