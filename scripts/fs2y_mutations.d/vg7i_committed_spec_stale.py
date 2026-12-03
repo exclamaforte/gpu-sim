@@ -8,5 +8,5 @@ def apply(root):
     old = '"share_gbs": 900.0'
     if old not in text:
         raise RuntimeError("vg7i_committed_spec_stale: anchor not found")
-    open(path, "w").write(text.replace(old, '"share_gbs": 899.0', 1))
+    open(path, "w").write(text.replace(old, '"share_gbs": 899.75', 1))
     return text, path
