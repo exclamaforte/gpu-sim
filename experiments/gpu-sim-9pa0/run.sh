@@ -87,10 +87,25 @@ build_vdev_variant() {
         -o "$out/libcudart-vdev.so.1" "$EXP4/shim/cudart.c" -ldl || fail "cudart r$r build"
     ln -sfn libcuda-vdev.so.1 "$out/libcuda.so.1"
 }
-for r in $(seq 0 $((N - 1))); do build_vdev_variant "$r" $((1 + 32 * r)); done
+# DISTINCT REAL PCI BRIDGE PER RANK. fake_sysfs.sh maps rank -> the rank's display GPU and pins the fake NIC
+# to that GPU's bridge; its own header says ranks must not share a bridge, and at N=8 on this two-GPU box they
+# did -- four per bridge -- which segfaulted NCCL's transport init (job 20261203t221227-1fc8864f). pci_pairs.py
+# gives each rank its own bridge AND its own bus number, so every rank is its own node with one GPU and one
+# NIC, and the cross-rack pairs are the only ones that cross a switch.
+mapfile -t PCI_PAIRS < <(python3 "$EXP/pci_pairs.py" "$N")
+[[ ${#PCI_PAIRS[@]} -eq $N ]] || fail "pci_pairs.py produced ${#PCI_PAIRS[@]} pairs for $N ranks"
+for r in $(seq 0 $((N - 1))); do
+    read -r _bridge _bus <<< "${PCI_PAIRS[$r]}"
+    build_vdev_variant "$r" "$_bus"
+    echo "9pa0: rank $r -> PCI bridge $_bridge, GPU bus $_bus"
+done
 
 # ------------------------------------------------------------- topology ----
-for r in $(seq 0 $((N - 1))); do bash "$EXP3/fake_sysfs.sh" "$r" "$RUN/sysfs/rank$r"; done
+for r in $(seq 0 $((N - 1))); do
+    bash "$EXP3/fake_sysfs.sh" "$r" "$RUN/sysfs/rank$r" >/dev/null
+    read -r _bridge _bus <<< "${PCI_PAIRS[$r]}"
+    ln -sfn "$_bridge" "$RUN/sysfs/rank$r/infiniband/mlx5_0/device"
+done
 note "NIC bridges distinct per rank: $(for r in $(seq 0 $((N-1))); do realpath -e "$RUN/sysfs/rank$r/infiniband/mlx5_0/device"; done | sort -u | wc -l) distinct"
 
 export NCCL_ARM_DIR="$RUN/hs" FAKEIB_RING_DIR="$RUN/rings" FAKEIB_RING_MB=64
