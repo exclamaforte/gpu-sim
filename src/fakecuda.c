@@ -5,6 +5,7 @@
 struct fg_config { int num_devices; int current_device; };
 struct fg_config *fg_cfg(void);
 void *fg_pool_alloc(size_t size);
+int fg_pool_dmabuf_fd(void *ptr, size_t len, int *out_fd, uint64_t *out_off);
 void fg_fill(void *dst, size_t n);
 void fg_sleep_ns(long ns);
 
@@ -484,8 +485,23 @@ CUresult cuMemsetD32(CUdeviceptr dst, unsigned int val, size_t n) {
 
 CUresult cuMemGetHandleForAddressRange(void *handle, CUdeviceptr dptr, size_t size, CUmemRangeHandleType handleType, unsigned long long flags) {
     fprintf(stderr,"fakecuda: %s\n", "cuMemGetHandleForAddressRange");
-    (void)handle; (void)dptr; (void)size; (void)handleType; (void)flags;
-    return CUDA_SUCCESS;
+    /* gpu-sim-7q3w.6: this used to return CUDA_SUCCESS and write NOTHING, which
+     * is the worst possible answer -- NCCL reads an uninitialised int and
+     * registers whatever fd it happens to hold. A handle we cannot produce is
+     * now an ERROR (CUDA_ERROR_INVALID_VALUE), and the one we CAN produce is a
+     * real memfd dup of the pool arena (see fg_pool_dmabuf_fd). */
+    if (!handle) return CUDA_ERROR_INVALID_VALUE;
+    if (handleType == CU_MEM_RANGE_HANDLE_TYPE_DMA_BUF_FD) {
+        int fd = -1;
+        uint64_t off = 0;
+        if (fg_pool_dmabuf_fd((void *)(uintptr_t)dptr, size, &fd, &off) == 0) {
+            *(int *)handle = fd;
+            return CUDA_SUCCESS;
+        }
+        return CUDA_ERROR_INVALID_VALUE;
+    }
+    (void)flags;
+    return CUDA_ERROR_INVALID_VALUE;
 }
 
 /* ---- streams / events ---------------------------------------------------- */
