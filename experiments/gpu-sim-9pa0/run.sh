@@ -86,6 +86,14 @@ build_vdev_variant() {
     $CC -shared -fPIC -O1 -I"$CUDA/include" -I"$out" -Wl,-soname,libcudart-vdev.so.1 \
         -o "$out/libcudart-vdev.so.1" "$EXP4/shim/cudart.c" -ldl || fail "cudart r$r build"
     ln -sfn libcuda-vdev.so.1 "$out/libcuda.so.1"
+    # THE ALIAS MUST NOT POINT AT THE SHIM. The 7q3w.4 template ships libcudart.so.13 -> libcudart-vdev.so.1
+    # so that a dlopen("libcudart.so.13") lands on the shim. That is harmless for a python probe that only
+    # PRELOADS the shim, but this arm's binary has a DT_NEEDED on libcudart.so.13: with $V first on
+    # LD_LIBRARY_PATH the alias satisfies it, so the shim is both preloaded AND loaded as its own RTLD_NEXT,
+    # and cudaSetDevice dlopens its way into itself forever. Measured, twice, in one CPU-side reproduction
+    # (coredumps 3214861/3220541 and a local gdb run: +0xf30c repeating inside $V/libcudart.so.13): the fix
+    # is to let libcudart.so.13 resolve to the REAL runtime and interpose only through LD_PRELOAD.
+    rm -f "$out/libcudart.so.13"
 }
 # DISTINCT REAL PCI BRIDGE PER RANK. fake_sysfs.sh maps rank -> the rank's display GPU and pins the fake NIC
 # to that GPU's bridge; its own header says ranks must not share a bridge, and at N=8 on this two-GPU box they
@@ -110,10 +118,13 @@ note "NIC bridges distinct per rank: $(for r in $(seq 0 $((N-1))); do realpath -
 
 export NCCL_ARM_DIR="$RUN/hs" FAKEIB_RING_DIR="$RUN/rings" FAKEIB_RING_MB=64
 export FAKEIB_NRANKS=$N FAKEIB_LATENCY_US=1.2
-export FAKEIB_LINK_TABLE="$RUN/link_table.json"
+# Bisect knobs: LINK_TABLE=0 runs the single-rate model (pre-seam behaviour), TOPO_DUMP=0 stops NCCL writing
+# its topology XML. Both are ON for a real arm; they exist so a crash can be attributed by MEASUREMENT instead
+# of by guesswork, since every GPU iteration costs a queue wait.
+if [[ "${LINK_TABLE:-1}" == "1" ]]; then export FAKEIB_LINK_TABLE="$RUN/link_table.json"; fi
 export NCCL_DEBUG=INFO NCCL_DEBUG_SUBSYS=INIT,NET,GRAPH,TRANSPORT
 export NCCL_IB_HCA=mlx5_0 NCCL_GIN_ENABLE=0 NCCL_RMA_DISABLE=1
-export NCCL_TOPO_DUMP_FILE="$RUN/nccl_topo_dump.xml"
+if [[ "${TOPO_DUMP:-1}" == "1" ]]; then export NCCL_TOPO_DUMP_FILE="$RUN/nccl_topo_dump.xml"; fi
 mkdir -p "$NCCL_ARM_DIR" "$FAKEIB_RING_DIR"
 
 run_rank() {
