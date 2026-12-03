@@ -1,0 +1,160 @@
+gpu-sim-21no: what each knob does to a v2 cell's marginal work, and where the 40 us target falls
+
+repeats sweep (rows.jsonl): marginal work does not grow with the repetition count
+  large m=1 0.896 us -> m=32 0.512 us (x0.571); region 0.0336 -> 1.0097 ms
+  small m=1 0.544 us -> m=32 0.313 us (x0.575); region 0.0049 -> 0.0814 ms
+
+passes sweep (rows_inner.jsonl): 1.3016 us per pass (small, passes >= 8), 3.3027 (large, all points)
+  small K=1      1.760 us
+  small K=2      0.320 us
+  small K=4      2.272 us
+  small K=8      8.992 us
+  small K=16    19.072 us
+  small K=32    39.424 us
+  small K=64    81.792 us
+
+threshold 2.610 us (5 x session sigma 0.5219 us); target 40.0 us
+fit over passes >= 8: 1.3016 us/pass, intercept -1.7280 us, max residual 0.4992 us; crossing 32.1 (target/slope through the origin: 30.7)
+first measured point over the target: 64 passes -> 81.792 us (31.34x threshold); last under: 32 passes -> 39.424 us
+region-length independence: K=64 with 8 dispatches -> 81.852 us vs 81.792 at one dispatch (within 5%)
+
+MEASUREMENT: Passes over the buffer raise the marginal work; repeating the dispatch does not (flat within 2x). The 40.0 us target is crossed between 32 passes (39.424 us) and 64 passes (81.792 us) on the measured grid; the least-squares line over passes >= 8 crosses at 32.1 passes (max residual 0.499 us), and target/slope through the origin gives 30.7. THIS RECORD DOES NOT SELECT A MULTIPLIER: the A/B decision and the 56-cell re-run are a separate, PI-scoped bead, and no admission count is claimed here.
+
+METRICS JSON:
+{
+  "bead": "gpu-sim-21no",
+  "question": "what does each knob do to a v2 cell's marginal work, and where does the 40 us target fall on the measured curve? This record measures; it does not choose a multiplier",
+  "repeats_sweep": {
+    "claim": "repeating the SAME dispatch inside one timed region does not raise the marginal work",
+    "per_cell": {
+      "large": {
+        "kernel_us_at_m1": 0.896,
+        "kernel_us_at_max_m": 0.512,
+        "max_m": 32,
+        "ratio_max_over_m1": 0.571,
+        "region_ms_at_m1": 0.033632,
+        "region_ms_at_max_m": 1.009728
+      },
+      "small": {
+        "kernel_us_at_m1": 0.544,
+        "kernel_us_at_max_m": 0.313,
+        "max_m": 32,
+        "ratio_max_over_m1": 0.575,
+        "region_ms_at_m1": 0.004928,
+        "region_ms_at_max_m": 0.081408
+      }
+    },
+    "flat_within_2x": true
+  },
+  "passes_sweep": {
+    "claim": "beyond the floor's jitter (passes >= 8) the marginal work grows linearly, which is why a pass count is the knob with range",
+    "small": [
+      {
+        "passes": 1,
+        "kernel_us": 1.76
+      },
+      {
+        "passes": 2,
+        "kernel_us": 0.32
+      },
+      {
+        "passes": 4,
+        "kernel_us": 2.272
+      },
+      {
+        "passes": 8,
+        "kernel_us": 8.992
+      },
+      {
+        "passes": 16,
+        "kernel_us": 19.072
+      },
+      {
+        "passes": 32,
+        "kernel_us": 39.424
+      },
+      {
+        "passes": 64,
+        "kernel_us": 81.792
+      }
+    ],
+    "large": [
+      {
+        "passes": 1,
+        "kernel_us": 0.448
+      },
+      {
+        "passes": 16,
+        "kernel_us": 40.704
+      },
+      {
+        "passes": 64,
+        "kernel_us": 205.76
+      }
+    ],
+    "linear_fit": {
+      "range": "passes >= 8 (the three points inside the floor noise are excluded and shown above)",
+      "points": [
+        {
+          "passes": 8,
+          "kernel_us": 8.992,
+          "residual_us": 0.3072
+        },
+        {
+          "passes": 16,
+          "kernel_us": 19.072,
+          "residual_us": -0.0256
+        },
+        {
+          "passes": 32,
+          "kernel_us": 39.424,
+          "residual_us": -0.4992
+        },
+        {
+          "passes": 64,
+          "kernel_us": 81.792,
+          "residual_us": 0.2176
+        }
+      ],
+      "us_per_pass_small": 1.3016,
+      "intercept_us": -1.728,
+      "max_abs_residual_us": 0.4992,
+      "us_per_pass_large_all_points": 3.3027
+    }
+  },
+  "threshold_us": 2.61,
+  "threshold_basis": "5 x 1.4826 * MAD of THIS run's 7 small-cell single-dispatch empty medians (the sample the sigma is computed over), the same estimator and multiplier gpu-sim-qfgy established",
+  "sigma_us": 0.5219,
+  "estimator": {
+    "source": "contract-constant: the typed 1.4826 * MAD contract constant, NOT the gpu-sim-qfgy estimator -- that function does not exist in this tree at this commit (experiments/gpu-sim-8zqr/measure.py has no robust_sigma_us)",
+    "factor": 1.4826,
+    "formula": "1.4826 * median(|x - median(x)|)",
+    "warm_discard_applies": false,
+    "why": "qfgy discards 5 cold launches from RAW trials (>= 10 needed); this sample is 7 cells that are already medians, so the discard has nothing to remove and the factor is the part that transfers"
+  },
+  "target_us": 40.0,
+  "first_measured_point_over_target": {
+    "passes": 64,
+    "kernel_us": 81.792,
+    "over_threshold": 31.34
+  },
+  "last_measured_point_under_target": {
+    "passes": 32,
+    "kernel_us": 39.424
+  },
+  "crossing": {
+    "needs_us": 40.0,
+    "least_squares_line_k": 32.1,
+    "through_origin_k": 30.7,
+    "note": "the line's crossing is the reported interpolation; target/slope (through the origin) is reported separately and is NOT the least-squares crossing"
+  },
+  "independence_of_region_length": {
+    "passes": 64,
+    "dispatches": 8,
+    "kernel_us": 81.852,
+    "kernel_us_at_one_dispatch": 81.792,
+    "within_5pct": true
+  },
+  "measurement_note": "Passes over the buffer raise the marginal work; repeating the dispatch does not (flat within 2x). The 40.0 us target is crossed between 32 passes (39.424 us) and 64 passes (81.792 us) on the measured grid; the least-squares line over passes >= 8 crosses at 32.1 passes (max residual 0.499 us), and target/slope through the origin gives 30.7. THIS RECORD DOES NOT SELECT A MULTIPLIER: the A/B decision and the 56-cell re-run are a separate, PI-scoped bead, and no admission count is claimed here.",
+  "gate": "scripts/gate.sh --fast runs in the pre-submit at the tip being submitted; this record commits the RULE, not the result. Derive it at read time: the newest GATE OK record under .lab/gate-logs whose tip is an ancestor of HEAD (records are directories .lab/gate-logs/<tip8>-<timestamp>/), with drift measured by 'git diff --name-only <tip8>..HEAD'. UNVERIFIABLE FOR THIS TIP by design: handle none; delta derived at read time, not committed -- a copied derived value goes stale by construction."
+}

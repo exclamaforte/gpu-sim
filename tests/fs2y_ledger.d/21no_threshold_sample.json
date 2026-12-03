@@ -1,0 +1,11 @@
+{
+  "name": "21no_threshold_sample",
+  "beads": [
+    "gpu-sim-21no"
+  ],
+  "state": "passing",
+  "test": "tests/test_21no_multiplier.py::GpuSim21noMultiplierTest::test_the_threshold_is_the_factor_times_the_mad_of_the_seven_medians",
+  "bound_calls": 1,
+  "mutation": "21no_threshold_all_rows",
+  "verification": "mutation_plant"
+}
