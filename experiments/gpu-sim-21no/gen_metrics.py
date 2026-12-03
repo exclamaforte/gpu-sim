@@ -26,10 +26,11 @@ from is CONDITIONAL on the tree, recorded as estimator.source and asserted by an
     the typed 1.4826 contract constant and says exactly that, naming the function as ABSENT rather than called.
 
 Either way the provenance is COMPUTED at derivation time, never typed into the record, and a test fails if the
-tree defines the estimator while the record still claims the constant. qfgy's warm-discard needs >= 10 raw
-trials; this sweep's sample is 7 already-medianed cells, so the factor is imported while the discard does not
-apply. Outputs: metrics.json (CPU-derived, byte-reproducible) and output.log (the same numbers, readable). No
-clock, no host fact, no device.
+tree defines the estimator while the record still claims the constant. The factor is not typed into the record in
+either state: it is CALLED from the tree's robust_sigma_us when that function exists, and otherwise it is the
+typed 1.4826 contract constant, labelled as such. qfgy's warm-discard needs >= 10 raw trials; this sweep's
+sample is 7 already-medianed cells, so the discard does not apply in either state. Outputs: metrics.json
+(CPU-derived, byte-reproducible) and output.log (the same numbers, readable). No clock, no host fact, no device.
 """
 import json
 import os
@@ -58,9 +59,11 @@ MEASURE_PATH = ROOT / "experiments" / "gpu-sim-8zqr" / "measure.py"
 def qfgy_estimator(measure_path=None):
     """(factor, provenance): the MAD->sigma factor and a COMPUTED statement of where it came from.
 
-    PI RULING (2026-12-02): a commit that does not carry experiments/gpu-sim-8zqr/measure.py:robust_sigma_us
-    must say so -- the record used to name that function and claim it was called, which is invented
-    provenance. Two states, and the record can only be in one of them:
+    PI RULING (2026-12-02, item 5.f): the session-floor estimator must be IMPORTED from the qfgy module, not
+    re-implemented -- one rule, one implementation. The reviewer's 2026-12-03 verdict (REQUIRED 2) adds the
+    conditional truth: a commit that does not carry experiments/gpu-sim-8zqr/measure.py:robust_sigma_us must say
+    so, because the record used to name that function and claim it was called, which is invented provenance. Two
+    states, and the record can only be in one of them:
 
       * the function IS in this tree  -> it is CALLED, on a sample whose MAD is known (kept sample [1..7] ms:
         median 4, MAD 2 ms; that function returns microseconds, hence /2000 for the dimensionless factor), and
@@ -72,7 +75,7 @@ def qfgy_estimator(measure_path=None):
     literal equals itself.
     """
     # NO ENVIRONMENT INPUT: an env var that silently changes the recorded factor/provenance
-    # would make the record depend on the caller (reviewer on f3ad5776). Callers pass a path.
+    # would make the record depend on the caller (reviewer verdict 2026-12-03). Callers pass a path.
     path = Path(measure_path) if measure_path else Path(MEASURE_PATH)
     # A RECORD MAY NOT CARRY A PRUNABLE PATH: under a worktree the absolute module path contains .lab/wt, and a
     # record must outlive the tree it was taken in (the pre-submit refuses it, correctly). The provenance keeps
@@ -103,8 +106,9 @@ def mad_sigma_us(values):
     """Session-level sigma of the EMPTY measurements in this run: MAD_FACTOR * MAD.
 
     MAD_FACTOR comes from qfgy_estimator(), which CALLS experiments/gpu-sim-8zqr/measure.py:robust_sigma_us when
-    this tree carries it and otherwise returns the typed 1.4826 contract constant, labelled as such -- either way
-    it is computed here, not typed (see the module docstring and the estimator arm). Inputs are ALREADY in
+    this tree carries it and otherwise returns the typed 1.4826 contract constant, labelled as such. The sigma
+    below is computed from whichever factor applies; the factor itself is called, or is the typed contract
+    constant, and is never typed into the record (see the module docstring and the estimator arm). Inputs are ALREADY in
     microseconds -- an extra factor of 1000 here silently turned a 0.6 us sigma into 521 us and made the
     threshold absurd (caught by the search refusing the whole sweep).
     """
