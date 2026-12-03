@@ -67,9 +67,21 @@ all: $(LIB) libfakecuda.so libfakenccl.so
 # reach the real driver and torch dies in cuEventRecordWithFlags. This target
 # exports ONLY nccl*, so a torch program computes on the real GPU while every
 # collective is simulated.
-libfakenccl.so: $(OBJS) shim/exports_nccl.map
+# gpu-sim-ffcc rework: the TARGET-ONLY inputs need the same content question the
+# SRCS hash answers, or a real edit with an old mtime is invisible. The reviewer
+# measured it: after a clean `make all`, appending a comment to src/fakecuda.c
+# and setting its mtime to 2020 made the old guard print PASS for libfakecuda.so.
+# So each shim with inputs outside SRCS links a MARKER object carrying the hash
+# of ITS OWN inputs plus their list, and the checker asks the content question of
+# that marker (mtime is kept only for a library built before it existed).
+CUDA_OWN = src/fakecuda.c
+NCCL_OWN = shim/exports_nccl.map
+CUDA_OWN_SHA := $(shell cat $(CUDA_OWN) | sha256sum | cut -d' ' -f1)
+NCCL_OWN_SHA := $(shell cat $(NCCL_OWN) | sha256sum | cut -d' ' -f1)
+
+libfakenccl.so: $(OBJS) shim/exports_nccl.map build/own_nccl.o
 	$(CC) $(LDFLAGS) -shared -Wl,--version-script=shim/exports_nccl.map \
-	    -o $@ $(OBJS) -ldl -lpthread
+	    -o $@ $(OBJS) build/own_nccl.o -ldl -lpthread
 
 $(LIB): $(OBJS)
 	$(CC) $(LDFLAGS) -o $@ $(OBJS) -ldl -lpthread
@@ -77,6 +89,24 @@ $(LIB): $(OBJS)
 $(SRCS_SHA_H): $(SRCS) Makefile
 	@mkdir -p build
 	@printf '#define GPUSIM_SRCS_SHA "%s"\n' '$(SRCS_SHA)' > $@
+
+build/own_cuda.h: $(CUDA_OWN) Makefile
+	@mkdir -p build
+	@printf '#define GPUSIM_OWN_SRCS "%s"\n#define GPUSIM_OWN_SRCS_SHA "%s"\n' \
+	    '$(CUDA_OWN)' '$(CUDA_OWN_SHA)' > $@
+
+build/own_nccl.h: $(NCCL_OWN) Makefile
+	@mkdir -p build
+	@printf '#define GPUSIM_OWN_SRCS "%s"\n#define GPUSIM_OWN_SRCS_SHA "%s"\n' \
+	    '$(NCCL_OWN)' '$(NCCL_OWN_SHA)' > $@
+
+build/own_cuda.o: build/own_cuda.h shim/own_marker.c
+	$(CC) $(CFLAGS) -Ibuild -DGPUSIM_OWN_HEADER='"own_cuda.h"' \
+	    -c -o $@ shim/own_marker.c
+
+build/own_nccl.o: build/own_nccl.h shim/own_marker.c
+	$(CC) $(CFLAGS) -Ibuild -DGPUSIM_OWN_HEADER='"own_nccl.h"' \
+	    -c -o $@ shim/own_marker.c
 
 src/%.o: src/%.c include/fakegpu.h shim/cuda_runtime.h shim/nccl.h $(SRCS_SHA_H)
 	$(CC) $(CFLAGS) $(INCLUDES) -c -o $@ $<
@@ -188,11 +218,11 @@ test-fifo: $(FIFO_TEST_BIN)
 	@./$(FIFO_TEST_BIN)
 
 
-libfakecuda.so: src/fakecuda.o src/fakegpu_config.o src/fakegpu_random.o src/fakegpu_pool.o src/fakegpu_latency.o src/fakegpu_topology.o
+libfakecuda.so: src/fakecuda.o src/fakegpu_config.o src/fakegpu_random.o src/fakegpu_pool.o src/fakegpu_latency.o src/fakegpu_topology.o build/own_cuda.o
 	$(CC) $(LDFLAGS) -o $@ $^ -ldl -lpthread -lm
 
 src/fakecuda.o: src/fakecuda.c include/fakegpu.h include/fakegpu_topology.h
 	$(CC) $(CFLAGS) $(INCLUDES) -c -o $@ $<
 
 clean:
-	rm -f $(OBJS) $(LIB) src/*.o $(TEST_BIN) $(VEC_BIN) $(RING_BIN) libfakecuda.so
+	rm -f $(OBJS) $(LIB) src/*.o build/own_*.o build/own_*.h $(TEST_BIN) $(VEC_BIN) $(RING_BIN) libfakecuda.so

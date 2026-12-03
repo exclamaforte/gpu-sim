@@ -26,12 +26,17 @@ fabric (gpu-sim-ga1b). A hardcoded list of names here would be the same defect o
 list is read from make's own database (`make --print-data-base ... all`) and a target added to `all:`
 with no build FAILS by name the first time it is checked.
 
-MECHANISM, per library: the embedded `GPUSIM_SRCS_SHA` answers the content question for the sources
-the Makefile's SRCS lists (all three shims link those objects). A target can also compile sources
-OUTSIDE SRCS (libfakecuda.so compiles src/fakecuda.c) and can link a version script; a change there
-cannot move that hash, so for exactly those prerequisites the mtime question is asked -- the same
-narrow reason the module already keeps mtime for headers. A library that predates the marker falls
-back to mtime and is refused rather than trusted.
+MECHANISM, per library. TWO content markers, because a shim has two kinds of input:
+  * `GPUSIM_SRCS_SHA` (gpu-sim-en2g) covers the SRCS objects every shim links;
+  * `GPUSIM_OWN_SRCS_SHA` + `GPUSIM_OWN_SRCS` cover the inputs a TARGET adds outside SRCS --
+    libfakecuda.so compiles src/fakecuda.c, libfakenccl.so links shim/exports_nccl.map. The build
+    links a per-target marker object (shim/own_marker.c) carrying that target's list and its hash.
+    The first cut of this bead asked the MTIME question for those files, and the reviewer defeated
+    it: append a comment to src/fakecuda.c, set its mtime to 2020, and the guard printed PASS --
+    a real content edit, invisible. Content is the question here too.
+A library built before a marker existed falls back to mtime for what that marker would have covered,
+and the message SAYS so, so an old tree is refused rather than silently trusted. The same narrow
+mtime question remains for headers, which no marker covers.
 
 Usage:
     python3 scripts/check_libfakegpu_fresh.py          # exits 0 if fresh, 1 if stale
@@ -42,9 +47,6 @@ import glob
 import os
 import re
 import subprocess
-import sys
-import os
-import re
 import sys
 
 
@@ -80,6 +82,10 @@ def _make_db(makefile):
             capture_output=True, text=True, timeout=120)
     except (OSError, subprocess.SubprocessError):
         return ""
+    if out.returncode != 0:
+        # A make that failed may have printed a partial database; treating it as
+        # the build description is how a half-parsed `all:` becomes a green check.
+        return ""
     return out.stdout
 
 
@@ -110,13 +116,32 @@ def _shims_from_make_db(makefile):
     return [t for t in m.group(1).split() if t.endswith(LIBRARY_SUFFIX)]
 
 
+def _expand_make_vars(text, depth=0):
+    """Expand $(NAME) for the Makefile's simple assignments.
+
+    gpu-sim-ffcc rework: the text fallback is the no-make path, and the real `all:`
+    line is `all: $(LIB) libfakecuda.so libfakenccl.so`. Reading it literally dropped
+    $(LIB) -- the one library this guard was written for -- so on a machine without
+    make the check silently covered 2 of 3 shims, which is the bead's own defect on
+    the degraded path. Simple `NAME = value` / `NAME := value` assignments are
+    resolved here; anything more involved stays literal and is refused by name.
+    """
+    if depth > 5:
+        return text
+    defs = dict(re.findall(r"^([A-Za-z_][A-Za-z0-9_]*)\s*[:?+]?=\s*([^\\\n#]*)",
+                           text, re.MULTILINE))
+    expanded = re.sub(r"\$\(([A-Za-z_][A-Za-z0-9_]*)\)",
+                      lambda m: defs.get(m.group(1), m.group(0)), text)
+    return expanded if expanded == text else _expand_make_vars(expanded, depth + 1)
+
+
 def _shims_from_makefile_text(makefile):
     """Fallback for a machine without make: the same `all:` line, read as text."""
     try:
         text = open(makefile, encoding="utf-8", errors="replace").read()
     except OSError:
         return []
-    m = re.search(r"^all:[ \t]*(.*)$", text, re.MULTILINE)
+    m = re.search(r"^all:[ \t]*(.*)$", _expand_make_vars(text), re.MULTILINE)
     if not m:
         return []
     return [t for t in m.group(1).split() if t.endswith(LIBRARY_SUFFIX)]
@@ -170,10 +195,15 @@ def extra_deps_from_makefile(path="Makefile"):
         for tok in rhs.split():
             if tok.endswith(".h"):
                 deps.add(tok)
-    return sorted(deps)
+    # GENERATED headers are excluded, and not as a convenience: build/own_cuda.h
+    # belongs to ONE target (libfakecuda.so), so mtime-checking it against every
+    # shim reports libfakegpu.so stale for a file it never sees. Their content is
+    # covered instead by the markers those headers feed (the SRCS hash and the
+    # per-target own-sources hash), which is the stronger question anyway.
+    return sorted(d for d in deps if not d.startswith("build/"))
 
 
-def freshness(so_path, srcs, extra_deps=None):
+def freshness(so_path, srcs, extra_deps=None, own_srcs=None):
     """Return (fresh: bool, message: str).
 
     `srcs` is an explicit list of paths, or a glob string for the legacy callers (tests/test_libfakegpu_freshness
@@ -189,9 +219,18 @@ def freshness(so_path, srcs, extra_deps=None):
         return True, "no sources found"
     if not os.path.exists(so_path):
         return False, "%s is missing (run `make`)" % so_path
-    if extra_deps:
+    # gpu-sim-ffcc rework: a shim's OWN inputs (outside SRCS) are a CONTENT question
+    # when the library carries the build's own-inputs marker. Only a library built
+    # before the marker falls back to mtime -- and then the message says so.
+    own_state, own_msg = own_srcs_verdict(so_path, own_srcs or [])
+    if own_state == "stale":
+        return False, own_msg
+    deps = list(extra_deps or [])
+    if own_state == "no-marker":
+        deps += list(own_srcs or [])
+    if deps:
         so_mtime = os.path.getmtime(so_path)
-        newer = [d for d in extra_deps if os.path.exists(d) and os.path.getmtime(d) > so_mtime]
+        newer = [d for d in deps if os.path.exists(d) and os.path.getmtime(d) > so_mtime]
         if newer:
             return False, ("%s is older than %s (a prerequisite the source-set hash does not cover -- "
                            "a header, a target-only source, or a link script; run `make`)"
@@ -217,6 +256,77 @@ def freshness(so_path, srcs, extra_deps=None):
                 "set, which is the failure gpu-sim-en2g fixed; the content question is the one that "
                 "decides")
     return True, "fresh (content: sources hash %s matches the library's build)%s" % (want[:12], note)
+
+
+def own_srcs_verdict(so_path, own_srcs):
+    """(state, message): 'fresh' | 'stale' | 'no-marker' for a shim's OWN inputs.
+
+    gpu-sim-ffcc rework. The SRCS hash cannot see libfakecuda.so's src/fakecuda.c or
+    libfakenccl.so's shim/exports_nccl.map, and an mtime comparison answered the wrong
+    question: the reviewer measured that appending to src/fakecuda.c and setting its
+    mtime to 2020 left the guard printing PASS -- a real content edit, invisible. The
+    build now links a per-target marker object (shim/own_marker.c) carrying THAT
+    target's own-input list and its hash; this asks the same content question of it.
+    """
+    if not own_srcs:
+        return "fresh", ""
+    marker = _embedded_own_marker(so_path)
+    if marker is None:
+        return "no-marker", ""
+    listed, have = marker
+    if list(own_srcs) != list(listed):
+        return "stale", ("%s: the build hashed a DIFFERENT own-input list (built with %s; the "
+                         "tree's per-target inputs are %s; run `make`)"
+                         % (so_path, ", ".join(listed) or "<none>", ", ".join(own_srcs)))
+    missing = [p for p in listed if not os.path.exists(p)]
+    if missing:
+        return "stale", ("%s: own input(s) missing on disk: %s (run `make`)"
+                         % (so_path, ", ".join(missing)))
+    want = _srcs_sha(listed)
+    if want != have:
+        return "stale", ("%s was built from DIFFERENT own input(s) -- %s (embedded %s, on disk %s; "
+                         "a CONTENT mismatch, not an mtime one; run `make`)"
+                         % (so_path, ", ".join(listed), have[:12], want[:12]))
+    return "fresh", "fresh (content: own-sources hash %s matches the build)" % have[:12]
+
+
+def _embedded_own_marker(so_path):
+    """(paths, sha) from GPUSIM_OWN_SRCS=/GPUSIM_OWN_SRCS_SHA=, or None (pre-rework lib)."""
+    try:
+        with open(so_path, "rb") as f:
+            blob = f.read()
+    except OSError:
+        return None
+    sha = _scan_hex_marker(blob, b"GPUSIM_OWN_SRCS_SHA=")
+    paths = _scan_text_marker(blob, b"GPUSIM_OWN_SRCS=")
+    if not sha or not paths:
+        return None
+    return paths.split(), sha
+
+
+def _scan_hex_marker(blob, marker):
+    at = blob.find(marker)
+    while at >= 0:
+        start = at + len(marker)
+        h = blob[start:start + 64]
+        if len(h) == 64 and all(chr(c) in "0123456789abcdef" for c in h):
+            return h.decode()
+        at = blob.find(marker, at + 1)
+    return None
+
+
+def _scan_text_marker(blob, marker, limit=256):
+    at = blob.find(marker)
+    while at >= 0:
+        start = at + len(marker)
+        end = blob.find(b"\x00", start)
+        if end < 0:
+            end = min(len(blob), start + limit)
+        txt = blob[start:end].decode("utf-8", "replace").strip()
+        if txt:
+            return txt
+        at = blob.find(marker, at + 1)
+    return None
 
 
 def _srcs_sha(srcs):
@@ -277,8 +387,8 @@ def assert_fresh(so_path=None, srcs=None):
     deps = target_deps_from_make() if so_path is None else {}
     stale = []
     for so in targets:
-        extra = list(base_deps or []) + uncovered_sources(so, deps.get(so, []), srcs)
-        fresh, msg = freshness(so, srcs, extra)
+        own = uncovered_sources(so, deps.get(so, []), srcs)
+        fresh, msg = freshness(so, srcs, base_deps, own_srcs=own)
         if not fresh:
             stale.append(msg)
     if stale:
@@ -303,8 +413,8 @@ def main():
     print("shims from `make all`: " + ", ".join(targets))
     stale = []
     for so in targets:
-        extra = list(base_deps or []) + uncovered_sources(so, deps.get(so, []), srcs)
-        fresh, msg = freshness(so, srcs, extra)
+        own = uncovered_sources(so, deps.get(so, []), srcs)
+        fresh, msg = freshness(so, srcs, base_deps, own_srcs=own)
         print(("PASS " if fresh else "FAIL ") + so + ": " + msg)
         if not fresh:
             stale.append(so)
