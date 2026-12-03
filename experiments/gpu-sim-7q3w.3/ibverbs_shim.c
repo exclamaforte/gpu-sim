@@ -97,6 +97,65 @@ static uint64_t model_wire_ns(size_t bytes) {
     double sec = (double)bytes / (model_bw_gbps() * 1e9 / 8.0);
     return (uint64_t)(sec * 1e9) + (uint64_t)(model_latency_us() * 1000.0);
 }
+/* ---- gpu-sim-9pa0: per-pair rate table ---------------------------------- */
+/* ONE global FAKEIB_BW_GBPS cannot express a DECLARED leaf: the oversubscription of a leaf is a property of
+ * the PAIR of ranks, not of the box. FAKEIB_LINK_TABLE names a table derived from a declared spec (see
+ * experiments/gpu-sim-9pa0/rate_table.py, which uses the same path search that produces vg7i's 1.968x), and
+ * every ordered pair is then paced at its own rate.
+ *
+ * A MISSING PAIR IS A REFUSAL, NEVER A FALLBACK. Falling back to the global rate would make the table
+ * decorative in exactly the way a defaulted port count makes a declared switch decorative: the run would
+ * still pass, the numbers would still look plausible, and the table would not be the thing under test.
+ * The parser lives in experiments/gpu-sim-9pa0/link_table.inc so its refusal arms run without a GPU. */
+static int my_rank(void);   /* defined below; the table needs it at load time */
+#include "../gpu-sim-9pa0/link_table.inc"
+
+static double g_pair_gbps[FAKEIB_MAX_RANKS][FAKEIB_MAX_RANKS];
+static unsigned char g_pair_known[FAKEIB_MAX_RANKS][FAKEIB_MAX_RANKS];
+static int g_table_nranks = -1;
+static pthread_once_t g_table_once = PTHREAD_ONCE_INIT;
+
+static void load_link_table(void) {
+    const char *path = getenv("FAKEIB_LINK_TABLE");
+    if (!path || !*path) return;                    /* no table: the single-rate model, unchanged */
+    FILE *f = fopen(path, "r");
+    if (!f) { fprintf(stderr, "FAKEIB_LINK_TABLE: cannot read %s\n", path); _exit(3); }
+    if (fseek(f, 0, SEEK_END) != 0) { fclose(f); _exit(3); }
+    long len = ftell(f);
+    if (len <= 0 || len > (1 << 20)) { fclose(f); _exit(3); }
+    rewind(f);
+    char *buf = calloc((size_t) len + 1, 1);
+    if (!buf) { fclose(f); _exit(3); }
+    if (fread(buf, 1, (size_t) len, f) != (size_t) len) { free(buf); fclose(f); _exit(3); }
+    fclose(f);
+    char err[256] = {0};
+    int expected = getenv("FAKEIB_NRANKS") ? atoi(getenv("FAKEIB_NRANKS")) : 0;
+    int n = fg_link_table_parse(buf, expected, g_pair_gbps, g_pair_known, err, sizeof err);
+    free(buf);
+    if (n < 0) {
+        fprintf(stderr, "FAKEIB_LINK_TABLE: %s (%s); refusing to fall back to the global rate\n", err, path);
+        _exit(3);
+    }
+    g_table_nranks = n;
+}
+
+static double model_pair_bw_gbps(int peer) {
+    pthread_once(&g_table_once, load_link_table);
+    if (g_table_nranks < 0) return model_bw_gbps();
+    if (peer < 0 || peer >= g_table_nranks || !g_pair_known[my_rank()][peer]) {
+        fprintf(stderr, "FAKEIB_LINK_TABLE: a WR targets rank %d with no declared rate from rank %d; "
+                "refusing to fall back to the global rate\n", peer, my_rank());
+        _exit(3);
+    }
+    return g_pair_gbps[my_rank()][peer];
+}
+
+static uint64_t model_wire_ns_peer(size_t bytes, int peer) {
+    double gbps = model_pair_bw_gbps(peer);
+    double sec = (double) bytes / (gbps * 1e9 / 8.0);
+    return (uint64_t)(sec * 1e9) + (uint64_t)(model_latency_us() * 1000.0);
+}
+
 static uint64_t now_ns(void) {
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
@@ -801,7 +860,7 @@ static int shim_ops_post_send(struct ibv_qp *qp, struct ibv_send_wr *wr,
     }
     for (struct ibv_send_wr *w = wr; w; w = w->next) {
         size_t bytes = wr_payload_bytes(w->sg_list, w->num_sge);
-        uint64_t charge_ns = model_wire_ns(bytes);
+        uint64_t charge_ns = model_wire_ns_peer(bytes, q->peer_rank);
         FBT("post_send qpn=0x%x opcode=%d len=%zu", q->qp.qp_num, (int)w->opcode, bytes);
         __atomic_store_n(&fakeib_last_charge_ns, charge_ns, __ATOMIC_RELAXED);
         __atomic_store_n(&fakeib_last_charge_bytes, (uint64_t)bytes, __ATOMIC_RELAXED);

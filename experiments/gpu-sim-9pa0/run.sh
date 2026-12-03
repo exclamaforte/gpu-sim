@@ -1,0 +1,165 @@
+#!/usr/bin/env bash
+# gpu-sim-9pa0: does REAL NCCL obey the DECLARED spine-leaf when the wire is told about it?
+#
+#   ARM=1to1|2to1|plant bash experiments/gpu-sim-9pa0/run.sh
+#
+# The chain the arm measures: GPUSIM_TOPOLOGY -> rate table (epic_cluster.link_model) -> FAKEIB_LINK_TABLE ->
+# the ibverbs shim's per-pair clock -> NCCL's own all-reduce. NOTHING here reads the spec except that chain,
+# which is what makes the plant meaningful: the plant points GPUSIM_TOPOLOGY at the 1:1 spec while the record
+# labels the arm 2:1, and the ratio must then FAIL to reproduce the 2:1 number.
+#
+# Run through the GPU queue (device work):
+#   ts --max-runtime 20m -L '9pa0 NCCL spine-leaf' -- env ARM=... bash experiments/gpu-sim-9pa0/run.sh
+set -euo pipefail
+
+ROOT=${GPU_SIM_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}
+EXP="$ROOT/experiments/gpu-sim-9pa0"
+EXP3="$ROOT/experiments/gpu-sim-7q3w.3"
+EXP4="$ROOT/experiments/gpu-sim-7q3w.4"
+EXP5="$ROOT/experiments/gpu-sim-7q3w.5"
+LIBS="$(dirname "$(git -C "$ROOT" rev-parse --path-format=absolute --git-common-dir)")/experiments/gpu-sim-7q3w.1/libs/cu13"
+CUDA=${CUDA_SYSROOT:-/home/gabe/.local/cuda-sysroot/opt/cuda/targets/x86_64-linux}
+NCCLINC=$(ls -d "$HOME"/.local/lib/python3.*/site-packages/nvidia/nccl/include 2>/dev/null | tail -1)
+CC=${CC:-gcc}
+N=${N:-8}
+BYTES_SMALL=${BYTES_SMALL:-1048576}
+BYTES_LARGE=${BYTES_LARGE:-16777216}
+ITERS=${ITERS:-10}
+ARM=${ARM:-2to1}
+BUILD="$ROOT/.lab/tmp/build-9pa0"
+RUN=${RUN_DIR:-$BUILD/run-$(date +%Y%m%dT%H%M%S)-$ARM}
+
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 NUMEXPR_NUM_THREADS=1
+
+fail() { echo "9PA0 RUN FAIL: $*"; exit 1; }
+note() { echo "--- $*"; }
+
+[[ -f "$LIBS/libnccl.so.2" ]] || fail "libnccl.so.2 missing at $LIBS"
+[[ -n "${NCCLINC:-}" && -f "$NCCLINC/nccl.h" ]] || fail "nccl.h not found"
+[[ -d "$CUDA/include" ]] || fail "CUDA sysroot missing at $CUDA"
+mkdir -p "$BUILD" "$RUN"
+note "run dir $RUN"
+
+# ---------------------------------------------------------------- specs ----
+# The arm's SPEC is chosen here and NOWHERE else: 1to1 -> the 1:1 leaf; 2to1 -> the 2:1 leaf; plant -> the
+# 1:1 leaf AGAIN, while ARM_LABEL says 2to1, so the record's label and the wire disagree on purpose.
+case "$ARM" in
+    1to1)  SPEC_KEY=1to1;  ARM_LABEL=1to1 ;;
+    2to1)  SPEC_KEY=2to1;  ARM_LABEL=2to1 ;;
+    plant) SPEC_KEY=1to1;  ARM_LABEL=2to1 ;;   # THE BITE: table from 1:1, label says 2:1
+    *) fail "ARM must be 1to1|2to1|plant (got $ARM)" ;;
+esac
+python3 "$EXP/specs.py" --out "$RUN/specs" >/dev/null
+export GPUSIM_TOPOLOGY="$RUN/specs/spec_$SPEC_KEY.json"
+python3 "$EXP/rate_table.py" --spec "$GPUSIM_TOPOLOGY" --out "$RUN/link_table.json" | sed "s/^/9pa0: /"
+echo "ARM=$ARM arm_label=$ARM_LABEL spec_key=$SPEC_KEY spec=$GPUSIM_TOPOLOGY table=$RUN/link_table.json"
+
+# ---------------------------------------------------------------- build ----
+$CC -O2 -Wall -Wextra -I"$EXP3/vendor" -Wl,--version-script="$EXP3/ibverbs.map" \
+    -Dibv_query_ece=fakeib_query_ece_orig -Dibv_set_ece=fakeib_set_ece_orig \
+    -o "$RUN/libibverbs.so.1" "$EXP3/ibverbs_shim.c" "$EXP5/ece_shim.c" \
+    -shared -fPIC -ldl -lpthread || fail "ibverbs shim build"
+ln -sfn libibverbs.so.1 "$RUN/libibverbs.so"
+$CC -O1 -Wall -Wextra -fPIC -shared -o "$RUN/sysfs_spoof.so" "$EXP3/sysfs_spoof.c" -ldl || fail "sysfs spoof build"
+$CC -O1 -Wall -Wextra -o "$RUN/nccl_allreduce_bw" "$EXP/nccl_allreduce_bw.c" \
+    -I"$NCCLINC" -I"$CUDA/include" -L"$LIBS" -L"$CUDA/lib" \
+    -lnccl -lcudart -ldl -Wl,-rpath,"$LIBS":"$CUDA/lib" || fail "busbw program build"
+
+note "building $N aliased-device shims (one distinct PCI bus each)"
+python3 - "$EXP4" "$BUILD" <<'PY'
+import sys
+sys.path.insert(0, sys.argv[1])
+import probe_vdev
+probe_vdev.build()
+PY
+VDEV_TEMPLATE="$ROOT/.lab/tmp/vdev-build"
+[[ -f "$VDEV_TEMPLATE/libcuda-vdev.so.1" ]] || fail "vdev build template missing"
+
+build_vdev_variant() {
+    local r=$1 base=$2 out="$BUILD/vdev-r$1"
+    rm -rf "$out"; cp -a "$VDEV_TEMPLATE" "$out"
+    sed -i -E "s/#define B300_NVDEV [0-9]+/#define B300_NVDEV 1/; s/#define B300_PCI_BUS_BASE [0-9]+/#define B300_PCI_BUS_BASE $base/" "$out/b300_spec.h"
+    $CC -shared -fPIC -O1 -I"$CUDA/include" -I"$out" -Wl,-soname,libcuda-vdev.so.1 \
+        -o "$out/libcuda-vdev.so.1" "$EXP4/shim/vdev.c" "$out/forwarders.c" "$out/forwarders.S" -ldl \
+        || fail "vdev r$r build"
+    rm -f "$out/libnvidia-ml.so.1" "$out/libnvidia-ml.so"
+    $CC -shared -fPIC -O1 -I"$CUDA/include" -I"$out" -Wl,-soname,libcudart-vdev.so.1 \
+        -o "$out/libcudart-vdev.so.1" "$EXP4/shim/cudart.c" -ldl || fail "cudart r$r build"
+    ln -sfn libcuda-vdev.so.1 "$out/libcuda.so.1"
+}
+for r in $(seq 0 $((N - 1))); do build_vdev_variant "$r" $((1 + 32 * r)); done
+
+# ------------------------------------------------------------- topology ----
+for r in $(seq 0 $((N - 1))); do bash "$EXP3/fake_sysfs.sh" "$r" "$RUN/sysfs/rank$r"; done
+note "NIC bridges distinct per rank: $(for r in $(seq 0 $((N-1))); do realpath -e "$RUN/sysfs/rank$r/infiniband/mlx5_0/device"; done | sort -u | wc -l) distinct"
+
+export NCCL_ARM_DIR="$RUN/hs" FAKEIB_RING_DIR="$RUN/rings" FAKEIB_RING_MB=64
+export FAKEIB_NRANKS=$N FAKEIB_LATENCY_US=1.2
+export FAKEIB_LINK_TABLE="$RUN/link_table.json"
+export NCCL_DEBUG=INFO NCCL_DEBUG_SUBSYS=INIT,NET,GRAPH,TRANSPORT
+export NCCL_IB_HCA=mlx5_0 NCCL_GIN_ENABLE=0 NCCL_RMA_DISABLE=1
+export NCCL_TOPO_DUMP_FILE="$RUN/nccl_topo_dump.xml"
+mkdir -p "$NCCL_ARM_DIR" "$FAKEIB_RING_DIR"
+
+run_rank() {
+    local r=$1 size=$2 iters=$3 tag=$4
+    local V="$BUILD/vdev-r$r"
+    ARM_CUDA_DEV=0 VDEV_NODE=$r VDEV_REAL_CUDA=/usr/lib/libcuda.so.1 \
+    FAKEIB_RANK=$r FAKEIB_SYSFS="$RUN/sysfs/rank$r" \
+    FAKEIB_COUNTERS_FILE="$RUN/counters-$tag-rank$r.json" \
+    LD_LIBRARY_PATH="$V:$RUN:$LIBS:$CUDA/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
+    LD_PRELOAD="$RUN/sysfs_spoof.so:$V/libcudart-vdev.so.1" \
+    timeout 300 unshare -u -r -- sh -c "hostname nccl-rank$r; exec '$RUN/nccl_allreduce_bw' $r $N $size $iters" \
+        >"$RUN/$tag-rank$r.log" 2>&1
+}
+
+run_size() {
+    local size=$1 iters=$2 tag=$3
+    note "ring all-reduce: $N ranks, $size bytes, $iters iterations ($tag)"
+    rm -f "$NCCL_ARM_DIR/id.bin"
+    local pids=()
+    for r in $(seq 1 $((N - 1))); do run_rank "$r" "$size" "$iters" "$tag" & pids+=($!); done
+    sleep 0.5
+    ( set +e; run_rank 0 "$size" "$iters" "$tag"; echo $? > "$RUN/$tag-rank0.rc" ) &
+    local p0=$!
+    for r in $(seq 1 $((N - 1))); do wait "${pids[$((r-1))]}" || true; done
+    wait "$p0" || true
+    local bad=0
+    for r in $(seq 0 $((N - 1))); do
+        grep -q "BW rank=$r .* bad=0$" "$RUN/$tag-rank$r.log" || { echo "9pa0: $tag rank$r did not report bad=0"; bad=1; }
+        grep -q "BW rank=$r world=$N nbytes=$size iters=$iters" "$RUN/$tag-rank$r.log" || { echo "9pa0: $tag rank$r missing its BW line"; bad=1; }
+    done
+    [[ $bad -eq 0 ]] || { tail -20 "$RUN/$tag-rank0.log"; fail "$tag: a rank did not complete cleanly"; }
+    python3 - "$RUN" "$tag" "$ARM_LABEL" <<'PY'
+import json, re, sys, statistics
+run, tag, label = sys.argv[1], sys.argv[2], sys.argv[3]
+rows = []
+import glob
+for path in sorted(glob.glob(run + "/" + tag + "-rank*.log")):
+    for line in open(path, errors="replace"):
+        m = re.search(r"BW rank=(\d+) world=(\d+) nbytes=(\d+) iters=(\d+) elapsed_s=([0-9.]+) "
+                      r"busbw_gbps=([0-9.]+) bad=(\d+)", line)
+        if m:
+            rows.append({"rank": int(m.group(1)), "nbytes": int(m.group(3)), "iters": int(m.group(4)),
+                         "elapsed_s": float(m.group(5)), "busbw_gbps": float(m.group(6)),
+                         "bad": int(m.group(7))})
+out = {"arm_label": label, "tag": tag, "ranks": rows,
+       "mean_busbw_gbps": statistics.fmean([r["busbw_gbps"] for r in rows]) if rows else 0.0,
+       "min_busbw_gbps": min([r["busbw_gbps"] for r in rows]) if rows else 0.0,
+       "max_busbw_gbps": max([r["busbw_gbps"] for r in rows]) if rows else 0.0}
+json.dump(out, open(run + "/busbw-" + tag + ".json", "w"), indent=2)
+print("RESULT arm=%s tag=%s nranks=%d mean_busbw_gbps=%.3f spread=%.3f"
+      % (label, tag, len(rows), out["mean_busbw_gbps"],
+         (out["max_busbw_gbps"] - out["min_busbw_gbps"]) / out["mean_busbw_gbps"] if rows else 0.0))
+PY
+}
+
+run_size "$BYTES_SMALL" "$ITERS" small
+run_size "$BYTES_LARGE" "$ITERS" large
+
+note "NCCL's own view of the topology (first rank's dump)"
+ls -l "$NCCL_TOPO_DUMP_FILE" 2>/dev/null || echo "9pa0: no NCCL_TOPO_DUMP_FILE was written"
+grep -E "via NET/IB|NET/IB : Using|Building graph|via P2P|via SHM" "$RUN/large-rank0.log" | head -10 || true
+cp "$RUN/large-rank0.log" "$RUN/nccl-debug-rank0.log"
+
+echo "9PA0 ARM DONE arm=$ARM label=$ARM_LABEL run_dir=$RUN"
