@@ -156,8 +156,9 @@ class UplinkArithmeticTest(unittest.TestCase):
         sys.path.insert(0, str(EXP))
         import uplink
         d = uplink.derive()
-        if not d.get("ratios"):
-            self.skipTest("scaled arms are not committed yet (%s/raw/scaled)" % EXP)
+        # The scaled arms ARE committed (raw/scaled and raw/scaled-3iter), so a missing ratio is a FAILURE,
+        # not a skip: this used to skipTest() and a skip site in a test is only legal when allowlisted.
+        self.assertTrue(d.get("ratios"), "raw/scaled*/ inputs are missing: %s" % EXP)
         return d
 
     def test_the_ring_bound_is_the_slowest_senders_charge_and_latency_pulls_it_below_2(self):
