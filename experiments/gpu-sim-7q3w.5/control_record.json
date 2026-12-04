@@ -1,0 +1,16 @@
+{
+  "bead": "gpu-sim-tbc7",
+  "job_id": "20261204t001259-d82769bb",
+  "commit": "b63c77ae",
+  "date": "2026-12-04",
+  "verdict": "NUMERICS RUN OK: exact 2-rank allreduce through genuine NCCL on the modelled IB wire",
+  "note": "the alias-free template: the same arm FAILS on main (job 20261203t235920-2837744d)",
+  "inputs_digest": "6ea8e1edb8f5624c2d2fec2136409d1daea010bab009a200192b2f8cef4289a3",
+  "per_input": {
+    "experiments/gpu-sim-7q3w.4/probe_vdev.py": "cc5fc7c96422505fa0dc169941c51973fe77de89fe4428172a9f4ebf6ae7bec0",
+    "experiments/gpu-sim-7q3w.4/shim/vdev.c": "d50cbb2cdeaf82bc04504d6ae27c149cd0921c41b1455e068cc1906d627120e2",
+    "experiments/gpu-sim-7q3w.4/shim/cudart.c": "3fd7b47e1e231045bed77c467df8b3e467f4ba7443250817a95ebf0a17f08b46",
+    "experiments/gpu-sim-7q3w.5/run.sh": "fd06b4d3799b7425d7285993b12bf311d745fa30bf10d0f5bca116bde338c037",
+    "experiments/gpu-sim-7q3w.5/nccl_numerics.c": "ecfb9f44262a962beabf5baf87acca6d8853623035515aaaecab76f12b2dddc5"
+  }
+}
