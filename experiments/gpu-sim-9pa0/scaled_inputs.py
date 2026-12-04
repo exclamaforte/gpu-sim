@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """gpu-sim-9pa0: copy a SCALED arm's inputs out of its (prunable) run dir into the artifact.
 
-    python3 experiments/gpu-sim-9pa0/scaled_inputs.py --arm 2to1 --job-id <id> --run-dir <dir>
+    python3 experiments/gpu-sim-9pa0/scaled_inputs.py --arm 2to1 --job-id <id> --run-dir <dir> \
+        [--design scaled|scaled-3iter] [--iters N] [--ring-mb MB]
 
 The scaled arms (FAKEIB_DELAY_SCALE > 1) are the only device runs in which the declared per-pair rate
 is visible above the emulation's own cost (see FINDING.md section 6).  Their evidence lives in scratch
@@ -74,9 +75,11 @@ def main(argv=None):
     ap.add_argument("--iters", required=True, type=int)
     ap.add_argument("--scale", default="1000")
     ap.add_argument("--ring-mb", default="256")
+    ap.add_argument("--design", default="scaled",
+                    help="raw/<design>/<arm>; scaled-3iter for the earlier 3-iteration ring-256 arms")
     a = ap.parse_args(argv)
     run = Path(a.run_dir).resolve()
-    out = HERE / "raw" / "scaled" / a.arm
+    out = HERE / "raw" / a.design / a.arm
     if out.exists():
         shutil.rmtree(out)
     out.mkdir(parents=True)

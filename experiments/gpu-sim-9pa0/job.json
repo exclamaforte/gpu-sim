@@ -25,13 +25,61 @@
       "max_runtime_min": 10,
       "exit_code": 0,
       "log": "experiments/gpu-sim-9pa0/raw/plant.json"
+    },
+    {
+      "job_id": "20261204t141021-92a8b92b",
+      "description": "9pa0 x1000 scaled 1to1 arm (3 iter, ring 256) -- jammed design, kept for the retraction",
+      "command": "env ARM=1to1 ITERS_LARGE=3 FAKEIB_RING_MB=256 FAKEIB_DELAY_SCALE=1000 bash experiments/gpu-sim-9pa0/run.sh",
+      "max_runtime_min": 10,
+      "exit_code": 0
+    },
+    {
+      "job_id": "20261204t141021-704908c1",
+      "description": "9pa0 x1000 scaled 2to1 arm (3 iter, ring 256) -- jammed design, 2.40 ratio RETRACTED",
+      "command": "env ARM=2to1 ITERS_LARGE=3 FAKEIB_RING_MB=256 FAKEIB_DELAY_SCALE=1000 bash experiments/gpu-sim-9pa0/run.sh",
+      "max_runtime_min": 10,
+      "exit_code": 0
+    },
+    {
+      "job_id": "20261204t141021-a868accf",
+      "description": "9pa0 x1000 scaled plant (1:1 table, 2:1 label; 3 iter, ring 256) -- jammed design",
+      "command": "env ARM=plant ITERS_LARGE=3 FAKEIB_RING_MB=256 FAKEIB_DELAY_SCALE=1000 bash experiments/gpu-sim-9pa0/run.sh",
+      "max_runtime_min": 10,
+      "exit_code": 0
+    },
+    {
+      "job_id": "20261204t150739-e543d73c",
+      "description": "9pa0 x1000 TIGHT plant: 10 iter, ring 1024 (no jam) -- the bite",
+      "command": "env ARM=plant ITERS_LARGE=10 FAKEIB_RING_MB=1024 FAKEIB_DELAY_SCALE=1000 bash experiments/gpu-sim-9pa0/run.sh",
+      "max_runtime_min": 10,
+      "exit_code": 0
+    },
+    {
+      "job_id": "20261204t150835-109a7cdf",
+      "description": "9pa0 x1000 TIGHT 2to1 arm: 10 iter, ring 1024",
+      "command": "env ARM=2to1 ITERS_LARGE=10 FAKEIB_RING_MB=1024 FAKEIB_DELAY_SCALE=1000 bash experiments/gpu-sim-9pa0/run.sh",
+      "max_runtime_min": 10,
+      "exit_code": 0
+    },
+    {
+      "job_id": "20261204t151820-bbcbf7cd",
+      "description": "9pa0 x1000 TIGHT 1to1 arm: 10 iter, ring 1024",
+      "command": "env ARM=1to1 ITERS_LARGE=10 FAKEIB_RING_MB=1024 FAKEIB_DELAY_SCALE=1000 bash experiments/gpu-sim-9pa0/run.sh",
+      "max_runtime_min": 10,
+      "exit_code": 0
     }
   ],
   "cpu_runs": [],
   "gpu_job_ids": [
     "20261204t010608-1b1a4a5a",
     "20261204t010639-45c8a5b9",
-    "20261204t010655-07322b70"
+    "20261204t010655-07322b70",
+    "20261204t141021-92a8b92b",
+    "20261204t141021-704908c1",
+    "20261204t141021-a868accf",
+    "20261204t150739-e543d73c",
+    "20261204t150835-109a7cdf",
+    "20261204t151820-bbcbf7cd"
   ],
   "smoke_jobs": {
     "2_rank_diagnosis": "20261203t225327-829d0524",

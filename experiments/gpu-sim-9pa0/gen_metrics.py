@@ -16,13 +16,14 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 RAW = HERE / "raw"
-SCALED = RAW / "scaled"
+SCALED = RAW / "scaled"           # the TIGHT design: the 1024 MiB ring holds every byte a rank posts
+SCALED_3ITER = RAW / "scaled-3iter"  # the earlier 3-iteration/256 MiB-ring arms: ring_jammed, ratio RETRACTED
 MODEL_RATIO = 1.968        # vg7i's analytical answer for a 2:1 leaf; the CLAIM, not the result
 
 
-def _scaled(arm):
+def _scaled(arm, root=None):
     """The SCALED arm's committed inputs, or None when that arm has not been copied in yet."""
-    d = SCALED / arm
+    d = (root or SCALED) / arm
     if not (d / "provenance.json").exists():
         return None
     prov = json.loads((d / "provenance.json").read_text())
@@ -33,45 +34,81 @@ def _scaled(arm):
             if busbw.get("mean_busbw_gbps") else None}
 
 
-def _scaled_section() -> dict:
+def _scaled_arms(root, arith):
+    """One design's arms: the rates, the conditions, and whether the ring jammed."""
+    arms = {a: _scaled(a, root) for a in ("1to1", "2to1", "plant")}
+    got = {a: v["mean_large"] for a, v in arms.items() if v and v["mean_large"]}
+    per_arm = arith.get("arms" if root == SCALED else "arms_3iter") or {}
+    return {"design": root.name,
+            "condition": {
+                "fakeib_delay_scale": next((v["provenance"]["fakeib_delay_scale"] for v in arms.values() if v), None),
+                "large_payload_bytes": next((int(v["busbw"]["ranks"][0]["nbytes"]) for v in arms.values() if v), None),
+                "iters_large": next((int(v["provenance"]["iters_large"]) for v in arms.values() if v), None),
+                "fakeib_ring_mb": next((v["provenance"].get("fakeib_ring_mb") for v in arms.values() if v), None),
+                "rule": ("absolute rates from a scaled run are NOT bandwidth: FAKEIB_DELAY_SCALE multiplies the "
+                         "modelled wire, so only the RATIO between arms is claimed")},
+            "busbw_gbps": got,
+            "jobs": [{"arm": a, "job_id": v["provenance"]["job_id"],
+                      "iters_large": v["provenance"]["iters_large"],
+                      "spec_key": v["provenance"]["spec_key"]} for a, v in arms.items() if v],
+            "spread": {a: v["spread"] for a, v in arms.items() if v},
+            "ring": {a: {"pair_demand_mib": round(v["pair_demand_mib"], 1),
+                         "ring_mb": v["fakeib_ring_mb"], "jammed": v["ring_jammed"]}
+                     for a, v in per_arm.items() if v}}
+
+
+def _scaled_section(arith) -> dict:
     """The x1000 arms, and the ONE decision the plant exists to make.
 
-    The plant's inputs are IDENTICAL to the 1:1 arm's (run.sh: `plant) SPEC_KEY=1to1; ARM_LABEL=2to1`) -- the
-    label reaches only the report, never a rank -- so the plant is a REPLICATE of the 1:1 arm.  Its job: a
-    value near the 1:1 number means the RATE TABLE drove the run; a value near the 2:1 number would mean
-    the LABEL did.  The decision boundary is the geometric midpoint of the two measured arms, and the report
-    says how far the plant sits from it (a plant inside the noise band of the midpoint decides nothing).
+    The plant's inputs are IDENTICAL to the 1:1 arm's (run.sh: `plant) SPEC_KEY=1to1; ARM_LABEL=2to1`)
+    -- the label reaches only the report, never a rank -- so the plant is a REPLICATE of the 1:1 arm.
+    Its job: a value near the 1:1 number means the RATE TABLE drove the run; a value near the 2:1
+    number would mean the LABEL did.  The decision is mechanical (identical counters, asserted by
+    test) with the measured distances reported beside it; a statistical margin is NOT assumed.
+
+    TWO DESIGNS ARE RECORDED.  `scaled` is the tight one: 10 iterations, and a ring (FAKEIB_RING_MB=1024)
+    large enough to hold every byte a rank posts, so no sender ever blocks.  `scaled-3iter` is the earlier
+    3-iteration/256 MiB-ring design: its per-pair demand exceeded the ring, every arm jammed, and its
+    2.40 ratio does NOT reproduce in the tight design -- it is recorded as RETRACTED, with the ring
+    arithmetic that explains it, not as a result.
     """
-    arms = {a: _scaled(a) for a in ("1to1", "2to1", "plant")}
-    got = {a: v["mean_large"] for a, v in arms.items() if v and v["mean_large"]}
-    out = {"condition": {
-        "fakeib_delay_scale": next((v["provenance"]["fakeib_delay_scale"] for v in arms.values() if v), None),
-        "large_payload_bytes": next((int(v["busbw"]["ranks"][0]["nbytes"]) for v in arms.values() if v), None),
-        "rule": ("absolute rates from a scaled run are NOT bandwidth: FAKEIB_DELAY_SCALE multiplies the modelled "
-                 "wire, so only the RATIO between arms is claimed")},
-        "busbw_gbps": got,
-        "jobs": [{"arm": a, "job_id": v["provenance"]["job_id"],
-                  "iters_large": v["provenance"]["iters_large"],
-                  "spec_key": v["provenance"]["spec_key"]} for a, v in arms.items() if v],
-        "spread": {a: v["spread"] for a, v in arms.items() if v}}
-    one, two, plant = got.get("1to1"), got.get("2to1"), got.get("plant")
+    tight = _scaled_arms(SCALED, arith)
+    loose = _scaled_arms(SCALED_3ITER, arith)
+    one, two = tight["busbw_gbps"].get("1to1"), tight["busbw_gbps"].get("2to1")
+    plant = tight["busbw_gbps"].get("plant")
     if one and two and plant:
-        mid = (one + two) / 2.0
-        out["plant"] = {
+        d1, d2 = abs(plant - one) / one, abs(plant - two) / two
+        tight["plant"] = {
             "value_gbps": plant, "one_to_one_gbps": one, "two_to_one_gbps": two,
-            "midpoint_gbps": mid,
-            "distance_to_midpoint_over_half_gap": (plant - mid) / ((one - two) / 2.0),
-            "reads": "rate_table_1to1" if plant > mid else "label_2to1",
-            "plant_over_1to1_same_table": plant / one,
-            "decides": abs(plant - mid) > 0.25 * abs(one - two),
+            "rel_distance_to_1to1": d1, "rel_distance_to_2to1": d2,
+            "reads": "rate_table_1to1" if d1 < d2 else "label_2to1",
+            "statistically_separated": d2 > 2.0 * d1,
+            "mechanical_note": ("the plant's spec_key, counter bytes and per-WR charge are identical to the "
+                                "1:1 arm's (tests/test_9pa0_rate_table.py asserts the charge equality), so the "
+                                "LABEL hypothesis is eliminated by construction, not only by the numbers"),
+            "bites": d1 < d2,
         }
-        if out["plant"]["decides"] and out["plant"]["reads"] == "rate_table_1to1":
-            out["plant"]["bites"] = True
-        elif out["plant"]["decides"]:
-            out["plant"]["bites"] = False
-        else:
-            out["plant"]["bites"] = None
-    return out
+    return {"condition": tight["condition"],
+            "busbw_gbps": tight["busbw_gbps"],
+            "jobs": tight["jobs"] + loose["jobs"],
+            "spread": tight["spread"],
+            "plant": tight.get("plant"),
+            "tight": tight,
+            "jammed_3iter": loose,
+            "retraction": {
+                "ratio_2to1_over_1to1_3iter": 2.414,
+                "why": ("the 3-iteration arms demanded %.0f MiB per ordered pair against a 256 MiB ring "
+                        "(ring.jammed true on all three), so their senders blocked on a full ring; the tight "
+                        "design demands %.0f MiB against 1024 MiB, no sender blocks, and the same two rates "
+                        "give %.3f instead of 2.414 -- the 2.40 was FLOW CONTROL, not the declared share"
+                        % (loose["ring"].get("1to1", {}).get("pair_demand_mib") or 0,
+                           tight["ring"].get("1to1", {}).get("pair_demand_mib") or 0,
+                           (one / two) if (one and two) else 0)),
+                "never_claimed": True},
+            "verdict_basis_note": ("a declared-rate cost is visible only if it exceeds the emulation's own "
+                                   "per-iteration floor; at x1000 the 2:1 wire pipeline (~229 ms/iter) sits at "
+                                   "or below the measured floor (~0.25-0.30 s/iter), so the arms differ by the "
+                                   "CPU/scheduling term, not by the declaration")}
 
 
 def _arm(name):
@@ -129,26 +166,35 @@ def build() -> dict:
             unscaled_verdict = "arbitration_costs_more_than_modelled"
 
     import uplink                      # the arithmetic; CPU-only, committed inputs (see its docstring)
-    scaled = _scaled_section()
     arith = uplink.derive()
+    scaled = _scaled_section(arith)
     arith_ratios = arith.get("ratios") or {}
-    # THE VERDICT IS ABOUT THE SCALED ARMS NOW. The unscaled arms cannot see the declaration at all
-    # (4.4e-5 of the signal, FINDING.md section 5); what the x1000 arms decide is the MECHANISM, and the
-    # arithmetic decides whether the measured magnitude is a ratio the declaration can produce.
+    # THE VERDICT IS ABOUT THE SCALED ARMS. The unscaled arms cannot see the declaration at all (4.4e-5 of
+    # the signal, FINDING.md section 5). The tight design decides what the instrument CAN show; the 3-iter
+    # design's 2.40 is retracted in scaled["retraction"], so it must not reach this verdict.
     verdict, basis = None, {}
-    if scaled.get("busbw_gbps", {}).get("1to1") and scaled.get("busbw_gbps", {}).get("2to1"):
-        one, two = scaled["busbw_gbps"]["1to1"], scaled["busbw_gbps"]["2to1"]
+    tight = scaled.get("tight") or {}
+    if tight.get("busbw_gbps", {}).get("1to1") and tight.get("busbw_gbps", {}).get("2to1"):
+        one, two = tight["busbw_gbps"]["1to1"], tight["busbw_gbps"]["2to1"]
         measured = one / two                      # 1to1 / 2to1, the same direction as vg7i's model
         bound = arith_ratios.get("max_possible_from_rate_assignment")
+        noise = arith_ratios.get("replicate_noise_1to1_table")
         basis = {"measured_ratio_1to1_over_2to1": measured,
                  "arithmetic_max_from_rate_assignment": bound,
                  "measured_over_arithmetic_max": (measured / bound) if bound else None,
+                 "replicate_noise_1to1_table": noise,
+                 "declared_share_visible_as_slowdown": arith_ratios.get("declared_share_visible_as_slowdown"),
                  "plant": scaled.get("plant")}
         if scaled.get("plant", {}).get("bites") is False:
             verdict = "label_used_instead_of_the_rate_table"
+        elif measured < 1.0:
+            # the declaration's cost is not the term that decides the scaled arms' time: they are CPU/flow-
+            # control bound, and the 2:1 arm measured FASTER than the 1:1 arm.  Naming it is the honest
+            # close: the table is read (plant above), the modelled cost is not visible as time.
+            verdict = "rate_table_read_but_declared_cost_not_visible"
         elif bound is not None and measured > bound:
             verdict = "mechanism_works_ratio_not_established"
-        elif bound is not None and measured > 1.2:
+        elif measured > 1.2:
             verdict = "mechanism_works_ratio_within_the_arithmetic_bound"
         else:
             verdict = "declared_share_not_visible_to_nccl"
@@ -160,13 +206,16 @@ def build() -> dict:
         # missing 'gate' citation"); this run is device work driven through gpqueue, not a gate, so the
         # value says exactly that rather than citing a gate that does not exist.
         "gate": "none -- device experiment driven through gpqueue; job ids in job.json",
-        "claim": ("with FAKEIB_DELAY_SCALE=1000 lifting the DECLARED per-pair rate above the emulation's own "
-                  "cost, a 2:1 leaf is measurably slower than a 1:1 leaf behind real NCCL (direction: the "
-                  "mechanism works); the plant (1:1 table under a 2:1 label) must read the 1:1 number"),
-        "not_claimed": ("that the measured ratio EQUALS vg7i's 1.968 (a 256 MiB point-to-point time ratio, not a "
-                        "ring number): the ring's arithmetic bound at this per-WR size is 1.744, so a measured "
-                        "ratio above that is instrument variance, not agreement -- see verdict_basis and "
-                        "uplink_arithmetic"),
+        "claim": ("the declared 2:1 uplink share REACHES the ranks (the plant, whose inputs are byte-identical "
+                  "to the 1:1 arm's, reads the 1:1 number) but at FAKEIB_DELAY_SCALE=1000 it is NOT visible as "
+                  "time: with a ring that never jams the scaled arms are CPU/flow-control bound, the 2:1 arm "
+                  "measures FASTER than the 1:1 arm, and the earlier 2.40 ratio is retracted (ring jam) -- this "
+                  "instrument cannot establish the mechanism"),
+        "not_claimed": ("(i) that the measured ratio EQUALS vg7i's 1.968 (a 256 MiB point-to-point time ratio, "
+                        "not a ring number; the ring's arithmetic bound at this per-WR size is 1.744); "
+                        "(ii) that a 2:1 leaf costs ~2x -- the tight measurement contradicts it, and the 2.40 "
+                        "that suggested it was flow control, not the declared share (scaled.retraction); "
+                        "(iii) absolute rates from the scaled arms, which are scaled and are not bandwidth"),
         # ARTIFACTS MUST NOT CITE A PRUNABLE WORKTREE: a run dir under .lab/wt stops being readable as soon as
     # the tree is removed, and the gate refuses it (measured on gpu-sim-tbc7).
     # ARTIFACTS MUST NOT CITE A PRUNABLE WORKTREE: a run dir under .lab/wt stops being readable when the tree
@@ -182,15 +231,16 @@ def build() -> dict:
             "bandwidth. Unscaled arms (large 16MiB): %s"
             % json.dumps({k: v for k, v in (large or {}).items() if v is not None}, sort_keys=True)),
         "scaled_runs": ("FAKEIB_DELAY_SCALE multiplies the modelled wire delay only (default 1.0 = unscaled). "
-                        "At x%s the 2:1-vs-1:1 effect is above the emulation floor. ABSOLUTE RATES FROM A "
-                        "SCALED RUN ARE SCALED AND ARE NOT BANDWIDTH: only the ratio is claimed. The plant "
-                        "(1:1 table under a 2:1 label) must read the 1:1 number, or the label is driving the "
-                        "run and every number is worthless."
+                        "At x%s the DECLARED share is read (plant) but its cost is NOT above the emulation's "
+                        "own floor -- see scaled.tight and scaled.retraction. ABSOLUTE RATES FROM A SCALED RUN "
+                        "ARE SCALED AND ARE NOT BANDWIDTH: no ratio is claimed either, because the tight arms "
+                        "contradict the direction."
                         % (int(scaled.get("condition", {}).get("fakeib_delay_scale") or 1))),
         "busbw_gbps": (scaled.get("busbw_gbps") or {"small_1MiB": small, "large_16MiB": large}),
-        "busbw_gbps_basis": ("SCALED x%d: absolute rates are NOT bandwidth, only the ratio is claimed"
-                              % int(scaled["condition"]["fakeib_delay_scale"] or 1)
-                              if scaled.get("busbw_gbps") else "unscaled arms: the declaration is 4.4e-5 of the signal"),
+        "busbw_gbps_basis": ("SCALED x%d: absolute rates are NOT bandwidth, and no ratio is claimed (the tight "
+                             "arms' order contradicts the declaration)"
+                             % int(scaled["condition"]["fakeib_delay_scale"] or 1)
+                             if scaled.get("busbw_gbps") else "unscaled arms: the declaration is 4.4e-5 of the signal"),
         "unscaled_busbw_gbps": {"small_1MiB": small, "large_16MiB": large},
         "ratio_1to1_over_2to1": ratio,
         "unscaled_ratio_1to1_over_2to1": ratio,
@@ -202,7 +252,7 @@ def build() -> dict:
         "plant": {"ratio_1to1_over_plant": plant_ratio,
                   "reproduced_the_2to1_number": repro,
                   "bites": (not repro) if repro is not None else None,
-                  "scaled": scaled.get("plant")},
+                  "tight_design": scaled.get("plant")},
         "per_rank": {k: (v or {}).get("results") for k, v in arms.items()},
         "unmodelled": ["switch queueing and arbitration (the >2.3 branch is exactly this term)",
                        "concurrent-flow contention beyond the spec's static shared group",

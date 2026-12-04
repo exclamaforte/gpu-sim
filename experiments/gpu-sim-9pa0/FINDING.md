@@ -1,5 +1,14 @@
 # gpu-sim-9pa0 -- FINDING: the declared uplink share is not visible to real NCCL through this harness
 
+> **STATUS, 2026-12-04 -- the tight design, and one RETRACTION.** The x1000 arms were re-run with a ring that
+> cannot jam (10 iterations, `FAKEIB_RING_MB=1024`; per-pair demand 672 MiB). The plant still reads the 1:1 rate
+> **TABLE** (0.1045 GB/s vs 1:1 0.0999, spread 0.0096), so the label is not driving the run; but the declared 2:1
+> share is **not visible as time** -- the 2:1 arm is **14% FASTER**, the earlier **2.40 ratio was a full-ring
+> flow-control artifact and is RETRACTED**, and the bead closes on its own third outcome: **instrument resolution
+> insufficient; mechanism unverified in emulation**. Verdict in `metrics.json`:
+> `rate_table_read_but_declared_cost_not_visible`. Sections 1-6 below predate the tight design and are kept as the
+> record of what was believed; section 7 is the correction.
+
 ## The three outcomes this bead allowed, and which one fired
 
     ~2      the declaration is obeyed (2:1 costs ~2x a 1:1 leaf)          -- NOT what happened
@@ -81,3 +90,44 @@ Rules for any scaled run, and they are not optional:
 * if the scaled arms still cannot separate, the bead closes as **"instrument resolution insufficient; mechanism
   unverified in emulation"** with these numbers. A filed negative result is worth more than a fourth attempt at
   the same wall.
+
+## 7. The tight design (2026-12-04): the 2.40 is RETRACTED, and what is actually established
+
+**The 3-iteration arms were flow-control bound.** Each rank posts 280 MiB per ordered pair over 3 iterations
+(5.834*S per rank per iteration, from the arms' own counters), against `FAKEIB_RING_MB=256`. `ring_put()`
+blocks and sleeps 1 ms per retry when the ring is full (`ibverbs_ring.inc:148-185`), so every arm jammed
+(`ring.jammed: true` for all three in `metrics.json`). The 2to1 arm's blocked senders are exactly the two on the
+slow leaf pairs, which is why it alone was 2.4x slower. **That is flow control, not the declared share.**
+
+**Re-run at the tight design:** 10 iterations, `FAKEIB_RING_MB=1024` (per-pair demand 672 MiB -- the ring holds
+every byte a rank posts, and `ring.jammed` is false for all three arms), same payload, x1000.
+
+| arm | job | busbw (GB/s) | spread | s/iter |
+|---|---|---|---|---|
+| 1to1 (declared) | `20261204t151820-bbcbf7cd` | 0.0999 | 0.020 | 0.2953 |
+| plant (1:1 table, 2:1 label) | `20261204t150739-e543d73c` | 0.1045 | 0.0096 | 0.2793 |
+| 2to1 (declared) | `20261204t150835-109a7cdf` | 0.1156 | 0.0086 | 0.2527 |
+
+1. **The plant bites.** 0.1045 sits 4.6% from the 1:1 arm and 9.6% from the 2:1 arm, and mechanically its
+   `spec_key`, counter bytes and per-WR charge are IDENTICAL to the 1:1 arm's (`tests/test_9pa0_rate_table.py`
+   asserts the charge equality). The rate **table** reaches the ranks; the **label** does not drive the run. This
+   claim survives the tighter design.
+2. **The declared 2:1 share does not cost time on this instrument.** The 2:1 arm is **14% faster**
+   (0.2527 vs 0.2953 s/iter) -- the opposite sign to any declaration. The two 1:1-table runs differ by 5.4%, so
+   14% is outside the replicate noise: a real property of the emulation, not of the wire.
+3. **Why.** At x1000 the modelled 2:1 wire pipeline is ~229 ms/iter (the slow senders' 403 WRs at 8.19 ms,
+   overlapped) against a measured floor of 0.25-0.30 s/iter that the emulation itself spends per iteration. The
+   wire term is at or below the floor, so the arms' times are set by the emulation's own CPU/scheduling work and
+   the residual difference is that term. Candidate mechanism: later completions mean fewer poll iterations per
+   unit time, i.e. less CPU contention -- a hypothesis, not shown.
+4. **The scan arithmetic is part of the result.** The declared per-WR charge ratio for a halved pair is
+   **1.744** (bandwidth 2x, latency identical: (2b/B+L)/(b/B+L)), the byte-weighted ring ratio is **1.186**, and
+   the measured tight ratio is **0.864** -- the 2.414 measured value was 1.384x ABOVE the arithmetic maximum,
+   which by itself said it could not be the declaration.
+5. **What could resolve it, and the prediction.** Raise `FAKEIB_DELAY_SCALE` to ~3000 with the same ring and
+   iteration count: the wire pipelines become ~390 ms (1:1) and ~690 ms (2:1), both above the ~0.28 s floor, and
+   the model then predicts 1:1/2:1 = max(0.28,0.39)/max(0.28,0.69) ~ **0.57** (the 2:1 arm ~1.75x slower). If
+   x3000 does not show that, the declared share is not reaching NCCL's pacing at all. That run was NOT made
+   here: the human's steer was to re-run only the plant, and this record stops at what was measured.
+6. **Never cite the 3-iteration table again.** The 2.40 and the 0.045 GB/s 2:1 value are in `metrics.json` only
+   inside `scaled.retraction`, with the ring arithmetic that explains them.

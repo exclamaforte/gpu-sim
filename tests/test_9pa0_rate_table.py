@@ -181,3 +181,33 @@ class UplinkArithmeticTest(unittest.TestCase):
                                places=9)
         self.assertLess(arms["plant"]["charge_s_all_ranks"], arms["2to1"]["charge_s_all_ranks"])
 
+    def test_the_3_iteration_arms_jammed_their_ring_and_the_tight_arms_do_not(self):
+        """The retraction's arithmetic: the 3-iteration arms demanded more than their 256 MiB ring, so their
+        senders blocked (ring_put sleeps 1 ms per retry on a full ring); the tight 10-iteration arms demand
+        672 MiB against 1024 MiB and no sender blocks.  Without this the 2.40 would look like a rate effect."""
+        d = self._d()
+        for arm in ("1to1", "2to1", "plant"):
+            self.assertTrue(d["arms_3iter"][arm]["ring_jammed"], "%s: 3-iter ring should be jammed" % arm)
+            self.assertGreater(d["arms_3iter"][arm]["pair_demand_mib"], 256.0)
+            self.assertFalse(d["arms"][arm]["ring_jammed"], "%s: tight ring must not jam" % arm)
+            self.assertLess(d["arms"][arm]["pair_demand_mib"], 1024.0)
+
+    def test_the_tight_measured_ratio_is_not_a_slowdown(self):
+        """What the tight design measured, stated as a test so a future re-record cannot quietly restore the
+        2.40: the 2:1 arm is FASTER than the 1:1 arm, the plant still sits on the 1:1 table, and the
+        replicate noise of two 1:1-table runs is small enough that the effect is not noise."""
+        r = self._d()["ratios"]
+        self.assertLess(r["measured_2to1_over_1to1"], 1.0)
+        self.assertFalse(r["declared_share_visible_as_slowdown"])
+        self.assertLess(r["replicate_noise_1to1_table"], 0.10)
+        # the plant reads the 1:1 table: its time stays within twice the replicate noise of the 1:1 arm
+        self.assertLess(abs(r["plant_over_1to1_same_table"] - 1.0),
+                        2 * r["replicate_noise_1to1_table"] + 0.02)
+
+    def test_the_retracted_ratio_is_kept_only_as_a_retraction(self):
+        """2.414 is still derivable from the 3-iteration inputs -- and it is recorded as retracted, never as
+        the measured ratio the verdict uses."""
+        d = self._d()
+        self.assertGreater(d["ratios"]["measured_2to1_over_1to1_3iter_retracted"], 2.0)
+        self.assertLess(d["ratios"]["measured_2to1_over_1to1"], 1.0)
+

@@ -65,8 +65,8 @@ def _table(spec_key: str) -> dict:
         return rate_table.pair_rates(p)["pairs"]
 
 
-def _inputs(arm: str):
-    d = RAW / arm
+def _inputs(arm: str, design: str = "scaled"):
+    d = HERE / "raw" / design / arm
     if not (d / "provenance.json").exists():
         return None
     prov = json.loads((d / "provenance.json").read_text())
@@ -81,10 +81,10 @@ def _charge_ns(wr_bytes: float, gbs: float, latency_us: float, scale: float) -> 
     return (wr_bytes / (gbs * 1e9)) * 1e9 * scale + latency_us * 1000.0 * scale
 
 
-def derive() -> dict:
+def _derive_arms(design: str) -> dict:
     arms = {}
     for arm in ("1to1", "2to1", "plant"):
-        got = _inputs(arm)
+        got = _inputs(arm, design)
         if got is None:
             arms[arm] = None
             continue
@@ -125,11 +125,27 @@ def derive() -> dict:
                      "mean_elapsed_s_per_iter": sum(elapsed.values()) / RANKS,
                      "charge_s_all_ranks": tot / 1e9,
                      "charge_if_declared_gbs_honoured_s_all_ranks": tot_d / 1e9,
-                     "makespan_bound_s": max(v["writes"] * v["charge_ns"] for v in per_rank.values()) / 1e9}
+                     "makespan_bound_s": max(v["writes"] * v["charge_ns"] for v in per_rank.values()) / 1e9,
+                     "fakeib_ring_mb": prov.get("fakeib_ring_mb"),
+                     "pair_demand_mib": (sum(v["bytes_written"] for v in per_rank.values())
+                                         / RANKS / 1024.0 / 1024.0),
+                     "ring_jammed": bool(prov.get("fakeib_ring_mb")
+                                         and sum(v["bytes_written"] for v in per_rank.values())
+                                         / RANKS / 1024.0 / 1024.0 > float(prov["fakeib_ring_mb"]))}
+    return arms
+
+
+def derive() -> dict:
+    arms = _derive_arms("scaled")
+    arms_3iter = _derive_arms("scaled-3iter")
     out = {"model_ratio_vg7i": MODEL_RATIO_VG7I, "model_ratio_note": MODEL_RATIO_NOTE,
            "sha_unit_note": ("the spec's share is GB/s; the shim divides its 'gbps' argument by 8, so the "
                             "wire it charges is 8x slower than the declaration (ratio unaffected)"),
-           "arms": arms}
+           "design_note": ("scaled = the tight design: the FAKEIB_RING_MB ring holds every byte a rank "
+                           "posts over the whole arm, so senders never block (ring_jammed false). "
+                           "scaled_3iter = the earlier 3-iteration arms on a 256 MiB ring, which demanded "
+                           "~280 MiB per pair and jammed; their ratio is retracted, not compared here."),
+           "arms": arms, "arms_3iter": arms_3iter}
     one, two, plant = arms.get("1to1"), arms.get("2to1"), arms.get("plant")
     if one and two:
         # the per-WR ratio of a halved pair, from the arms' own counters
@@ -152,6 +168,15 @@ def derive() -> dict:
         if plant:
             out["ratios"]["plant_over_1to1_same_table"] = (plant["mean_elapsed_s_per_iter"]
                                                            / one["mean_elapsed_s_per_iter"])
+            out["ratios"]["replicate_noise_1to1_table"] = abs(
+                out["ratios"]["plant_over_1to1_same_table"] - 1.0)
+            out["ratios"]["declared_share_visible_as_slowdown"] = (
+                out["ratios"]["measured_2to1_over_1to1"]
+                > 1.0 + out["ratios"]["replicate_noise_1to1_table"])
+    if arms_3iter.get("1to1") and arms_3iter.get("2to1"):
+        out["ratios"]["measured_2to1_over_1to1_3iter_retracted"] = (
+            arms_3iter["2to1"]["mean_elapsed_s_per_iter"]
+            / arms_3iter["1to1"]["mean_elapsed_s_per_iter"])
     return out
 
 
