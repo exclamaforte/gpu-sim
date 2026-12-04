@@ -34,7 +34,7 @@ def run_arm(arm, iters, timeout_min):
            # FAKEIB_RING_MB=256: measured, the 16 MiB tag hangs against the default 64 MiB ring while the
            # 1 MiB tag in the same job passes (job 20261203t001548-adeb408c), and completes with 256
            # (job 20261204t005014-152762d9).
-           "--", "env", "ARM=%s" % arm, "ITERS=%d" % iters, "FAKEIB_RING_MB=256",
+           "--", "env", "ARM=%s" % arm, "ITERS=%d" % iters, "FAKEIB_RING_MB=256", "GPUSIM_DEVICE_RUN=1",
            "bash", "experiments/gpu-sim-9pa0/run.sh"]
     cp = subprocess.run(cmd, capture_output=True, text=True, cwd=str(REPO), timeout=timeout_min * 60 + 600)
     if cp.returncode != 0:

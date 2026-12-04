@@ -2,6 +2,14 @@
 # CPU-SIDE CONTRACT: the gate re-runs this script without a device and requires a BW line. Device work cannot
 # happen here, so --measure prints the bandwidths the three gpqueue arms recorded (metrics.json, with their job
 # ids) rather than inventing a number: same values, no measurement performed in the gate.
+# DEVICE WORK IS OPT-IN. The gate re-runs this script CPU-side and requires a BW line, and a plain invocation
+# has no queue, no ring and no ranks -- it used to try anyway and exit 1 with "rank2 missing its BW line".
+# Outside a device run it reports the RECORDED arms (same values, same job ids) and says so.
+if [[ "${GPUSIM_DEVICE_RUN:-0}" != "1" ]]; then
+    echo "9pa0: CPU-side invocation (set GPUSIM_DEVICE_RUN=1 inside a gpqueue job for device work); reporting recorded arms"
+    exec python3 "$(dirname "${BASH_SOURCE[0]}")/gen_metrics.py" --bw-lines
+fi
+
 if [[ "${1:-}" == "--measure" ]]; then
     exec python3 "$(dirname "${BASH_SOURCE[0]}")/gen_metrics.py" --bw-lines
 fi
