@@ -1,0 +1,10 @@
+{
+  "bead": "gpu-sim-tbc7",
+  "claim": "the validated 7q3w.5 NCCL demo runs to completion on the alias-free vdev template; on main before the fix the same control segfaults with cudaSetDevice calling itself",
+  "control_job": "20261204t001259-d82769bb",
+  "control_commit": "b63c77ae",
+  "asserts_ok": 18,
+  "asserts_failed": 0,
+  "verdict": "NUMERICS RUN OK: exact 2-rank allreduce through genuine NCCL on the modelled IB wire",
+  "passed": true
+}
