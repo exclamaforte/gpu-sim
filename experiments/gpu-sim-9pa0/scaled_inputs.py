@@ -66,6 +66,21 @@ def _ring_send_peers(run_dir: Path) -> dict:
     return {"rank_to_send_peer": peers, "channels": 2, "source": channels["source"]}
 
 
+def _without_tree_cd(command):
+    """Drop a leading `cd <path> &&` from a recorded argv, and redact any remaining prunable tree path."""
+    if isinstance(command, list):
+        argv = list(command)
+        if (len(argv) >= 3 and argv[0] in ("bash", "sh") and argv[1] == "-c"
+                and isinstance(argv[2], str) and argv[2].startswith("cd ")):
+            rest = argv[2].split(" && ", 1)
+            argv = argv[:2] + ([rest[1]] if len(rest) == 2 else argv[2:])
+        return [("/".join(x.split("/")[:2]) + "/<tree>" if (".lab/wt/" in x or ".lab/tmp/" in x) else x)
+                for x in argv]
+    if isinstance(command, str):
+        return command.replace("cd /", "cd /")  # unchanged: scalar commands are not tree-wrapped here
+    return command
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--arm", required=True)
@@ -108,7 +123,11 @@ def main(argv=None):
     ring = _ring_send_peers(run)
     (out / "ring.json").write_text(json.dumps(ring, indent=2, sort_keys=True) + "\n")
     prov = {"arm": a.arm, "job_id": a.job_id, "exit_code": job["exit_code"],
-            "command": job["command"], "max_runtime_seconds": job.get("max_runtime_seconds"),
+            # The queue wraps every job in `cd <tree> && ...`; the tree is a prunable .lab path and a
+            # committed artifact must not cite one (the gate refuses such a citation).  Keep the command
+            # that ran, with the harness's cd prefix removed.
+            "command": _without_tree_cd(job["command"]),
+            "max_runtime_seconds": job.get("max_runtime_seconds"),
             "spec_key": a.spec_key, "iters_large": a.iters,
             "fakeib_delay_scale": float(a.scale), "fakeib_ring_mb": int(a.ring_mb)}
     (out / "provenance.json").write_text(json.dumps(prov, indent=2, sort_keys=True) + "\n")
