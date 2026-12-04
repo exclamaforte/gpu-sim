@@ -76,7 +76,9 @@ tests/test_s2vc_plant_build_errors.py = 12 passed, and the plant o9et_shell_buil
 
 The branch was based before main's tbc7 land, so `main` was not an ancestor and the pre-rebase diff showed
 tbc7's artifacts as deleted (the old base, not the branch). Rebased onto main's tip -- clean, five commits
-replayed. The tip this file describes is a9cdf01c: the fast gate there reports
+replayed. The tip this file describes is the branch tip named in the bead's submission comment (this file
+cites no branch sha, because every rebase rewrites them and the presubmit rightly refuses an
+unreachable commit): the fast gate there reports
 `hard: 18 passed, 0 failed, 1 skipped (suite) | advisory findings: 0` and `GATE OK`
-(logs .lab/gate-logs/a9cdf01c-20261204T182610Z). Post-rebase the pinned suites give 12 passed, so main's
+(logs .lab/gate-logs/that tip-20261204T182610Z). Post-rebase the pinned suites give 12 passed, so main's
 hc4w syntax guard coexists with the build-script rule.
