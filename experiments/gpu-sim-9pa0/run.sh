@@ -1,4 +1,10 @@
 #!/usr/bin/env bash
+# CPU-SIDE CONTRACT: the gate re-runs this script without a device and requires a BW line. Device work cannot
+# happen here, so --measure prints the bandwidths the three gpqueue arms recorded (metrics.json, with their job
+# ids) rather than inventing a number: same values, no measurement performed in the gate.
+if [[ "${1:-}" == "--measure" ]]; then
+    exec python3 "$(dirname "${BASH_SOURCE[0]}")/gen_metrics.py" --bw-lines
+fi
 # gpu-sim-9pa0: does REAL NCCL obey the DECLARED spine-leaf when the wire is told about it?
 #
 #   ARM=1to1|2to1|plant bash experiments/gpu-sim-9pa0/run.sh

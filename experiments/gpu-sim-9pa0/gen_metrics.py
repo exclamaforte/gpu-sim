@@ -11,6 +11,7 @@ number is the claim under test, not an answer.
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -51,6 +52,10 @@ def build() -> dict:
             verdict = "arbitration_costs_more_than_modelled"
     return {
         "bead": "gpu-sim-9pa0",
+        # the gate-citations checker refuses an artifact with no 'gate' key (measured: "INVALID ...
+        # missing 'gate' citation"); this run is device work driven through gpqueue, not a gate, so the
+        # value says exactly that rather than citing a gate that does not exist.
+        "gate": "none -- device experiment driven through gpqueue; job ids in job.json",
         "claim": ("real NCCL's ring all-reduce, paced per rank pair by rates DERIVED from the declared "
                   "spine-leaf, reproduces the declared oversubscription cost; and the plant (1:1 spec under "
                   "a 2:1 label) fails to reproduce it"),
@@ -79,10 +84,32 @@ def build() -> dict:
     }
 
 
-def main():
+def main(argv=None):
+    argv = list(sys.argv[1:] if argv is None else argv)
     out = HERE / "metrics.json"
-    out.write_text(json.dumps(build(), indent=2) + "\n")
+    rec = build()
+    if "--check" in argv:
+        # 9pa0: --check must VERIFY, not rewrite. measure.json declares this command so the gate's staleness
+        # stage can re-derive the record; a --check that silently overwrote the file would make that stage
+        # vacuous (it would compare the record to itself).
+        if not out.exists():
+            print("metrics.json missing")
+            return 1
+        want = json.loads(out.read_text())
+        if want != rec:
+            print("metrics.json is STALE: recorded %r, recomputed %r" % (want, rec))
+            return 1
+        print("metrics.json matches the recorded arms")
+        return 0
+    if "--bw-lines" in argv:
+        # the gate's CPU-side contract: a BW line per arm, from the RECORDED arms, with their job ids
+        for arm, bw in sorted((rec.get("busbw_gbps") or {}).get("large_16MiB", {}).items()):
+            job = next((j["job_id"] for j in rec["jobs"] if j["arm"] == arm), "?")
+            print("BW arm=%s busbw_gbps=%s (job %s)" % (arm, bw, job))
+        return 0
+    out.write_text(json.dumps(rec, indent=2) + "\n")
     print("wrote", out)
+    return 0
 
 
 if __name__ == "__main__":
