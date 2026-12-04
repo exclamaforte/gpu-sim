@@ -126,3 +126,59 @@ class QfgySessionFloorTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FixedCorpusAdmissionTest(unittest.TestCase):
+    """ASK 4 (reviewer's REQUIRED item on gpu-sim-qfgy): pin the pass rate on the FIXED reference corpus.
+
+    Before this arm, cells_admit_new was read from the rows' STORED target_usable field ($HOME/documents/gpu-sim
+    /experiments/gpu-sim-qfgy/gen_metrics.py), so a contract change to the session estimator's factor (1.4826),
+    SESSION_TRIALS or SESSION_WARM would move the threshold and the admission WITHOUT failing any arm -- the
+    record would simply restate whatever the rows said.
+
+    This re-derives admission from the committed bytes through the contract:
+        threshold_us = 5 * max(within_std_us, residual_us)     (the launch floor, per cell)
+        admitted     <=> kernel_us >= threshold_us             (the kernel must clear the noise floor)
+    and asserts the counts: 3/56 on the pre-fix divergent_branch rows, 2/56 on the post-fix ones. The gemm_naive
+    rows are excluded on purpose -- their thresholds are exactly 5*residual, a compute-bound floor, not this
+    estimator (that is the other half of the same review).
+    """
+
+    TOLERANCE_US = 1e-6
+    TOLERANCE_CELLS = 0   # counts are exact integers; a contract change moves one and must fail here
+
+    def _rows(self, name):
+        import json
+        path = REPO / "experiments" / "gpu-sim-u5r4" / name
+        with path.open() as fh:
+            return [json.loads(line) for line in fh if line.strip()]
+
+    def _floor(self):
+        """The ONE session floor the fix installs, read from the committed record."""
+        import json
+        return float(json.loads((REPO / "experiments" / "gpu-sim-qfgy" / "metrics.json").read_text())
+                     ["shared_threshold_us"])
+
+    def _admit(self, rows, floor_us=0.0):
+        """Effective threshold = max(per-cell launch floor, the shared session floor)."""
+        admitted = 0
+        for r in rows:
+            derived = max(5.0 * max(float(r["within_std_us"]), float(r["residual_us"])), floor_us)
+            self.assertAlmostEqual(derived, float(r["threshold_us"]), delta=self.TOLERANCE_US,
+                                   msg="the stored threshold no longer follows the contract")
+            admitted += 1 if float(r["kernel_us"]) >= derived else 0
+        return admitted
+
+    def test_the_pre_fix_corpus_admits_3_of_56_through_the_contract(self):
+        rows = [r for r in self._rows("measured_rows_v2.jsonl") if r["family"] == "divergent_branch"]
+        self.assertEqual(len(rows), 56)
+        self.assertEqual(self._admit(rows), 3)
+        self.assertEqual(sum(1 for r in rows if r["target_usable"]), 3,
+                         "the record and the contract disagree about the pre-fix corpus")
+
+    def test_the_post_fix_corpus_admits_2_of_56_through_the_contract(self):
+        rows = [r for r in self._rows("measured_rows_v2_sessionfloor.jsonl") if r["family"] == "divergent_branch"]
+        self.assertEqual(len(rows), 56)
+        self.assertEqual(self._admit(rows, floor_us=self._floor()), 2)
+        self.assertEqual(sum(1 for r in rows if r["target_usable"]), 2,
+                         "the record and the contract disagree about the post-fix corpus")
