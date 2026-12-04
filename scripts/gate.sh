@@ -135,9 +135,8 @@ _DECLARED_ALL=("pytest tests/" "docs section 0 vs model" "append-only records"
   "claims register" "radius prose" "no vacuous assertions" "gate citations"
   "trunk refs agree" "shard format" "fs metadata headroom" "blob size"
   "metrics staleness (re-measured)"
-  "deletes landed"
     "nccl demo control"
-)
+  "deletes landed")
 run_hard() {  # name, command...
   local name="$1"; shift
   RAN+=("$name")
