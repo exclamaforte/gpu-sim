@@ -116,7 +116,9 @@ for r in $(seq 0 $((N - 1))); do
 done
 note "NIC bridges distinct per rank: $(for r in $(seq 0 $((N-1))); do realpath -e "$RUN/sysfs/rank$r/infiniband/mlx5_0/device"; done | sort -u | wc -l) distinct"
 
-export NCCL_ARM_DIR="$RUN/hs" FAKEIB_RING_DIR="$RUN/rings" FAKEIB_RING_MB=64
+# RING SIZE IS A KNOB, because it starved the 16 MiB arm: 8 ranks x 16 MiB against a 64 MiB ring leaves no
+# headroom, and the arm hung after "Connected all rings" (job 20261203t001548-adeb408c, arm 1to1, tag=large).
+export NCCL_ARM_DIR="$RUN/hs" FAKEIB_RING_DIR="$RUN/rings" FAKEIB_RING_MB=${FAKEIB_RING_MB:-64}
 export FAKEIB_NRANKS=$N FAKEIB_LATENCY_US=1.2
 # Bisect knobs: LINK_TABLE=0 runs the single-rate model (pre-seam behaviour), TOPO_DUMP=0 stops NCCL writing
 # its topology XML. Both are ON for a real arm; they exist so a crash can be attributed by MEASUREMENT instead
