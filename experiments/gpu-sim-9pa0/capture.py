@@ -30,7 +30,7 @@ DONE_RE = re.compile(r"^9PA0 ARM DONE arm=(\S+) label=(\S+) run_dir=(\S+)$", re.
 
 def run_arm(arm, iters, timeout_min):
     cmd = [sys.executable, str(GPQUEUE), "submit", "--max-runtime", "%dm" % timeout_min,
-           "-L", "9pa0 NCCL spine-leaf arm=%s" % arm,
+           "--description", "9pa0 NCCL spine-leaf arm=%s" % arm,
            "--", "env", "ARM=%s" % arm, "ITERS=%d" % iters,
            "bash", "experiments/gpu-sim-9pa0/run.sh"]
     cp = subprocess.run(cmd, capture_output=True, text=True, cwd=str(REPO), timeout=timeout_min * 60 + 600)
