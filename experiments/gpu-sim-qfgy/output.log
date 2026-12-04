@@ -4,7 +4,7 @@ arms: 11 measured, 11 passed (11 passed)
 ledger rows: qfgy_session_floor, qfgy_stage_scope
 
 session floor: 1.0437 us (session_mad_floor), shared threshold 5.219 us
-threshold spread: 1411.1% -> 0.0%
+threshold spread: 1023.6% -> 0.0%
 admission: 2 of 56 cells admit under a stable floor of 1.044 us on this corpus
   (corpus-scoped: these 56 cells (build_div_v2, gpqueue job in job.json) sit 0-2 us above the floor; the reviewer's 11-12 belongs to a corpus whose cells reach ~6 us and must not be cited for these cells (PI ruling 2026-12-02). Raising admission is gpu-sim-21no's question.)
 
@@ -28,16 +28,21 @@ METRICS JSON:
   "cells_admit_new": 2,
   "kernel_us_median_new": 1.696,
   "old_corpus": {
-    "rows": 80,
+    "families": [
+      "divergent_branch"
+    ],
+    "rows_mixed_file": 80,
+    "rows": 56,
     "thresholds": 80,
-    "threshold_min_us": 0.135,
-    "threshold_median_us": 7.514,
+    "threshold_min_us": 2.8693009118541024,
+    "threshold_median_us": 10.091,
     "threshold_max_us": 106.16413373860182,
-    "threshold_spread_pct": 1411.148,
-    "cells_admit": 26
+    "threshold_spread_pct": 1023.614,
+    "cells_admit": 3,
+    "note": "divergent_branch rows only; gemm_naive (threshold == 5*residual) is a different, compute-bound corpus and is excluded"
   },
   "admission_statement": "2 of 56 cells admit under a stable floor of 1.044 us on this corpus",
   "admission_scope_note": "corpus-scoped: these 56 cells (build_div_v2, gpqueue job in job.json) sit 0-2 us above the floor; the reviewer's 11-12 belongs to a corpus whose cells reach ~6 us and must not be cited for these cells (PI ruling 2026-12-02). Raising admission is gpu-sim-21no's question.",
-  "stability_statement": "threshold spread across cells: 1411.1% (pre-fix rows) -> 0.0% (one session floor shared by every cell)",
+  "stability_statement": "threshold spread across cells: 1023.6% (pre-fix rows) -> 0.0% (one session floor shared by every cell)",
   "gate": "pending -- paired gate requested with this branch; the arms above run inside its --measure mode, so the gate re-execution is what checks them"
 }

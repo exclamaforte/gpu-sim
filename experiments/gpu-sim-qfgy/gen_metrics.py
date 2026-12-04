@@ -8,7 +8,8 @@ threshold for that cell. Admission became a lottery over which cell caught a slo
 
 WHAT THE FIX CLAIMS, and what it does NOT (PI ruling 2026-12-02): the established result is STABILITY --
 one session-level floor (60 empty launches, first 5 discarded, sigma = 1.4826 * MAD) shared by every cell
-collapses the threshold spread from 1411% around the committed v2 median to 0%. ADMISSION is a separate,
+collapses the threshold spread from 1023.6% around the committed v2 median (this arm's 56
+`divergent_branch` rows, scoped) to 0%. ADMISSION is a separate,
 corpus-scoped measurement: on THIS run's 56 cells it is the number below, and no other corpus' number may
 be quoted for these cells. The reviewer's 11-12-cell curve belongs to a corpus whose cells reach ~6 us; the
 route to raising admission here is gpu-sim-21no (raise the work per cell), not a weaker estimator.
@@ -96,7 +97,14 @@ def build():
     floors = sorted({round(r["session_within_us"], 6) for r in new if r.get("session_within_us")})
     estimators = sorted({r.get("estimator") for r in new if r.get("estimator")})
     usable_new = sum(1 for r in new if r.get("target_usable"))
-    usable_old = sum(1 for r in old if r.get("target_usable"))
+    # SCOPE TO THIS ARM'S FAMILY BEFORE ANY STATISTIC (reviewer's blocking item): measured_rows_v2.jsonl
+    # holds 80 rows = 56 divergent_branch (this arm) + 24 gemm_naive, whose thresholds are exactly 5*residual,
+    # a compute-bound residual floor rather than the launch-floor estimator this bead is about. Mixing them
+    # quoted 26 admitted cells (23 of them gemm) as this arm's admission, and the 0.135 us minimum belonged to
+    # a gemm row. Same-corpus before/after is 3/56 -> 2/56; nothing here speaks for another corpus (ruling 2).
+    old_div = [r for r in old if r.get("family") == "divergent_branch"]
+    old_thr_div = [float(r["threshold_us"]) for r in old_div if r.get("threshold_us")]
+    usable_old = sum(1 for r in old_div if r.get("target_usable"))
     if len(floors) != 1:
         raise SystemExit("expected ONE session floor across the run, saw %r" % floors)
     floor = floors[0]
@@ -116,13 +124,17 @@ def build():
         "cells_admit_new": usable_new,
         "kernel_us_median_new": round(statistics.median(kernel), 3) if kernel else None,
         "old_corpus": {
-            "rows": len(old),
+            "families": ["divergent_branch"],
+            "rows_mixed_file": len(old),
+            "rows": len(old_div),
             "thresholds": len(old_thr),
-            "threshold_min_us": min(old_thr) if old_thr else None,
-            "threshold_median_us": round(statistics.median(old_thr), 3) if old_thr else None,
-            "threshold_max_us": max(old_thr) if old_thr else None,
-            "threshold_spread_pct": spread_pct(old_thr) if old_thr else None,
+            "threshold_min_us": min(old_thr_div) if old_thr_div else None,
+            "threshold_median_us": round(statistics.median(old_thr_div), 3) if old_thr_div else None,
+            "threshold_max_us": max(old_thr_div) if old_thr_div else None,
+            "threshold_spread_pct": spread_pct(old_thr_div) if old_thr_div else None,
             "cells_admit": usable_old,
+            "note": "divergent_branch rows only; gemm_naive (threshold == 5*residual) is a different, "
+                    "compute-bound corpus and is excluded",
         },
         "admission_statement": (
             "%d of %d cells admit under a stable floor of %.3f us on this corpus"
@@ -133,7 +145,7 @@ def build():
             "for these cells (PI ruling 2026-12-02). Raising admission is gpu-sim-21no's question."),
         "stability_statement": (
             "threshold spread across cells: %.1f%% (pre-fix rows) -> %.1f%% (one session floor shared by "
-            "every cell)" % (spread_pct(old_thr), spread_pct(new_thr))),
+            "every cell)" % (spread_pct(old_thr_div), spread_pct(new_thr))),
         "gate": ("pending -- paired gate requested with this branch; the arms above run inside its "
                  "--measure mode, so the gate re-execution is what checks them"),
     }

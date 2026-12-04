@@ -8,8 +8,10 @@ index is `int(20 * 0.95) = 19` — the **maximum**. So one slow launch set the t
 and the cold first launch was the maximum in 75% of measured runs.
 
 Measured consequence in the committed pre-fix rows (`experiments/gpu-sim-u5r4/measured_rows_v2.jsonl`,
-80 rows): per-cell thresholds from **0.135 µs to 106.164 µs**, a spread of **1411% around their median
-(7.514 µs)**. Admission was a lottery over which cell happened to catch a slow launch, not a property of
+this arm's 56 `divergent_branch` rows): per-cell thresholds from **2.869 µs to 106.164 µs**, a spread of
+**1023.6% around their median (10.091 µs)**. (The same file also holds 24 `gemm_naive` rows, whose thresholds
+are exactly 5×residual -- a compute-bound residual floor, not this estimator; they are excluded here, and their
+0.135 µs minimum is not this corpus's.) Admission was a lottery over which cell happened to catch a slow launch, not a property of
 the cell.
 
 ## The fix (`experiments/gpu-sim-8zqr/measure.py`)
@@ -31,8 +33,8 @@ Measured on the device, one session, gpqueue job **`20261202t122702-990b9d47`** 
 
 | quantity | pre-fix rows | this session |
 |---|---|---|
-| threshold spread across cells | 1411.1% | **0.0%** |
-| threshold | 0.135 – 106.164 µs (median 7.514) | one value, **5.219 µs** |
+| threshold spread across cells | 1023.6% | **0.0%** |
+| threshold | 2.869 – 106.164 µs (median 10.091) | one value, **5.219 µs** |
 | session floor | — | **1.044 µs** from 60 warm launches |
 
 Matched-pair arms (`tests/test_qfgy_session_floor.py`), both driven through the real estimator:
