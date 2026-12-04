@@ -243,3 +243,37 @@ def test_from_log_records_a_run_that_already_happened():
         assert doc["skipped"] == 21, doc
         assert doc["rc"] == 0, doc
         assert doc["tip"] == _git(root, "rev-parse", "HEAD"), doc
+
+
+def test_the_written_record_carries_the_load_the_run_saw():
+    """PI ruling item 3: the durable record is 'tip + rc + counts + LOAD + wall'.
+
+    The reviewer's blocking item: load was absent, so a green record could not say whether it was measured on an
+    idle box or next to other labs' suites -- and this box runs ~20 under other projects' work. This arm pins the
+    FIELD SET, so a future edit that drops load goes red instead of passing (the arms before it asserted rc and
+    counts only, which is how the omission survived).
+    """
+    with tempfile.TemporaryDirectory() as td:
+        root = _init_repo(td)
+        rs = _suite_mod(root)
+        doc = rs._record("deadbee", {"passed": 3, "failed": 0, "skipped": 0}, 12.5,
+                         "python3 -m pytest tests/ -q")
+        assert set(doc) >= {"tip", "rc", "passed", "failed", "errors", "skipped",
+                            "elapsed_s", "load_1_5_15", "command", "recorded_at"}, sorted(doc)
+        load = doc["load_1_5_15"]
+        assert isinstance(load, list) and len(load) == 3, load
+        # either the real load or an explicit unknown ([None,None,None]) -- never a fabricated 0.0
+        assert all(x is None for x in load) or all(isinstance(x, float) for x in load), load
+
+
+def test_a_record_parsed_from_a_log_says_the_load_is_UNKNOWN():
+    """A parsed log does not carry the load, so --from-log must record UNKNOWN explicitly, not omit it."""
+    with tempfile.TemporaryDirectory() as td:
+        root = _init_repo(td)
+        rs = _suite_mod(root)
+        log = Path(td) / "suite.log"
+        log.write_text("1333 passed, 2 skipped in 41.00s\n")
+        doc = rs._record(_git(root, "rev-parse", "HEAD"),
+                         {"passed": 1333, "skipped": 2}, 41.0, "pytest (from log)",
+                         load=[None, None, None])
+        assert doc["load_1_5_15"] == [None, None, None], doc

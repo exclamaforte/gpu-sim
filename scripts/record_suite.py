@@ -60,7 +60,21 @@ def parse_pytest_output(text):
     return (counts or None), elapsed
 
 
-def _record(tip, counts, elapsed, command, recorded_at=None):
+def current_load():
+    """The load average this box was carrying, in the record.
+
+    PI ruling item 3 asked for 'tip + rc + counts + LOAD + wall'. Wall is elapsed_s; load was missing, so a
+    green record could not say whether it was measured on an idle box or next to three other labs' suites --
+    and this box runs ~20 under other projects' queue work, which is exactly the condition that makes a suite
+    green for the wrong reason (gpu-sim-hkro).
+    """
+    try:
+        return [round(x, 2) for x in os.getloadavg()]
+    except (OSError, AttributeError):
+        return None
+
+
+def _record(tip, counts, elapsed, command, recorded_at=None, load=None):
     failures = counts.get("failed", 0) + counts.get("error", 0)
     return {
         "tip": tip,
@@ -70,6 +84,8 @@ def _record(tip, counts, elapsed, command, recorded_at=None):
         "errors": counts.get("error", 0),
         "skipped": counts.get("skipped", 0),
         "elapsed_s": elapsed,
+        # None means UNKNOWN (a parsed log does not carry the load), never "0": those are different claims.
+        "load_1_5_15": load if load is not None else current_load(),
         "command": command,
         "recorded_at": recorded_at or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
     }
@@ -106,6 +122,9 @@ def do_write():
     return 0
 
 
+LOAD_ARG = None
+
+
 def do_from_log(path):
     try:
         text = Path(path).read_text(errors="replace")
@@ -117,8 +136,11 @@ def do_from_log(path):
         print("record_suite: no pytest summary line in %s, so nothing is recorded" % path,
               file=sys.stderr)
         return 1
+    # A PARSED LOG DOES NOT CARRY THE LOAD, so --from-log records it as UNKNOWN unless the caller passes
+    # --load (the human's ruling allowed either; silently omitting the field is what was blocking).
     doc = _record(_git("rev-parse", "HEAD"), counts, elapsed,
-                  "python3 -m pytest tests/ -q (recorded from %s)" % path)
+                  "python3 -m pytest tests/ -q (recorded from %s)" % path,
+                  load=LOAD_ARG if LOAD_ARG is not None else [None, None, None])
     write_record(doc)
     print("record_suite: wrote %s from %s (tip %s, rc %d, %d passed / %d failed)"
           % (RECORD.relative_to(ROOT), path, doc["tip"][:8], doc["rc"], doc["passed"], doc["failed"]))
@@ -165,9 +187,14 @@ def main(argv=None):
     g.add_argument("--write", action="store_true")
     g.add_argument("--from-log", dest="from_log", default=None)
     g.add_argument("--check", action="store_true")
+    g.add_argument("--load", dest="load", default=None,
+                   help="load average to record with --from-log (a parsed log cannot carry it); "
+                        "omitted means UNKNOWN, recorded as [null, null, null]")
     a = ap.parse_args(argv)
     if a.write:
         return do_write()
+    global LOAD_ARG
+    LOAD_ARG = ([float(x) for x in a.load.split(",")] if a.load else None)
     if a.from_log:
         return do_from_log(a.from_log)
     return do_check()
