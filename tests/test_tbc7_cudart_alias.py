@@ -28,7 +28,10 @@ class CudartAliasTest(unittest.TestCase):
     def test_the_default_build_ships_no_cudart_alias(self):
         with tempfile.TemporaryDirectory() as tmp:
             self._build(tmp)
-            self.assertFalse((Path(tmp) / "libcudart.so.13").exists(),
+            # is_symlink(), NOT exists(): the alias points at libcudart-vdev.so.1, which a stubbed build
+            # never produces, so the link DANGLES and Path.exists() follows it and reports False -- an arm
+            # that could never see the very file it is about (measured: the mutation left it green).
+            self.assertFalse((Path(tmp) / "libcudart.so.13").is_symlink(),
                              "the default template shipped the libcudart.so.13 alias, which makes a "
                              "DT_NEEDED consumer recurse in cudaSetDevice")
 
@@ -43,7 +46,8 @@ class CudartAliasTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             (Path(tmp) / "libcudart.so.13").symlink_to(Path(tmp) / "libcudart-vdev.so.1")
             self._build(tmp)
-            self.assertFalse((Path(tmp) / "libcudart.so.13").exists(), "an old alias survived a default build")
+            self.assertFalse((Path(tmp) / "libcudart.so.13").is_symlink(),
+                             "an old alias survived a default build")
 
     def test_the_source_guards_the_symlink(self):
         """Reintroduction guard: the symlink statement must sit inside `if cudart_alias:`."""
