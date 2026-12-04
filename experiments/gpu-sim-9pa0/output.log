@@ -1,0 +1,25 @@
+9pa0: arm 1to1 job 20261204t010608-1b1a4a5a -> <worktree>/experiments/gpu-sim-9pa0/raw/1to1.json
+9pa0: arm 2to1 job 20261204t010639-45c8a5b9 -> <worktree>/experiments/gpu-sim-9pa0/raw/2to1.json
+9pa0: arm plant job 20261204t010655-07322b70 -> <worktree>/experiments/gpu-sim-9pa0/raw/plant.json
+{
+  "busbw_gbps": {
+    "small_1MiB": {
+      "1to1": 0.008,
+      "2to1": 0.011,
+      "plant": 0.012
+    },
+    "large_16MiB": {
+      "1to1": 0.053,
+      "2to1": 0.103,
+      "plant": 0.062
+    }
+  },
+  "ratio_1to1_over_2to1": 0.5145631067961165,
+  "model_ratio_vg7i": 1.968,
+  "verdict": "nccl_not_using_the_declared_uplink_share",
+  "plant": {
+    "ratio_1to1_over_plant": 0.8548387096774194,
+    "reproduced_the_2to1_number": false,
+    "bites": true
+  }
+}

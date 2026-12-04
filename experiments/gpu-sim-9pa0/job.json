@@ -1,0 +1,42 @@
+{
+  "bead": "gpu-sim-9pa0",
+  "queue": "GPU (gpqueue)",
+  "jobs": [
+    {
+      "job_id": "20261204t010608-1b1a4a5a",
+      "description": "9pa0 NCCL spine-leaf arm=1to1",
+      "command": "env ARM=1to1 ITERS=3 FAKEIB_RING_MB=256 bash experiments/gpu-sim-9pa0/run.sh",
+      "max_runtime_min": 10,
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-9pa0/raw/1to1.json"
+    },
+    {
+      "job_id": "20261204t010639-45c8a5b9",
+      "description": "9pa0 NCCL spine-leaf arm=2to1",
+      "command": "env ARM=2to1 ITERS=3 FAKEIB_RING_MB=256 bash experiments/gpu-sim-9pa0/run.sh",
+      "max_runtime_min": 10,
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-9pa0/raw/2to1.json"
+    },
+    {
+      "job_id": "20261204t010655-07322b70",
+      "description": "9pa0 NCCL spine-leaf arm=plant",
+      "command": "env ARM=plant ITERS=3 FAKEIB_RING_MB=256 bash experiments/gpu-sim-9pa0/run.sh",
+      "max_runtime_min": 10,
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-9pa0/raw/plant.json"
+    }
+  ],
+  "cpu_runs": [],
+  "gpu_job_ids": [
+    "20261204t010608-1b1a4a5a",
+    "20261204t010639-45c8a5b9",
+    "20261204t010655-07322b70"
+  ],
+  "smoke_jobs": {
+    "2_rank_diagnosis": "20261203t225327-829d0524",
+    "bisect_four_combinations": "20261203t232103-6aec7f62",
+    "8_rank_smoke": "20261204t001118-5dd705c5",
+    "ring_256_16MiB": "20261204t005014-152762d9"
+  }
+}
