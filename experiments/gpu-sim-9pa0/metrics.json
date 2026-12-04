@@ -256,7 +256,7 @@
       "why": "the 3-iteration arms demanded 280 MiB per ordered pair against a 256 MiB ring (ring.jammed true on all three), so their senders blocked on a full ring; the tight design demands 672 MiB against 1024 MiB, no sender blocks, and the same two rates give 0.864 instead of 2.414 -- the 2.40 was FLOW CONTROL, not the declared share",
       "never_claimed": true
     },
-    "verdict_basis_note": "a declared-rate cost is visible only if it exceeds the emulation's own per-iteration floor; at x1000 the 2:1 wire pipeline (~229 ms/iter) sits at or below the measured floor (~0.25-0.30 s/iter), so the arms differ by the CPU/scheduling term, not by the declaration"
+    "verdict_basis_note": "the arithmetic bounds the 2:1 arm twice: ~229 ms/iter with the slow senders' WRs overlapped, and 3.303 s/iter serialized (makespan_bound_s 33.028 s / 10 iters). The measured wall, 0.2538 s/iter, is 9% above the overlapped bound and 13.0x below the serial one, so the emulation charges roughly the overlapped wire term -- but the SIGN is wrong: at declared rates the 2:1 arm carries the larger wire term (1.744x per-WR) and measures 14% faster, so the excess over the wire term is the emulation's CPU/scheduling work, not the declaration"
   },
   "uplink_arithmetic": {
     "model_ratio_vg7i": 1.968,

@@ -115,11 +115,17 @@ every byte a rank posts, and `ring.jammed` is false for all three arms), same pa
 2. **The declared 2:1 share does not cost time on this instrument.** The 2:1 arm is **14% faster**
    (0.2527 vs 0.2953 s/iter) -- the opposite sign to any declaration. The two 1:1-table runs differ by 5.4%, so
    14% is outside the replicate noise: a real property of the emulation, not of the wire.
-3. **Why.** At x1000 the modelled 2:1 wire pipeline is ~229 ms/iter (the slow senders' 403 WRs at 8.19 ms,
-   overlapped) against a measured floor of 0.25-0.30 s/iter that the emulation itself spends per iteration. The
-   wire term is at or below the floor, so the arms' times are set by the emulation's own CPU/scheduling work and
-   the residual difference is that term. Candidate mechanism: later completions mean fewer poll iterations per
-   unit time, i.e. less CPU contention -- a hypothesis, not shown.
+3. **Why -- and the record no longer argues with itself.** The arithmetic bounds the 2:1 arm **twice**,
+   and both bounds are in `uplink_arithmetic`: with the slow senders' 403 WRs **overlapped** the wire term is
+   **229 ms/iter**, and with them **serialized** its own `makespan_bound_s` is **3.303 s/iter** (33.028 s over
+   10 iterations). The measured 2:1 wall is **0.2538 s/iter**: 9% above the overlapped bound and **13.0x below
+   the serial one**, so the emulation charges roughly the overlapped wire term and not the serial makespan.
+   The earlier "the wire sits at or below the floor" sentence was wrong and is retired: it took one of the two
+   bounds and ignored the other. What the two bounds cannot explain is the **sign** -- at declared rates the
+   2:1 arm carries the LARGER wire term (1.744x per-WR, 1.186x byte-weighted) and measures **14% faster**
+   (0.865), so whatever exceeds the wire term is the emulation's own CPU/scheduling work and it moves the wrong
+   way. Candidate mechanism, still a hypothesis: later completions mean fewer poll iterations per unit time,
+   i.e. less CPU contention.
 4. **The scan arithmetic is part of the result.** The declared per-WR charge ratio for a halved pair is
    **1.744** (bandwidth 2x, latency identical: (2b/B+L)/(b/B+L)), the byte-weighted ring ratio is **1.186**, and
    the measured tight ratio is **0.864** -- the 2.414 measured value was 1.384x ABOVE the arithmetic maximum,

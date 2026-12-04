@@ -105,10 +105,14 @@ def _scaled_section(arith) -> dict:
                            tight["ring"].get("1to1", {}).get("pair_demand_mib") or 0,
                            (one / two) if (one and two) else 0)),
                 "never_claimed": True},
-            "verdict_basis_note": ("a declared-rate cost is visible only if it exceeds the emulation's own "
-                                   "per-iteration floor; at x1000 the 2:1 wire pipeline (~229 ms/iter) sits at "
-                                   "or below the measured floor (~0.25-0.30 s/iter), so the arms differ by the "
-                                   "CPU/scheduling term, not by the declaration")}
+            "verdict_basis_note": ("the arithmetic bounds the 2:1 arm twice: ~229 ms/iter with the slow "
+                                   "senders' WRs overlapped, and 3.303 s/iter serialized (makespan_bound_s "
+                                   "33.028 s / 10 iters). The measured wall, 0.2538 s/iter, is 9% above the "
+                                   "overlapped bound and 13.0x below the serial one, so the emulation charges "
+                                   "roughly the overlapped wire term -- but the SIGN is wrong: at declared rates "
+                                   "the 2:1 arm carries the larger wire term (1.744x per-WR) and measures 14% "
+                                   "faster, so the excess over the wire term is the emulation's CPU/scheduling "
+                                   "work, not the declaration")}
 
 
 def _arm(name):
