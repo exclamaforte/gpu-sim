@@ -30,13 +30,20 @@ mkdir -p "$GATE_RUN_LOG_DIR" 2>/dev/null || true
 GATE_TMP="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/.lab/tmp"
 mkdir -p "$GATE_TMP" || { echo "gate: cannot create $GATE_TMP" >&2; exit 1; }
 
+# gpu-sim-pdvc: an abort BEFORE the stage loop still owes the reader a status line -- otherwise the
+# absence of the summary is indistinguishable from a killed or truncated run.
+abort_early() {
+  echo "GATE ABORTED: $*" >&2
+  echo "hard: 0 passed, 0 failed, 0 skipped (no stage ran: the gate aborted before the stage loop)"
+  exit 1
+}
 # Preflight: /dev/shm utilisation (gpu-sim-e5w2). Reclaim is in shm_preflight.py
 # so it can be exercised directly by tests (behavioural, not a source scan).
 if [ -d /dev/shm ]; then
   python3 scripts/shm_preflight.py --dir /dev/shm --threshold "${SHM_THRESHOLD_PCT:-80}"
   rc=$?
   if [ "$rc" -ne 0 ]; then
-    exit 1
+    abort_early "shared-memory preflight refused (see the message above)"
   fi
 fi
 # Preflight: reap leaked append-only worktrees (gpu-sim-k3gb).
@@ -53,8 +60,7 @@ python3 scripts/reap_scratch_labs.py --apply --older-than-hours 48 || \
 
 GATE_LOG="$GATE_TMP/gate.$$.out"
 if ! : > "$GATE_LOG" 2>/dev/null; then
-  echo "gate: cannot write $GATE_LOG (filesystem full or read-only)" >&2
-  exit 1
+  abort_early "cannot write $GATE_LOG (filesystem full or read-only)"
 fi
 
 snapshot_raw() {
@@ -96,6 +102,14 @@ fi
 
 end_report() {
   local rc=$?
+  if [ "$summary_printed" -eq 0 ]; then
+    # gpu-sim-pdvc: a path that never reached the tail -- a signal, an abort -- still gets the summary.
+    # The absence of this line used to be indistinguishable from a killed or truncated run.  (The
+    # manifest path prints it itself, earlier, so the line lands where a reader looks for it.)
+    echo
+    print_summary
+    summary_printed=1
+  fi
   local end_raw="$GATE_TMP/dirty_end_raw.$$"
   snapshot_raw "$end_raw"
   local end_digest end_paths
@@ -119,9 +133,28 @@ trap end_report EXIT
 pass=0; fail=0; advisory=0
 declare -a FAILED=() ADVISED=() DEFERRED_STAGES=()
 deferred=0
+summary_printed=0
 
 RAN=()
 EXECUTED=()
+
+print_summary() {  # gpu-sim-pdvc: the line a human quotes; it MUST appear on every exit path
+  if [ "${#RAN[@]}" -eq 0 ]; then
+    echo "hard: 0 passed, 0 failed, 0 skipped (no stage ran: the gate aborted before the stage loop)"
+    return 0
+  fi
+  if [ $FAST -eq 1 ]; then
+    python3 scripts/gate_coverage.py --fast --pass $pass --fail $fail --advisory $advisory || true
+  else
+    python3 scripts/gate_coverage.py --pass $pass --fail $fail --advisory $advisory || true
+  fi
+  if [ $fail -ne 0 ]; then
+    printf 'FAILED: %s\n' "${FAILED[*]}"
+  fi
+  if [ $advisory -ne 0 ]; then
+    printf 'advisory (pre-existing, tracked elsewhere): %s\n' "${ADVISED[*]}"
+  fi
+}
 # DECLARED: independent, human-maintained list of hard stage names (order irrelevant).
 #
 # gpu-sim-nfxi: this list is written ONCE. It used to be written three times (a base copy
@@ -223,8 +256,6 @@ unset _stage
 
 if [ $FAST -eq 0 ]; then
   run_hard "pytest tests/" python3 -m pytest tests/ -q
-else
-  :
 fi
 run_hard "docs section 0 vs model" python3 scripts/check_docs_model_numbers.py
 # gpu-sim-e2lf: the append-only walk runs in a DISPOSABLE worktree of HEAD, not
@@ -287,6 +318,9 @@ if [ "$pass" -ne "${#DECLARED[@]}" ]; then
   fi
 fi
 if [ $manifest_fail -ne 0 ]; then
+  echo
+  print_summary          # gpu-sim-pdvc: the summary and the FAILED names, on THIS path too
+  summary_printed=1
   printf 'ran: %s\n' "${RAN[*]}"
   exit 1
 fi
@@ -294,17 +328,10 @@ fi
 
 
 echo
-if [ $FAST -eq 1 ]; then
-  python3 scripts/gate_coverage.py --fast --pass $pass --fail $fail --advisory $advisory
-else
-  python3 scripts/gate_coverage.py --pass $pass --fail $fail --advisory $advisory
-fi
+print_summary
+summary_printed=1
 if [ $fail -ne 0 ]; then
-  printf 'FAILED: %s\n' "${FAILED[*]}"
   exit 1
-fi
-if [ $advisory -ne 0 ]; then
-  printf 'advisory (pre-existing, tracked elsewhere): %s\n' "${ADVISED[*]}"
 fi
 echo "gate logs: $GATE_RUN_LOG_DIR"
 if [ "$deferred" -gt 0 ]; then

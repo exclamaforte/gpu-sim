@@ -1,0 +1,11 @@
+{
+  "name": "pdvc_summary_on_failure",
+  "beads": [
+    "gpu-sim-pdvc"
+  ],
+  "state": "passing",
+  "test": "tests/test_pdvc_summary_on_every_exit_path.py::TestSummaryOnEveryExitPath::test_a_manifest_failure_still_prints_the_summary_and_names_the_stage",
+  "bound_calls": 1,
+  "mutation": "pdvc_summary_on_failure",
+  "verification": "mutation_plant"
+}
