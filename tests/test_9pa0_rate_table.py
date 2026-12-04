@@ -115,11 +115,16 @@ class LinkTableRefusalTest(unittest.TestCase):
 
 
 class NcclTopologyGapTest(unittest.TestCase):
-    def test_nccl_s_own_xml_is_identical_for_both_specs(self):
-        """The cheapest evidence for whether our story reaches NCCL's DETECTOR: emit NCCL's own XML from each
-        description and diff. It is identical -- NCCL's schema has no leaf, no uplink and no ratio, so the
-        spine-leaf is invisible to it and the interposer's rate table is the only place the declaration can
-        reach the collective. That is the gap, measured, not asserted."""
+    def test_our_emitter_represents_the_two_specs_identically(self):
+        """OUR EMITTER, not NCCL's own detector output (reviewer REQUIRED 1 on gpu-sim-9pa0).
+
+        Emit the two descriptions through epic_cluster.nccl_topo and diff. They are identical, because the
+        schema this emitter reproduces has no leaf, no uplink and no ratio -- so the spine-leaf is invisible to
+        it and the interposer's rate table is the only channel that can carry the declared share.
+
+        What this arm does NOT evidence: NCCL's own NCCL_TOPO_DUMP_FILE. Each arm did write one and they hashed
+        identically, but the dumps lived in prunable scratch and were never committed, so no claim rests on them
+        here. The old name said "NCCL's own XML", which asserted more than the tree carried."""
         import importlib.util
         spec = importlib.util.spec_from_file_location("nccl_topo", REPO / "epic_cluster" / "nccl_topo.py")
         topo = importlib.util.module_from_spec(spec)

@@ -94,8 +94,11 @@
     "concurrent-flow contention beyond the spec's static shared group",
     "NCCL's algorithm choice: the busbw here is whatever NCCL chose, not a fixed ring"
   ],
-  "nccl_topology": {
-    "note": "NCCL's own XML is byte-identical for the two specs: its schema has no leaf/uplink/ratio, so the rack layout (one numa per rack) survives and the leaf does not exist for its detector; the rate table is the only channel",
-    "xml_identical_for_both_specs": true
+  "topology_observation": {
+    "note": "our EMITTER's XML (epic_cluster.nccl_topo.emit) is byte-identical for the two specs: its schema has no leaf/uplink/ratio, so the rack layout (one numa per rack) survives and the leaf does not exist for it; the rate table is the only channel that can carry the declared share. This is a statement about OUR emitter, not about NCCL's own detector output",
+    "scope": "emitter-only",
+    "evidence": "derived below by comparing emit() for the two specs at record time",
+    "not_evidenced": "NCCL's own NCCL_TOPO_DUMP_FILE was captured per arm during the run and hashed identically, but it lived in prunable scratch and was not committed; no claim is made from it here",
+    "emitter_xml_identical_for_both_specs": true
   }
 }

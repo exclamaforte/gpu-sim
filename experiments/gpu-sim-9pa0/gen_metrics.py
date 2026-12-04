@@ -35,6 +35,28 @@ def _mean(arm, tag):
     return None
 
 
+def _emitter_xml_identical():
+    """Derive the boolean instead of asserting it: emit both specs through OUR emitter and compare the bytes.
+
+    Same loading as tests/test_9pa0_rate_table.py, and the same caveat: this is our emitter of NCCL's schema, not
+    NCCL's own NCCL_TOPO_DUMP_FILE (see topology_observation.not_evidenced).
+    """
+    try:
+        import importlib.util
+        sys.path.insert(0, str(HERE))
+        spec = importlib.util.spec_from_file_location(
+            "nccl_topo", HERE.parents[1] / "epic_cluster" / "nccl_topo.py")
+        topo = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(topo)
+        sys.path.insert(0, str(HERE))
+        import specs  # type: ignore
+        return bool(topo.emit(specs.one_to_one()) == topo.emit(specs.two_to_one()))
+    except Exception as exc:  # never silently claim equality
+        print("gen_metrics: cannot derive the emitter comparison (%s: %s) -- recording None"
+              % (type(exc).__name__, exc), file=sys.stderr)
+        return None
+
+
 def build() -> dict:
     arms = {name: _arm(name) for name in ("1to1", "2to1", "plant")}
     large = {k: _mean(v, "large") for k, v in arms.items()}
@@ -77,10 +99,23 @@ def build() -> dict:
         "unmodelled": ["switch queueing and arbitration (the >2.3 branch is exactly this term)",
                        "concurrent-flow contention beyond the spec's static shared group",
                        "NCCL's algorithm choice: the busbw here is whatever NCCL chose, not a fixed ring"],
-        "nccl_topology": {"note": ("NCCL's own XML is byte-identical for the two specs: its schema has no "
-                                   "leaf/uplink/ratio, so the rack layout (one numa per rack) survives and the "
-                                   "leaf does not exist for its detector; the rate table is the only channel"),
-                          "xml_identical_for_both_specs": True},
+        # REQUIRED 1 (reviewer): the old key asserted what the tree did not evidence. "NCCL's own XML" was a
+        # hardcoded True, while the test that looked like its provenance compared OUR emitter of NCCL's format,
+        # not the NCCL_TOPO_DUMP_FILE the arm writes. The dumps did exist during the runs (each arm's file hashed
+        # to bf4e298a...) but they lived in prunable scratch and were never committed, so the record cannot cite
+        # them -- changing the LABEL to what is actually evidenced is the honest repair (the reviewer's option B).
+        # The finding does not rest on this observation: outcome 2 is decided by the rates, not by the XML.
+        "topology_observation": {
+            "note": ("our EMITTER's XML (epic_cluster.nccl_topo.emit) is byte-identical for the two specs: its "
+                     "schema has no leaf/uplink/ratio, so the rack layout (one numa per rack) survives and the "
+                     "leaf does not exist for it; the rate table is the only channel that can carry the declared "
+                     "share. This is a statement about OUR emitter, not about NCCL's own detector output"),
+            "scope": "emitter-only",
+            "evidence": "derived below by comparing emit() for the two specs at record time",
+            "not_evidenced": ("NCCL's own NCCL_TOPO_DUMP_FILE was captured per arm during the run and hashed "
+                              "identically, but it lived in prunable scratch and was not committed; no claim is "
+                              "made from it here"),
+            "emitter_xml_identical_for_both_specs": _emitter_xml_identical()},
     }
 
 
@@ -114,3 +149,17 @@ def main(argv=None):
 
 if __name__ == "__main__":
     main()
+
+
+def _emitter_xml_identical():
+    """Derive the boolean instead of asserting it: emit both specs through our emitter and compare the bytes."""
+    try:
+        sys.path.insert(0, str(HERE))
+        import nccl_topo  # type: ignore
+        one = nccl_topo.emit(rank_count=8, numas=2, racks=[1, 1, 1, 1], spec="1to1")
+        two = nccl_topo.emit(rank_count=8, numas=2, racks=[1, 1, 1, 1], spec="2to1")
+        return bool(one == two)
+    except Exception as exc:  # never silently claim equality
+        print("gen_metrics: cannot derive the emitter comparison (%s: %s) -- recording None"
+              % (type(exc).__name__, exc), file=sys.stderr)
+        return None
