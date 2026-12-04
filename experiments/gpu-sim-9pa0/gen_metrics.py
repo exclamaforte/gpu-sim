@@ -149,17 +149,3 @@ def main(argv=None):
 
 if __name__ == "__main__":
     main()
-
-
-def _emitter_xml_identical():
-    """Derive the boolean instead of asserting it: emit both specs through our emitter and compare the bytes."""
-    try:
-        sys.path.insert(0, str(HERE))
-        import nccl_topo  # type: ignore
-        one = nccl_topo.emit(rank_count=8, numas=2, racks=[1, 1, 1, 1], spec="1to1")
-        two = nccl_topo.emit(rank_count=8, numas=2, racks=[1, 1, 1, 1], spec="2to1")
-        return bool(one == two)
-    except Exception as exc:  # never silently claim equality
-        print("gen_metrics: cannot derive the emitter comparison (%s: %s) -- recording None"
-              % (type(exc).__name__, exc), file=sys.stderr)
-        return None
