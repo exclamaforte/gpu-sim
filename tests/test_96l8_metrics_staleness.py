@@ -88,8 +88,16 @@ def test_the_check_leaves_the_committed_bytes_in_place(tmp_path):
 
 
 def test_no_declared_measuring_mode_is_a_FAILURE_not_a_pass(tmp_path):
-    """The vacuous case: nothing to re-run is exactly the hole this bead is about."""
+    """The vacuous case, narrowed by gpu-sim-j27s to the case that is still a hole.
+
+    A record that a branch REWRITES while declaring nothing is still an unexplained number, so it
+    fails as it always did.  What no longer fails is a CLOSED record nobody touched: judged against
+    its own land instead of HEAD, it is not re-measured (tests/test_j27s_closed_record_pin.py, arm A).
+    """
     repo, exp = _artifact(tmp_path, committed=110, measured=112, declare=False)
+    (exp / "metrics.json").write_text((exp / "metrics.json").read_text() + "\n")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "branch: rewrite the record and still declare nothing")
     r = _check(repo, exp)
     assert r.returncode == 1, "an artifact with no measuring mode passed:\n" + r.stdout
     assert "declares no measuring mode" in r.stdout, r.stdout

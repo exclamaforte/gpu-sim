@@ -1,0 +1,21 @@
+"""Mutation for j27s_pin_to_head (gpu-sim-j27s).
+
+Restores the PRE-FIX shape of scripts/check_metrics_staleness.py: a closed record is judged against
+HEAD again, so a later bead editing a sibling file (the shared shim) makes it look stale.  A plant must
+go red by TEST OUTCOME -- tests/test_j27s_closed_record_pin.py::...::test_a_sibling_edit_does_not_make_a_closed_record_stale
+asserts the PASS, so it fails on the refusal rather than on a collection error.
+"""
+import os
+
+MUTATIONS = {"j27s_pin_to_head":
+             "j27s: judge a closed record against HEAD again (the pre-fix shape)"}
+
+
+def apply(root):
+    path = os.path.join(root, "scripts", "check_metrics_staleness.py")
+    src = open(path).read()
+    marker = '    rel = str(Path(exp).relative_to(root) / "metrics.json")'
+    assert src.count(marker) == 1, "the pin's first line is gone; the mutation is stale"
+    out = src.replace(marker, "    return None  # pre-fix: compare against HEAD\n" + marker, 1)
+    open(path, "w").write(out)
+    return src, path

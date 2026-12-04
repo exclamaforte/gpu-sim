@@ -128,7 +128,38 @@ def _restore_touched(root, before):
     return restored, removed
 
 
-def check(root, exp, verbose=False):
+def _pinned_to_own_land(root, exp, base=None):
+    """gpu-sim-j27s: a CLOSED record (no measure.json) is judged against its OWN land, not HEAD.
+
+    The stage scopes itself to every experiments/<id>/ a branch touches.  When the file a branch
+    edits is a sibling the artifact merely CONTAINS -- the ibverbs shim lives in
+    experiments/gpu-sim-7q3w.3/ and every later shim bead edits it -- HEAD's tree stops matching a
+    record that is still exactly the record its own land produced.  A closed bead's record describes
+    the tree at ITS land; re-measuring it against HEAD asks a finished bead to answer for someone
+    else's edit.
+
+    Return the PASS message when metrics.json is unchanged since the commit that last changed it
+    (its own land), else None so the caller keeps the old "declares no measuring mode" refusal: a
+    branch that edits the RECORD itself still has to declare how to reproduce it.
+    """
+    rel = str(Path(exp).relative_to(root) / "metrics.json")
+    def git(*args):
+        return subprocess.run(["git", "-C", str(root), *args],
+                              capture_output=True, text=True, timeout=120).stdout.strip()
+    # The record's LAND is the last commit that touched it on the TRUNK (base), never a commit the
+    # branch itself made -- otherwise a branch that rewrites the record would name its own rewrite the
+    # land and pin itself green (the arm B failure this comment exists for).
+    land = git("log", "-1", "--format=%H", *( (base,) if base else () ), "--", rel)
+    if not land:
+        return None
+    if git("diff", "--name-only", "%s..HEAD" % land, "--", rel):
+        return None                      # the record itself moved: the old refusal is correct
+    return ("%s: closed record with no measuring mode -- UNCHANGED since its own land %s, so it is "
+            "not re-measured against HEAD (a later edit to a sibling file, e.g. the shared shim, is "
+            "not evidence about this record; gpu-sim-j27s)" % (Path(exp).name, land[:12]))
+
+
+def check(root, exp, verbose=False, base=None):
     """Return (ok, messages) for one artifact directory."""
     root = Path(root)
     msgs = []
@@ -138,6 +169,9 @@ def check(root, exp, verbose=False):
     if not metrics.exists():
         return True, ["skip (no metrics.json)"]           # nothing to stale
     if not measure.exists():
+        pinned = _pinned_to_own_land(root, exp, base)
+        if pinned:
+            return True, [pinned]
         return False, [
             "%s: declares no measuring mode (%s/measure.json), so a stale record cannot be seen. "
             "Declare the artifact's own measuring invocation, e.g. "
@@ -236,10 +270,10 @@ def main(argv=None):
     ap.add_argument("--verbose", action="store_true")
     a = ap.parse_args(argv)
     root = Path(a.root).resolve()
+    base = a.base or _trunk(root)
     if a.paths:
         exps = [Path(p).resolve() for p in a.paths]
     else:
-        base = a.base or _trunk(root)
         exps, err = _changed_artifacts(root, base)
         if exps is None:
             print("UNVERIFIABLE: cannot diff against %r (%s); refusing to pass" % (base, err))
@@ -252,7 +286,7 @@ def main(argv=None):
         if not exp.is_dir():
             print("skip: %s is not a directory" % exp)
             continue
-        ok, msgs = check(root, exp, a.verbose)
+        ok, msgs = check(root, exp, a.verbose, base)
         for m in msgs:
             print(("PASS: " if ok else "FAIL: ") + m)
         bad += 0 if ok else 1
