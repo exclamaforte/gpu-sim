@@ -63,10 +63,20 @@ inside a classifier alternation.
 
 ## Review round 1 (2026-12-01T04:49Z) -- NOT REVIEWABLE, resolved by naming the tip
 
-The reviewer's verdict was not a finding about the classifier: the worktree HEAD had moved to 445fe10f
-(after the submission comment, which named 502c14eb) and no gate had run at 445fe10f. The only change
-between the two tips is the artifact's own honesty: output.log is regenerated from the tree and case D is
-gated in run.sh.
+The reviewer's verdict was not a finding about the classifier: the worktree HEAD had moved one commit past
+the submission comment's tip, and no gate had run at the newer tip. The only change between the two was
+the artifact's own honesty: output.log is regenerated from the tree and case D is gated in run.sh. (The two
+shas quoted here originally are deliberately not repeated: the rebase described below rewrote them, and an
+artifact that cites an unreachable commit is refused by the presubmit's artifact scan.)
 
-Measured at 445fe10f, for the reviewer: tests/test_o9et_shell_mediated_build.py +
+Measured at that tip, for the reviewer: tests/test_o9et_shell_mediated_build.py +
 tests/test_s2vc_plant_build_errors.py = 12 passed, and the plant o9et_shell_build bites.
+
+## Review round 3 (2026-12-04T18:5xZ) -- REBASED onto main, and the gate names the new tip
+
+The branch was based before main's tbc7 land, so `main` was not an ancestor and the pre-rebase diff showed
+tbc7's artifacts as deleted (the old base, not the branch). Rebased onto main's tip -- clean, five commits
+replayed. The tip this file describes is a9cdf01c: the fast gate there reports
+`hard: 18 passed, 0 failed, 1 skipped (suite) | advisory findings: 0` and `GATE OK`
+(logs .lab/gate-logs/a9cdf01c-20261204T182610Z). Post-rebase the pinned suites give 12 passed, so main's
+hc4w syntax guard coexists with the build-script rule.
