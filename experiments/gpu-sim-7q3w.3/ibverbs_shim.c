@@ -150,10 +150,36 @@ static double model_pair_bw_gbps(int peer) {
     return g_pair_gbps[my_rank()][peer];
 }
 
+/* gpu-sim-9pa0: TEST-ONLY DECLARED MULTIPLIER on the modelled wire delay.
+ *
+ * Why it exists, in numbers (PI device runs 20261204t122709 / 20261204t130525): per-iteration cost is 87 ms at
+ * 1 MiB and 210 ms at 16 MiB, so the marginal rate is ~0.129 GB/s -- the EMULATION's speed, not the wire's. The
+ * whole 2:1-vs-1:1 effect at 16 MiB is ~9.3 us against ~210 ms of overhead: 4.4e-5 of the measured time. No
+ * payload or iteration count can lift that ratio out of the noise, because the noise IS the emulation.
+ *
+ * Scaling the modelled delay lifts only the part that carries the declaration (the per-pair rate), so a
+ * factor-of-two difference becomes visible: at x1000, 16 MiB is 18.6 ms at 900 GB/s vs 9.3 ms at 1800, against
+ * the same ~200 ms of emulation. ABSOLUTE RATES FROM A SCALED RUN ARE NOT REAL: only the RATIO is claimed, and
+ * the record must say so. Default 1.0 == the unscaled model, byte-for-byte.
+ */
+static double model_delay_scale(void) {
+    const char *env = getenv("FAKEIB_DELAY_SCALE");
+    if (!env || !*env) return 1.0;
+    char *end = NULL;
+    double v = strtod(env, &end);
+    if (end == env || (end && *end) || !(v > 0.0) || v > 1e6) {
+        fprintf(stderr, "FAKEIB_DELAY_SCALE: %s is not a scale factor in (0, 1e6]; refusing to run with an "
+                        "ambiguous instrument\n", env);
+        abort();
+    }
+    return v;
+}
+
 static uint64_t model_wire_ns_peer(size_t bytes, int peer) {
     double gbps = model_pair_bw_gbps(peer);
     double sec = (double) bytes / (gbps * 1e9 / 8.0);
-    return (uint64_t)(sec * 1e9) + (uint64_t)(model_latency_us() * 1000.0);
+    double scale = model_delay_scale();
+    return (uint64_t)(sec * 1e9 * scale) + (uint64_t)(model_latency_us() * 1000.0 * scale);
 }
 
 static uint64_t now_ns(void) {
