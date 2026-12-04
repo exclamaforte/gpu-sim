@@ -60,3 +60,33 @@ class CudartAliasTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SelfIdentityGuardTest(unittest.TestCase):
+    """tbc7: the shim must never resolve RTLD_NEXT to itself, whatever the installer did.
+
+    The alias is harmless for a shim that REPLACES the runtime (libfakegpu implements the entry points) and
+    fatal for one that FORWARDS (the vdev cudart shim loads the real runtime and proxies to it): under the
+    alias the forwarder's dlopen returns the forwarder. So the guard lives in the code, not only in the
+    installer.
+    """
+
+    def test_the_forwarding_shim_carries_a_self_identity_guard(self):
+        src = (REPO / "experiments/gpu-sim-7q3w.4/shim/cudart.c").read_text()
+        self.assertIn("dladdr", src, "the shim no longer checks what the 'real' handle resolved to")
+        self.assertIn("REFUSING to resolve RTLD_NEXT to itself", src,
+                      "the guard must SAY what happened: the original failure was a silent stack exhaustion")
+        self.assertIn("abort();", src, "a guard that keeps going is not a guard")
+
+    def test_A_REPLACING_shim_may_keep_the_alias(self):
+        """libfakegpu implements the runtime, so installing it AS libcudart.so.13 cannot recurse."""
+        src = (REPO / "experiments/gpu-sim-7q3w.2/arm_2rank.sh").read_text()
+        self.assertIn("libfakegpu.so", src)
+        self.assertFalse("dlopen(\"libcudart" in src)
+
+    def test_the_vdev_template_does_not_install_the_forwarder_under_the_aliased_name(self):
+        src = (REPO / "experiments/gpu-sim-7q3w.4/probe_vdev.py").read_text()
+        tail = src.split("if cudart_alias:", 1)[1].split("return BUILD", 1)[0]
+        self.assertIn("symlink_to", tail)
+        self.assertNotIn("if True", src.split("cu13 = BUILD")[1].split("return BUILD")[0].replace(
+            "if cudart_alias", ""), "the alias is unconditional again")
