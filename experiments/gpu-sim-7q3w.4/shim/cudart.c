@@ -83,6 +83,26 @@ static void *real_cudart(void) {
             fprintf(stderr, "cudart shim: cannot load the real runtime (%s): %s\n",
                     p ? p : "libcudart.so.13", dlerror());
         }
+        /* tbc7: THE HANDLE MUST NOT BE US. Everything above is advice; this is the guard.  When this shim
+         * is installed under the name libcudart.so.13 -- which experiments/gpu-sim-7q3w.2/arm_2rank.sh:51
+         * and gpu-sim-7q3w.3/gpu_arm.sh:111 both do, and which the 7q3w.4 template did until this bead --
+         * dlopen("libcudart.so.13") returns OUR OWN object, every override calls itself, and the process dies
+         * of stack exhaustion inside dlsym with no message at all (measured: coredumpctl 1486361 shows
+         * "cudaSetDevice (libcudart.so.13 + 0xf300)" -> +0xf30c repeating).  Compare the object the handle
+         * actually resolves to against our own, and REFUSE with a sentence the next person can act on. */
+        if (h) {
+            Dl_info self_info, got_info;
+            void *probe = dlsym(h, "cudaSetDevice");
+            if (probe && dladdr((void *) real_cudart, &self_info) &&
+                dladdr(probe, &got_info) && self_info.dli_fbase == got_info.dli_fbase) {
+                fprintf(stderr,
+                        "cudart shim: REFUSING to resolve RTLD_NEXT to itself: the library loaded as the "
+                        "real runtime (%s) IS this shim. Do not install this shim as libcudart.so.13; set "
+                        "CUDA_REAL_LIB to an untouched copy of the real runtime instead.\n",
+                        p ? p : "libcudart.so.13");
+                abort();
+            }
+        }
     }
     return h;
 }

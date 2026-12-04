@@ -135,6 +135,7 @@ _DECLARED_ALL=("pytest tests/" "docs section 0 vs model" "append-only records"
   "claims register" "radius prose" "no vacuous assertions" "gate citations"
   "trunk refs agree" "shard format" "fs metadata headroom" "blob size"
   "metrics staleness (re-measured)"
+    "nccl demo control"
   "deletes landed")
 run_hard() {  # name, command...
   local name="$1"; shift
@@ -247,6 +248,10 @@ run_hard "no vacuous assertions" python3 scripts/check_no_vacuous_asserts.py
 # writes nothing (--measure/--verify convention). This stage re-executes the artifact's OWN measuring
 # mode, declared in experiments/<id>/measure.json, and fails when the committed record differs.
 run_hard "metrics staleness (re-measured)" python3 scripts/check_metrics_staleness.py
+# gpu-sim-tbc7 (hkro's shape): the python suite cannot see a GPU-path break -- it stayed green while the
+# validated 7q3w.5 NCCL demo segfaulted on main from 7c1f3af2 (s2vc) onward. The gate cannot RUN the demo
+# (it needs the queue), so it refuses to let the shim layer change without a recorded demo run after it.
+run_hard "nccl demo control" python3 scripts/check_nccl_demo_control.py
 run_hard "gate citations" python3 scripts/check_gate_citations.py
 run_hard "trunk refs agree" python3 scripts/check_trunk_refs.py
 run_hard "shard format" python3 scripts/check_shard_format.py

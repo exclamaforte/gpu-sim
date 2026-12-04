@@ -1,0 +1,27 @@
+{
+  "bead": "gpu-sim-tbc7",
+  "queue": "GPU (gpqueue)",
+  "jobs": [
+    {
+      "job_id": "20261204t001259-d82769bb",
+      "description": "tbc7 verify: 7q3w.5 unchanged on the alias-free template",
+      "command": "bash experiments/gpu-sim-7q3w.5/run.sh",
+      "max_runtime_min": 10,
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-tbc7/output.log"
+    }
+  ],
+  "cpu_runs": [],
+  "gpu_job_ids": [
+    "20261204t001259-d82769bb",
+    "20261204t003524-d30efca2",
+    "20261204t003524-ff812585",
+    "20261204t003524-d0be226e",
+    "20261203t235920-2837744d"
+  ],
+  "comparison": {
+    "41a32fc9_parent_of_7c1f3af2": "PASS (20261204t003524-d30efca2)",
+    "7c1f3af2_s2vc_land": "FAIL (20261204t003524-ff812585)",
+    "HEAD_dee7293a": "FAIL twice (20261204t003524-d0be226e, 20261203t235920-2837744d)"
+  }
+}

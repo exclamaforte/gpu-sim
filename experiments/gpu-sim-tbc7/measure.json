@@ -1,0 +1,14 @@
+{
+  "bead": "gpu-sim-tbc7",
+  "mode": "log-derived",
+  "hypothesis": "the alias-free template lets the validated 7q3w.5 demo complete; the same control segfaults on main",
+  "inputs": [
+    "experiments/gpu-sim-7q3w.4/probe_vdev.py",
+    "experiments/gpu-sim-tbc7/output.log"
+  ],
+  "outputs": [
+    "experiments/gpu-sim-tbc7/metrics.json"
+  ],
+  "command": "python3 experiments/gpu-sim-tbc7/gen_metrics.py --check",
+  "device_job": "20261204t001259-d82769bb"
+}

@@ -105,7 +105,7 @@ print("VDEV " + json.dumps(out))
 '''
 
 
-def build():
+def build(cudart_alias: bool = False):
     BUILD.mkdir(parents=True, exist_ok=True)
     inc = Path.home() / ".local/cuda-sysroot/opt/cuda/targets/x86_64-linux/include"
     # D1 is the only source of identity; every shim includes the generated header.
@@ -155,10 +155,20 @@ def build():
                     "-o", str(BUILD / "libcudart-vdev.so.1"),
                     str(SHIM / "cudart.c"), str(BUILD / "cudart_forwarders.c"),
                     str(BUILD / "cudart_forwarders.S"), "-ldl"], check=True)
+    # tbc7: the alias is OFF by default, because it is a recursion trap for any consumer that LINKS against
+    # libcudart instead of dlopen()ing it by name. With $BUILD first on LD_LIBRARY_PATH, a binary whose
+    # DT_NEEDED is libcudart.so.13 is satisfied by this symlink -- so the shim is both PRELOADED and its own
+    # RTLD_NEXT, and cudaSetDevice dlopens into itself until the stack dies. Measured, not theorised: job
+    # 20261203t235920-2837744d runs the VALIDATED 7q3w.5 arm unchanged on main and BOTH ranks segfault
+    # (coredumpctl 1486361: dlsym -> "cudaSetDevice (libcudart.so.13 + 0xf300)" then +0xf30c repeating), and
+    # the same signature killed every 9pa0 iteration. The probes do not need it either: they reach the shim
+    # through CDLL(None), i.e. the preloaded global scope, exactly to avoid binding to a name. Pass
+    # cudart_alias=True only for a consumer that dlopen()s "libcudart.so.13" and does not link it.
     cu13 = BUILD / "libcudart.so.13"
     if cu13.is_symlink() or cu13.exists():
         cu13.unlink()
-    cu13.symlink_to(BUILD / "libcudart-vdev.so.1")
+    if cudart_alias:
+        cu13.symlink_to(BUILD / "libcudart-vdev.so.1")
     return BUILD
 
 

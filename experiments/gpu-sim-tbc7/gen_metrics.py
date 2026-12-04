@@ -1,0 +1,45 @@
+#!/usr/bin/env python3
+"""gpu-sim-tbc7: metrics.json is a FUNCTION of the recorded control log, so the record cannot drift."""
+import json
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+
+
+def build():
+    log = (HERE / "output.log").read_text()
+    ok = [ln.strip() for ln in log.splitlines() if "ASSERT ok:" in ln]
+    bad = [ln.strip() for ln in log.splitlines() if "ASSERT FAIL:" in ln]
+    verdict = next((ln.strip() for ln in log.splitlines() if "NUMERICS RUN" in ln), "")
+    return {
+        "bead": "gpu-sim-tbc7",
+        "claim": ("the validated 7q3w.5 NCCL demo runs to completion on the alias-free vdev template; on main "
+                  "before the fix the same control segfaults with cudaSetDevice calling itself"),
+        "control_job": "20261204t001259-d82769bb",
+        "control_commit": "b63c77ae",
+        "asserts_ok": len(ok),
+        "asserts_failed": len(bad),
+        "verdict": verdict,
+        "passed": bool(verdict.startswith("NUMERICS RUN OK") and not bad and len(ok) >= 18),
+    }
+
+
+def main(argv=None):
+    argv = list(sys.argv[1:] if argv is None else argv)
+    rec = build()
+    out = HERE / "metrics.json"
+    if "--check" in argv:
+        want = json.loads(out.read_text())
+        if want != rec:
+            print("metrics.json is STALE: recorded %r, recomputed %r" % (want, rec))
+            return 1
+        print("metrics.json matches the recorded control log (%d asserts ok)" % rec["asserts_ok"])
+        return 0
+    out.write_text(json.dumps(rec, indent=2) + "\n")
+    print("wrote %s: %d asserts ok, verdict %r" % (out, rec["asserts_ok"], rec["verdict"][:40]))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
