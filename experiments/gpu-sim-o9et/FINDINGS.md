@@ -60,3 +60,13 @@ inside a classifier alternation.
 * The plant's first version put a comment after a line continuation — `SyntaxError`, which the append-only
   walk refused immediately ("mutation left the test module unparseable"). An unparseable tree is not a
   plant, and the walk was right to say so.
+
+## Review round 1 (2026-12-01T04:49Z) -- NOT REVIEWABLE, resolved by naming the tip
+
+The reviewer's verdict was not a finding about the classifier: the worktree HEAD had moved to 445fe10f
+(after the submission comment, which named 502c14eb) and no gate had run at 445fe10f. The only change
+between the two tips is the artifact's own honesty: output.log is regenerated from the tree and case D is
+gated in run.sh.
+
+Measured at 445fe10f, for the reviewer: tests/test_o9et_shell_mediated_build.py +
+tests/test_s2vc_plant_build_errors.py = 12 passed, and the plant o9et_shell_build bites.
