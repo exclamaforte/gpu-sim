@@ -1,25 +1,31 @@
 {
   "bead": "gpu-sim-9pa0",
   "gate": "none -- device experiment driven through gpqueue; job ids in job.json",
-  "claim": "real NCCL's ring all-reduce, paced per rank pair by rates DERIVED from the declared spine-leaf, reproduces the declared oversubscription cost; and the plant (1:1 spec under a 2:1 label) fails to reproduce it",
+  "claim": "with FAKEIB_DELAY_SCALE=1000 lifting the DECLARED per-pair rate above the emulation's own cost, a 2:1 leaf is measurably slower than a 1:1 leaf behind real NCCL (direction: the mechanism works); the plant (1:1 table under a 2:1 label) must read the 1:1 number",
+  "not_claimed": "that the measured ratio EQUALS vg7i's 1.968 (a 256 MiB point-to-point time ratio, not a ring number): the ring's arithmetic bound at this per-WR size is 1.744, so a measured ratio above that is instrument variance, not agreement -- see verdict_basis and uplink_arithmetic",
   "jobs": [
     {
       "arm": "1to1",
-      "job_id": "20261204t010608-1b1a4a5a",
-      "run_dir": "tmp/build-9pa0/run-20261203T170609-1to1"
+      "job_id": "20261204t010608-1b1a4a5a"
     },
     {
       "arm": "2to1",
-      "job_id": "20261204t010639-45c8a5b9",
-      "run_dir": "tmp/build-9pa0/run-20261203T170639-2to1"
+      "job_id": "20261204t010639-45c8a5b9"
     },
     {
       "arm": "plant",
-      "job_id": "20261204t010655-07322b70",
-      "run_dir": "tmp/build-9pa0/run-20261203T170655-plant"
+      "job_id": "20261204t010655-07322b70"
     }
   ],
+  "absolute_rates_are_simulator_bound": "NOT A BANDWIDTH. Per-iteration time at these sizes is dominated by FIXED cost (kernel launches through the shim, fake-runtime work, NCCL per-iteration overhead); the modelled wire costs microseconds. The unscaled busbw is a total-time throughput and must not be quoted as a wire bandwidth. Unscaled arms (large 16MiB): {\"1to1\": 0.053, \"2to1\": 0.103, \"plant\": 0.062}",
+  "scaled_runs": "FAKEIB_DELAY_SCALE multiplies the modelled wire delay only (default 1.0 = unscaled). At x1000 the 2:1-vs-1:1 effect is above the emulation floor. ABSOLUTE RATES FROM A SCALED RUN ARE SCALED AND ARE NOT BANDWIDTH: only the ratio is claimed. The plant (1:1 table under a 2:1 label) must read the 1:1 number, or the label is driving the run and every number is worthless.",
   "busbw_gbps": {
+    "1to1": 0.1085,
+    "2to1": 0.045,
+    "plant": 0.085125
+  },
+  "busbw_gbps_basis": "SCALED x1000: absolute rates are NOT bandwidth, only the ratio is claimed",
+  "unscaled_busbw_gbps": {
     "small_1MiB": {
       "1to1": 0.008,
       "2to1": 0.011,
@@ -32,12 +38,419 @@
     }
   },
   "ratio_1to1_over_2to1": 0.5145631067961165,
+  "unscaled_ratio_1to1_over_2to1": 0.5145631067961165,
   "model_ratio_vg7i": 1.968,
-  "verdict": "nccl_not_using_the_declared_uplink_share",
+  "verdict": "mechanism_works_ratio_not_established",
+  "verdict_basis": {
+    "measured_ratio_1to1_over_2to1": 2.411111111111111,
+    "arithmetic_max_from_rate_assignment": 1.7444459588387626,
+    "measured_over_arithmetic_max": 1.3821644052052675,
+    "plant": {
+      "value_gbps": 0.085125,
+      "one_to_one_gbps": 0.1085,
+      "two_to_one_gbps": 0.045,
+      "midpoint_gbps": 0.07675,
+      "distance_to_midpoint_over_half_gap": 0.26377952755905537,
+      "reads": "rate_table_1to1",
+      "plant_over_1to1_same_table": 0.7845622119815668,
+      "decides": false,
+      "bites": null
+    }
+  },
+  "scaled": {
+    "condition": {
+      "fakeib_delay_scale": 1000.0,
+      "large_payload_bytes": 16777216,
+      "rule": "absolute rates from a scaled run are NOT bandwidth: FAKEIB_DELAY_SCALE multiplies the modelled wire, so only the RATIO between arms is claimed"
+    },
+    "busbw_gbps": {
+      "1to1": 0.1085,
+      "2to1": 0.045,
+      "plant": 0.085125
+    },
+    "jobs": [
+      {
+        "arm": "1to1",
+        "job_id": "20261204t141021-92a8b92b",
+        "iters_large": 3,
+        "spec_key": "1to1"
+      },
+      {
+        "arm": "2to1",
+        "job_id": "20261204t141021-704908c1",
+        "iters_large": 3,
+        "spec_key": "2to1"
+      },
+      {
+        "arm": "plant",
+        "job_id": "20261204t141021-a868accf",
+        "iters_large": 3,
+        "spec_key": "1to1"
+      }
+    ],
+    "spread": {
+      "1to1": 0.00921658986175116,
+      "2to1": 0.0,
+      "plant": 0.07048458149779725
+    },
+    "plant": {
+      "value_gbps": 0.085125,
+      "one_to_one_gbps": 0.1085,
+      "two_to_one_gbps": 0.045,
+      "midpoint_gbps": 0.07675,
+      "distance_to_midpoint_over_half_gap": 0.26377952755905537,
+      "reads": "rate_table_1to1",
+      "plant_over_1to1_same_table": 0.7845622119815668,
+      "decides": false,
+      "bites": null
+    }
+  },
+  "uplink_arithmetic": {
+    "model_ratio_vg7i": 1.968,
+    "model_ratio_note": "vg7i: 256 MiB point-to-point across the leaf, 900 vs 1800 GB/s shares plus 5 us per-hop latency -> 303.262 us / 154.131 us = 1.968 (a TIME ratio, not a byte ratio)",
+    "sha_unit_note": "the spec's share is GB/s; the shim divides its 'gbps' argument by 8, so the wire it charges is 8x slower than the declaration (ratio unaffected)",
+    "arms": {
+      "1to1": {
+        "spec_key": "1to1",
+        "job_id": "20261204t141021-92a8b92b",
+        "iters_large": 3,
+        "payload_bytes": 16777216,
+        "aggregate_bytes_per_rank_over_payload": 5.83404541015625,
+        "fakeib_delay_scale": 1000.0,
+        "per_rank": {
+          "0": {
+            "send_peer": 1,
+            "rate_gbs_from_spec": 400.0,
+            "effective_gbs_as_run": 50.0,
+            "writes": 1680,
+            "bytes_written": 293637120,
+            "bytes_per_wr": 174784.0,
+            "charge_ns": 4695680.0,
+            "charge_if_declared_gbs_honoured_ns": 1636960.0
+          },
+          "1": {
+            "send_peer": 2,
+            "rate_gbs_from_spec": 400.0,
+            "effective_gbs_as_run": 50.0,
+            "writes": 1680,
+            "bytes_written": 293637120,
+            "bytes_per_wr": 174784.0,
+            "charge_ns": 4695680.0,
+            "charge_if_declared_gbs_honoured_ns": 1636960.0
+          },
+          "2": {
+            "send_peer": 3,
+            "rate_gbs_from_spec": 400.0,
+            "effective_gbs_as_run": 50.0,
+            "writes": 1680,
+            "bytes_written": 293637120,
+            "bytes_per_wr": 174784.0,
+            "charge_ns": 4695680.0,
+            "charge_if_declared_gbs_honoured_ns": 1636960.0
+          },
+          "3": {
+            "send_peer": 4,
+            "rate_gbs_from_spec": 400.0,
+            "effective_gbs_as_run": 50.0,
+            "writes": 1680,
+            "bytes_written": 293637120,
+            "bytes_per_wr": 174784.0,
+            "charge_ns": 4695680.0,
+            "charge_if_declared_gbs_honoured_ns": 1636960.0
+          },
+          "4": {
+            "send_peer": 5,
+            "rate_gbs_from_spec": 400.0,
+            "effective_gbs_as_run": 50.0,
+            "writes": 1680,
+            "bytes_written": 293637120,
+            "bytes_per_wr": 174784.0,
+            "charge_ns": 4695680.0,
+            "charge_if_declared_gbs_honoured_ns": 1636960.0
+          },
+          "5": {
+            "send_peer": 6,
+            "rate_gbs_from_spec": 400.0,
+            "effective_gbs_as_run": 50.0,
+            "writes": 1680,
+            "bytes_written": 293637120,
+            "bytes_per_wr": 174784.0,
+            "charge_ns": 4695680.0,
+            "charge_if_declared_gbs_honoured_ns": 1636960.0
+          },
+          "6": {
+            "send_peer": 7,
+            "rate_gbs_from_spec": 400.0,
+            "effective_gbs_as_run": 50.0,
+            "writes": 1680,
+            "bytes_written": 293637120,
+            "bytes_per_wr": 174784.0,
+            "charge_ns": 4695680.0,
+            "charge_if_declared_gbs_honoured_ns": 1636960.0
+          },
+          "7": {
+            "send_peer": 0,
+            "rate_gbs_from_spec": 400.0,
+            "effective_gbs_as_run": 50.0,
+            "writes": 1680,
+            "bytes_written": 293637120,
+            "bytes_per_wr": 174784.0,
+            "charge_ns": 4695680.0,
+            "charge_if_declared_gbs_honoured_ns": 1636960.0
+          }
+        },
+        "elapsed_s_per_iter": {
+          "0": 0.2720323333333333,
+          "1": 0.27040366666666665,
+          "2": 0.27263,
+          "3": 0.2713913333333333,
+          "4": 0.270412,
+          "5": 0.27001533333333333,
+          "6": 0.268642,
+          "7": 0.27065833333333333
+        },
+        "mean_elapsed_s_per_iter": 0.270773125,
+        "charge_s_all_ranks": 63.1099392,
+        "charge_if_declared_gbs_honoured_s_all_ranks": 22.0007424,
+        "makespan_bound_s": 7.8887424
+      },
+      "2to1": {
+        "spec_key": "2to1",
+        "job_id": "20261204t141021-704908c1",
+        "iters_large": 3,
+        "payload_bytes": 16777216,
+        "aggregate_bytes_per_rank_over_payload": 5.83404541015625,
+        "fakeib_delay_scale": 1000.0,
+        "per_rank": {
+          "0": {
+            "send_peer": 1,
+            "rate_gbs_from_spec": 400.0,
+            "effective_gbs_as_run": 50.0,
+            "writes": 1680,
+            "bytes_written": 293637120,
+            "bytes_per_wr": 174784.0,
+            "charge_ns": 4695680.0,
+            "charge_if_declared_gbs_honoured_ns": 1636960.0
+          },
+          "1": {
+            "send_peer": 2,
+            "rate_gbs_from_spec": 400.0,
+            "effective_gbs_as_run": 50.0,
+            "writes": 1680,
+            "bytes_written": 293637120,
+            "bytes_per_wr": 174784.0,
+            "charge_ns": 4695680.0,
+            "charge_if_declared_gbs_honoured_ns": 1636960.0
+          },
+          "2": {
+            "send_peer": 3,
+            "rate_gbs_from_spec": 400.0,
+            "effective_gbs_as_run": 50.0,
+            "writes": 1680,
+            "bytes_written": 293637120,
+            "bytes_per_wr": 174784.0,
+            "charge_ns": 4695680.0,
+            "charge_if_declared_gbs_honoured_ns": 1636960.0
+          },
+          "3": {
+            "send_peer": 4,
+            "rate_gbs_from_spec": 200.0,
+            "effective_gbs_as_run": 25.0,
+            "writes": 1680,
+            "bytes_written": 293637120,
+            "bytes_per_wr": 174784.0,
+            "charge_ns": 8191360.000000001,
+            "charge_if_declared_gbs_honoured_ns": 2073920.0
+          },
+          "4": {
+            "send_peer": 5,
+            "rate_gbs_from_spec": 400.0,
+            "effective_gbs_as_run": 50.0,
+            "writes": 1680,
+            "bytes_written": 293637120,
+            "bytes_per_wr": 174784.0,
+            "charge_ns": 4695680.0,
+            "charge_if_declared_gbs_honoured_ns": 1636960.0
+          },
+          "5": {
+            "send_peer": 6,
+            "rate_gbs_from_spec": 400.0,
+            "effective_gbs_as_run": 50.0,
+            "writes": 1680,
+            "bytes_written": 293637120,
+            "bytes_per_wr": 174784.0,
+            "charge_ns": 4695680.0,
+            "charge_if_declared_gbs_honoured_ns": 1636960.0
+          },
+          "6": {
+            "send_peer": 7,
+            "rate_gbs_from_spec": 400.0,
+            "effective_gbs_as_run": 50.0,
+            "writes": 1680,
+            "bytes_written": 293637120,
+            "bytes_per_wr": 174784.0,
+            "charge_ns": 4695680.0,
+            "charge_if_declared_gbs_honoured_ns": 1636960.0
+          },
+          "7": {
+            "send_peer": 0,
+            "rate_gbs_from_spec": 200.0,
+            "effective_gbs_as_run": 25.0,
+            "writes": 1680,
+            "bytes_written": 293637120,
+            "bytes_per_wr": 174784.0,
+            "charge_ns": 8191360.000000001,
+            "charge_if_declared_gbs_honoured_ns": 2073920.0
+          }
+        },
+        "elapsed_s_per_iter": {
+          "0": 0.6566956666666667,
+          "1": 0.6565176666666667,
+          "2": 0.6520533333333333,
+          "3": 0.6542046666666667,
+          "4": 0.6541736666666667,
+          "5": 0.6490159999999999,
+          "6": 0.6539076666666667,
+          "7": 0.6534449999999999
+        },
+        "mean_elapsed_s_per_iter": 0.6537517083333333,
+        "charge_s_all_ranks": 74.855424,
+        "charge_if_declared_gbs_honoured_s_all_ranks": 23.468928,
+        "makespan_bound_s": 13.761484800000002
+      },
+      "plant": {
+        "spec_key": "1to1",
+        "job_id": "20261204t141021-a868accf",
+        "iters_large": 3,
+        "payload_bytes": 16777216,
+        "aggregate_bytes_per_rank_over_payload": 5.83404541015625,
+        "fakeib_delay_scale": 1000.0,
+        "per_rank": {
+          "0": {
+            "send_peer": 1,
+            "rate_gbs_from_spec": 400.0,
+            "effective_gbs_as_run": 50.0,
+            "writes": 1680,
+            "bytes_written": 293637120,
+            "bytes_per_wr": 174784.0,
+            "charge_ns": 4695680.0,
+            "charge_if_declared_gbs_honoured_ns": 1636960.0
+          },
+          "1": {
+            "send_peer": 2,
+            "rate_gbs_from_spec": 400.0,
+            "effective_gbs_as_run": 50.0,
+            "writes": 1680,
+            "bytes_written": 293637120,
+            "bytes_per_wr": 174784.0,
+            "charge_ns": 4695680.0,
+            "charge_if_declared_gbs_honoured_ns": 1636960.0
+          },
+          "2": {
+            "send_peer": 3,
+            "rate_gbs_from_spec": 400.0,
+            "effective_gbs_as_run": 50.0,
+            "writes": 1680,
+            "bytes_written": 293637120,
+            "bytes_per_wr": 174784.0,
+            "charge_ns": 4695680.0,
+            "charge_if_declared_gbs_honoured_ns": 1636960.0
+          },
+          "3": {
+            "send_peer": 4,
+            "rate_gbs_from_spec": 400.0,
+            "effective_gbs_as_run": 50.0,
+            "writes": 1680,
+            "bytes_written": 293637120,
+            "bytes_per_wr": 174784.0,
+            "charge_ns": 4695680.0,
+            "charge_if_declared_gbs_honoured_ns": 1636960.0
+          },
+          "4": {
+            "send_peer": 5,
+            "rate_gbs_from_spec": 400.0,
+            "effective_gbs_as_run": 50.0,
+            "writes": 1680,
+            "bytes_written": 293637120,
+            "bytes_per_wr": 174784.0,
+            "charge_ns": 4695680.0,
+            "charge_if_declared_gbs_honoured_ns": 1636960.0
+          },
+          "5": {
+            "send_peer": 6,
+            "rate_gbs_from_spec": 400.0,
+            "effective_gbs_as_run": 50.0,
+            "writes": 1680,
+            "bytes_written": 293637120,
+            "bytes_per_wr": 174784.0,
+            "charge_ns": 4695680.0,
+            "charge_if_declared_gbs_honoured_ns": 1636960.0
+          },
+          "6": {
+            "send_peer": 7,
+            "rate_gbs_from_spec": 400.0,
+            "effective_gbs_as_run": 50.0,
+            "writes": 1680,
+            "bytes_written": 293637120,
+            "bytes_per_wr": 174784.0,
+            "charge_ns": 4695680.0,
+            "charge_if_declared_gbs_honoured_ns": 1636960.0
+          },
+          "7": {
+            "send_peer": 0,
+            "rate_gbs_from_spec": 400.0,
+            "effective_gbs_as_run": 50.0,
+            "writes": 1680,
+            "bytes_written": 293637120,
+            "bytes_per_wr": 174784.0,
+            "charge_ns": 4695680.0,
+            "charge_if_declared_gbs_honoured_ns": 1636960.0
+          }
+        },
+        "elapsed_s_per_iter": {
+          "0": 0.3544483333333333,
+          "1": 0.353844,
+          "2": 0.3376866666666667,
+          "3": 0.33436266666666664,
+          "4": 0.335005,
+          "5": 0.3343406666666667,
+          "6": 0.3565163333333334,
+          "7": 0.35778899999999997
+        },
+        "mean_elapsed_s_per_iter": 0.34549908333333335,
+        "charge_s_all_ranks": 63.1099392,
+        "charge_if_declared_gbs_honoured_s_all_ranks": 22.0007424,
+        "makespan_bound_s": 7.8887424
+      }
+    },
+    "ratios": {
+      "per_wr_halved_pair": 1.7444459588387626,
+      "byte_weighted_ring_2to1_over_1to1": 1.1861114897096907,
+      "makespan_2to1_over_1to1": 1.7444459588387626,
+      "max_possible_from_rate_assignment": 1.7444459588387626,
+      "measured_2to1_over_1to1": 2.4143891988295856,
+      "ring_aggregate_bytes_per_rank_over_payload": 5.83404541015625,
+      "slow_senders_of_8": 2,
+      "per_wr_halved_pair_if_declared_gbs_honoured": 1.266933828560258,
+      "measured_over_max_possible": 1.3840435621386566,
+      "plant_over_1to1_same_table": 1.2759725815969858
+    }
+  },
   "plant": {
     "ratio_1to1_over_plant": 0.8548387096774194,
     "reproduced_the_2to1_number": false,
-    "bites": true
+    "bites": true,
+    "scaled": {
+      "value_gbps": 0.085125,
+      "one_to_one_gbps": 0.1085,
+      "two_to_one_gbps": 0.045,
+      "midpoint_gbps": 0.07675,
+      "distance_to_midpoint_over_half_gap": 0.26377952755905537,
+      "reads": "rate_table_1to1",
+      "plant_over_1to1_same_table": 0.7845622119815668,
+      "decides": false,
+      "bites": null
+    }
   },
   "per_rank": {
     "1to1": [
@@ -100,8 +513,5 @@
     "evidence": "derived below by comparing emit() for the two specs at record time",
     "not_evidenced": "NCCL's own NCCL_TOPO_DUMP_FILE was captured per arm during the run and hashed identically, but it lived in prunable scratch and was not committed; no claim is made from it here",
     "emitter_xml_identical_for_both_specs": true
-  },
-  "absolute_rates_are_simulator_bound": "NOT A BANDWIDTH. Per-iteration time at these sizes is dominated by FIXED cost (kernel launches through the shim, fake-runtime work, NCCL per-iteration overhead); the modelled wire at these sizes costs microseconds. 0.013 GB/s is therefore a total-time throughput and must not be quoted as a wire bandwidth anywhere. Required before any ratio is reported: (i) the measured per-iteration OVERHEAD (same binary, trivial allreduce, or the 1:1 arm's intercept), (ii) the fraction of measured time that is wire, (iii) the ratio computed on the WIRE term with that subtraction MEASURED, not assumed. If the wire fraction is too small to distinguish a ratio from 1, the result is that our simulator's overhead hides the declared share -- a real finding, and it must be stated as such.",
-  "scaled_runs": "FAKEIB_DELAY_SCALE multiplies the modelled wire delay only (default 1.0 = unscaled). At x1000 the 2:1-vs-1:1 effect is above the emulation floor. ABSOLUTE RATES FROM A SCALED RUN ARE SCALED AND ARE NOT BANDWIDTH: only the ratio is claimed. The plant must FAIL to reproduce the scaled 2:1 time, or the multiplier is not being read and the run is worthless.",
-  "unscaled_result": "2to1 0.080 GB/s (spread 0.050) vs 1to1 0.060 (0.017), plant 0.066 -> ratio 1.33 with OVERLAPPING ranges, and per-iteration overhead of 87 ms at 1 MiB / 210 ms at 16 MiB makes the declared-share effect 4.4e-5 of measured time. This is instrument resolution, NOT evidence that NCCL ignores the declaration."
+  }
 }

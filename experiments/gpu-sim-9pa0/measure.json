@@ -7,11 +7,12 @@
     "experiments/gpu-sim-9pa0/rate_table.py",
     "experiments/gpu-sim-9pa0/nccl_allreduce_bw.c",
     "experiments/gpu-sim-9pa0/run.sh",
-    "experiments/gpu-sim-9pa0/link_table.inc"
+    "experiments/gpu-sim-9pa0/link_table.inc",
+    "experiments/gpu-sim-9pa0/uplink.py",
+    "experiments/gpu-sim-9pa0/scaled_inputs.py"
   ],
   "outputs": [
-    "experiments/gpu-sim-9pa0/metrics.json",
-    "experiments/gpu-sim-9pa0/job.json"
+    "metrics.json"
   ],
   "measures": [
     "busbw per rank per arm (GB/s)",
@@ -19,7 +20,14 @@
     "plant ratio (1:1 spec under a 2:1 label) and whether it reproduced the 2:1 number",
     "NCCL topology XML for both specs (detected vs declared)"
   ],
-  "command": "python3 experiments/gpu-sim-9pa0/capture.py --arms 1to1,2to1,plant",
   "device_queue": true,
-  "job_ids_in": "metrics.json:jobs[].job_id"
+  "job_ids_in": "metrics.json:jobs[].job_id",
+  "command_device": "python3 experiments/gpu-sim-9pa0/capture.py --arms 1to1,2to1,plant",
+  "command": [
+    "python3",
+    "gen_metrics.py"
+  ],
+  "gpu": false,
+  "wall_bound_s": 120,
+  "why_cpu": "the gate's staleness stage re-derives the RECORD (from the committed raw/scaled inputs and the spec) rather than re-running the device arms: a device arm needs the queue and is declared under command_device with its job ids in job.json/metrics.json"
 }

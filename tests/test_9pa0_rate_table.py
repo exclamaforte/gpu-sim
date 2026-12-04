@@ -143,3 +143,41 @@ class NcclTopologyGapTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class UplinkArithmeticTest(unittest.TestCase):
+    """The DECLARED-RATE arithmetic the scaled arms must obey (experiments/gpu-sim-9pa0/uplink.py).
+
+    Asserted here on committed inputs (raw/scaled/<arm>): the arithmetic is a function of the counters, the
+    spec-derived table and the ring NCCL actually built, so it can be checked without a device.
+    """
+
+    def _d(self):
+        sys.path.insert(0, str(EXP))
+        import uplink
+        d = uplink.derive()
+        if not d.get("ratios"):
+            self.skipTest("scaled arms are not committed yet (%s/raw/scaled)" % EXP)
+        return d
+
+    def test_the_ring_bound_is_the_slowest_senders_charge_and_latency_pulls_it_below_2(self):
+        r = self._d()["ratios"]
+        # only the two ring senders whose peer crosses the leaf pay the halved rate
+        self.assertEqual(r["slow_senders_of_8"], 2)
+        # the ring's makespan is set by those senders; the byte-weighted mean is strictly lower
+        self.assertAlmostEqual(r["makespan_2to1_over_1to1"], r["per_wr_halved_pair"], places=9)
+        self.assertLess(r["byte_weighted_ring_2to1_over_1to1"], r["makespan_2to1_over_1to1"])
+        # the per-WR latency term is identical on both arms, so it pulls the ratio BELOW the bandwidth ratio
+        self.assertLess(r["per_wr_halved_pair"], 2.0)
+        self.assertLess(r["max_possible_from_rate_assignment"], 2.0)
+
+    def test_the_plant_reads_the_same_table_as_the_1to1_arm(self):
+        """The plant's table is the 1:1 spec (run.sh) -- so its PREDICTED charge must equal 1:1's exactly.
+
+        This is the negative control stated as arithmetic: if the label drove the run, the plant's counters
+        would carry the 2:1 rates and this test would fail."""
+        arms = self._d()["arms"]
+        self.assertAlmostEqual(arms["plant"]["charge_s_all_ranks"], arms["1to1"]["charge_s_all_ranks"],
+                               places=9)
+        self.assertLess(arms["plant"]["charge_s_all_ranks"], arms["2to1"]["charge_s_all_ranks"])
+
