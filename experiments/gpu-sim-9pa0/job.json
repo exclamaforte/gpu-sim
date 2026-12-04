@@ -31,42 +31,48 @@
       "description": "9pa0 x1000 scaled 1to1 arm (3 iter, ring 256) -- jammed design, kept for the retraction",
       "command": "env ARM=1to1 ITERS_LARGE=3 FAKEIB_RING_MB=256 FAKEIB_DELAY_SCALE=1000 bash experiments/gpu-sim-9pa0/run.sh",
       "max_runtime_min": 10,
-      "exit_code": 0
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-9pa0/raw/scaled-3iter/1to1/busbw-large.json"
     },
     {
       "job_id": "20261204t141021-704908c1",
       "description": "9pa0 x1000 scaled 2to1 arm (3 iter, ring 256) -- jammed design, 2.40 ratio RETRACTED",
       "command": "env ARM=2to1 ITERS_LARGE=3 FAKEIB_RING_MB=256 FAKEIB_DELAY_SCALE=1000 bash experiments/gpu-sim-9pa0/run.sh",
       "max_runtime_min": 10,
-      "exit_code": 0
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-9pa0/raw/scaled-3iter/2to1/busbw-large.json"
     },
     {
       "job_id": "20261204t141021-a868accf",
       "description": "9pa0 x1000 scaled plant (1:1 table, 2:1 label; 3 iter, ring 256) -- jammed design",
       "command": "env ARM=plant ITERS_LARGE=3 FAKEIB_RING_MB=256 FAKEIB_DELAY_SCALE=1000 bash experiments/gpu-sim-9pa0/run.sh",
       "max_runtime_min": 10,
-      "exit_code": 0
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-9pa0/raw/scaled-3iter/plant/busbw-large.json"
     },
     {
       "job_id": "20261204t150739-e543d73c",
       "description": "9pa0 x1000 TIGHT plant: 10 iter, ring 1024 (no jam) -- the bite",
       "command": "env ARM=plant ITERS_LARGE=10 FAKEIB_RING_MB=1024 FAKEIB_DELAY_SCALE=1000 bash experiments/gpu-sim-9pa0/run.sh",
       "max_runtime_min": 10,
-      "exit_code": 0
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-9pa0/raw/scaled/plant/busbw-large.json"
     },
     {
       "job_id": "20261204t150835-109a7cdf",
       "description": "9pa0 x1000 TIGHT 2to1 arm: 10 iter, ring 1024",
       "command": "env ARM=2to1 ITERS_LARGE=10 FAKEIB_RING_MB=1024 FAKEIB_DELAY_SCALE=1000 bash experiments/gpu-sim-9pa0/run.sh",
       "max_runtime_min": 10,
-      "exit_code": 0
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-9pa0/raw/scaled/2to1/busbw-large.json"
     },
     {
       "job_id": "20261204t151820-bbcbf7cd",
       "description": "9pa0 x1000 TIGHT 1to1 arm: 10 iter, ring 1024",
       "command": "env ARM=1to1 ITERS_LARGE=10 FAKEIB_RING_MB=1024 FAKEIB_DELAY_SCALE=1000 bash experiments/gpu-sim-9pa0/run.sh",
       "max_runtime_min": 10,
-      "exit_code": 0
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-9pa0/raw/scaled/1to1/busbw-large.json"
     }
   ],
   "cpu_runs": [],
