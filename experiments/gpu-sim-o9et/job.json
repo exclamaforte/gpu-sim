@@ -1,0 +1,14 @@
+{
+  "bead": "gpu-sim-o9et",
+  "cpu_only": true,
+  "why_no_gpu": "the subject is plant_verify's classifier on captured pytest output; nothing here compiles for a device or opens a queue job",
+  "jobs": [],
+  "cpu_runs": [
+    {
+      "command": "bash experiments/gpu-sim-o9et/run.sh --measure",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-o9et/output.log",
+      "what": "a real pytest run whose build helper is bash build.sh (stderr discarded), classified post- and pre-fix; the two negative shapes; and the 12 classifier tests"
+    }
+  ]
+}

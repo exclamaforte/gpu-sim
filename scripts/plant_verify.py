@@ -77,6 +77,35 @@ def _classify_syntax(p):
         return f"{type(exc).__name__} at {p}:{exc.lineno or 0}"
     return ""
 
+def _shell_mediated_build(text):
+    """A CalledProcessError whose command is a BUILD SCRIPT, not a compiler (gpu-sim-o9et).
+
+    Direction (a) of that bead, and the shape it named: this repo builds through helpers
+    (`bash experiments/gpu-sim-m3d.8/build.sh`), so a mutation that makes the COMPILER fail reaches the
+    bound test as `CalledProcessError: Command '['bash', '.../build.sh']'`. The compiler-token rule above
+    cannot see it, and when the script's own stderr does not reach pytest's captured output there is no
+    source diagnostic either -- so the row was recorded as "the plant bit" with no assertion anywhere.
+
+    Deliberately NOT "any shell command": a fixture's `git checkout` also arrives as a CalledProcessError,
+    and condemning every shell-mediated failure would trade this hole for its mirror image (the round that
+    scoped the classifier to compilers measured exactly that). The command must name a build SCRIPT.
+    """
+    # the command arrives as a repr of argv: Command '['bash', '/path/build.sh']' returned non-zero ...
+    for m in re.finditer(r"Command '\[([^\]]*)\]'", text):
+        argv = [a.strip().strip("'\"") for a in m.group(1).split(",") if a.strip()]
+        if not argv:
+            continue
+        first = argv[0].rsplit("/", 1)[-1]
+        if first not in ("bash", "sh", "dash", "zsh"):
+            continue
+        script = next((a for a in argv[1:] if not a.startswith("-")), "")
+        base = script.rsplit("/", 1)[-1]
+        # a BUILD script, not any script: a shell-mediated TEST RUNNER (`bash run_tests.sh`) failing is
+        # its own question, and condemning it here would trade this hole for its mirror image.
+        if base in ("configure", "make", "Makefile") or re.search(r"build", base, re.I):
+            return True
+    return False
+
 
 def non_assertion_failure(run):
     """Classify a nonzero mutation run that failed for a reason other than the
@@ -111,6 +140,7 @@ def non_assertion_failure(run):
     # verdict this classifier should invent.
     if re.search(r"^E\s+subprocess\.CalledProcessError: Command '\[[^\]]*\b(?:gcc|g\+\+|clang|"
                  r"make|cmake|nvcc|c99)\b", text, re.M) \
+            or _shell_mediated_build(text) \
             or re.search(r"^\S+\.(?:c|cc|cpp|h):\d+:\d*:?\s*(?:fatal )?error:", text, re.M) \
             or re.search(r"^E\s+.*(?:BUILD FAILED|make: \*\*\*)", text, re.M):
         return ("a BUILD error raised inside the bound test (the mutation did not compile, so no "

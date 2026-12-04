@@ -1,0 +1,26 @@
+== A: a REAL pytest run whose build helper (bash build.sh) fails, compiler stderr discarded
+caseA_classified=a BUILD error raised inside the bound test (the mutation did not compile, so no assertion ran)
+caseA_is_build_error=1
+caseA_pytest_failed=1
+caseA_had_no_diagnostic=0
+== B: the PRE-FIX classifier (shell helpers not classified) -- same output, counted as a bite
+caseB_classified=NOT NAMED
+caseB_is_named=0
+caseB_restored=1
+== C: the negative shapes stay negative (fixture git, shell-mediated test runner)
+git: NOT NAMED
+runner: NOT NAMED
+caseC_git_unnamed=1
+caseC_runner_unnamed=1
+== D: the classifier tests (o9et's six shapes + s2vc's four)
+12 passed
+caseD_passed=12
+ASSERT ok: a shell-mediated build failure is NAMED
+ASSERT ok: and the real pytest run failed (the fixture reached the bound test)
+ASSERT ok: with no compiler diagnostic in the captured output
+ASSERT ok: PRE-FIX it was unclassified -- i.e. counted as a bite
+ASSERT ok: a fixture's git failure stays unnamed
+ASSERT ok: a shell-mediated test runner stays unnamed
+ASSERT ok: the classifier tests all ran and passed (case D is gated, not just recorded)
+wrote metrics.json
+O9ET RUN OK
