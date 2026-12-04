@@ -16,6 +16,7 @@ import argparse
 import json
 import re
 import subprocess
+import time
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -50,8 +51,26 @@ def run_arm(arm, iters, timeout_min):
             job_id = m.group(2)
     if not job_id:
         raise SystemExit("could not parse the job id from gpqueue submit:\n" + cp.stdout)
-    w = subprocess.run([sys.executable, str(GPQUEUE), "wait", job_id, "--json"], capture_output=True,
-                       text=True, timeout=timeout_min * 60 + 900)
+    # WAIT BY POLLING `status --json`, not `wait`. Measured on the first real capture: `wait` returned
+    # before the queued job had run, so the arm "did not finish" with an empty log while the job was still
+    # sitting in the queue. The queue on this box is shared and can hold a job for hours, so the wait is a
+    # deadline, not a stopwatch on the job itself.
+    terminal = {"finished", "failed", "canceled", "timed_out", "killed_oom", "killed_underused"}
+    deadline = time.time() + timeout_min * 60 + 900
+    state = None
+    while time.time() < deadline:
+        st = subprocess.run([sys.executable, str(GPQUEUE), "status", "--json"], capture_output=True,
+                            text=True)
+        try:
+            for j in json.loads(st.stdout):
+                if j.get("id") == job_id:
+                    state = j.get("state")
+        except ValueError:
+            state = None
+        if state in terminal:
+            break
+        time.sleep(15)
+    w = type("W", (), {"returncode": 0 if state == "finished" else 1})()
     log = ""
     lg = subprocess.run([sys.executable, str(GPQUEUE), "logs", job_id], capture_output=True, text=True,
                         timeout=600)
