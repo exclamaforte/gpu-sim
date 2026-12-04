@@ -16,4 +16,6 @@ def apply(root):
     src = open(path).read()
     marker = '    rel = str(Path(exp).relative_to(root) / "metrics.json")'
     assert src.count(marker) == 1, "the pin's first line is gone; the mutation is stale"
-    open(path, "w").write(src.replace(marker, "    return None  # pre-fix: compare against HEAD\n" + marker, 1))
+    out = src.replace(marker, "    return None  # pre-fix: compare against HEAD\n" + marker, 1)
+    open(path, "w").write(out)
+    return src, path
