@@ -1,14 +1,14 @@
---- run dir /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-tbc7/.lab/tmp/build-7q3w5-numerics/run-20261203T161719
-In file included from /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-tbc7/experiments/gpu-sim-7q3w.3/ibverbs_shim.c:53:
-/home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-tbc7/experiments/gpu-sim-7q3w.3/vendor/nccl/ibvcore.h:1050:39: warning: ‘struct ibv_device_attr_ex’ declared inside parameter list will not be visible outside of this definition or declaration
+--- run dir <worktree>/.lab/tmp/build-7q3w5-numerics/run-20261203T161719
+In file included from <worktree>/experiments/gpu-sim-7q3w.3/ibverbs_shim.c:53:
+<worktree>/experiments/gpu-sim-7q3w.3/vendor/nccl/ibvcore.h:1050:39: warning: ‘struct ibv_device_attr_ex’ declared inside parameter list will not be visible outside of this definition or declaration
  1050 |                                struct ibv_device_attr_ex *attr,
       |                                       ^~~~~~~~~~~~~~~~~~
-/home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-tbc7/experiments/gpu-sim-7q3w.3/vendor/nccl/ibvcore.h:1049:45: warning: ‘struct ibv_query_device_ex_input’ declared inside parameter list will not be visible outside of this definition or declaration
+<worktree>/experiments/gpu-sim-7q3w.3/vendor/nccl/ibvcore.h:1049:45: warning: ‘struct ibv_query_device_ex_input’ declared inside parameter list will not be visible outside of this definition or declaration
  1049 |                                const struct ibv_query_device_ex_input *input,
       |                                             ^~~~~~~~~~~~~~~~~~~~~~~~~
 --- building aliased-device shims
-gen_spec: REPO=/home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-tbc7 SPEC=/home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-tbc7/specs/b300_8x8.json
-wrote b300_spec.h from /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-tbc7/specs/b300_8x8.json: name=NVIDIA B300 devs=8 nodes=8
+gen_spec: REPO=<worktree> SPEC=<worktree>/specs/b300_8x8.json
+wrote b300_spec.h from <worktree>/specs/b300_8x8.json: name=NVIDIA B300 devs=8 nodes=8
 712 forwarded + 27 overridden
 395 NVML forwards + 36 overrides
 445 cudart forwards + 7 overrides (real: /home/gabe/pi-research-lab/lib/python3.14/site-packages/nvidia/cu13/lib/libcudart.so.13)
@@ -16,8 +16,8 @@ wrote b300_spec.h from /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-tbc7/specs/b
 #define B300_PCI_BUS_BASE 1
 #define B300_NVDEV 1
 #define B300_PCI_BUS_BASE 122
-fake sysfs rank 0: /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-tbc7/.lab/tmp/build-7q3w5-numerics/run-20261203T161719/sysfs/rank0/infiniband/mlx5_0/device -> /sys/devices/pci0000:00/0000:00:01.1 (gpu 0000:01:00.0 shares bridge /sys/devices/pci0000:00/0000:00:01.1 with mlx5_0)
-fake sysfs rank 1: /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-tbc7/.lab/tmp/build-7q3w5-numerics/run-20261203T161719/sysfs/rank1/infiniband/mlx5_0/device -> /sys/devices/pci0000:00/0000:00:08.1 (gpu 0000:7a:00.0 shares bridge /sys/devices/pci0000:00/0000:00:08.1 with mlx5_0)
+fake sysfs rank 0: <worktree>/.lab/tmp/build-7q3w5-numerics/run-20261203T161719/sysfs/rank0/infiniband/mlx5_0/device -> /sys/devices/pci0000:00/0000:00:01.1 (gpu 0000:01:00.0 shares bridge /sys/devices/pci0000:00/0000:00:01.1 with mlx5_0)
+fake sysfs rank 1: <worktree>/.lab/tmp/build-7q3w5-numerics/run-20261203T161719/sysfs/rank1/infiniband/mlx5_0/device -> /sys/devices/pci0000:00/0000:00:08.1 (gpu 0000:7a:00.0 shares bridge /sys/devices/pci0000:00/0000:00:08.1 with mlx5_0)
 --- NIC bridges: rank0 /sys/devices/pci0000:00/0000:00:01.1 / rank1 /sys/devices/pci0000:00/0000:00:08.1
 --- launching rank1 then rank0 (each in its own UTS namespace)
 --- --- rank0 tail ---
@@ -177,4 +177,4 @@ ASSERT ok: rank0 exited 0
 ASSERT ok: rank1 exited 0
 
 NUMERICS RUN OK: exact 2-rank allreduce through genuine NCCL on the modelled IB wire
-RUN_DIR=/home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-tbc7/.lab/tmp/build-7q3w5-numerics/run-20261203T161719
+RUN_DIR=<worktree>/.lab/tmp/build-7q3w5-numerics/run-20261203T161719
