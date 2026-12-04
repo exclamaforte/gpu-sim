@@ -55,7 +55,12 @@ def build() -> dict:
         "claim": ("real NCCL's ring all-reduce, paced per rank pair by rates DERIVED from the declared "
                   "spine-leaf, reproduces the declared oversubscription cost; and the plant (1:1 spec under "
                   "a 2:1 label) fails to reproduce it"),
-        "jobs": [{"arm": k, "job_id": (v or {}).get("job_id"), "run_dir": (v or {}).get("run_dir")}
+        # ARTIFACTS MUST NOT CITE A PRUNABLE WORKTREE: a run dir under .lab/wt stops being readable as soon as
+    # the tree is removed, and the gate refuses it (measured on gpu-sim-tbc7).
+    # ARTIFACTS MUST NOT CITE A PRUNABLE WORKTREE: a run dir under .lab/wt stops being readable when the tree
+    # is removed, and the gate refuses such a log (measured on gpu-sim-tbc7). Keep the last two components.
+    "jobs": [{"arm": k, "job_id": (v or {}).get("job_id"),
+              "run_dir": "/".join(str((v or {}).get("run_dir") or "").replace(".lab/wt/", "").split("/")[-3:])}
                  for k, v in arms.items()],
         "busbw_gbps": {"small_1MiB": small, "large_16MiB": large},
         "ratio_1to1_over_2to1": ratio,

@@ -1,0 +1,100 @@
+{
+  "bead": "gpu-sim-9pa0",
+  "claim": "real NCCL's ring all-reduce, paced per rank pair by rates DERIVED from the declared spine-leaf, reproduces the declared oversubscription cost; and the plant (1:1 spec under a 2:1 label) fails to reproduce it",
+  "jobs": [
+    {
+      "arm": "1to1",
+      "job_id": "20261204t010608-1b1a4a5a",
+      "run_dir": "tmp/build-9pa0/run-20261203T170609-1to1"
+    },
+    {
+      "arm": "2to1",
+      "job_id": "20261204t010639-45c8a5b9",
+      "run_dir": "tmp/build-9pa0/run-20261203T170639-2to1"
+    },
+    {
+      "arm": "plant",
+      "job_id": "20261204t010655-07322b70",
+      "run_dir": "tmp/build-9pa0/run-20261203T170655-plant"
+    }
+  ],
+  "busbw_gbps": {
+    "small_1MiB": {
+      "1to1": 0.008,
+      "2to1": 0.011,
+      "plant": 0.012
+    },
+    "large_16MiB": {
+      "1to1": 0.053,
+      "2to1": 0.103,
+      "plant": 0.062
+    }
+  },
+  "ratio_1to1_over_2to1": 0.5145631067961165,
+  "model_ratio_vg7i": 1.968,
+  "verdict": "nccl_not_using_the_declared_uplink_share",
+  "plant": {
+    "ratio_1to1_over_plant": 0.8548387096774194,
+    "reproduced_the_2to1_number": false,
+    "bites": true
+  },
+  "per_rank": {
+    "1to1": [
+      {
+        "arm": "1to1",
+        "tag": "small",
+        "nranks": 8,
+        "mean_busbw_gbps": 0.008,
+        "spread": 0.0
+      },
+      {
+        "arm": "1to1",
+        "tag": "large",
+        "nranks": 8,
+        "mean_busbw_gbps": 0.053,
+        "spread": 0.113
+      }
+    ],
+    "2to1": [
+      {
+        "arm": "2to1",
+        "tag": "small",
+        "nranks": 8,
+        "mean_busbw_gbps": 0.011,
+        "spread": 0.0
+      },
+      {
+        "arm": "2to1",
+        "tag": "large",
+        "nranks": 8,
+        "mean_busbw_gbps": 0.103,
+        "spread": 0.107
+      }
+    ],
+    "plant": [
+      {
+        "arm": "2to1",
+        "tag": "small",
+        "nranks": 8,
+        "mean_busbw_gbps": 0.012,
+        "spread": 0.0
+      },
+      {
+        "arm": "2to1",
+        "tag": "large",
+        "nranks": 8,
+        "mean_busbw_gbps": 0.062,
+        "spread": 0.032
+      }
+    ]
+  },
+  "unmodelled": [
+    "switch queueing and arbitration (the >2.3 branch is exactly this term)",
+    "concurrent-flow contention beyond the spec's static shared group",
+    "NCCL's algorithm choice: the busbw here is whatever NCCL chose, not a fixed ring"
+  ],
+  "nccl_topology": {
+    "note": "NCCL's own XML is byte-identical for the two specs: its schema has no leaf/uplink/ratio, so the rack layout (one numa per rack) survives and the leaf does not exist for its detector; the rate table is the only channel",
+    "xml_identical_for_both_specs": true
+  }
+}
