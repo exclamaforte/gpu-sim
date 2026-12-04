@@ -63,7 +63,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--arms", default="1to1,2to1,plant")
     ap.add_argument("--iters", type=int, default=10)
-    ap.add_argument("--timeout-min", type=int, default=20)
+    ap.add_argument("--timeout-min", type=int, default=10)  # the gpqueue agent cap; a longer arm needs a trial pair
     ap.add_argument("--out", default=str(HERE / "metrics.json"))
     a = ap.parse_args(argv)
 
