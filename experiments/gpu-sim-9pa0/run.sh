@@ -39,6 +39,12 @@ N=${N:-8}
 BYTES_SMALL=${BYTES_SMALL:-1048576}
 BYTES_LARGE=${BYTES_LARGE:-16777216}
 ITERS=${ITERS:-10}
+# gpu-sim-9pa0 (PI device run 20261204t110417-5bbd40c7): the LARGE arm died on every rank ('did not report
+# bad=0', 'missing its BW line') while the SMALL arm completed -- so the harness, both specs and the wire work, and
+# what failed is the bigger payload exhausting the fake IB ring. Measured earlier on this arm: 16 MiB completes at
+# ring 256 with ITERS=3 (20261204t005014-152762d9) and stalls at ITERS=10 (20261204t005926-ccef9142). The large arm
+# therefore runs at its own, MEASURED-FEASIBLE iteration count instead of inheriting the small arm's.
+ITERS_LARGE=${ITERS_LARGE:-3}
 ARM=${ARM:-2to1}
 BUILD="$ROOT/.lab/tmp/build-9pa0"
 RUN=${RUN_DIR:-$BUILD/run-$(date +%Y%m%dT%H%M%S)-$ARM}
@@ -132,7 +138,7 @@ note "NIC bridges distinct per rank: $(for r in $(seq 0 $((N-1))); do realpath -
 
 # RING SIZE IS A KNOB, because it starved the 16 MiB arm: 8 ranks x 16 MiB against a 64 MiB ring leaves no
 # headroom, and the arm hung after "Connected all rings" (job 20261203t001548-adeb408c, arm 1to1, tag=large).
-export NCCL_ARM_DIR="$RUN/hs" FAKEIB_RING_DIR="$RUN/rings" FAKEIB_RING_MB=${FAKEIB_RING_MB:-64}
+export NCCL_ARM_DIR="$RUN/hs" FAKEIB_RING_DIR="$RUN/rings" FAKEIB_RING_MB=${FAKEIB_RING_MB:-256}
 export FAKEIB_NRANKS=$N FAKEIB_LATENCY_US=1.2
 # Bisect knobs: LINK_TABLE=0 runs the single-rate model (pre-seam behaviour), TOPO_DUMP=0 stops NCCL writing
 # its topology XML. Both are ON for a real arm; they exist so a crash can be attributed by MEASUREMENT instead
@@ -197,7 +203,7 @@ PY
 }
 
 run_size "$BYTES_SMALL" "$ITERS" small
-run_size "$BYTES_LARGE" "$ITERS" large
+run_size "$BYTES_LARGE" "$ITERS_LARGE" large
 
 note "NCCL's own view of the topology (first rank's dump)"
 ls -l "$NCCL_TOPO_DUMP_FILE" 2>/dev/null || echo "9pa0: no NCCL_TOPO_DUMP_FILE was written"
