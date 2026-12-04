@@ -18,7 +18,6 @@ import re
 import subprocess
 import time
 import sys
-from datetime import datetime, timezone
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -115,33 +114,20 @@ def main(argv=None):
                         return res["mean_busbw_gbps"]
         return None
 
-    small = {arm: bw(arm, "small") for arm in arms}
     large = {arm: bw(arm, "large") for arm in arms}
-    ratio = None
-    if large.get("1to1") and large.get("2to1"):
-        ratio = large["1to1"] / large["2to1"]
-    plant_ratio = None
-    if large.get("1to1") and large.get("plant"):
-        plant_ratio = large["1to1"] / large["plant"]
 
-    verdict = None
-    if ratio is not None:
-        if 1.7 <= ratio <= 2.3:
-            verdict = "model_and_nccl_agree"
-        elif ratio < 1.7:
-            verdict = "nccl_not_using_the_declared_uplink_share"
-        else:
-            verdict = "arbitration_costs_more_than_modelled"
-    repro = None
-    if ratio is not None and plant_ratio is not None:
-        repro = abs(plant_ratio - ratio) <= 0.2 * ratio     # the plant reproduced the 2:1 number
-
+    # THE VERDICT IS NOT RE-DERIVED HERE: gen_metrics.build() owns it, so there is exactly one place that
+    # decides which of the three outcomes fired (a second copy is how a record drifts from its rule).
     import gen_metrics
     record = gen_metrics.build()
     Path(a.out).write_text(json.dumps(record, indent=2) + "\n")
+    print("9pa0: busbw large %s; 1to1/2to1 = %s; verdict = %s"
+          % ({k: v for k, v in large.items() if v is not None},
+             record.get("ratio_1to1_over_2to1"), record.get("verdict")))
     print(json.dumps({k: record[k] for k in ("busbw_gbps", "ratio_1to1_over_2to1", "model_ratio_vg7i",
                                              "verdict", "plant")}, indent=2))
-    if repro:
+    # THE BITE, taken from the record rather than recomputed: record["plant"]["bites"] is gen_metrics' answer.
+    if record.get("plant", {}).get("reproduced_the_2to1_number"):
         print("9PA0 FAIL: the plant REPRODUCED the 2:1 number -- the run is not reading the spec")
         return 1
     return 0

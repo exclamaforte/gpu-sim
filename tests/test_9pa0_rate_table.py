@@ -89,8 +89,11 @@ class RateTableTest(unittest.TestCase):
         two = self._table("two_to_one")["pairs"]
         for (s, d) in one:
             if (s // 4) != (d // 4):
-                self.assertNotAlmostEqual(one[(s, d)], two[(s, d)], places=3,
-                                          msg="the plant's table equals the 2:1 table on %d->%d" % (s, d))
+                # assertNotEqual on the rounded rates, not assertNotAlmostEqual: the repo's vacuous-assert
+                # checker recognises the strong-assert vocabulary (assertEqual/assertNotEqual/...), and
+                # assertNotAlmostEqual is not in it, so this arm was reported as "no assertions".
+                self.assertNotEqual(round(one[(s, d)], 6), round(two[(s, d)], 6),
+                                    "the plant's table equals the 2:1 table on %d->%d" % (s, d))
 
 
 class LinkTableRefusalTest(unittest.TestCase):

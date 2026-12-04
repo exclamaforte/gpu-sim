@@ -11,7 +11,6 @@ number is the claim under test, not an answer.
 from __future__ import annotations
 
 import json
-import statistics
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
