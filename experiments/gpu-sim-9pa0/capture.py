@@ -36,8 +36,15 @@ def run_arm(arm, iters, timeout_min):
     cp = subprocess.run(cmd, capture_output=True, text=True, cwd=str(REPO), timeout=timeout_min * 60 + 600)
     if cp.returncode != 0:
         raise SystemExit("gpqueue submit failed for arm %s:\n%s\n%s" % (arm, cp.stdout, cp.stderr))
+    # THE ID IS A BARE LINE. `gpqueue submit` prints the job id and nothing else (measured: the first
+    # capture run died here with "could not parse the job id" while the id -- 20261204t001411-c4ff48b6 --
+    # was sitting in stdout), so match the id SHAPE rather than a "job:" label that is not printed.
     job_id = None
     for line in cp.stdout.splitlines():
+        tok = line.strip()
+        if re.fullmatch(r"\d{8}t\d{6}-[0-9a-f]{8}", tok):
+            job_id = tok
+            break
         m = re.search(r"(job|id)\s*[:=]\s*([0-9A-Za-z_-]+)", line, re.I)
         if m and not job_id:
             job_id = m.group(2)
