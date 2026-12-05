@@ -1,0 +1,14 @@
+{
+  "bead": "gpu-sim-dynw",
+  "ts_jobs": [],
+  "gpu_used": false,
+  "cpu_only": true,
+  "cpu_runs": [
+    {
+      "command": "HARNESS_ROOT=<pi-research-lab checkout of lab/gpu-sim-dynw> python -m pytest -v --junitxml=arms.xml tests/test_dynw_partial_capture.py",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-dynw/output.log",
+      "what": "the four dynw arms: a timeout leaves its partial log and names it; the capture is marked PARTIAL and carries the budget; a completed capture is byte-identical; a plant restoring the early return makes arm 1 fail"
+    }
+  ]
+}

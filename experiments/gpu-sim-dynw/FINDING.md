@@ -1,0 +1,77 @@
+# gpu-sim-dynw: a suite timeout discarded its own evidence
+
+## The defect, measured
+
+gpu-sim-9jpn attempt 6 at `6e583a49` ended with exactly this, and nothing else:
+
+```
+FAIL: GATE-DEFERRED: unit suite timed out after 1800s CPU-side
+```
+
+No count, no last test name, no log tail. The suite had run for 30 minutes and the gate could not say
+whether it needed 5 more seconds or was wedged on one test. That is the difference between "the suite is
+too large for the cap, and the cap or the suite budget is wrong" (gpu-sim-fwc6) and "one test hangs"
+(a defect in that test) -- two different owners, two different fixes.
+
+The cause is in the harness (`pi-research-lab/lab.py`, `run_unit_suite`):
+
+```python
+except subprocess.TimeoutExpired as exc:
+    if not require_green:
+        return ("timeout", f"unit suite timed out after {timeout}s CPU-side")
+    suite_timeout = exc
+    output = "\n".join(...)          # exc.stdout/exc.stderr
+...
+    # 7lq9: capture the child's full stdout/stderr to a stable path ...
+    _cp.write_text(output, ...)
+```
+
+The early return happens BEFORE the capture block, and `output` is only assembled on the
+non-timeout path. The gate that timed out was the non-`require_green` caller, i.e. exactly the path that
+returned first. `TimeoutExpired` already carries `exc.stdout`/`exc.stderr`, so this was discarded
+evidence, not unavailable evidence: the one case where "how far did it get?" matters most was the case
+that wrote nothing.
+
+## The fix (harness branch `lab/gpu-sim-dynw` in `pi-research-lab`)
+
+1. Both callers assemble the partial output; the early return is gone.
+2. A killed run writes the SAME stable capture path a completed run uses, with a `PARTIAL:` header naming
+   the wall budget that was exceeded, so a reader cannot mistake it for a finished run.
+3. The refusal text names the capture path, and names the capture error when the write itself failed
+   (a remedy nobody can follow is worse than no remedy).
+4. Timeout semantics are unchanged, and the completed path is byte-identical: no header, no reformatting.
+
+## The arms (tests in the harness branch; results committed here)
+
+| arm | what it pins |
+|---|---|
+| `test_1_timeout_leaves_the_partial_log_and_names_it` | the partial log exists at the capture path and holds the child's own output; the refusal strings it |
+| `test_2_capture_is_marked_partial_and_carries_the_budget` | the file starts `PARTIAL:` and its header carries the 1800s budget |
+| `test_3_completed_run_is_captured_byte_identically` | a normal completion is captured byte-for-byte, for both `require_green` values |
+| `test_4_plant_restoring_the_early_return_makes_arm_1_fail` | with the early return put back, no capture is written and the old message returns -- the arm is red for the defect |
+
+`arm_results.json` is derived from the harness run's junit XML by `gen_arm_results.py` (no hand-typed
+verdicts, no timings read); `metrics.json` is derived from it by `gen_metrics.py`. `output.log` is the
+arms' log.
+
+## Not claimed
+
+* The cap is untouched. `SUITE_HARD_CAP` stays 1800s; this change only stops discarding the evidence that
+  shows whether the cap was the cause. The budget question belongs to gpu-sim-fwc6.
+* The ABSOLUTE-cap stall return (the `killed_at_cap` branch) still returns before the capture and still
+  discards its `_out`. It is the same class in a sibling branch; it is left as it was so this change does
+  not move any timeout semantics, and it is named here rather than silently fixed.
+* This record does not prove the harness change. The harness branch's own arms do; loading the new
+  `lab.py` into the running daemons is the PI's restart.
+
+## Reproduce
+
+```bash
+HARNESS_ROOT=<checkout of pi-research-lab at branch lab/gpu-sim-dynw> \
+  bash experiments/gpu-sim-dynw/run.sh
+```
+
+re-runs the four arms, regenerates `arm_results.json` from the junit XML and refuses if it differs from
+the committed bytes, then regenerates `metrics.json` and refuses on any difference. Without
+`HARNESS_ROOT` it still regenerates the record, which is what the gate's staleness stage asks of it.
+Nothing tracked is written: every intermediate goes to `.lab/tmp/dynw-record/`.

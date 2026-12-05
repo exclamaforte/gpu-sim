@@ -1,0 +1,15 @@
+============================= test session starts ==============================
+platform linux -- Python 3.14.8, pytest-8.4.2, pluggy-1.6.0 -- /home/gabe/pi-research-lab/bin/python
+cachedir: .pytest_cache
+rootdir: /home/gabe/pi-research-lab/.lab/wt/gpu-sim-dynw
+configfile: pyproject.toml
+plugins: anyio-4.15.1, xdist-3.8.0
+collecting ... collected 4 items
+
+tests/test_dynw_partial_capture.py::PartialCaptureTest::test_1_timeout_leaves_the_partial_log_and_names_it PASSED [ 25%]
+tests/test_dynw_partial_capture.py::PartialCaptureTest::test_2_capture_is_marked_partial_and_carries_the_budget PASSED [ 50%]
+tests/test_dynw_partial_capture.py::PartialCaptureTest::test_3_completed_run_is_captured_byte_identically PASSED [ 75%]
+tests/test_dynw_partial_capture.py::PartialCaptureTest::test_4_plant_restoring_the_early_return_makes_arm_1_fail PASSED [100%]
+
+- generated xml file: /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-dynw/experiments/gpu-sim-dynw/arms.xml -
+============================== 4 passed in 0.48s ===============================

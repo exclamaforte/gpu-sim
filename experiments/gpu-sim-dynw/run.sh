@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# gpu-sim-dynw: recompute the record from THIS tree and refuse on any mismatch.
+#
+# The fix lives in the harness (pi-research-lab, branch lab/gpu-sim-dynw); this
+# repo owns the record. Point HARNESS_ROOT at a checkout of that branch and the
+# four arms are re-run and their results compared against the committed
+# arm_results.json; with no HARNESS_ROOT the record is still regenerated, which
+# is what the gate's staleness stage requires of run.sh.
+#
+# No tracked file is written: everything goes to .lab/tmp/dynw-record and is
+# diffed against the committed bytes.
+set -euo pipefail
+HERE="$(cd "$(dirname "$0")" && pwd)"
+REPO="$(cd "$HERE/../.." && pwd)"
+SCRATCH="$REPO/.lab/tmp/dynw-record"
+rm -rf "$SCRATCH"
+mkdir -p "$SCRATCH"
+HARNESS="${HARNESS_ROOT:-}"
+
+if [[ -n "$HARNESS" ]]; then
+    PY="$HARNESS/bin/python"
+    [[ -x "$PY" ]] || PY=python3
+    ( cd "$HARNESS" && env -u LAB_ROOT -u LAB_ROLE -u LAB_BRIDGE_SOCK \
+        CUDA_VISIBLE_DEVICES= "$PY" -m pytest -v \
+        --junitxml="$SCRATCH/arms.xml" tests/test_dynw_partial_capture.py ) \
+        > "$SCRATCH/arms.log" 2>&1
+    echo "harness arms exit 0 (log $SCRATCH/arms.log)"
+    python3 "$HERE/gen_arm_results.py" "$SCRATCH/arms.xml" 0 > "$SCRATCH/arm_results.json"
+    if ! diff -u "$HERE/arm_results.json" "$SCRATCH/arm_results.json"; then
+        echo "REFUSE: arm_results.json is not what a fresh run of the harness arms produces"
+        exit 1
+    fi
+    echo "OK: arm_results.json matches a fresh run of the harness arms"
+else
+    echo "note: HARNESS_ROOT unset -- the arms are not re-run; the record is regenerated below"
+fi
+
+python3 "$HERE/gen_metrics.py" "$SCRATCH/metrics.json" > /dev/null
+if ! diff -u "$HERE/metrics.json" "$SCRATCH/metrics.json"; then
+    echo "REFUSE: metrics.json is not what gen_metrics.py produces from arm_results.json"
+    exit 1
+fi
+echo "OK: metrics.json matches a fresh generation from the committed arm results"
