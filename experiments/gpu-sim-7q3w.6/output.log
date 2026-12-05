@@ -1,10 +1,13 @@
+# transcript of `bash experiments/gpu-sim-7q3w.6/run.sh` -- only the absolute tree prefix is redacted
+# (replaced with <repo>) because a committed path into a prunable worktree stops resolving once that;
+# tree is removed. Every other byte is the command's own output.
 --- build the fake DRIVER (fakecuda + the pool it exports from)
 --- build the verbs shim (same flags as gpu_arm.sh, including the version script)
-In file included from /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-7q3w.6/experiments/gpu-sim-7q3w.3/ibverbs_shim.c:53:
-/home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-7q3w.6/experiments/gpu-sim-7q3w.3/vendor/nccl/ibvcore.h:1050:39: warning: ‘struct ibv_device_attr_ex’ declared inside parameter list will not be visible outside of this definition or declaration
+In file included from <repo>/experiments/gpu-sim-7q3w.3/ibverbs_shim.c:53:
+<repo>/experiments/gpu-sim-7q3w.3/vendor/nccl/ibvcore.h:1050:39: warning: ‘struct ibv_device_attr_ex’ declared inside parameter list will not be visible outside of this definition or declaration
  1050 |                                struct ibv_device_attr_ex *attr,
       |                                       ^~~~~~~~~~~~~~~~~~
-/home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-7q3w.6/experiments/gpu-sim-7q3w.3/vendor/nccl/ibvcore.h:1049:45: warning: ‘struct ibv_query_device_ex_input’ declared inside parameter list will not be visible outside of this definition or declaration
+<repo>/experiments/gpu-sim-7q3w.3/vendor/nccl/ibvcore.h:1049:45: warning: ‘struct ibv_query_device_ex_input’ declared inside parameter list will not be visible outside of this definition or declaration
  1049 |                                const struct ibv_query_device_ex_input *input,
       |                                             ^~~~~~~~~~~~~~~~~~~~~~~~~
 --- build the contract test
@@ -13,7 +16,7 @@ ASSERT ok: cuMemAlloc returns device memory
 ASSERT ok: export writes a real fd -- rc=0 fd=4
 ASSERT ok: export refuses non-device memory -- rc=1 fd=-1
 ASSERT ok: fd<0 probe: counted as attempt, not registration -- attempts 0->1 regs 0->0 errno=9
-ASSERT ok: exported fd registers (counter moves once) -- mr=0x5618c30321f0 attempts +1 regs +1 errno=9
+ASSERT ok: exported fd registers (counter moves once) -- mr=0x555ce082b1f0 attempts +1 regs +1 errno=9
 ASSERT ok: MR maps the same bytes as the device pointer
 ASSERT ok: write through device pointer is visible through the MR -- map[0]=0xa5 map[last]=0x5a
 ASSERT ok: write through the MR is visible through device pointer -- dev[1]=0x3c
