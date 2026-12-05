@@ -17,5 +17,10 @@ def apply(root):
     marker = '    rel = str(Path(exp).relative_to(root) / "metrics.json")'
     assert src.count(marker) == 1, "the pin's first line is gone; the mutation is stale"
     out = src.replace(marker, "    return None  # pre-fix: compare against HEAD\n" + marker, 1)
+    # gpu-sim-qfgy's record scope also exempts a sibling edit; a plant that reverts only the pin would
+    # leave arm A green for the other reason.  Revert the scope with it, so the arm tests BOTH guards.
+    scope = "        scoped, err = _changed_records(root, base)"
+    if out.count(scope) == 1:
+        out = out.replace(scope, "        scoped, err = _changed_artifacts(root, base)", 1)
     open(path, "w").write(out)
     return src, path
