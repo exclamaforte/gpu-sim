@@ -1,10 +1,28 @@
 {
   "bead": "gpu-sim-n7tp",
-  "ts_jobs": [
-    {"job_id": "20261205t060825-1babfef1", "command": "scripts/gpu_run.sh 10m -- env GPUSIM_DEVICE_RUN=1 ARM=1to1 GPUSIM_WIRE_ACCOUNTING=1 bash experiments/gpu-sim-9pa0/run.sh", "exit_code": 0, "log": "experiments/gpu-sim-n7tp/raw/wire-1to1.jsonl", "what": "1:1 arm, accounted wire time per rank"},
-    {"job_id": "20261205t060845-975e010e", "command": "scripts/gpu_run.sh 10m -- env GPUSIM_DEVICE_RUN=1 ARM=2to1 GPUSIM_WIRE_ACCOUNTING=1 bash experiments/gpu-sim-9pa0/run.sh", "exit_code": 0, "log": "experiments/gpu-sim-n7tp/raw/wire-2to1.jsonl", "what": "2:1 arm, accounted wire time per rank"},
-    {"job_id": "20261205t060953-3ec6e163", "command": "scripts/gpu_run.sh 10m -- env GPUSIM_DEVICE_RUN=1 ARM=2to1 GPUSIM_WIRE_ACCOUNTING=1 bash experiments/gpu-sim-9pa0/run.sh  (with the DECLARED share planted to 4:1)", "exit_code": 0, "log": "experiments/gpu-sim-n7tp/raw/wire-plant-4to1.jsonl", "what": "the plant: the accounted ratio must move with the declared share"}
-  ],
   "gpu_used": true,
-  "cpu_only": false
+  "cpu_only": false,
+  "jobs": [
+    {
+      "job_id": "20261205t060825-1babfef1",
+      "command": "scripts/gpu_run.sh 10m -- env GPUSIM_DEVICE_RUN=1 ARM=1to1 GPUSIM_WIRE_ACCOUNTING=1 bash experiments/gpu-sim-9pa0/run.sh",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-n7tp/raw/wire-1to1.jsonl",
+      "what": "1:1 arm, accounted wire time per rank"
+    },
+    {
+      "job_id": "20261205t060845-975e010e",
+      "command": "scripts/gpu_run.sh 10m -- env GPUSIM_DEVICE_RUN=1 ARM=2to1 GPUSIM_WIRE_ACCOUNTING=1 bash experiments/gpu-sim-9pa0/run.sh",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-n7tp/raw/wire-2to1.jsonl",
+      "what": "2:1 arm, accounted wire time per rank"
+    },
+    {
+      "job_id": "20261205t060953-3ec6e163",
+      "command": "scripts/gpu_run.sh 10m -- env GPUSIM_DEVICE_RUN=1 ARM=2to1 GPUSIM_WIRE_ACCOUNTING=1 bash experiments/gpu-sim-9pa0/run.sh  (with the DECLARED share planted to 4:1)",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-n7tp/raw/wire-plant-4to1.jsonl",
+      "what": "the plant: the accounted ratio must move with the declared share"
+    }
+  ]
 }

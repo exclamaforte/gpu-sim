@@ -21,5 +21,8 @@ def apply(root):
     backup = open(path).read()
     if backup.count(NEEDLE) != 1:
         raise RuntimeError("n7tp_share_plant did not apply: the 2:1 uplink count moved")
-    open(path, "w").write(backup.replace(NEEDLE, "DEVICES_PER_RACK, DEVICES_PER_RACK // 4,", 1))
+    # the plant must change the file's BYTE LENGTH (fs2y ledger rule: a same-length edit invalidation
+    # relies on a cache the restore defeats), so the replacement carries a marker comment.
+    planted = "DEVICES_PER_RACK, DEVICES_PER_RACK // 4,  # PLANT n7tp: declared 4:1"
+    open(path, "w").write(backup.replace(NEEDLE, planted, 1))
     return backup, path
