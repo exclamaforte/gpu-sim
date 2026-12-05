@@ -1,0 +1,88 @@
+{
+  "bead": "gpu-sim-n7tp",
+  "gate": "none -- device experiment driven through gpqueue; job ids in job.json",
+  "claim": "the modelled wire term is a MEASURED quantity and it carries the declared share: with GPUSIM_WIRE_ACCOUNTING=1 the shim accumulates the very charge_ns the transfer waits on, and the accounted wire time for the ring is 54432896 ns at 1:1 and 61187280 ns at 2:1 -- a ratio of 1.124086 -- with exactly the two ranks that cross the slow leaf (3 and 7) carrying the excess",
+  "not_claimed": "(i) that the accounted ratio equals vg7i's 1.968: that is a 256 MiB POINT-TO-POINT time ratio, a different measurement from an 8-rank ring, and the accounted ring ratio is 1.124, -42.9% below it -- reported, not reconciled; (ii) that accounted wire time is bandwidth or wall clock: it is SIMULATOR time, the same value the shim charges; (iii) any claim about total-time throughput, which 9pa0 closed as unable to resolve the share",
+  "accounted_wire_ns": {
+    "1to1": 54432896,
+    "2to1": 61187280,
+    "2to1_over_1to1": 1.124086
+  },
+  "per_rank_ns": {
+    "1to1": {
+      "0": 6804112,
+      "1": 6804112,
+      "2": 6804112,
+      "3": 6804112,
+      "4": 6804112,
+      "5": 6804112,
+      "6": 6804112,
+      "7": 6804112
+    },
+    "2to1": {
+      "0": 6805064,
+      "1": 6804112,
+      "2": 6804112,
+      "3": 10180352,
+      "4": 6805064,
+      "5": 6804112,
+      "6": 6804112,
+      "7": 10180352
+    }
+  },
+  "wire_charge_calls": {
+    "1to1": 22848,
+    "2to1": 22848,
+    "equal": true
+  },
+  "plant_declared_share_4to1": {
+    "total_ns": 74699296,
+    "ratio_vs_1to1": 1.372319,
+    "per_rank_ns": {
+      "0": 6807920,
+      "1": 6804112,
+      "2": 6804112,
+      "3": 16933504,
+      "4": 6807920,
+      "5": 6804112,
+      "6": 6804112,
+      "7": 16933504
+    },
+    "why": "the plant edits the DECLARED share in the spec (1 uplink instead of 2, i.e. 4:1), regenerates the SAME rate table path, and the accounted ratio must move -- it moves 1.124086 -> 1.372319"
+  },
+  "derived_expectations": {
+    "per_wr_halved_pair": 1.744446,
+    "byte_weighted_ring_ratio": 1.186111,
+    "model_point_to_point_256mib": 1.968,
+    "note": "the accounted ratio is BELOW the byte-weighted ring prediction because the charge includes a rate-INDEPENDENT latency term per WR, which dilutes a rate ratio toward 1.0; the prediction that ignores it is an upper bound"
+  },
+  "instrument_resolution": {
+    "why_total_time_fails": "the wire term is 4.4e-5 of the measured per-iteration time at 16 MiB (9 ms of wire against ~210 ms of fixed cost), so total-time throughput cannot resolve it; the sign of the 2:1 difference even comes out inverted",
+    "measured_wrs_in_flight": {
+      "2to1": 13.01,
+      "1to1": 6.45
+    },
+    "statement": "DO NOT rebuild the total-time instrument for this question: the floor is the EMULATION (shim launch, fake-runtime work, NCCL iteration overhead), not the wire, and no payload or iteration count lifts the share above it"
+  },
+  "simulator_quantity": "accounted wire time is what the MODEL charges, accumulated at the same place the delay is applied -- it is not wall clock and it is not bandwidth",
+  "jobs": [
+    {
+      "arm": "1to1",
+      "job_id": "20261205t060825-1babfef1"
+    },
+    {
+      "arm": "2to1",
+      "job_id": "20261205t060845-975e010e"
+    },
+    {
+      "arm": "2to1-plant-4to1",
+      "job_id": "20261205t060953-3ec6e163"
+    }
+  ],
+  "condition": {
+    "fakeib_delay_scale": 1.0,
+    "iters_large": 3,
+    "payload": "16 MiB (large arm)",
+    "note": "DEFAULT scale: no FAKEIB_DELAY_SCALE is set, so these are the model's own numbers"
+  }
+}

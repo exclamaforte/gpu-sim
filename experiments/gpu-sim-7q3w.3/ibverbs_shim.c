@@ -205,6 +205,16 @@ uint64_t fakeib_qp_transition_refusals;
 uint64_t fakeib_rnr_drops;
 uint64_t fakeib_remote_access_errors;
 uint64_t fakeib_cq_full_drops;
+/* gpu-sim-n7tp: THE WIRE TIME THIS SHIM ACTUALLY CHARGES, accumulated per process and per rank.
+ *
+ * The total-time instrument cannot resolve the declared share (9pa0: the wire term is 4.4e-5 of the measured
+ * time, and the sign of the 2:1 difference comes out INVERTED), so the wire term is made a MEASURED quantity
+ * here instead of an inferred residual.  This is not a second copy of the arithmetic: the value accumulated is
+ * the very charge_ns that model_wire_ns_peer() returns and that the transfer waits on, so the account and the
+ * charge are the same identity source by construction.  It is SIMULATOR time, not wall clock, and never
+ * bandwidth.  Absent GPUSIM_WIRE_ACCOUNTING, nothing here runs and every output stays byte-for-byte as it was. */
+uint64_t fakeib_wire_charged_ns;
+uint64_t fakeib_wire_charge_calls;
 /* last modelled charge, exported so the acceptance can assert the bytes/bandwidth
  * term deterministically instead of racing a loaded box's scheduler */
 uint64_t fakeib_last_charge_ns;
@@ -212,6 +222,29 @@ uint64_t fakeib_last_charge_bytes;
 /* defined in the cross-process wire (ibverbs_ring.inc); declared here because
  * the counters file reports them */
 uint64_t fakeib_ring_records_out, fakeib_ring_records_in, fakeib_ring_stall_drops;
+
+static int wire_accounting(void) {
+    static int on = -1;
+    if (on < 0) {
+        const char *e = getenv("GPUSIM_WIRE_ACCOUNTING");
+        on = (e && *e && strcmp(e, "0") != 0) ? 1 : 0;
+    }
+    return on;
+}
+
+/* Written to its OWN file, never into the counters JSON: an accounting mode must not perturb the thing it
+ * observes, and appending a key to that JSON would change every consumer's bytes. */
+static void wire_accounting_dump(void) {
+    if (!wire_accounting()) return;
+    const char *path = getenv("GPUSIM_WIRE_ACCOUNTING_OUT");
+    if (!path || !*path) return;
+    FILE *f = fopen(path, "a");
+    if (!f) return;
+    fprintf(f, "{\"rank\":%d,\"wire_charge_calls\":%llu,\"wire_charged_ns\":%llu}\n",
+            my_rank(), (unsigned long long)fakeib_wire_charge_calls,
+            (unsigned long long)fakeib_wire_charged_ns);
+    fclose(f);
+}
 
 static void counters_dump(void) {
     const char *path = getenv("FAKEIB_COUNTERS_FILE");
@@ -246,7 +279,7 @@ static void counters_dump(void) {
             (unsigned long long)fakeib_ring_stall_drops);
     fclose(f);
 }
-__attribute__((destructor)) static void fakeib_fini(void) { counters_dump(); }
+__attribute__((destructor)) static void fakeib_fini(void) { counters_dump(); wire_accounting_dump(); }
 
 /* ---- identity ------------------------------------------------------------ */
 /* One rank per process; the GID (and LID) derive from it. */
@@ -920,6 +953,11 @@ static int shim_ops_post_send(struct ibv_qp *qp, struct ibv_send_wr *wr,
     for (struct ibv_send_wr *w = wr; w; w = w->next) {
         size_t bytes = wr_payload_bytes(w->sg_list, w->num_sge);
         uint64_t charge_ns = model_wire_ns_peer(bytes, q->peer_rank);
+        /* n7tp: the SAME value the transfer waits on, so the account cannot drift from the charge */
+        if (wire_accounting()) {
+            __atomic_add_fetch(&fakeib_wire_charged_ns, charge_ns, __ATOMIC_RELAXED);
+            __atomic_add_fetch(&fakeib_wire_charge_calls, 1, __ATOMIC_RELAXED);
+        }
         FBT("post_send qpn=0x%x opcode=%d len=%zu", q->qp.qp_num, (int)w->opcode, bytes);
         __atomic_store_n(&fakeib_last_charge_ns, charge_ns, __ATOMIC_RELAXED);
         __atomic_store_n(&fakeib_last_charge_bytes, (uint64_t)bytes, __ATOMIC_RELAXED);
