@@ -1,0 +1,19 @@
+{
+  "bead": "gpu-sim-dynw",
+  "source": "tests/test_dynw_partial_capture.py",
+  "command": [
+    "$HARNESS_PYTHON",
+    "-m",
+    "pytest",
+    "-v",
+    "tests/test_dynw_partial_capture.py"
+  ],
+  "exit_code": 0,
+  "log": "experiments/gpu-sim-dynw/output.log",
+  "arms": {
+    "PartialCaptureTest::test_1_timeout_leaves_the_partial_log_and_names_it": "pass",
+    "PartialCaptureTest::test_2_capture_is_marked_partial_and_carries_the_budget": "pass",
+    "PartialCaptureTest::test_3_completed_run_is_captured_byte_identically": "pass",
+    "PartialCaptureTest::test_4_plant_restoring_the_early_return_makes_arm_1_fail": "pass"
+  }
+}

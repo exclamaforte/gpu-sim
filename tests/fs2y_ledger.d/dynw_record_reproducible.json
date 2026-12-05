@@ -1,0 +1,11 @@
+{
+  "name": "dynw_record_reproducible",
+  "beads": [
+    "gpu-sim-dynw"
+  ],
+  "state": "passing",
+  "test": "tests/test_dynw_record_reproducible.py::RecordReproducibleTest::test_the_committed_record_is_what_the_generator_produces",
+  "bound_calls": 1,
+  "mutation": "dynw_record_handwritten",
+  "verification": "mutation_plant"
+}
