@@ -4,7 +4,6 @@ Verifies that every row in tests/fs2y_ledger.json names a resolvable pytest
 node. This is a PRODUCT test (it does not import or exec the checker), so it
 can serve as a ledger target without being self-referential.
 """
-import pytest
 import json
 import unittest
 import subprocess

@@ -23,7 +23,7 @@ BUCKETS = [(0, 1), (1, 5), (5, 20), (20, 60), (60, 300), (300, 10 ** 9)]
 # gpu-sim-fwc6: the bead's central question is WHERE the fast lane stops being
 # representative of the full suite, so the record carries the whole curve, not just the
 # chosen point. Each row is what the fast lane would cost if the threshold were there.
-CANDIDATE_THRESHOLDS = [5, 10, 20, 30, 60, 120, 300]
+CANDIDATE_THRESHOLDS = [5, 10, 20, 30, 60, 90, 120, 300]
 
 
 def load(name):

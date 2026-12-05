@@ -1,5 +1,4 @@
 """Guard: build_sizescale.py manifest must use repo-relative exe paths (gpu-sim-hsuv)."""
-import pytest
 import json
 import os
 import shutil
