@@ -93,6 +93,10 @@ def main():
         })
 
     out = {
+        # experiments/*/metrics.json must carry a 'gate' citation; this record is a
+        # measurement, not a gate run, so it declares that (the checker reports
+        # declared-none without failing it).
+        "gate": policy["gate_note"],
         "tests_total": len(rows),
         "wall_total_s": wall_total,
         "cpu_total_s": cpu_total,

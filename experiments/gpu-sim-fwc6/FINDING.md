@@ -110,9 +110,11 @@ so that a gate pays for what a gate needs.
 - Not claimed: the fast lane covers what the slow lane covers. Anything that needs the slow
   tests must run `GPUSIM_FULL_SUITE=1`; the gate log prints the lane and the count.
 - Not claimed: the measurement's suite run was green. It exited 1 on ONE id,
-  `test_dliz_gate_citations.py::test_gate_citations_green` — the worktree carries no gate
-  run records, so that citation check reports UNVERIFIABLE for every experiment dir
-  (environmental; unrelated to this branch and to the timings).
+  `test_dliz_gate_citations.py::test_gate_citations_green`, because this record's own
+  `metrics.json` did not yet carry the `gate` citation that `scripts/check_gate_citations.py`
+  requires of every `experiments/*/metrics.json` (the other UNVERIFIABLE lines are
+  reported, not failed). It now declares `gate: none -- ...` and the check is green; the
+  timings were never affected.
 
 ## Reproduce
 
