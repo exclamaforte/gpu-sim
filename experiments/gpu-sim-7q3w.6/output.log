@@ -1,5 +1,5 @@
 # transcript of `bash experiments/gpu-sim-7q3w.6/run.sh` -- only the absolute tree prefix is redacted
-# (replaced with <repo>) because a committed path into a prunable worktree stops resolving once that;
+# (replaced with <repo>) because a committed path into a prunable worktree stops resolving once that
 # tree is removed. Every other byte is the command's own output.
 --- build the fake DRIVER (fakecuda + the pool it exports from)
 --- build the verbs shim (same flags as gpu_arm.sh, including the version script)
@@ -16,7 +16,7 @@ ASSERT ok: cuMemAlloc returns device memory
 ASSERT ok: export writes a real fd -- rc=0 fd=4
 ASSERT ok: export refuses non-device memory -- rc=1 fd=-1
 ASSERT ok: fd<0 probe: counted as attempt, not registration -- attempts 0->1 regs 0->0 errno=9
-ASSERT ok: exported fd registers (counter moves once) -- mr=0x555ce082b1f0 attempts +1 regs +1 errno=9
+ASSERT ok: exported fd registers (counter moves once) -- mr=0x55f9301ab1f0 attempts +1 regs +1 errno=9
 ASSERT ok: MR maps the same bytes as the device pointer
 ASSERT ok: write through device pointer is visible through the MR -- map[0]=0xa5 map[last]=0x5a
 ASSERT ok: write through the MR is visible through device pointer -- dev[1]=0x3c
