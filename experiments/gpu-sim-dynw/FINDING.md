@@ -50,9 +50,13 @@ that wrote nothing.
 | `test_3_completed_run_is_captured_byte_identically` | a normal completion is captured byte-for-byte, for both `require_green` values |
 | `test_4_plant_restoring_the_early_return_makes_arm_1_fail` | with the early return put back, no capture is written and the old message returns -- the arm is red for the defect |
 
-`arm_results.json` is derived from the harness run's junit XML by `gen_arm_results.py` (no hand-typed
-verdicts, no timings read); `metrics.json` is derived from it by `gen_metrics.py`. `output.log` is the
-arms' log.
+`arm_results.json` is derived from the harness run's verbose log (`output.log`) by `gen_arm_results.py`
+(no hand-typed verdicts, no timings read); `metrics.json` is derived from it by `gen_metrics.py`. The
+chain is auditable end to end: `output.log` -> `arm_results.json` -> `metrics.json`.
+
+The log is written with the harness checkout and the interpreter replaced by `$HARNESS_ROOT` and
+`$HARNESS_PYTHON`, because an artifact may not cite a prunable worktree: this bead's first submission
+was refused for exactly that, and the substitution is the fix (every test id and verdict is untouched).
 
 ## Not claimed
 
@@ -71,7 +75,7 @@ HARNESS_ROOT=<checkout of pi-research-lab at branch lab/gpu-sim-dynw> \
   bash experiments/gpu-sim-dynw/run.sh
 ```
 
-re-runs the four arms, regenerates `arm_results.json` from the junit XML and refuses if it differs from
+re-runs the four arms, regenerates `arm_results.json` from the (sanitized) log and refuses if it differs from
 the committed bytes, then regenerates `metrics.json` and refuses on any difference. Without
 `HARNESS_ROOT` it still regenerates the record, which is what the gate's staleness stage asks of it.
 Nothing tracked is written: every intermediate goes to `.lab/tmp/dynw-record/`.

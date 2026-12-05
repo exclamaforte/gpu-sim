@@ -1,38 +1,40 @@
 #!/usr/bin/env python3
-"""gpu-sim-dynw: derive arm_results.json from the harness arms' junit XML.
+"""gpu-sim-dynw: derive arm_results.json from the harness arms' verbose log.
 
-No hand-typed verdicts: every arm's outcome is read from the testcase the
-harness actually ran, and the exit code is passed in from the live process.
-Deterministic (testcase names + verdict tags only; pytest's timings are not
-read), so a fresh run either reproduces the committed bytes or refuses.
+No hand-typed verdicts: every arm's outcome is read from the `PASSED`/`FAILED`/
+`ERROR`/`SKIPPED` line pytest printed for it, and the exit code is passed in
+from the live process. Deterministic (test ids + verdict tokens only), so a
+fresh run either reproduces the committed bytes or refuses.
 
-Usage: gen_arm_results.py <junit.xml> <exit_code>
+The log is the COMMITTED artifact (output.log), which is what makes the chain
+auditable end to end: output.log -> arm_results.json -> metrics.json.
+
+Usage: gen_arm_results.py <log> <exit_code>
 """
 import json
+import re
 import sys
-import xml.etree.ElementTree as ET
 
 # The command is named without the harness checkout's path: a prunable
-# worktree must not be cited by an artifact (measured on gpu-sim-9jpn), so the
-# checkout is an argument ($HARNESS_ROOT), never a recorded location.
+# worktree must not be cited by an artifact (measured on gpu-sim-9jpn and
+# again on this bead's first submission), so the checkout is an argument
+# ($HARNESS_ROOT), never a recorded location.
 ARMS_COMMAND = ["$HARNESS_PYTHON", "-m", "pytest", "-v",
-                "--junitxml=arms.xml", "tests/test_dynw_partial_capture.py"]
+                "tests/test_dynw_partial_capture.py"]
 ARMS_SUITE = "tests/test_dynw_partial_capture.py"
+LINE = re.compile(r"^(\S+::\S+)\s+(PASSED|FAILED|ERROR|SKIPPED)\b", re.M)
+VERDICTS = {"PASSED": "pass", "FAILED": "failure", "ERROR": "error",
+            "SKIPPED": "skipped"}
 
 
-def build(xml_path, exit_code):
-    root = ET.parse(xml_path).getroot()
+def build(log_path, exit_code):
+    text = open(log_path, encoding="utf-8", errors="replace").read()
     arms = {}
-    for tc in root.iter("testcase"):
-        verdict = "pass"
-        for child in tc:
-            if child.tag in ("failure", "error"):
-                verdict = child.tag
-            elif child.tag == "skipped":
-                verdict = "skipped"
-        arms[tc.get("name")] = verdict
+    for test_id, verdict in LINE.findall(text):
+        arms[test_id.split("::", 1)[1]] = VERDICTS[verdict]
     if not arms:
-        raise SystemExit("gen_arm_results: the junit XML names no testcase; "
+        raise SystemExit("gen_arm_results: the log names no testcase verdict "
+                         "(collection error, or pytest did not run with -v); "
                          "an empty arm table is not a measurement")
     return {
         "bead": "gpu-sim-dynw",

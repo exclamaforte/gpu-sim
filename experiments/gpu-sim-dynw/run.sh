@@ -24,10 +24,16 @@ if [[ -n "$HARNESS" ]]; then
     [[ -x "$PY" ]] || PY=python3
     ( cd "$HARNESS" && env -u LAB_ROOT -u LAB_ROLE -u LAB_BRIDGE_SOCK \
         CUDA_VISIBLE_DEVICES= "$PY" -m pytest -v \
-        --junitxml="$SCRATCH/arms.xml" tests/test_dynw_partial_capture.py ) \
-        > "$SCRATCH/arms.log" 2>&1
-    echo "harness arms exit 0 (log $SCRATCH/arms.log)"
-    python3 "$HERE/gen_arm_results.py" "$SCRATCH/arms.xml" 0 > "$SCRATCH/arm_results.json"
+        tests/test_dynw_partial_capture.py ) > "$SCRATCH/arms.raw" 2>&1
+    echo "harness arms exit 0 (raw log $SCRATCH/arms.raw)"
+    # SANITIZED, deliberately: an artifact may not cite a prunable worktree (this
+    # bead's first submission was refused for exactly that), so the checkout and
+    # the interpreter are replaced by the arguments they came from. The committed
+    # output.log is this same transformation of the same command.
+    PYREAL="$( "$PY" -c 'import sys; print(sys.executable)' )"
+    sed -e "s|$PYREAL|\$HARNESS_PYTHON|g" -e "s|$HARNESS|\$HARNESS_ROOT|g" \
+        "$SCRATCH/arms.raw" > "$SCRATCH/arms.log"
+    python3 "$HERE/gen_arm_results.py" "$SCRATCH/arms.log" 0 > "$SCRATCH/arm_results.json"
     if ! diff -u "$HERE/arm_results.json" "$SCRATCH/arm_results.json"; then
         echo "REFUSE: arm_results.json is not what a fresh run of the harness arms produces"
         exit 1

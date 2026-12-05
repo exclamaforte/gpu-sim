@@ -4,19 +4,19 @@
   "claim": "a suite TIMEOUT writes its partial child output to the same stable capture path the completed run uses, under a PARTIAL header naming the budget that was exceeded, and the refusal text names that path -- so a timeout says whether it was the budget (fwc6) or one hanging test (a test defect)",
   "not_claimed": "(i) that the cap itself is right or wrong -- SUITE_HARD_CAP is untouched; this change only stops discarding the evidence that shows whether the cap was the cause; (ii) that the absolute-cap stall path keeps its partial output -- it is a different early return in the same function and stays as it was, named in FINDING.md; (iii) that this record's local generation proves the harness fix -- the proof is the harness branch's own arms plus the restart the PI drives",
   "arms": {
-    "test_1_timeout_leaves_the_partial_log_and_names_it": {
+    "PartialCaptureTest::test_1_timeout_leaves_the_partial_log_and_names_it": {
       "n_effective": 1,
       "verdict": "pass"
     },
-    "test_2_capture_is_marked_partial_and_carries_the_budget": {
+    "PartialCaptureTest::test_2_capture_is_marked_partial_and_carries_the_budget": {
       "n_effective": 1,
       "verdict": "pass"
     },
-    "test_3_completed_run_is_captured_byte_identically": {
+    "PartialCaptureTest::test_3_completed_run_is_captured_byte_identically": {
       "n_effective": 1,
       "verdict": "pass"
     },
-    "test_4_plant_restoring_the_early_return_makes_arm_1_fail": {
+    "PartialCaptureTest::test_4_plant_restoring_the_early_return_makes_arm_1_fail": {
       "n_effective": 1,
       "verdict": "pass"
     }

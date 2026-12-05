@@ -2,7 +2,8 @@
 """gpu-sim-dynw: the record, generated from the committed arm results.
 
 Every number here is derived from experiments/gpu-sim-dynw/arm_results.json,
-which gen_arm_results.py derives from the harness arms' junit XML. Nothing is
+which gen_arm_results.py derives from the committed arm log (output.log).
+Nothing is
 hand-typed: the arm verdicts and the exit code are copied from the live run.
 Writes metrics.json beside itself (or to argv[1]), and nothing else.
 
