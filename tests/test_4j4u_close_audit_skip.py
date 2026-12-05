@@ -1,4 +1,5 @@
 """Guard: close audit reports UNVERIFIABLE (rc=1) in a checkout with no beads DB (gpu-sim-4j4u rework)."""
+import pytest
 import subprocess, os, tempfile, shutil
 from pathlib import Path
 
