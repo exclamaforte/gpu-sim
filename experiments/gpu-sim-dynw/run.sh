@@ -22,10 +22,16 @@ HARNESS="${HARNESS_ROOT:-}"
 if [[ -n "$HARNESS" ]]; then
     PY="$HARNESS/bin/python"
     [[ -x "$PY" ]] || PY=python3
+    # The exit code recorded in arm_results.json is the LIVE process's, not a
+    # literal: a set -e abort would otherwise make the field an asserted value
+    # wearing a derived value's clothes (reviewer item b on this bead).
+    set +e
     ( cd "$HARNESS" && env -u LAB_ROOT -u LAB_ROLE -u LAB_BRIDGE_SOCK \
         CUDA_VISIBLE_DEVICES= "$PY" -m pytest -v \
         tests/test_dynw_partial_capture.py ) > "$SCRATCH/arms.raw" 2>&1
-    echo "harness arms exit 0 (raw log $SCRATCH/arms.raw)"
+    ARMS_RC=$?
+    set -e
+    echo "harness arms exit $ARMS_RC (raw log $SCRATCH/arms.raw)"
     # SANITIZED, deliberately: an artifact may not cite a prunable worktree (this
     # bead's first submission was refused for exactly that), so the checkout and
     # the interpreter are replaced by the arguments they came from. The committed
@@ -33,9 +39,14 @@ if [[ -n "$HARNESS" ]]; then
     PYREAL="$( "$PY" -c 'import sys; print(sys.executable)' )"
     sed -e "s|$PYREAL|\$HARNESS_PYTHON|g" -e "s|$HARNESS|\$HARNESS_ROOT|g" \
         "$SCRATCH/arms.raw" > "$SCRATCH/arms.log"
-    python3 "$HERE/gen_arm_results.py" "$SCRATCH/arms.log" 0 > "$SCRATCH/arm_results.json"
+    python3 "$HERE/gen_arm_results.py" "$SCRATCH/arms.log" "$ARMS_RC" \
+        > "$SCRATCH/arm_results.json"
     if ! diff -u "$HERE/arm_results.json" "$SCRATCH/arm_results.json"; then
         echo "REFUSE: arm_results.json is not what a fresh run of the harness arms produces"
+        exit 1
+    fi
+    if [[ "$ARMS_RC" -ne 0 ]]; then
+        echo "REFUSE: the harness arms exited $ARMS_RC"
         exit 1
     fi
     echo "OK: arm_results.json matches a fresh run of the harness arms"

@@ -75,8 +75,11 @@ HARNESS_ROOT=<checkout of pi-research-lab at branch lab/gpu-sim-dynw> \
   bash experiments/gpu-sim-dynw/run.sh
 ```
 
-re-runs the four arms, regenerates `arm_results.json` from the (sanitized) log and refuses if it differs from
-the committed bytes, then regenerates `metrics.json` and refuses on any difference. Without
+re-runs the four arms, regenerates `arm_results.json` from the (path-sanitized) log and refuses if it differs
+from the committed bytes. "Sanitized" means PATHS only: the checkout and the interpreter are replaced by
+`$HARNESS_ROOT`/`$HARNESS_PYTHON`, while the tool versions and the `4 passed in Xs` line stay as the tools
+printed them. Reproducibility is asserted on `arm_results.json` (test ids + verdict tokens), never on the
+timing line, which is why the log keeps it honestly instead of being scrubbed to look deterministic., then regenerates `metrics.json` and refuses on any difference. Without
 `HARNESS_ROOT` it still regenerates the record, which is what the gate's staleness stage asks of it.
 Nothing tracked is written: every intermediate goes to `.lab/tmp/dynw-record/`.
 
