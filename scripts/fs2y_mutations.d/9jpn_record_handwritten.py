@@ -7,7 +7,7 @@ parse error.
 import os
 
 MUTATIONS = {"9jpn_record_handwritten":
-             "9jpn: the committed record is not what its generator produces (a hand-written claim)"}
+             "9jpn: the record drifts from its generator (a hand-written claim)"}
 
 
 def apply(root):
