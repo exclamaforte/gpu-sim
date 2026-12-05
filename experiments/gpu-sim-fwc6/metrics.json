@@ -1,0 +1,219 @@
+{
+  "buckets": {
+    "0-1s": 1562,
+    "1-5s": 57,
+    "20-60s": 10,
+    "5-20s": 18,
+    "60-300s": 3,
+    ">=300s": 1
+  },
+  "candidate_thresholds_s": [
+    5,
+    10,
+    20,
+    30,
+    60,
+    120,
+    300
+  ],
+  "cpu_total_s": 320.63,
+  "excluded_by_file": {
+    "tests/test_e2lf_gate_append_only.py": {
+      "funcs": 1,
+      "wall_s": 409.394
+    },
+    "tests/test_error_budget_ranking.py": {
+      "funcs": 1,
+      "wall_s": 197.536
+    },
+    "tests/test_hsuv_manifest_relative.py": {
+      "funcs": 1,
+      "wall_s": 68.764
+    },
+    "tests/test_ledger_node_ids.py": {
+      "funcs": 1,
+      "wall_s": 65.247
+    }
+  },
+  "fast_lane": {
+    "budget_s": 1000.0,
+    "count": 1647,
+    "fits": true,
+    "headroom_s": 287.871,
+    "projected_s": 712.129
+  },
+  "slow_lane": {
+    "count": 4,
+    "cpu_sum_s": 195.12,
+    "share_pct": 51.0,
+    "threshold_s": 60.0,
+    "wall_sum_s": 740.941
+  },
+  "tests_total": 1651,
+  "threshold_curve": [
+    {
+      "excluded_functions": 32,
+      "excluded_share_pct": 86.1,
+      "excluded_wall_s": 1250.611,
+      "fast_projected_s": 202.459,
+      "fits_budget": true,
+      "threshold_s": 5
+    },
+    {
+      "excluded_functions": 20,
+      "excluded_share_pct": 80.6,
+      "excluded_wall_s": 1171.575,
+      "fast_projected_s": 281.495,
+      "fits_budget": true,
+      "threshold_s": 10
+    },
+    {
+      "excluded_functions": 14,
+      "excluded_share_pct": 75.5,
+      "excluded_wall_s": 1096.869,
+      "fast_projected_s": 356.201,
+      "fits_budget": true,
+      "threshold_s": 20
+    },
+    {
+      "excluded_functions": 9,
+      "excluded_share_pct": 67.2,
+      "excluded_wall_s": 977.117,
+      "fast_projected_s": 475.953,
+      "fits_budget": true,
+      "threshold_s": 30
+    },
+    {
+      "excluded_functions": 4,
+      "excluded_share_pct": 51.0,
+      "excluded_wall_s": 740.941,
+      "fast_projected_s": 712.129,
+      "fits_budget": true,
+      "threshold_s": 60
+    },
+    {
+      "excluded_functions": 2,
+      "excluded_share_pct": 41.8,
+      "excluded_wall_s": 606.93,
+      "fast_projected_s": 846.14,
+      "fits_budget": true,
+      "threshold_s": 120
+    },
+    {
+      "excluded_functions": 1,
+      "excluded_share_pct": 28.2,
+      "excluded_wall_s": 409.394,
+      "fast_projected_s": 1043.676,
+      "fits_budget": false,
+      "threshold_s": 300
+    }
+  ],
+  "top20": [
+    {
+      "cpu_s": 0.02,
+      "test": "tests/test_e2lf_gate_append_only.py::test_stage_fails_on_induced_violation_and_leaves_no_worktree",
+      "wall_s": 409.394
+    },
+    {
+      "cpu_s": 195.0,
+      "test": "tests/test_error_budget_ranking.py::TestErrorBudgetRanking::test_bw_anchor",
+      "wall_s": 197.536
+    },
+    {
+      "cpu_s": 0.02,
+      "test": "tests/test_hsuv_manifest_relative.py::TestHsuvBuildScratch::test_build_into_scratch_produces_byte_identical_manifest",
+      "wall_s": 68.764
+    },
+    {
+      "cpu_s": 0.08,
+      "test": "tests/test_ledger_node_ids.py::TestLedgerNodeIds::test_all_rows_resolve",
+      "wall_s": 65.247
+    },
+    {
+      "cpu_s": 0.01,
+      "test": "tests/test_bch9.py::TestBch9::test_metrics_reproducible",
+      "wall_s": 56.601
+    },
+    {
+      "cpu_s": 0.0,
+      "test": "tests/test_bch9.py::TestBch9::test_elq2_cross_check_zero_mismatches",
+      "wall_s": 56.49
+    },
+    {
+      "cpu_s": 0.0,
+      "test": "tests/test_4j4u_close_audit_skip.py::test_close_audit_audits_with_db",
+      "wall_s": 54.085
+    },
+    {
+      "cpu_s": 0.08,
+      "test": "tests/test_bd_ready_filter.py::TestAgainstTheRealDatabase::test_a_bead_blocked_by_an_OPEN_issue_stays_hidden",
+      "wall_s": 35.178
+    },
+    {
+      "cpu_s": 32.08,
+      "test": "tests/test_overfit_111.py::TestOverfitSanity::test_overfits_fixed_real_subset",
+      "wall_s": 33.822
+    },
+    {
+      "cpu_s": 26.82,
+      "test": "tests/test_training_loop_96.py::TestLoopOnRealData::test_train_eval_checkpoint_resume",
+      "wall_s": 27.119
+    },
+    {
+      "cpu_s": 18.6,
+      "test": "tests/test_96uk_mutation_byte_length.py::MutationByteLengthTest::test_every_mutation_changes_byte_length",
+      "wall_s": 24.925
+    },
+    {
+      "cpu_s": 0.04,
+      "test": "tests/test_bd_ready_filter.py::TestStatusLookupFailsLoudly::test_the_live_map_is_not_all_closed",
+      "wall_s": 24.83
+    },
+    {
+      "cpu_s": 0.46,
+      "test": "tests/test_close_requires_artifact.py::TestCoverageMustBeProven::test_a_fully_covering_query_is_proven",
+      "wall_s": 21.774
+    },
+    {
+      "cpu_s": 19.92,
+      "test": "tests/test_3v6d3_nccl_enforce.py::test_allreduce_trace_has_enforced_within_5pct",
+      "wall_s": 21.104
+    },
+    {
+      "cpu_s": 0.0,
+      "test": "tests/test_append_only.py::TestLedgerNodeIds::test_ledger_node_ids_resolve",
+      "wall_s": 15.447
+    },
+    {
+      "cpu_s": 0.0,
+      "test": "tests/test_sensitivity_radius.py::test_script_runs",
+      "wall_s": 13.566
+    },
+    {
+      "cpu_s": 0.0,
+      "test": "tests/test_qpzu_ci_gates_budget.py::test_a_hang_above_the_old_plant_value_still_names_itself",
+      "wall_s": 13.036
+    },
+    {
+      "cpu_s": 0.0,
+      "test": "tests/test_6f9q_collect_ignore.py::test_collect_only_clean",
+      "wall_s": 11.657
+    },
+    {
+      "cpu_s": 0.01,
+      "test": "tests/test_g8wc_gqa.py::test_train_accepts_n_kv_heads",
+      "wall_s": 10.624
+    },
+    {
+      "cpu_s": 0.01,
+      "test": "tests/test_s11n_stage_teardown.py::TestStageTeardown::test_the_stage_refuses_to_remove_a_tree_whose_job_cannot_be_settled",
+      "wall_s": 10.376
+    }
+  ],
+  "top20_share_pct": 80.6,
+  "top20_wall_sum_s": 1171.575,
+  "wall_max_s": 409.394,
+  "wall_median_s": 0.013,
+  "wall_p90_s": 0.191,
+  "wall_total_s": 1453.07
+}

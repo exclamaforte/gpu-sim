@@ -1,0 +1,15 @@
+{
+  "bead": "gpu-sim-fwc6",
+  "fast_lane_budget_s": 1000.0,
+  "fast_lane_command": "python -m pytest -m 'not multiproc' tests/",
+  "full_lane_command": "GPUSIM_FULL_SUITE=1 python -m pytest -m 'not multiproc' tests/",
+  "marker": "slow",
+  "measurement": {
+    "conditions": "conditions.json",
+    "durations": "durations.json",
+    "how": "python -m pytest -m 'not multiproc' tests/ in the full lane"
+  },
+  "rule": "A test function whose committed MEASURED wall time is at or above 60 s carries @pytest.mark.slow and runs in the full/nightly lane. The gate's fast lane deselects it; GPUSIM_FULL_SUITE=1 runs everything. The decision is made from the committed measurement under the conditions recorded in conditions.json, never from a live run, because on this shared box a live wall time cannot tell 'slower test' from 'busy neighbour'.",
+  "slow_lane_threshold_s": 60.0,
+  "why_60s": "The measured distribution has one clean structural break: two tests cost 409 s and 197 s, then the next four cost 69 s, 65 s, 57 s, 57 s, and everything else is under a minute. A 60 s threshold keeps EVERY test that fits a minute-scale gate and moves the four that cost more than a minute; those four are 51% of the measured per-test wall time. Lower thresholds buy less than they cost: 30 s moves nine functions but saves only another 235 s over 60 s, and those five extra are real-database and manifest checks that the gate should keep."
+}

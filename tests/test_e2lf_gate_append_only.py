@@ -17,6 +17,7 @@ the offending row -- `rc != 0` alone would also be satisfied by a missing file,
 a syntax error or a timeout, which is the failure mode that let three
 "plants" look green earlier in this repo.
 """
+import pytest
 import json
 import sys
 import os
@@ -73,6 +74,7 @@ def test_gate_runs_the_stage_script_not_an_inline_walk():
 # stage REACHES the walker and that a violation is caught by name.
 
 
+@pytest.mark.slow
 def test_stage_fails_on_induced_violation_and_leaves_no_worktree():
     tmp = Path(tempfile.mkdtemp(prefix="e2lf-stage-", dir=str(ROOT / ".lab" / "tmp")))
     tw = tmp / "tw"

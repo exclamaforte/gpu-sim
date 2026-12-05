@@ -7,6 +7,7 @@ import os
 import signal
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -30,6 +31,7 @@ _PYCACHE_DIR.mkdir(parents=True, exist_ok=True)
 sys.pycache_prefix = str(_PYCACHE_DIR)
 os.environ.setdefault("PYTHONPYCACHEPREFIX", str(_PYCACHE_DIR))
 
+from scripts import suite_lanes as lanes
 from scripts.check_libfakegpu_fresh import assert_fresh
 
 
@@ -58,6 +60,18 @@ def pytest_configure(config):
                   "repository (see gpu-sim-ztree).", file=sys.stderr)
     config.addinivalue_line("markers", "slow: marks tests as slow (deselect with -m 'not slow')")
     config.addinivalue_line("markers", "multiproc: marks tests that spawn multiple processes (skip under contention)")
+
+
+def pytest_collection_modifyitems(config, items):
+    """gpu-sim-fwc6: the FAST lane deselects slow-marked tests; the full lane keeps them.
+
+    The rule, the threshold and the measured list are in scripts/suite_lanes.py and
+    experiments/gpu-sim-fwc6/: a test is marked slow when its MEASURED wall time is at
+    or above the threshold, so the gate stops paying for it on every submission while
+    GPUSIM_FULL_SUITE=1 still runs every test. The count is reported at session end.
+    """
+    config._slow_lane_deselected = lanes.deselect_slow(config, items)
+
 
 
 # Default wall budget for one test. gpu-sim-kme7: a test whose LEGITIMATE workload is bigger than this
@@ -103,6 +117,11 @@ def _handler(signum, frame):
 
 _CURRENT_BUDGET = [PER_TEST_BUDGET_S]
 
+# gpu-sim-fwc6: wall time this session spent inside each test, for the lane REPORT at
+# session end. Report-only by design: on a shared box a wall-time trip cannot tell a
+# slower test from a busy neighbour, so it never decides pass/fail (gpu-sim-kme7).
+_SESSION_WALLS = {}
+
 
 @pytest.fixture(autouse=True)
 def _per_test_timeout(request):
@@ -110,8 +129,10 @@ def _per_test_timeout(request):
     _CURRENT_BUDGET[0] = budget
     signal.signal(signal.SIGALRM, _handler)
     signal.alarm(budget)
+    started = time.monotonic()
     yield
     signal.alarm(0)
+    _SESSION_WALLS[request.node.nodeid] = time.monotonic() - started
 
 
 def _dirty_paths():
@@ -190,8 +211,33 @@ def _tree_janitor(request):
         )
 
 
+def _report_lanes(session):
+    """gpu-sim-fwc6: print which lane ran, and what this run measured over the threshold.
+
+    Report-only: the lane DECISION comes from the committed measurement
+    (experiments/gpu-sim-fwc6/), never from this run's wall times, and this run never
+    fails on a timing number (gpu-sim-kme7: a busy neighbour is not a product defect).
+    """
+    if lanes.full_suite_requested():
+        print("\n[conftest] suite lane: FULL (slow-marked tests included)")
+    else:
+        dropped = getattr(session.config, "_slow_lane_deselected", 0)
+        print(f"\n[conftest] suite lane: fast -- {dropped} slow-marked item(s) deselected; "
+              f"GPUSIM_FULL_SUITE=1 runs every test")
+    over = lanes.report_over_threshold(_SESSION_WALLS)
+    if over:
+        print("[conftest] at/over the %.0fs slow-lane threshold in THIS run (report only):"
+              % lanes.SLOW_LANE_THRESHOLD_S)
+        for wall, nodeid in over[:20]:
+            print("    %7.1fs  %s" % (wall, nodeid))
+    print("[conftest] per-test wall total %.1fs over %d tests; fast-lane budget %.0fs"
+          % (sum(_SESSION_WALLS.values()), len(_SESSION_WALLS),
+             lanes.FAST_LANE_BUDGET_S))
+
+
 def pytest_sessionfinish(session, exitstatus):
     """Fail loudly if the suite left the repository somewhere else than it found it."""
+    _report_lanes(session)
     start_branch = getattr(session.config, "_start_branch", None)
     if not start_branch:
         return                      # not the main tree (a scratch worktree): nothing to guard

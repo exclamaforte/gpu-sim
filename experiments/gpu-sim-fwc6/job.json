@@ -1,0 +1,14 @@
+{
+  "bead": "gpu-sim-fwc6",
+  "ts_jobs": [],
+  "gpu_used": false,
+  "cpu_only": true,
+  "cpu_runs": [
+    {
+      "command": "python experiments/gpu-sim-fwc6/measure_durations.py .lab/tmp/fwc6-measure-1",
+      "exit_code": 1,
+      "log": "experiments/gpu-sim-fwc6/output.log",
+      "what": "one full-lane suite run (GPUSIM_FULL_SUITE=1) recording per-test wall and CPU time; exit 1 because the run included the not-yet-derived fwc6 policy tests and two worktree-state checks"
+    }
+  ]
+}
