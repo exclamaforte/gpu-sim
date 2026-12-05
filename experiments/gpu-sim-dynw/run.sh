@@ -37,9 +37,23 @@ else
     echo "note: HARNESS_ROOT unset -- the arms are not re-run; the record is regenerated below"
 fi
 
-python3 "$HERE/gen_metrics.py" "$SCRATCH/metrics.json" > /dev/null
-if ! diff -u "$HERE/metrics.json" "$SCRATCH/metrics.json"; then
-    echo "REFUSE: metrics.json is not what gen_metrics.py produces from arm_results.json"
-    exit 1
+# The record is an OUTPUT of this command (measure.json declares it): the
+# staleness stage moves metrics.json aside and requires the measuring mode to
+# recreate it, then compares the bytes itself. So the generator writes it in
+# place -- and when a prior copy exists here, a mismatch is refused after the
+# committed bytes are put back, so a drifted tree never keeps its own rewrite.
+SNAPSHOT="$SCRATCH/metrics.before.json"
+if [[ -f "$HERE/metrics.json" ]]; then
+    cp "$HERE/metrics.json" "$SNAPSHOT"
 fi
-echo "OK: metrics.json matches a fresh generation from the committed arm results"
+python3 "$HERE/gen_metrics.py" > /dev/null
+if [[ -f "$SNAPSHOT" ]]; then
+    if ! diff -u "$SNAPSHOT" "$HERE/metrics.json"; then
+        cp "$SNAPSHOT" "$HERE/metrics.json"
+        echo "REFUSE: metrics.json is not what gen_metrics.py produces from arm_results.json"
+        exit 1
+    fi
+    echo "OK: metrics.json matches a fresh generation from the committed arm results"
+else
+    echo "OK: metrics.json regenerated (no prior copy existed in this tree)"
+fi
