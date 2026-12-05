@@ -98,3 +98,20 @@ a pass.
 The 29 pre-fix entries were evicted (`kept 0, dropped 29`; backup under `.lab/tmp/`) so
 the gate takes a cache MISS and judges the live capture. The eviction is a stopgap; the
 fix is 9jpn's writer, which stores `summary_present` so absence stays INCOMPLETE.
+
+## The neighbouring harness test (the reviewer's NEEDS-REWORK blocker)
+
+The harness's own `tests/test_lab.py::UnitSuiteConfigTest::test_timeout_reports` asserted the exact
+pre-fix string, so the first version of the fix left the harness suite red. The rework updates that
+assertion deliberately (the exact new string, with the capture path; the file exists and starts
+`PARTIAL:`), adds the `partial log UNAVAILABLE` case, and keeps the timeout outcome independent of
+whether the diagnostic could be saved.
+
+Evidence, recomputed in this environment at the reworked harness tip: `tests/test_lab.py` plus the six
+neighbouring files (`test_5ggi_quota_defer`, `test_63lc_stale_close_expiry`, `test_dhvr_suite_budget`,
+`test_n43l_paired_host`, `test_qilx_gate_deferral`, `test_se8m_gate_abort`) plus these four arms =
+**1198 passed / 2 skipped / 0 failed**; at the pre-fix parent, in a disposable worktree,
+`tests/test_lab.py` alone = **1104 passed / 2 skipped / 0 failed**. Zero failing ids at both tips, so
+the delta is empty: no id is new and none was resolved. (The reviewer measured 14 pre-existing failures
+at both tips in their environment; the delta is empty in both accounts, which is the property that
+matters -- this record cannot see that suite, so the delta, not the record, is the evidence.)
