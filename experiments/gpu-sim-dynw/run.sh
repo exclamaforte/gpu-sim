@@ -10,6 +10,8 @@
 # No tracked file is written: everything goes to .lab/tmp/dynw-record and is
 # diffed against the committed bytes.
 set -euo pipefail
+# v5l3 pin coverage: every experiments/*/run.sh carries the five BLAS/OpenMP pins.
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 NUMEXPR_NUM_THREADS=1
 HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
 SCRATCH="$REPO/.lab/tmp/dynw-record"
