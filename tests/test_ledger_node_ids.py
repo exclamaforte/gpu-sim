@@ -38,7 +38,6 @@ def _normalize(node):
 
 
 class TestLedgerNodeIds(unittest.TestCase):
-    @pytest.mark.slow
     def test_all_rows_resolve(self):
         for entry in _load_entries():
             node = entry.get("test")

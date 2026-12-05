@@ -23,8 +23,8 @@ experiments/gpu-sim-fwc6/policy.json.
 """
 import os
 
-SLOW_LANE_THRESHOLD_S = 60.0
-FAST_LANE_BUDGET_S = 1000.0
+SLOW_LANE_THRESHOLD_S = 90.0
+FAST_LANE_BUDGET_S = 1100.0
 FULL_SUITE_ENV = "GPUSIM_FULL_SUITE"
 MARKER = "slow"
 

@@ -38,7 +38,6 @@ class TestHsuvManifestRelative:
 
 
 class TestHsuvBuildScratch:
-    @pytest.mark.slow
     def test_build_into_scratch_produces_byte_identical_manifest(self):
         assert shutil.which("nvcc") is not None, "nvcc required"
         committed = json.loads(MANIFEST.read_text())
