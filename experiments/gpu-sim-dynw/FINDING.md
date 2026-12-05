@@ -79,3 +79,19 @@ re-runs the four arms, regenerates `arm_results.json` from the (sanitized) log a
 the committed bytes, then regenerates `metrics.json` and refuses on any difference. Without
 `HARNESS_ROOT` it still regenerates the record, which is what the gate's staleness stage asks of it.
 Nothing tracked is written: every intermediate goes to `.lab/tmp/dynw-record/`.
+
+## Interaction with the candidate-suite cache (observed 2026-12-05T19:47Z)
+
+A timeout now leaves a PARTIAL capture that names its budget. The gate must not certify
+one as a green suite verdict, and this bead's runs showed the same shape from the other
+side: at 19:47Z this branch's gate REUSED a cached green verdict for its tree
+(`.lab/candidate-suite-cache.json` key `bfadb6c348e0`, tree `29b28d26344f`) whose stored
+entry has fields `[delta, detail, outcome, tree, ts]` and no `summary_present`, so the id
+set could not be recovered and the delta was refused as INCOMPLETE. That is gpu-sim-9jpn
+(live until its writer fix lands), and it is the same rule the partial capture needs: a
+capture that does not carry the summary/id set is PARTIAL, and a partial capture is never
+a pass.
+
+The 29 pre-fix entries were evicted (`kept 0, dropped 29`; backup under `.lab/tmp/`) so
+the gate takes a cache MISS and judges the live capture. The eviction is a stopgap; the
+fix is 9jpn's writer, which stores `summary_present` so absence stays INCOMPLETE.
