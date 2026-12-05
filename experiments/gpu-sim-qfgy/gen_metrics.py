@@ -50,12 +50,18 @@ def spread_pct(values):
     return round((max(values) - min(values)) / med * 100.0, 3)
 
 
-def run_arms():
-    """Run the arms with their pins; return (arms_measured, tests_passed, summary)."""
+def run_arms(floor_us=None):
+    """Run the arms with their pins; return (arms_measured, tests_passed, summary).
+
+    floor_us is handed to the arms through the environment: the staleness stage moves the RECORD aside before
+    it runs this command, so an arm that read the record would fail on a file this command is producing.
+    """
     measured = 0
     for path in ARMS:
         measured += len(re.findall(r"^\s*def test_", path.read_text(), flags=re.M))
     env = dict(os.environ, **PINS, CUDA_VISIBLE_DEVICES="", PYTHONDONTWRITEBYTECODE="1")
+    if floor_us is not None:
+        env["GPUSIM_QFGY_SESSION_FLOOR_US"] = repr(float(floor_us))
     out = subprocess.run([sys.executable, "-m", "pytest", "-q", "--no-header", "-p", "no:cacheprovider",
                           *[str(p.relative_to(ROOT)) for p in ARMS]],
                          cwd=str(ROOT), env=env, capture_output=True, text=True, timeout=1800)
@@ -108,7 +114,7 @@ def build():
     if len(floors) != 1:
         raise SystemExit("expected ONE session floor across the run, saw %r" % floors)
     floor = floors[0]
-    arms_measured, tests_passed, arms_line = run_arms()
+    arms_measured, tests_passed, arms_line = run_arms(floor_us=floor)
     ledger = check_ledger()
     return {
         "bead": "gpu-sim-qfgy",

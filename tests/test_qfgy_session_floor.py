@@ -154,8 +154,18 @@ class FixedCorpusAdmissionTest(unittest.TestCase):
             return [json.loads(line) for line in fh if line.strip()]
 
     def _floor(self):
-        """The ONE session floor the fix installs, read from the committed record."""
+        """The ONE session floor the fix installs.
+
+        Read from the committed record for a human running this file, or from the generator's environment
+        when the generator is the one calling: the staleness stage MOVES metrics.json aside before it runs
+        the measuring command, so an arm that opened the record would fail on a file the command is about to
+        produce -- a self-reference, not a measurement (measured: FileNotFoundError, gpu-sim-qfgy).
+        """
         import json
+        import os
+        pinned = os.environ.get("GPUSIM_QFGY_SESSION_FLOOR_US")
+        if pinned:
+            return float(pinned)
         return float(json.loads((REPO / "experiments" / "gpu-sim-qfgy" / "metrics.json").read_text())
                      ["shared_threshold_us"])
 
