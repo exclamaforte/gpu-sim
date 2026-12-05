@@ -1,0 +1,33 @@
+{
+  "bead": "gpu-sim-9pa0",
+  "mode": "device",
+  "hypothesis": "Real NCCL, running a ring all-reduce behind the interposer whose per-pair rates are DERIVED from the declared spine-leaf, obeys the declaration: a 2:1 leaf costs about twice a 1:1 leaf (vg7i's model says 1.968x). The BITE arm (1:1 spec under a 2:1 label) must fail to reproduce the 2:1 ratio, or the run is not reading the spec and every number is worthless.",
+  "inputs": [
+    "experiments/gpu-sim-9pa0/specs.py",
+    "experiments/gpu-sim-9pa0/rate_table.py",
+    "experiments/gpu-sim-9pa0/nccl_allreduce_bw.c",
+    "experiments/gpu-sim-9pa0/run.sh",
+    "experiments/gpu-sim-9pa0/link_table.inc",
+    "experiments/gpu-sim-9pa0/uplink.py",
+    "experiments/gpu-sim-9pa0/scaled_inputs.py"
+  ],
+  "outputs": [
+    "metrics.json"
+  ],
+  "measures": [
+    "busbw per rank per arm (GB/s)",
+    "ratio busbw(1:1)/busbw(2:1) at the multi-MiB size",
+    "plant ratio (1:1 spec under a 2:1 label) and whether it reproduced the 2:1 number",
+    "NCCL topology XML for both specs (detected vs declared)"
+  ],
+  "device_queue": true,
+  "job_ids_in": "metrics.json:jobs[].job_id",
+  "command_device": "python3 experiments/gpu-sim-9pa0/capture.py --arms 1to1,2to1,plant",
+  "command": [
+    "python3",
+    "gen_metrics.py"
+  ],
+  "gpu": false,
+  "wall_bound_s": 120,
+  "why_cpu": "the gate's staleness stage re-derives the RECORD (from the committed raw/scaled inputs and the spec) rather than re-running the device arms: a device arm needs the queue and is declared under command_device with its job ids in job.json/metrics.json"
+}
