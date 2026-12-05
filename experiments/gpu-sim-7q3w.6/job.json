@@ -8,19 +8,19 @@
     {
       "command": "bash experiments/gpu-sim-7q3w.6/run_cpu.sh",
       "exit_code": 0,
-      "log": ".lab/tmp/7q3w6-cpu (stdout)",
+      "log": "experiments/gpu-sim-7q3w.6/output.log",
       "what": "export -> register -> alias both ways -> byte-identical transfer -> probe/refusal counters; RESULT: PASS (0 failures), 12 assertions"
     },
     {
       "command": "python3 -m pytest tests/test_7q3w6_dmabuf_contract.py -x -q",
       "exit_code": 0,
-      "log": "1 passed in 1.26s",
+      "log": "experiments/gpu-sim-7q3w.6/output.log",
       "what": "the same contract, hermetic build (fake driver + shim + binary in .lab/tmp), as the gate runs it"
     },
     {
       "command": "python3 -m pytest tests/test_7q3w3_ibv_exports.py -x -q",
       "exit_code": 0,
-      "log": "3 passed in 0.43s",
+      "log": "experiments/gpu-sim-7q3w.6/output.log",
       "what": "the shim still exports every dlvsym name at its required version after the registration-path change"
     }
   ],
