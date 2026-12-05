@@ -96,36 +96,51 @@ Rules for any scaled run, and they are not optional:
 **The 3-iteration arms were flow-control bound.** Each rank posts 280 MiB per ordered pair over 3 iterations
 (5.834*S per rank per iteration, from the arms' own counters), against `FAKEIB_RING_MB=256`. `ring_put()`
 blocks and sleeps 1 ms per retry when the ring is full (`ibverbs_ring.inc:148-185`), so every arm jammed
-(`ring.jammed: true` for all three in `metrics.json`). The 2to1 arm's blocked senders are exactly the two on the
-slow leaf pairs, which is why it alone was 2.4x slower. **That is flow control, not the declared share.**
+(`ring.jammed: true` for all three in `metrics.json`). **That is flow control, not the declared share** -- and the counters can carry
+only this much: `ring_stall_drops` is 0 in all three arms and there is no per-sender block count, so WHICH
+senders blocked is not derivable from this capture. What is derivable: demand 280.0 MiB per pair exceeded the
+256 MiB ring, all three arms jammed, and the resulting 2.414 exceeds the 1.744 per-WR arithmetic maximum, so it
+cannot be the rate assignment.
 
 **Re-run at the tight design:** 10 iterations, `FAKEIB_RING_MB=1024` (per-pair demand 672 MiB -- the ring holds
 every byte a rank posts, and `ring.jammed` is false for all three arms), same payload, x1000.
 
-| arm | job | busbw (GB/s) | spread | s/iter |
+| arm | job | busbw (GB/s) | spread | mean s/iter (derived) |
 |---|---|---|---|---|
-| 1to1 (declared) | `20261204t151820-bbcbf7cd` | 0.0999 | 0.020 | 0.2953 |
-| plant (1:1 table, 2:1 label) | `20261204t150739-e543d73c` | 0.1045 | 0.0096 | 0.2793 |
-| 2to1 (declared) | `20261204t150835-109a7cdf` | 0.1156 | 0.0086 | 0.2527 |
+| 1to1 (declared) | `20261204t151820-bbcbf7cd` | 0.0999 | 0.020 | 0.293383 |
+| plant (1:1 table, 2:1 label) | `20261204t150739-e543d73c` | 0.1045 | 0.0096 | 0.281148 |
+| 2to1 (declared) | `20261204t150835-109a7cdf` | 0.1156 | 0.0086 | 0.253796 |
+
+NOTE: `output.log` in this directory is the transcript of the UNSCALED 3-iteration capture
+(`20261204t010608`), so its verdict line (`nccl_not_using_the_declared_uplink_share`) is **not** this record's
+verdict -- the record's verdict is `metrics.json:verdict` and the tight arms above. It is kept as a transcript,
+labelled here rather than rewritten.
+
+These are the **derived means** (`uplink_arithmetic.arms[*].mean_elapsed_s_per_iter`), not rank 0: the
+earlier table printed rank 0 (0.2953 / 0.2793 / 0.2527), which disagreed with the record's own means.
 
 1. **The plant bites.** 0.1045 sits 4.6% from the 1:1 arm and 9.6% from the 2:1 arm, and mechanically its
    `spec_key`, counter bytes and per-WR charge are IDENTICAL to the 1:1 arm's (`tests/test_9pa0_rate_table.py`
    asserts the charge equality). The rate **table** reaches the ranks; the **label** does not drive the run. This
    claim survives the tighter design.
 2. **The declared 2:1 share does not cost time on this instrument.** The 2:1 arm is **14% faster**
-   (0.2527 vs 0.2953 s/iter) -- the opposite sign to any declaration. The two 1:1-table runs differ by 5.4%, so
-   14% is outside the replicate noise: a real property of the emulation, not of the wire.
-3. **Why -- and the record no longer argues with itself.** The arithmetic bounds the 2:1 arm **twice**,
-   and both bounds are in `uplink_arithmetic`: with the slow senders' 403 WRs **overlapped** the wire term is
-   **229 ms/iter**, and with them **serialized** its own `makespan_bound_s` is **3.303 s/iter** (33.028 s over
-   10 iterations). The measured 2:1 wall is **0.2538 s/iter**: 9% above the overlapped bound and **13.0x below
-   the serial one**, so the emulation charges roughly the overlapped wire term and not the serial makespan.
-   The earlier "the wire sits at or below the floor" sentence was wrong and is retired: it took one of the two
-   bounds and ignored the other. What the two bounds cannot explain is the **sign** -- at declared rates the
-   2:1 arm carries the LARGER wire term (1.744x per-WR, 1.186x byte-weighted) and measures **14% faster**
-   (0.865), so whatever exceeds the wire term is the emulation's own CPU/scheduling work and it moves the wrong
-   way. Candidate mechanism, still a hypothesis: later completions mean fewer poll iterations per unit time,
-   i.e. less CPU contention.
+   (0.253796 vs 0.293383 s/iter, the derived means) -- the opposite sign to any declaration. The two
+   1:1-table runs differ by the record's **4.17%** (`ratios.replicate_noise_1to1_table`, derived; the earlier
+   "5.4%" was rank-0 arithmetic against a different denominator), so 14% is outside the replicate difference:
+   a real property of the emulation, not of the wire.
+3. **Why -- with the overlap factor MEASURED, not assumed.** The only independent bound is the one the
+   arithmetic produces: with the slow senders' 403 WRs **serialized**, `makespan_bound_s` is **3.303 s/iter**
+   (33.028 s over 10 iterations); for 1:1 it is 1.893 s/iter (18.933 s / 10). The measured 2:1 wall is
+   **0.253796 s/iter**, **13.01x** below its serial bound. That factor is a measurement of the emulation, not a
+   model input: `makespan / (iters x mean)` is the mean number of WRs in flight -- **13.01** for the 2:1 arm and
+   **6.45** for 1:1 (`scaled.wrs_in_flight`). An earlier revision divided the serial bound by an **assumed**
+   overlap of 14.4 to produce a "229 ms/iter overlapped bound" and then reported the measurement as "9% above"
+   it: the measurement compared against itself through an underived factor, and that figure is **deleted**.
+   There is therefore no predicted wire time to compare against; there is a serial bound the emulation beats by
+   13x, and the measured overlap that explains by how much. What the bound cannot explain is the **sign**: at
+   declared rates the 2:1 arm carries the LARGER wire term (1.744x per-WR, 1.186x byte-weighted) and measures
+   **14% faster** (0.865). Candidate mechanism, still a hypothesis: later completions mean fewer poll iterations
+   per unit time, i.e. less CPU contention.
 4. **The scan arithmetic is part of the result.** The declared per-WR charge ratio for a halved pair is
    **1.744** (bandwidth 2x, latency identical: (2b/B+L)/(b/B+L)), the byte-weighted ring ratio is **1.186**, and
    the measured tight ratio is **0.864** -- the 2.414 measured value was 1.384x ABOVE the arithmetic maximum,

@@ -6,15 +6,35 @@
   "jobs": [
     {
       "arm": "1to1",
-      "job_id": "20261204t010608-1b1a4a5a"
+      "job_id": "20261204t151820-bbcbf7cd",
+      "basis": "scaled x1000 (busbw_gbps)"
     },
     {
       "arm": "2to1",
-      "job_id": "20261204t010639-45c8a5b9"
+      "job_id": "20261204t150835-109a7cdf",
+      "basis": "scaled x1000 (busbw_gbps)"
     },
     {
       "arm": "plant",
-      "job_id": "20261204t010655-07322b70"
+      "job_id": "20261204t150739-e543d73c",
+      "basis": "scaled x1000 (busbw_gbps)"
+    }
+  ],
+  "unscaled_jobs": [
+    {
+      "arm": "1to1",
+      "job_id": "20261204t010608-1b1a4a5a",
+      "basis": "unscaled (unscaled_busbw_gbps)"
+    },
+    {
+      "arm": "2to1",
+      "job_id": "20261204t010639-45c8a5b9",
+      "basis": "unscaled (unscaled_busbw_gbps)"
+    },
+    {
+      "arm": "plant",
+      "job_id": "20261204t010655-07322b70",
+      "basis": "unscaled (unscaled_busbw_gbps)"
     }
   ],
   "absolute_rates_are_simulator_bound": "NOT A BANDWIDTH. Per-iteration time at these sizes is dominated by FIXED cost (kernel launches through the shim, fake-runtime work, NCCL per-iteration overhead); the modelled wire costs microseconds. The unscaled busbw is a total-time throughput and must not be quoted as a wire bandwidth. Unscaled arms (large 16MiB): {\"1to1\": 0.053, \"2to1\": 0.103, \"plant\": 0.062}",
@@ -54,7 +74,7 @@
       "rel_distance_to_1to1": 0.046307884856069986,
       "rel_distance_to_2to1": 0.0962162162162163,
       "reads": "rate_table_1to1",
-      "statistically_separated": true,
+      "consistent_with_1to1_table": true,
       "mechanical_note": "the plant's spec_key, counter bytes and per-WR charge are identical to the 1:1 arm's (tests/test_9pa0_rate_table.py asserts the charge equality), so the LABEL hypothesis is eliminated by construction, not only by the numbers",
       "bites": true
     }
@@ -122,7 +142,7 @@
       "rel_distance_to_1to1": 0.046307884856069986,
       "rel_distance_to_2to1": 0.0962162162162163,
       "reads": "rate_table_1to1",
-      "statistically_separated": true,
+      "consistent_with_1to1_table": true,
       "mechanical_note": "the plant's spec_key, counter bytes and per-WR charge are identical to the 1:1 arm's (tests/test_9pa0_rate_table.py asserts the charge equality), so the LABEL hypothesis is eliminated by construction, not only by the numbers",
       "bites": true
     },
@@ -189,7 +209,7 @@
         "rel_distance_to_1to1": 0.046307884856069986,
         "rel_distance_to_2to1": 0.0962162162162163,
         "reads": "rate_table_1to1",
-        "statistically_separated": true,
+        "consistent_with_1to1_table": true,
         "mechanical_note": "the plant's spec_key, counter bytes and per-WR charge are identical to the 1:1 arm's (tests/test_9pa0_rate_table.py asserts the charge equality), so the LABEL hypothesis is eliminated by construction, not only by the numbers",
         "bites": true
       }
@@ -252,11 +272,16 @@
       }
     },
     "retraction": {
-      "ratio_2to1_over_1to1_3iter": 2.414,
-      "why": "the 3-iteration arms demanded 280 MiB per ordered pair against a 256 MiB ring (ring.jammed true on all three), so their senders blocked on a full ring; the tight design demands 672 MiB against 1024 MiB, no sender blocks, and the same two rates give 0.864 instead of 2.414 -- the 2.40 was FLOW CONTROL, not the declared share",
+      "ratio_2to1_over_1to1_3iter": 2.4143891988295856,
+      "why": "the 3-iteration arms demanded 280 MiB per ordered pair against a 256 MiB ring (ring.jammed true on all three), so their senders blocked on a full ring; the tight design demands 672 MiB against 1024 MiB, no sender blocks, and the same two rates give 0.864 instead of 2.414 -- the 2.40 was FLOW CONTROL, not the declared share (the retracted ratio itself is uplink's derived 2.414389, not a typed constant)",
       "never_claimed": true
     },
-    "verdict_basis_note": "the arithmetic bounds the 2:1 arm twice: ~229 ms/iter with the slow senders' WRs overlapped, and 3.303 s/iter serialized (makespan_bound_s 33.028 s / 10 iters). The measured wall, 0.2538 s/iter, is 9% above the overlapped bound and 13.0x below the serial one, so the emulation charges roughly the overlapped wire term -- but the SIGN is wrong: at declared rates the 2:1 arm carries the larger wire term (1.744x per-WR) and measures 14% faster, so the excess over the wire term is the emulation's CPU/scheduling work, not the declaration"
+    "wrs_in_flight": {
+      "1to1": 6.45,
+      "2to1": 13.01,
+      "plant": 6.73
+    },
+    "verdict_basis_note": "the only INDEPENDENT bound is the serial one its own uplink_arithmetic produces: makespan_bound_s 33.028 s / 10 iters = 3.303 s/iter for the 2:1 arm (18.933 s / 10 = 1.893 s/iter for 1:1). The measured wall, 0.2538 s/iter, is 13.01x below the 2:1 bound. That factor is MEASURED, not assumed: makespan/(iters x mean) is the mean number of WRs in flight, 13.01 for the 2:1 arm and 6.45 for 1:1 (wrs_in_flight). An earlier note divided the serial bound by an ASSUMED overlap of 14.4 to get a '229 ms overlapped bound' and then reported the measurement as '9% above' it -- the measurement compared against itself, with an underived factor; that figure is deleted. What the bounds cannot explain is the SIGN: at declared rates the 2:1 arm carries the larger wire term (1.744x per-WR, 1.186x byte-weighted) and measures 14% faster, so whatever exceeds the wire term is the emulation's CPU/scheduling work, not the declaration"
   },
   "uplink_arithmetic": {
     "model_ratio_vg7i": 1.968,
@@ -936,7 +961,7 @@
       "rel_distance_to_1to1": 0.046307884856069986,
       "rel_distance_to_2to1": 0.0962162162162163,
       "reads": "rate_table_1to1",
-      "statistically_separated": true,
+      "consistent_with_1to1_table": true,
       "mechanical_note": "the plant's spec_key, counter bytes and per-WR charge are identical to the 1:1 arm's (tests/test_9pa0_rate_table.py asserts the charge equality), so the LABEL hypothesis is eliminated by construction, not only by the numbers",
       "bites": true
     }

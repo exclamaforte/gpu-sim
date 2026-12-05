@@ -74,6 +74,14 @@ def _scaled_section(arith) -> dict:
     """
     tight = _scaled_arms(SCALED, arith)
     loose = _scaled_arms(SCALED_3ITER, arith)
+    ratios = arith.get("ratios") or {}
+    ratio_3iter = ratios.get("measured_2to1_over_1to1_3iter_retracted")
+    in_flight = {}
+    for name, arm_data in (arith.get("arms") or {}).items():
+        mean, mk, iters = (arm_data.get("mean_elapsed_s_per_iter"),
+                           arm_data.get("makespan_bound_s"), arm_data.get("iters_large"))
+        if mean and mk and iters:
+            in_flight[name] = round(mk / (iters * mean), 2)
     one, two = tight["busbw_gbps"].get("1to1"), tight["busbw_gbps"].get("2to1")
     plant = tight["busbw_gbps"].get("plant")
     if one and two and plant:
@@ -82,7 +90,8 @@ def _scaled_section(arith) -> dict:
             "value_gbps": plant, "one_to_one_gbps": one, "two_to_one_gbps": two,
             "rel_distance_to_1to1": d1, "rel_distance_to_2to1": d2,
             "reads": "rate_table_1to1" if d1 < d2 else "label_2to1",
-            "statistically_separated": d2 > 2.0 * d1,
+            # named as CONSISTENCY, not separation: one replicate, and the real argument is mechanical
+            "consistent_with_1to1_table": d1 < d2,
             "mechanical_note": ("the plant's spec_key, counter bytes and per-WR charge are identical to the "
                                 "1:1 arm's (tests/test_9pa0_rate_table.py asserts the charge equality), so the "
                                 "LABEL hypothesis is eliminated by construction, not only by the numbers"),
@@ -96,23 +105,31 @@ def _scaled_section(arith) -> dict:
             "tight": tight,
             "jammed_3iter": loose,
             "retraction": {
-                "ratio_2to1_over_1to1_3iter": 2.414,
+                # item 4: DERIVED, not typed -- uplink.py computes 2.414389 from the same two rates
+                "ratio_2to1_over_1to1_3iter": ratio_3iter,
                 "why": ("the 3-iteration arms demanded %.0f MiB per ordered pair against a 256 MiB ring "
                         "(ring.jammed true on all three), so their senders blocked on a full ring; the tight "
                         "design demands %.0f MiB against 1024 MiB, no sender blocks, and the same two rates "
                         "give %.3f instead of 2.414 -- the 2.40 was FLOW CONTROL, not the declared share"
                         % (loose["ring"].get("1to1", {}).get("pair_demand_mib") or 0,
                            tight["ring"].get("1to1", {}).get("pair_demand_mib") or 0,
-                           (one / two) if (one and two) else 0)),
+                           (one / two) if (one and two) else 0))
+                + (" (the retracted ratio itself is uplink's derived %.6f, not a typed constant)"
+                   % ratio_3iter if ratio_3iter is not None else ""),
                 "never_claimed": True},
-            "verdict_basis_note": ("the arithmetic bounds the 2:1 arm twice: ~229 ms/iter with the slow "
-                                   "senders' WRs overlapped, and 3.303 s/iter serialized (makespan_bound_s "
-                                   "33.028 s / 10 iters). The measured wall, 0.2538 s/iter, is 9% above the "
-                                   "overlapped bound and 13.0x below the serial one, so the emulation charges "
-                                   "roughly the overlapped wire term -- but the SIGN is wrong: at declared rates "
-                                   "the 2:1 arm carries the larger wire term (1.744x per-WR) and measures 14% "
-                                   "faster, so the excess over the wire term is the emulation's CPU/scheduling "
-                                   "work, not the declaration")}
+            "wrs_in_flight": in_flight,
+            "verdict_basis_note": (
+                "the only INDEPENDENT bound is the serial one its own uplink_arithmetic produces: "
+                "makespan_bound_s 33.028 s / 10 iters = 3.303 s/iter for the 2:1 arm (18.933 s / 10 = "
+                "1.893 s/iter for 1:1). The measured wall, 0.2538 s/iter, is 13.01x below the 2:1 bound. "
+                "That factor is MEASURED, not assumed: makespan/(iters x mean) is the mean number of WRs in "
+                "flight, 13.01 for the 2:1 arm and 6.45 for 1:1 (wrs_in_flight). An earlier note divided the "
+                "serial bound by an ASSUMED overlap of 14.4 to get a '229 ms overlapped bound' and then "
+                "reported the measurement as '9% above' it -- the measurement compared against itself, with "
+                "an underived factor; that figure is deleted. What the bounds cannot explain is the SIGN: at "
+                "declared rates the 2:1 arm carries the larger wire term (1.744x per-WR, 1.186x "
+                "byte-weighted) and measures 14% faster, so whatever exceeds the wire term is the "
+                "emulation's CPU/scheduling work, not the declaration")}
 
 
 def _arm(name):
@@ -203,7 +220,13 @@ def build() -> dict:
         else:
             verdict = "declared_share_not_visible_to_nccl"
     else:
-        verdict = unscaled_verdict
+        # item 5: the fallback used to emit the UNSCALED verdict, and for the unscaled 0.5146 that is
+        # nccl_not_using_the_declared_uplink_share -- the claim not_claimed and FINDING section 5 disown.
+        # A record must not be able to say it.  Refuse, naming the input that is missing.
+        raise SystemExit(
+            "gen_metrics: raw/scaled/ is missing or unreadable, so the only verdict available would be the "
+            "UNSCALED one (%r), which this record explicitly disowns. Copy the scaled arms into raw/scaled/ "
+            "before generating the record." % (unscaled_verdict,))
     return {
         "bead": "gpu-sim-9pa0",
         # the gate-citations checker refuses an artifact with no 'gate' key (measured: "INVALID ...
@@ -220,14 +243,17 @@ def build() -> dict:
                         "(ii) that a 2:1 leaf costs ~2x -- the tight measurement contradicts it, and the 2.40 "
                         "that suggested it was flow control, not the declared share (scaled.retraction); "
                         "(iii) absolute rates from the scaled arms, which are scaled and are not bandwidth"),
-        # ARTIFACTS MUST NOT CITE A PRUNABLE WORKTREE: a run dir under .lab/wt stops being readable as soon as
-    # the tree is removed, and the gate refuses it (measured on gpu-sim-tbc7).
-    # ARTIFACTS MUST NOT CITE A PRUNABLE WORKTREE: a run dir under .lab/wt stops being readable when the tree
+        # ARTIFACTS MUST NOT CITE A PRUNABLE WORKTREE: a run dir under .lab/wt stops being readable when the tree
     # is removed, and the gate refuses such a log (measured on gpu-sim-tbc7). Keep the last two components.
     # THE JOB ID IS THE CITATION; the run_dir is NOT recorded. A run dir under .lab/tmp is prunable, and a
     # committed path to it is a citation that stops resolving (the gate refuses such a log on tbc7); the
     # numbers are reproducible from the committed raw/ inputs instead.
-    "jobs": [{"arm": k, "job_id": (v or {}).get("job_id")} for k, v in arms.items()],
+    # item 2: the TOP-LEVEL rates are the scaled ones, so the top-level job ids must be the scaled ones
+    # too.  The unscaled 3-iteration ids stay with the unscaled rates, where their numbers come from.
+    "jobs": [{"arm": j["arm"], "job_id": j["job_id"], "basis": "scaled x1000 (busbw_gbps)"}
+             for j in ((scaled.get("tight") or {}).get("jobs") or [])],
+    "unscaled_jobs": [{"arm": k, "job_id": (v or {}).get("job_id"), "basis": "unscaled (unscaled_busbw_gbps)"}
+                      for k, v in arms.items()],
         "absolute_rates_are_simulator_bound": (
             "NOT A BANDWIDTH. Per-iteration time at these sizes is dominated by FIXED cost (kernel launches "
             "through the shim, fake-runtime work, NCCL per-iteration overhead); the modelled wire costs "
