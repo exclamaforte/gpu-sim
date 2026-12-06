@@ -340,7 +340,6 @@ def build():
             "admission. The 15-vs-11 comparison is the estimator finding and lives in arm_of_record.rows[0]."),
 
         "session_floor_us": floor,
-        "shared_threshold_us": round(M.LAUNCH_FACTOR * floor, 6),
         "threshold_spread_pct_new": threshold_stats(new, unit_correct=True)["threshold_spread_pct"],
         "estimators_new": estimators,
         "cells_new": len(new),
@@ -378,9 +377,10 @@ def main(argv):
         "contract: %s (sha %s), residual %s, factor %d"
         % (metrics["contract"]["measure_py"], metrics["contract"]["measure_py_sha256_12"],
            metrics["contract"]["residual_unit"], metrics["contract"]["launch_factor"]),
-        "session floor: %.4f us (%s), shared session threshold %.3f us"
-        % (metrics["session_floor_us"], ", ".join(metrics["estimators_new"]),
-           metrics["shared_threshold_us"]),
+        "session floor (the estimator's measured sigma): %.4f us (%s); under the unit-correct contract the "
+        "threshold is the PER-CELL residual floor (20-390 us here), not a shared 5*sigma. The old "
+        "5.219 us line was the pre-fix mixed-unit number and describes no cell"
+        % (metrics["session_floor_us"], ", ".join(metrics["estimators_new"])),
         "",
         "ARM OF RECORD (job %s):" % metrics["arm_of_record"]["job_id"],
         "  (i)  instrument comparison, PRE-FIX floor: %d/56 -> %d/56"

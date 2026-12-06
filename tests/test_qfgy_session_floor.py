@@ -169,20 +169,23 @@ class FixedCorpusAdmissionTest(unittest.TestCase):
             return [json.loads(line) for line in fh if line.strip()]
 
     def _floor(self):
-        """The ONE session floor the fix installs.
+        """The 5x threshold implied by the ONE measured session floor (a TEST-side bound, not a record claim).
 
-        Read from the committed record for a human running this file, or from the generator's environment
-        when the generator is the one calling: the staleness stage MOVES metrics.json aside before it runs
-        the measuring command, so an arm that opened the record would fail on a file the command is about to
-        produce -- a self-reference, not a measurement (measured: FileNotFoundError, gpu-sim-qfgy).
+        The record no longer states a "shared threshold": under the unit-correct contract every cell's
+        threshold is the residual floor (20-390 us here), and 5*sigma describes no cell (the old 5.219 us
+        was the pre-fix mixed-unit figure; PI steer on the qfgy rework). This derives the bound from the
+        measured session sigma; the generator hands the same sigma through the environment because the
+        staleness stage MOVES metrics.json aside before it runs the measuring command -- an arm that opened
+        the record would fail on a file the command is about to produce (measured: FileNotFoundError).
         """
         import json
         import os
         pinned = os.environ.get("GPUSIM_QFGY_SESSION_FLOOR_US")
         if pinned:
             return float(pinned)
-        return float(json.loads((REPO / "experiments" / "gpu-sim-qfgy" / "metrics.json").read_text())
-                     ["shared_threshold_us"])
+        return M.LAUNCH_FACTOR * float(
+            json.loads((REPO / "experiments" / "gpu-sim-qfgy" / "metrics.json").read_text())[
+                "session_floor_us"])
 
     def _admit(self, rows, floor_us=0.0):
         """Effective threshold = max(per-cell UNIT-CORRECT launch floor, the shared session floor)."""
