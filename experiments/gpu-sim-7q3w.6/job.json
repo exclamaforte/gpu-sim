@@ -1,33 +1,46 @@
 {
-  "bead": "gpu-sim-7q3w.6",
-  "ts_jobs": [],
-  "gpu_used": false,
-  "cpu_only": true,
-  "why_no_gpu": "the work is the model layer: a memfd-backed device pool, the fake driver's cuMemGetHandleForAddressRange, and the ibverbs shim's registration path. gpu-sim-7q3w.3/gpu_arm.sh states the same rule in its header (the NCCL arm is host-side simulation and the queue killed an earlier attempt for 0.2% GPU use), so no job was submitted to the queue.",
-  "cpu_runs": [
-    {
-      "command": "bash experiments/gpu-sim-7q3w.6/run_cpu.sh",
-      "exit_code": 0,
-      "log": "experiments/gpu-sim-7q3w.6/output.log",
-      "what": "export -> register -> alias both ways -> byte-identical transfer -> probe/refusal counters; RESULT: PASS (0 failures), 12 assertions"
-    },
-    {
-      "command": "python3 -m pytest tests/test_7q3w6_dmabuf_contract.py -x -q",
-      "exit_code": 0,
-      "log": "experiments/gpu-sim-7q3w.6/output.log",
-      "what": "the same contract, hermetic build (fake driver + shim + binary in .lab/tmp), as the gate runs it"
-    },
-    {
-      "command": "python3 -m pytest tests/test_7q3w3_ibv_exports.py -x -q",
-      "exit_code": 0,
-      "log": "experiments/gpu-sim-7q3w.6/output.log",
-      "what": "the shim still exports every dlvsym name at its required version after the registration-path change"
-    }
-  ],
-  "blocked_arm": {
-    "command": "bash experiments/gpu-sim-7q3w.3/gpu_arm.sh",
-    "exit_code": 1,
-    "log": ".lab/tmp/7q3w6_arm.log",
-    "what": "PRE-EXISTING on unmodified main: the same arm fails there identically (17 assertions, ARM_RC=1, 'no CUDA-capable device is detected' at misc/cudawrap.cc:370 (initOnceFunc)); the recorded good output.log has 0 occurrences of that message and is dated Nov 22. So this failure is environmental, not this bead's, and it blocks arm-level evidence for the NCCL dmabuf path. Baseline on main: .lab/tmp/7q3w6_arm_main_baseline.log"
+ "bead": "gpu-sim-7q3w.6",
+ "blocked_arm": {
+  "at_branch_tip_441279ff": {
+   "assert_fails": 7,
+   "exit_code": 1,
+   "log": ".lab/tmp/7q3w6_arm_current.log",
+   "notable": "fails on 'rank1: NCCL posted WRs and moved bytes on our QPs'; the dmabuf predicate reports NOT EXERCISED because the capability probe needs a driver that exports dma-buf"
+  },
+  "at_unmodified_main_36ea9846": {
+   "assert_fails": 14,
+   "exit_code": 1,
+   "log": ".lab/tmp/7q3w6_arm_main_current.log",
+   "notable": "unmodified main fails the SAME arm with MORE assertion failures, so the arm's red is PRE-EXISTING and is not caused by this bead"
+  },
+  "command": "bash experiments/gpu-sim-7q3w.3/gpu_arm.sh",
+  "cpu_bound": true,
+  "re_measured_at_this_tip": "2026-12-06 by the PI, because the previous evidence was a 2026-12-03 log that predates tbc7's alias fix (merged 80badbcc) and was presented as current",
+  "superseded_diagnosis": "'no CUDA-capable device is detected' appears in NEITHER run at this tip: tbc7's fix (80badbcc) is an ancestor and the failure mode moved, so the Dec-3 diagnosis must not be cited as a current fact. What remains true is the part that matters: the arm's dmabuf predicate is NOT EXERCISED, and NCCL-level registration is therefore not demonstrated by this bead.",
+  "why_cpu": "the arm's own header says it is host-side work and must NOT hold the queue: both ranks take a device from the repo's fake CUDA layer"
+ },
+ "cpu_only": true,
+ "cpu_runs": [
+  {
+   "command": "bash experiments/gpu-sim-7q3w.6/run_cpu.sh",
+   "exit_code": 0,
+   "log": "experiments/gpu-sim-7q3w.6/output.log",
+   "what": "export -> register -> alias both ways -> byte-identical transfer -> probe/refusal counters; RESULT: PASS (0 failures), 12 assertions"
+  },
+  {
+   "command": "python3 -m pytest tests/test_7q3w6_dmabuf_contract.py -x -q",
+   "exit_code": 0,
+   "log": "experiments/gpu-sim-7q3w.6/output.log",
+   "what": "the same contract, hermetic build (fake driver + shim + binary in .lab/tmp), as the gate runs it"
+  },
+  {
+   "command": "python3 -m pytest tests/test_7q3w3_ibv_exports.py -x -q",
+   "exit_code": 0,
+   "log": "experiments/gpu-sim-7q3w.6/output.log",
+   "what": "the shim still exports every dlvsym name at its required version after the registration-path change"
   }
+ ],
+ "gpu_used": false,
+ "ts_jobs": [],
+ "why_no_gpu": "the work is the model layer: a memfd-backed device pool, the fake driver's cuMemGetHandleForAddressRange, and the ibverbs shim's registration path. gpu-sim-7q3w.3/gpu_arm.sh states the same rule in its header (the NCCL arm is host-side simulation and the queue killed an earlier attempt for 0.2% GPU use), so no job was submitted to the queue."
 }

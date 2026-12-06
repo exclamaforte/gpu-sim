@@ -56,7 +56,11 @@ assertion is unchanged.  The reason is not the counter any more: NCCL calls the
 `cuDriverGetVersion` init check), and the real driver cannot export a dma-buf for
 memory the fake runtime allocated.  Taking the NCCL path needs a fake driver
 that serves NCCL's init surface **and** shares the runtime's pool; that is a
-driver-surface project, filed separately, not a counter fix.
+driver-surface project, filed as **gpu-sim-c6q1** ("Bridge the fake runtime's
+driver-entry surface so NCCL's dmabuf registration is OURS"), which blocks
+gpu-sim-7q3w's closure.  It is filed, not implied: an earlier draft of this line
+said "filed separately" while no such bead existed, and the reviewer was right
+to refuse a record that cites a bead it never filed.
 
 The CPU program uses `libfakecuda.so` alone (driver + pool in one library) as a
 self-consistent model; the arm keeps the real driver and therefore keeps its
