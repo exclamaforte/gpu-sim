@@ -68,6 +68,7 @@
    "job_id": "20261206t080507-9feb1fe8",
    "log": "/home/gabe/.local/state/gpqueue/jobs/20261206t080507-9feb1fe8.log",
    "relationship_to_committed_raw": "this run's capture is IDENTICAL to raw/wire-plant-4to1.jsonl as a sorted set and in every aggregate, differing only in per-rank line ORDER (the processes write concurrently). raw/ keeps the committed bytes so gen_metrics --check stays stable; the re-run is cited for its LOG, which is the artifact that was wrong.",
+   "summary_script": "experiments/gpu-sim-n7tp/plant_summary.py -- COMMITTED so the conditional-BITE property stays checkable after .lab/tmp is reaped; the log alone cannot distinguish a conditional sentence from an unconditional one",
    "what": "THE PLANT, RE-RUN WITH A CORRECT SUMMARY: the summary path is passed as ARGV instead of being interpolated into a quoted heredoc, and the BITE line is now CONDITIONAL on all four comparisons being equal. It prints calls=22848 ns=54432896 bw_ps=27021066240 lat_ps=27417600000, each equal to the 1:1 arm: YES, and only then the bite sentence."
   }
  ],
