@@ -175,11 +175,22 @@ static double model_delay_scale(void) {
     return v;
 }
 
-static uint64_t model_wire_ns_peer(size_t bytes, int peer) {
+/* The two terms BEFORE truncation.  model_wire_ns_peer() must keep returning the
+ * same integer it always did (the transfer waits on it, so its value is behaviour),
+ * but the ACCOUNT needs the unrounded parts: truncating first and splitting second
+ * would bake the bias into the instrument instead of the delay. */
+static void model_wire_ns_peer_parts(size_t bytes, int peer, double *bw_out, double *lat_out) {
     double gbps = model_pair_bw_gbps(peer);
     double sec = (double) bytes / (gbps * 1e9 / 8.0);
     double scale = model_delay_scale();
-    return (uint64_t)(sec * 1e9 * scale) + (uint64_t)(model_latency_us() * 1000.0 * scale);
+    if (bw_out)  *bw_out  = sec * 1e9 * scale;
+    if (lat_out) *lat_out = model_latency_us() * 1000.0 * scale;
+}
+
+static uint64_t model_wire_ns_peer(size_t bytes, int peer) {
+    double bw, lat;
+    model_wire_ns_peer_parts(bytes, peer, &bw, &lat);
+    return (uint64_t)bw + (uint64_t)lat;
 }
 
 static uint64_t now_ns(void) {
@@ -215,6 +226,16 @@ uint64_t fakeib_cq_full_drops;
  * bandwidth.  Absent GPUSIM_WIRE_ACCOUNTING, nothing here runs and every output stays byte-for-byte as it was. */
 uint64_t fakeib_wire_charged_ns;
 uint64_t fakeib_wire_charge_calls;
+/* n7tp (PI measured 2026-12-06, jobs 20261206t042702 / 20261206t050208): the two uint64_t casts in
+ * model_wire_ns_peer() each truncate DOWNWARD by up to 1 ns per charge, and that bias does NOT scale with
+ * FAKEIB_DELAY_SCALE -- measured linearity 0.499860 where an exact account predicts 0.500000, and the
+ * 2:1/1:1 ratio moved 1.124086 -> 1.124181 between scale 1.0 and 0.5.  The BEHAVIOUR keeps the integer
+ * charge (a delay must be integer nanoseconds); the ACCOUNT accumulates the UNROUNDED terms in PICOSECONDS
+ * so it is a pure function of the rate table: the residual is 0.5 ps per term instead of 0.5 ns, i.e. 2000x
+ * smaller, and charged(2s) == 2*charged(s) holds to ~1e-6 instead of 1.4e-4.  Picoseconds as uint64_t and
+ * __atomic_add_fetch because the accumulators are shared across threads, where long double += is not atomic. */
+uint64_t fakeib_wire_bw_ps;
+uint64_t fakeib_wire_lat_ps;
 /* last modelled charge, exported so the acceptance can assert the bytes/bandwidth
  * term deterministically instead of racing a loaded box's scheduler */
 uint64_t fakeib_last_charge_ns;
@@ -240,9 +261,16 @@ static void wire_accounting_dump(void) {
     if (!path || !*path) return;
     FILE *f = fopen(path, "a");
     if (!f) return;
-    fprintf(f, "{\"rank\":%d,\"wire_charge_calls\":%llu,\"wire_charged_ns\":%llu}\n",
+    /* bw_ps/lat_ps are the UNROUNDED terms (see the accumulator comment): the ratio
+     * acceptance asserts ratio_lat == 1.000000 exactly, which holds because latency is
+     * the same integer per charge in every arm, and it asserts linearity of bw_ps under
+     * FAKEIB_DELAY_SCALE, which the ns-sums cannot satisfy (0.499860 measured). */
+    fprintf(f, "{\"rank\":%d,\"wire_charge_calls\":%llu,\"wire_charged_ns\":%llu,"
+               "\"wire_bw_ps\":%llu,\"wire_lat_ps\":%llu}\n",
             my_rank(), (unsigned long long)fakeib_wire_charge_calls,
-            (unsigned long long)fakeib_wire_charged_ns);
+            (unsigned long long)fakeib_wire_charged_ns,
+            (unsigned long long)fakeib_wire_bw_ps,
+            (unsigned long long)fakeib_wire_lat_ps);
     fclose(f);
 }
 
@@ -955,8 +983,14 @@ static int shim_ops_post_send(struct ibv_qp *qp, struct ibv_send_wr *wr,
         uint64_t charge_ns = model_wire_ns_peer(bytes, q->peer_rank);
         /* n7tp: the SAME value the transfer waits on, so the account cannot drift from the charge */
         if (wire_accounting()) {
+            /* the unrounded terms, in ps: the ns account above is what the transfer waits on,
+             * this is what the INSTRUMENT reports, and the two differ only by truncation */
+            double bw = 0.0, lat = 0.0;
+            model_wire_ns_peer_parts(bytes, q->peer_rank, &bw, &lat);
             __atomic_add_fetch(&fakeib_wire_charged_ns, charge_ns, __ATOMIC_RELAXED);
             __atomic_add_fetch(&fakeib_wire_charge_calls, 1, __ATOMIC_RELAXED);
+            __atomic_add_fetch(&fakeib_wire_bw_ps, (uint64_t)(bw * 1000.0), __ATOMIC_RELAXED);
+            __atomic_add_fetch(&fakeib_wire_lat_ps, (uint64_t)(lat * 1000.0), __ATOMIC_RELAXED);
         }
         FBT("post_send qpn=0x%x opcode=%d len=%zu", q->qp.qp_num, (int)w->opcode, bytes);
         __atomic_store_n(&fakeib_last_charge_ns, charge_ns, __ATOMIC_RELAXED);

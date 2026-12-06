@@ -1,99 +1,171 @@
 {
-  "bead": "gpu-sim-n7tp",
-  "gate": "none -- device experiment driven through gpqueue; job ids in job.json",
-  "claim": "the modelled wire term is a MEASURED quantity and it carries the declared share: the shim accumulates the very charge_ns the transfer waits on, and the accounted wire time is 54432896 ns at 1:1 and 61187280 ns at 2:1 -- a ratio of 1.124086 -- with exactly the ranks that cross the slow leaf (3 and 7) carrying the excess",
-  "not_claimed": "(i) that the accounted ratio equals vg7i's 1.968: that is a 256 MiB POINT-TO-POINT time ratio, a different measurement from an 8-rank ring, and the accounted ring ratio is 1.124086, -42.9% below it -- reported, not reconciled; (ii) that accounted wire time is bandwidth or wall clock: it is SIMULATOR time; (iii) any claim about total-time throughput, which 9pa0 closed as unable to resolve the share",
-  "accounted_wire_ns": {
-    "1to1": 54432896,
-    "2to1": 61187280,
-    "2to1_over_1to1": 1.124086
+ "accounted_wire_ns": {
+  "1to1": 54432896,
+  "2to1": 61187280,
+  "2to1_over_1to1": 1.124086
+ },
+ "accounted_wire_ps": {
+  "bw": {
+   "1to1": 27021066240,
+   "2to1": 33776332800,
+   "4to1": 47286865920
   },
-  "per_rank_ns": {
-    "1to1": {
-      "0": 6804112,
-      "1": 6804112,
-      "2": 6804112,
-      "3": 6804112,
-      "4": 6804112,
-      "5": 6804112,
-      "6": 6804112,
-      "7": 6804112
-    },
-    "2to1": {
-      "0": 6805064,
-      "1": 6804112,
-      "2": 6804112,
-      "3": 10180352,
-      "4": 6805064,
-      "5": 6804112,
-      "6": 6804112,
-      "7": 10180352
-    },
-    "plant4to1": {
-      "0": 6807920,
-      "1": 6804112,
-      "2": 6804112,
-      "3": 16933504,
-      "4": 6807920,
-      "5": 6804112,
-      "6": 6804112,
-      "7": 16933504
-    }
+  "calls_per_rank_arm": 22848,
+  "lat": {
+   "1to1": 27417600000,
+   "2to1": 27417600000,
+   "4to1": 27417600000
   },
-  "wire_charge_calls": {
-    "1to1": 22848,
-    "2to1": 22848,
-    "plant4to1": 22848,
-    "equal": true
+  "ratio_bw": {
+   "1to1": 1.0,
+   "2to1": 1.25,
+   "4to1": 1.75
   },
-  "plant_declared_share_4to1": {
-    "total_ns": 74699296,
-    "ratio_vs_1to1": 1.372319,
-    "per_rank_ns": {
-      "0": 6807920,
-      "1": 6804112,
-      "2": 6804112,
-      "3": 16933504,
-      "4": 6807920,
-      "5": 6804112,
-      "6": 6804112,
-      "7": 16933504
-    },
-    "why": "the plant edits the DECLARED share in the spec (1 uplink instead of 2, i.e. 4:1), the same rate table path regenerates the link table, and the accounted ratio moves 1.124086 -> 1.372319"
-  },
-  "derived_expectations": {
-    "per_wr_halved_pair": 1.744446,
-    "byte_weighted_ring_ratio": 1.186111,
-    "model_point_to_point_256mib": 1.968,
-    "note": "the accounted ratio is BELOW the byte-weighted ring prediction because the charge includes a rate-INDEPENDENT latency term per WR, which dilutes a rate ratio toward 1.0; the latency-free prediction is an upper bound"
-  },
-  "instrument_resolution": {
-    "why_total_time_fails": "the wire term is 4.4e-5 of the measured per-iteration time at 16 MiB (9 ms of wire against ~210 ms of fixed cost), so total-time throughput cannot resolve it, and the sign of the 2:1 difference comes out inverted",
-    "measured_wrs_in_flight": {
-      "2to1": 13.01,
-      "1to1": 6.45
-    },
-    "statement": "DO NOT rebuild the total-time instrument for this question: the floor is the EMULATION, not the wire, and no payload or iteration count lifts the share above it"
-  },
-  "simulator_quantity": "accounted wire time is what the MODEL charges, accumulated where the delay is applied -- not wall clock, not bandwidth",
-  "jobs": [
-    {
-      "arm": "1to1",
-      "job_id": "20261205t060825-1babfef1"
-    },
-    {
-      "arm": "2to1",
-      "job_id": "20261205t060845-975e010e"
-    },
-    {
-      "arm": "2to1-plant-4to1",
-      "job_id": "20261205t060953-3ec6e163"
-    }
-  ],
-  "condition": {
-    "fakeib_delay_scale": 1.0,
-    "iters_large": 3,
-    "payload": "16 MiB (large arm)",
-    "note": "DEFAULT scale: no FAKEIB_DELAY_SCALE is set, so these are the model's own numbers"
+  "ratio_lat": {
+   "1to1": 1.0,
+   "2to1": 1.0,
+   "4to1": 1.0
   }
+ },
+ "bead": "gpu-sim-n7tp",
+ "claim": "the modelled wire term is a MEASURED quantity and it carries the declared share: the shim accumulates the very charge_ns the transfer waits on, and the accounted wire time is 54432896 ns at 1:1 and 61187280 ns at 2:1 -- a ratio of 1.124086 -- with exactly the ranks that cross the slow leaf (3 and 7) carrying the excess",
+ "condition": {
+  "fakeib_delay_scale": 1.0,
+  "iters_large": 3,
+  "note": "DEFAULT scale: no FAKEIB_DELAY_SCALE is set, so these are the model's own numbers",
+  "payload": "16 MiB (large arm)"
+ },
+ "derived_expectations": {
+  "byte_weighted_ring_ratio": 1.186111,
+  "model_point_to_point_256mib": 1.968,
+  "note": "the accounted ratio is BELOW the byte-weighted ring prediction because the charge includes a rate-INDEPENDENT latency term per WR, which dilutes a rate ratio toward 1.0; the latency-free prediction is an upper bound",
+  "per_wr_halved_pair": 1.744446
+ },
+ "gate": "none -- device experiment driven through gpqueue; job ids in job.json",
+ "instrument": {
+  "behaviour_unchanged": "model_wire_ns_peer() still returns exactly the integer it returned before; only the account reads the unrounded parts",
+  "what": "ps-resolution account of the UNROUNDED bw and lat terms, accumulated alongside the integer charge the transfer waits on",
+  "why": "the ns sums truncate twice per charge (ibverbs_shim.c model_wire_ns_peer) and that bias does NOT scale: measured linearity 0.499860 where exact accumulation gives 0.500000, and the 2:1/1:1 ratio moved 1.124086 -> 1.124181 between FAKEIB_DELAY_SCALE 1.0 and 0.5 (jobs 20261206t042702-61df9129, 20261206t050208-41496e0e: at scale 2.0 the excess over 2x the scale-1.0 value was +2240 and +5488 ns, inside the [0, 2N] band that only per-charge truncation predicts)"
+ },
+ "instrument_resolution": {
+  "measured_wrs_in_flight": {
+   "1to1": 6.45,
+   "2to1": 13.01
+  },
+  "statement": "DO NOT rebuild the total-time instrument for this question: the floor is the EMULATION, not the wire, and no payload or iteration count lifts the share above it",
+  "why_total_time_fails": "the wire term is 4.4e-5 of the measured per-iteration time at 16 MiB (9 ms of wire against ~210 ms of fixed cost), so total-time throughput cannot resolve it, and the sign of the 2:1 difference comes out inverted"
+ },
+ "jobs": {
+  "combined_arms_9pa0": [
+   "20261205t053240-61caa176",
+   "20261205t053627-a0c5bd38",
+   "20261205t054731-8884c22c"
+  ],
+  "plant": "20261206t054841-fe87c991",
+  "reproducibility": "20261206t035003-d6e0d569",
+  "scale_doubling_decisive": "20261206t050208-41496e0e",
+  "scale_linearity": "20261206t042702-61df9129",
+  "three_point_acceptance": "20261206t054717-9e73af22"
+ },
+ "latency_is_share_independent": {
+  "assertion": "ratio_lat == 1.000000 exactly, all three declarations",
+  "lat_ps_identical": 27417600000,
+  "why_it_holds_exactly": "latency is the same value per charge in every arm, so its accumulated integer is the same integer"
+ },
+ "linearity": {
+  "bw_ps_ratio": 0.5,
+  "bw_ps_ratio_target": 0.5,
+  "note": "the ns ratio is the BEHAVIOUR path and is deliberately unchanged; the acceptance is on the ps account, which is exactly linear",
+  "ns_ratio_reported_not_asserted": 0.49986,
+  "what": "accounted 1:1 at FAKEIB_DELAY_SCALE 0.5 vs 1.0"
+ },
+ "not_claimed": "(i) that the accounted ratio equals vg7i's 1.968: that is a 256 MiB POINT-TO-POINT time ratio, a different measurement from an 8-rank ring, and the accounted ring ratio is 1.124086, -42.9% below it -- reported, not reconciled; (ii) that accounted wire time is bandwidth or wall clock: it is SIMULATOR time; (iii) any claim about total-time throughput, which 9pa0 closed as unable to resolve the share",
+ "per_rank_ns": {
+  "1to1": {
+   "0": 6804112,
+   "1": 6804112,
+   "2": 6804112,
+   "3": 6804112,
+   "4": 6804112,
+   "5": 6804112,
+   "6": 6804112,
+   "7": 6804112
+  },
+  "2to1": {
+   "0": 6805064,
+   "1": 6804112,
+   "2": 6804112,
+   "3": 10180352,
+   "4": 6805064,
+   "5": 6804112,
+   "6": 6804112,
+   "7": 10180352
+  },
+  "plant4to1": {
+   "0": 6807920,
+   "1": 6804112,
+   "2": 6804112,
+   "3": 16933504,
+   "4": 6807920,
+   "5": 6804112,
+   "6": 6804112,
+   "7": 16933504
+  }
+ },
+ "plant": {
+  "bite": "a record labelled 4:1 measures exactly 1.000000x the 1:1 charge: the charge follows the DECLARATION, never the name",
+  "equals_the_1to1_arm": true,
+  "job": "20261206t054841-fe87c991",
+  "measured": {
+   "bw_ps": 27021066240,
+   "calls": 22848,
+   "ns": 54432896
+  },
+  "shape": "ARM=plant: the 1:1 table with ARM_LABEL saying 4to1"
+ },
+ "plant_declared_share_4to1": {
+  "per_rank_ns": {
+   "0": 6807920,
+   "1": 6804112,
+   "2": 6804112,
+   "3": 16933504,
+   "4": 6807920,
+   "5": 6804112,
+   "6": 6804112,
+   "7": 16933504
+  },
+  "ratio_vs_1to1": 1.372319,
+  "total_ns": 74699296,
+  "why": "the plant edits the DECLARED share in the spec (1 uplink instead of 2, i.e. 4:1), the same rate table path regenerates the link table, and the accounted ratio moves 1.124086 -> 1.372319"
+ },
+ "reading_the_ratio": "ratio_bw = 1.1241 (ns account) / 1.2500 (bw term) for 8 ranks / 2 racks at the committed 9pa0 sizes; SIMULATOR ns, not bandwidth; measured at FAKEIB_DELAY_SCALE=1.0; ratios from different scales must not be compared past 1e-3 on the ns account (exact on the ps account)",
+ "reproducibility": {
+  "interpretation": "the account is deterministic BY CONSTRUCTION (a sum of modelled charges over a fixed workload); this establishes host-independence, which the wall-clock ratios lacked (9pa0's 2.40 moved ~50% between runs), and says nothing about physics",
+  "job": "20261206t035003-d6e0d569",
+  "result": "byte-identical: 54432896 / 61187280 ns, ratio 1.124086, spread 0.0000%",
+  "what": "two independent repeats of 1to1 and 2to1, committed code, default scale"
+ },
+ "response_curve": {
+  "f_cross_rack": 0.25,
+  "max_abs_delta": 0.0,
+  "measured": {
+   "1to1": 1.0,
+   "2to1": 1.25,
+   "4to1": 1.75
+  },
+  "model": "ratio_bw = 1 + f*(R-1), R = the declared leaf ratio",
+  "predicted": {
+   "1to1": 1.0,
+   "2to1": 1.25,
+   "4to1": 1.75
+  },
+  "reachable_set_note": "a 4-port leaf declares an INTEGER uplink count, so the reachable declarations are 4:1 / 2:1 / 4:3 / 1:1; 8:3 needs the 16-rank 8-port instance and is NOT expressible here"
+ },
+ "simulator_quantity": "accounted wire time is what the MODEL charges, accumulated where the delay is applied -- not wall clock, not bandwidth",
+ "wire_charge_calls": {
+  "1to1": 22848,
+  "2to1": 22848,
+  "equal": true,
+  "plant4to1": 22848
+ }
 }

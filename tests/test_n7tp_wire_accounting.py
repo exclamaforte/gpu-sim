@@ -37,6 +37,32 @@ class N7tpWireAccountingTest(unittest.TestCase):
         b["name"] = "spine_leaf_8ranks_PLANTED_LABEL"
         self.assertEqual(share_gbps(a), share_gbps(b),
                          "renaming the spec moved the share the shim charges from")
+    def test_the_4to1_spec_declares_a_QUARTER_of_the_port_rate(self):
+        """The THIRD point on the response curve. The measured accounted ratios are 1.000000 / 1.250021 /
+        1.750177 for 1:1 / 2:1 / 4:1 -- i.e. ratio_bw = 1 + f(R-1) with the cross-rack fraction f = 0.2500 --
+        and 4:1 is the point that separates that model from 'the charge differs a bit'. This arm fails if the
+        4:1 declaration is ever changed to something that does not quarter the share, and it is the reason
+        8:3 is NOT used here: a 4-port leaf declares an integer uplink count, so the reachable set is
+        4:1 / 2:1 / 4:3 / 1:1 (an acceptance number that cannot be declared is a wish)."""
+        import specs
+        spec = specs.four_to_one()
+        self.assertEqual(share_gbps(spec), spec["leaf"]["port_gbs"] / 4.0,
+                         "the 4:1 spec declares %r GB/s across the leaf, not a quarter of the %r GB/s port rate"
+                         % (share_gbps(spec), spec["leaf"]["port_gbs"]))
+
+    def test_the_three_declarations_are_distinct_and_integer_valued(self):
+        """A declaration is a structure, not a label: the three arms must declare 4/2/1 uplinks on the same
+        4-port leaf. Distinctness is what makes the response curve a measurement rather than three runs of
+        the same configuration reported under three names."""
+        import specs
+        ups = [specs.one_to_one()["leaf"]["uplinks"],
+               specs.two_to_one()["leaf"]["uplinks"],
+               specs.four_to_one()["leaf"]["uplinks"]]
+        self.assertEqual(ups, [4, 2, 1], "the three arms must declare 4/2/1 uplinks, got %r" % (ups,))
+        self.assertEqual(len(set(ups)), 3, "two arms declare the same uplink count: %r" % (ups,))
+        ports = {specs.one_to_one()["leaf"]["ports"], specs.two_to_one()["leaf"]["ports"],
+                 specs.four_to_one()["leaf"]["ports"]}
+        self.assertEqual(ports, {4}, "the three arms must share one 4-port leaf, got ports %r" % (ports,))
 
 
 if __name__ == "__main__":

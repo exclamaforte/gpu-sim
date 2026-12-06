@@ -36,8 +36,21 @@ def two_to_one():
                                port_gbs=PORT_GBS, name="spine_leaf_8ranks_2to1")
 
 
+def four_to_one():
+    """4 ports, 1 uplink: the SAME leaf declaring 4:1 -- the third point on the response curve.
+
+    gpu-sim-n7tp: the plant needs a declaration FURTHER from 1:1 than 2:1, so that
+    'the charge follows the declared share' is distinguishable from 'the charge differs
+    a bit'.  A 4-port leaf declares an INTEGER uplink count, so the reachable set is
+    4:1 / 2:1 / 4:3 / 1:1 -- 8:3 is NOT expressible here (it needs the 16-rank 8-port
+    instance of vg7i's 2x8); an acceptance number that cannot be declared is a wish.
+    """
+    return spine_leaf.describe(RACKS, DEVICES_PER_RACK, DEVICES_PER_RACK, DEVICES_PER_RACK // 4,
+                               port_gbs=PORT_GBS, name="spine_leaf_8ranks_4to1")
+
+
 def both():
-    return {"1to1": one_to_one(), "2to1": two_to_one()}
+    return {"1to1": one_to_one(), "2to1": two_to_one(), "4to1": four_to_one()}
 
 
 def main(argv=None):
