@@ -51,11 +51,40 @@ def test_full_metadata_fails_even_though_data_is_free():
     assert "git worktree prune" in r.stdout
 
 
-def test_roomy_but_filling_metadata_fails_when_it_cannot_grow():
-    """90% used with 0 unallocated is fatal-in-waiting: no chunk can be made."""
-    r = simulated(91.0, 0)
+def test_roomy_but_filling_metadata_with_little_free_still_fails():
+    """90%+ used with 0 unallocated REMAINS fatal when the free amount is small.
+
+    gpu-sim-cywp2 DELIBERATELY CHANGED THIS TEST'S CASE. It used to assert that 91%
+    alone fails. The measured boundary is FREE metadata, not the ratio: rename() died
+    at 0.55 GiB free (96.8% of 17.18 GiB) and writes were fine at 1.20 GiB free
+    (92.5% of 16.00 GiB, two gates completed that night). 91% of this TOTAL leaves
+    1.44 GiB free, i.e. more than the state that demonstrably worked -- so 91% is no
+    longer a failure, and asserting that it is would pin a policy the evidence
+    contradicts. The property 'cannot grow it AND nearly out of it' is still pinned
+    here, at 96.5% (0.56 GiB free), which is the state that actually broke.
+    """
+    # 96.5% of 16.00 GiB -> 0.56 GiB free, the neighbourhood of the measured failure
+    r = run("--simulate", "%d,%d,0" % (int(15.44 * GIB), 16 * GIB))
     assert r.returncode == 1, r.stdout + r.stderr
     assert "cannot be grown" in r.stdout
+
+
+def test_warm_ratio_alone_does_not_refuse_a_box_that_can_still_write():
+    """The regression this bead exists to prevent: a guard keyed to a ratio blocked
+    every gate for hours at a state where two gates had just completed."""
+    # the REAL measured state (16.00 GiB total on this box, not this file's TOTAL):
+    # 14.80 GiB used -> 1.20 GiB free, which wrote fine all evening.
+    r = run("--simulate", "%d,%d,1048576" % (int(14.80 * GIB), 16 * GIB))
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "free 1.20 GiB" in r.stdout, "the deciding number must be printed: " + r.stdout
+
+
+def test_the_measured_failure_point_fails():
+    """96.8% of 17.18 GiB = 0.55 GiB free: the state that produced 'no space left on
+    device: error renaming file store manifest' and killed two gates mid-suite."""
+    r = run("--simulate", f"{16631000000},17179869184,1048576")
+    assert r.returncode == 1, r.stdout + r.stderr
+    assert "FS METADATA HEADROOM: FAIL" in r.stdout
 
 
 def test_same_fill_level_passes_when_the_device_can_grow():
