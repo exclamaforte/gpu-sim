@@ -1,28 +1,57 @@
 {
-  "bead": "gpu-sim-n7tp",
-  "gpu_used": true,
-  "cpu_only": false,
-  "jobs": [
-    {
-      "job_id": "20261205t060825-1babfef1",
-      "command": "scripts/gpu_run.sh 10m -- env GPUSIM_DEVICE_RUN=1 ARM=1to1 GPUSIM_WIRE_ACCOUNTING=1 bash experiments/gpu-sim-9pa0/run.sh",
-      "exit_code": 0,
-      "log": "experiments/gpu-sim-n7tp/raw/wire-1to1.jsonl",
-      "what": "1:1 arm, accounted wire time per rank"
-    },
-    {
-      "job_id": "20261205t060845-975e010e",
-      "command": "scripts/gpu_run.sh 10m -- env GPUSIM_DEVICE_RUN=1 ARM=2to1 GPUSIM_WIRE_ACCOUNTING=1 bash experiments/gpu-sim-9pa0/run.sh",
-      "exit_code": 0,
-      "log": "experiments/gpu-sim-n7tp/raw/wire-2to1.jsonl",
-      "what": "2:1 arm, accounted wire time per rank"
-    },
-    {
-      "job_id": "20261205t060953-3ec6e163",
-      "command": "scripts/gpu_run.sh 10m -- env GPUSIM_DEVICE_RUN=1 ARM=2to1 GPUSIM_WIRE_ACCOUNTING=1 bash experiments/gpu-sim-9pa0/run.sh  (with the DECLARED share planted to 4:1)",
-      "exit_code": 0,
-      "log": "experiments/gpu-sim-n7tp/raw/wire-plant-4to1.jsonl",
-      "what": "the plant: the accounted ratio must move with the declared share"
-    }
-  ]
+ "bead": "gpu-sim-n7tp",
+ "cpu_only": false,
+ "gpu_used": true,
+ "jobs": [
+  {
+   "artifacts": [
+    "raw/wire-1to1.jsonl",
+    "raw/wire-2to1.jsonl",
+    "raw/wire-4to1.jsonl",
+    "raw/wire-1to1-scale0.5.jsonl"
+   ],
+   "command": "scripts/gpu_run.sh 10m -- bash .lab/tmp/n7tp_accept.sh",
+   "exit_code": 0,
+   "job_id": "20261206t054717-9e73af22",
+   "what": "THE ACCEPTANCE JOB: four arm-runs in one submission -- 1:1, 2:1 and 4:1 at FAKEIB_DELAY_SCALE=1.0 and 1:1 at 0.5 -- each with GPUSIM_DEVICE_RUN=1 and GPUSIM_WIRE_ACCOUNTING=1, 8 ranks, 22848 charge calls per arm"
+  },
+  {
+   "artifacts": [
+    "raw/wire-plant-4to1.jsonl"
+   ],
+   "command": "scripts/gpu_run.sh 8m -- bash .lab/tmp/n7tp_plant.sh",
+   "exit_code": 0,
+   "job_id": "20261206t054841-fe87c991",
+   "what": "THE PLANT: ARM=plant keeps the 1:1 rate table while ARM_LABEL says 4to1; the account must reproduce the 1:1 numbers exactly, and it does to the picosecond"
+  },
+  {
+   "artifacts": [
+    ".lab/tmp/n7tp-repeat/summary.txt"
+   ],
+   "command": "scripts/gpu_run.sh 10m -- bash .lab/tmp/n7tp_repeat.sh",
+   "exit_code": 0,
+   "job_id": "20261206t035003-d6e0d569",
+   "note": "scratch, not committed: the RESULT is recorded in metrics.json under reproducibility",
+   "what": "REPRODUCIBILITY: two independent repeats of 1:1 and 2:1 on the committed code -- byte-identical (54432896 / 61187280 ns, ratio 1.124086, spread 0.0000%)"
+  },
+  {
+   "artifacts": [
+    ".lab/tmp/n7tp-scale/summary.txt"
+   ],
+   "command": "scripts/gpu_run.sh 10m -- bash .lab/tmp/n7tp_scale.sh",
+   "exit_code": 0,
+   "job_id": "20261206t042702-61df9129",
+   "what": "THE BIAS MEASUREMENT: 1:1 and 2:1 at scale 1.0 and 0.5 on the PRE-FIX ns account -- linearity 0.499860 where exact gives 0.500000, and the ratio moved 1.124086 -> 1.124181"
+  },
+  {
+   "artifacts": [
+    ".lab/tmp/n7tp-scale2/summary.txt"
+   ],
+   "command": "scripts/gpu_run.sh 10m -- bash .lab/tmp/n7tp_scale2.sh",
+   "exit_code": 0,
+   "job_id": "20261206t050208-41496e0e",
+   "what": "THE DECISIVE TEST OF THE CAUSE: scale 2.0 must exceed 2x its scale-1.0 value by between 0 and 2N ns if per-charge truncation is the mechanism, and must NOT come out below 2T; measured +2240 and +5488 ns -- positive and inside the band"
+  }
+ ],
+ "record_derivation": "raw/ holds the captures these jobs produced; gen_metrics.py derives metrics.json from them and --check re-derives and compares. The PRE-FIX numbers (ns linearity 0.499860, ratio 1.124086 -> 1.124181) come from the two bias jobs and are cited, not re-derived, because they describe the account this bead replaced."
 }
