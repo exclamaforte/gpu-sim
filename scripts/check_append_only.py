@@ -878,7 +878,26 @@ def _collect_all_node_ids(root, entries):
     return ids
 
 
+def verification_tally(entries, exempt_rows) -> str:
+    """Compute the verification tally line (gpu-sim-3qu3).
+
+    entries: list of ledger row dicts. exempt_rows: a set/mapping of row names
+    that are in EXEMPT_ROWS. Returns the exact tally string.
+    """
+    exempt_names = set(exempt_rows)
+    n_plant = sum(1 for e in entries if e.get("verification") == "mutation_plant")
+    n_pos = sum(1 for e in entries if e.get("verification") == "positive_only")
+    n_collect = sum(1 for e in entries if e.get("verification") == "collect_only")
+    n_exempt = sum(1 for e in entries if e.get("name") in exempt_names)
+    return (f"verification tally: plants {n_plant}/{len(entries)}, "
+            f"positive {n_pos}, collect {n_collect}, exempt {n_exempt}")
+
+
 def check_ledger_test_ids(root, only_rows=None, resolve_only=False):
+
+
+
+
     """Resolve every ledger row's test node; fail closed on resolution errors,
     missing registry, unregistered mutation, self-reference, or vacuous test."""
     ddir = os.path.join(root, "tests", "fs2y_ledger.d")
@@ -1264,12 +1283,7 @@ def check_ledger_test_ids(root, only_rows=None, resolve_only=False):
                 continue
     # ypdk: print the verification tally so the coverage gap is visible on every run.
     if not child:
-        n_plant = sum(1 for e in entries if e.get("verification") == "mutation_plant")
-        n_pos = sum(1 for e in entries if e.get("verification") == "positive_only")
-        n_collect = sum(1 for e in entries if e.get("verification") == "collect_only")
-        n_exempt = sum(1 for e in entries if e.get("name") in EXEMPT_ROWS)
-        print(f"verification tally: plants {n_plant}/{len(entries)}, "
-              f"positive {n_pos}, collect {n_collect}, exempt {n_exempt}")
+        print(verification_tally(entries, EXEMPT_ROWS))
     # Loud on every clean run: the grandfathered positive-only rows are debt, and a
     # silent pass would be the very defect this bead exists to remove.
     if not child and not errors and POSITIVE_ONLY_GRANDFATHERED:
