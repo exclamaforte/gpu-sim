@@ -14,6 +14,8 @@ ROOT="$(cd "$HERE/../.." && pwd)"
 OUT="${QFGY_OUT:-$ROOT/.lab/tmp/qfgy-gpu}"
 mkdir -p "$OUT"
 cd "$ROOT"
+# the BEFORE copy lives outside experiments/, so the repo must be importable by path
+export PYTHONPATH="$ROOT${PYTHONPATH:+:$PYTHONPATH}"
 echo "== build the 56-arm sizescale corpus =="
 HSUV_BUILD_DIR="$OUT/build" python3 experiments/gpu-sim-u5r4/build_sizescale.py
 echo "== BEFORE: main's estimator (per-cell p95, n=20) =="
