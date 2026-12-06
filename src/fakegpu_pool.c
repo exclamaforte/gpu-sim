@@ -19,6 +19,10 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
+#include <sys/stat.h>
+#include <sys/syscall.h>
+#include <errno.h>
+#include <fcntl.h>
 #include <unistd.h>
 
 #define FGPU_POOL_ALIGN 4096UL
@@ -27,10 +31,28 @@ struct fg_pool {
     void    *base;      /* start of mapped region (device-like address)   */
     void    *brk;       /* current bump pointer                           */
     size_t   cap;       /* total capacity                                 */
+    int      memfd;     /* gpu-sim-7q3w.6: file behind the arena, or -1   */
 };
 
 static struct fg_pool *g_pools = NULL;  /* array[num_devices] */
 static int g_pools_inited = 0;
+
+/* gpu-sim-7q3w.6: a dma-buf requires a FILE behind the memory. memfd_create is
+ * glibc>=2.27; the raw syscall keeps the shim building on older toolchains and
+ * the MFD_* constants are defined by the kernel ABI, not by glibc headers. */
+#ifndef MFD_CLOEXEC
+#define MFD_CLOEXEC 0x0001U
+#endif
+static int fg_memfd_create(const char *name)
+{
+#ifdef SYS_memfd_create
+    return (int)syscall(SYS_memfd_create, name, (unsigned int)MFD_CLOEXEC);
+#else
+    (void)name;
+    errno = ENOSYS;
+    return -1;
+#endif
+}
 
 /* ---- handle registry ----------------------------------------------------- */
 
@@ -68,6 +90,32 @@ void fg_pool_init(void)
             dev_cap = (size_t)topo->devs[i].mem_bytes;
         }
         p->cap = dev_cap;
+        /* gpu-sim-7q3w.6: prefer a MEMFD-BACKED arena (MAP_SHARED over a memfd)
+         * so a range of device memory is exportable as a dma-buf fd; fall back
+         * to the old anonymous mapping (memfd = -1, export refuses honestly) if
+         * memfd/truncate/mmap fails, and keep every address/allocator semantic
+         * identical either way. */
+        p->memfd = -1;
+        {
+            int mfd = fg_memfd_create("fg-pool");
+            if (mfd >= 0 && ftruncate(mfd, (off_t)dev_cap) == 0) {
+                p->base = mmap(hint_base + (size_t)i * (dev_cap + (1ULL << 32)),
+                               dev_cap, PROT_READ | PROT_WRITE,
+                               MAP_SHARED, mfd, 0);
+                if (p->base == MAP_FAILED) {
+                    p->base = mmap(NULL, dev_cap, PROT_READ | PROT_WRITE,
+                                   MAP_SHARED, mfd, 0);
+                }
+                if (p->base != MAP_FAILED) {
+                    p->memfd = mfd;
+                    p->brk = p->base;
+                    continue;
+                }
+                close(mfd);
+            } else if (mfd >= 0) {
+                close(mfd);
+            }
+        }
         p->base = mmap(hint_base + (size_t)i * (dev_cap + (1ULL << 32)),  /* sparse hints */
                        dev_cap,
                        PROT_READ | PROT_WRITE,
@@ -106,6 +154,57 @@ void *fg_pool_alloc(size_t size)
     void *ptr = p->brk;
     p->brk = (char *)p->brk + aligned;
     return ptr;
+}
+
+/* ---- gpu-sim-7q3w.6: dma-buf export over the pool -------------------------
+ *
+ * The model's device memory lives in ONE memfd-backed arena per device, so a
+ * RANGE of it exports as a dup of that arena's fd plus a FILE OFFSET (the
+ * kernel's dmabuf fd names the whole file; ibv_reg_dmabuf_mr's `offset` is the
+ * caller's, and NCCL passes 0, so the shim asks us for the real offset by
+ * (fd, iova) instead of trusting that argument).
+ *
+ * Both helpers return 0 on success and an errno on refusal; a refusal is the
+ * honest answer for memory that has no file behind it (the anonymous fallback)
+ * or for an fd that is not one of our arenas. */
+int fg_pool_dmabuf_fd(void *ptr, size_t len, int *out_fd, uint64_t *out_off)
+{
+    if (!g_pools_inited) fg_pool_init();
+    if (!ptr || !out_fd || !out_off) return EINVAL;
+    if (len == 0) return EINVAL;
+    uintptr_t a = (uintptr_t)ptr;
+    for (int i = 0; i < fg_cfg()->num_devices; i++) {
+        struct fg_pool *p = &g_pools[i];
+        if (!p || !p->base || p->memfd < 0) continue;
+        uintptr_t b = (uintptr_t)p->base;
+        if (a < b || a + len < a || a + len > b + p->cap) continue;
+        int fd = dup(p->memfd);
+        if (fd < 0) return errno;
+        *out_fd = fd;
+        *out_off = (uint64_t)(a - b);
+        return 0;
+    }
+    return ENOENT;
+}
+
+int fg_pool_offset_for_fd(int fd, uint64_t iova, size_t len, uint64_t *out_off)
+{
+    if (fd < 0 || !out_off) return EINVAL;
+    if (!g_pools_inited) fg_pool_init();
+    struct stat st;
+    if (fstat(fd, &st) != 0) return errno;
+    for (int i = 0; i < fg_cfg()->num_devices; i++) {
+        struct fg_pool *p = &g_pools[i];
+        if (!p || !p->base || p->memfd < 0) continue;
+        struct stat ps;
+        if (fstat(p->memfd, &ps) != 0) continue;
+        if (ps.st_dev != st.st_dev || ps.st_ino != st.st_ino) continue;
+        uint64_t b = (uint64_t)(uintptr_t)p->base;
+        if (iova < b || iova + len < iova || iova + len > b + p->cap) return ERANGE;
+        *out_off = iova - b;
+        return 0;
+    }
+    return ENOENT;
 }
 
 int fg_pool_is_fake(const void *p)

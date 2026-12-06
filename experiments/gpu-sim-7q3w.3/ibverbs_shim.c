@@ -467,7 +467,7 @@ static struct mr_entry *mr_lookup(uint64_t rkey) {
 
 struct fake_pd { struct ibv_pd pd; };
 struct fake_ah { struct ibv_ah ah; };
-struct fake_mr { struct ibv_mr mr; };
+struct fake_mr { struct ibv_mr mr; void *map; size_t map_len; };
 
 struct ibv_pd *ibv_alloc_pd(struct ibv_context *ctx) {
     struct fake_pd *p = calloc(1, sizeof *p);
@@ -512,22 +512,53 @@ struct ibv_mr *ibv_reg_mr_iova2(struct ibv_pd *pd, void *addr, size_t len,
                                 uint64_t iova, unsigned int access) {
     return mk_mr(pd, addr, iova, len, (int)access);
 }
+/* gpu-sim-7q3w.6: a dmabuf registration is REAL within the model. The exported
+ * fd is a memfd over the pool arena the device pointer lives in (fakecuda's
+ * cuMemGetHandleForAddressRange), so the shim can MAP it and get the same bytes
+ * the model reads and writes through the iova. Three rules make the counter
+ * mean something:
+ *   - fd < 0 is NCCL's capability PROBE (net_ib/gdr.cc:57): EBADF, no counter.
+ *   - the fd must map (fg_pool_offset_for_fd resolves the real file offset; NCCL
+ *     passes offset=0 and must not be trusted), and the mapping must ALIAS the
+ *     iova bytes -- a memcmp, so an fd for someone else's memory refuses.
+ *   - the MR is built over the MAPPING, so a transfer through the MR carries the
+ *     dmabuf's bytes, not a copy.
+ * A refusal returns NULL/EINVAL and does NOT move the registration counter. */
+static int (*g_pool_offset_for_fd)(int, uint64_t, size_t, uint64_t *);
 struct ibv_mr *ibv_reg_dmabuf_mr(struct ibv_pd *pd, uint64_t offset, size_t len,
                                  uint64_t iova, int fd, int access) {
     __atomic_fetch_add(&fakeib_dmabuf_attempts, 1, __ATOMIC_RELAXED);
-    (void)offset;
-    /* GDR: the dmabuf is opaque to the shim; the modelled buffer is the iova
-     * range itself.  NCCL's DMA-BUF capability probe (net_ib/gdr.cc:57) calls
-     * this with fd = -1 and only reads errno, so fd < 0 is a PROBE and must not
-     * count as a registration -- counting it made the first arm run report
-     * dmabuf_registrations=1 with nothing registered.  A real registration must
-     * also succeed for the counter to move. */
     if (fd < 0) {
-        errno = EBADF;               /* not EOPNOTSUPP/EPROTONOSUPPORT: supported */
+        errno = EBADF;               /* probe only: the verb exists, the fd does not */
         return NULL;
     }
-    struct ibv_mr *mr = mk_mr(pd, (void *)(uintptr_t)iova, iova, len, access);
-    if (mr) __atomic_add_fetch(&fakeib_dmabuf_registrations, 1, __ATOMIC_RELAXED);
+    uint64_t file_off = offset;
+    if (!g_pool_offset_for_fd)
+        *(void **)(&g_pool_offset_for_fd) = dlsym(RTLD_DEFAULT, "fg_pool_offset_for_fd");
+    if (g_pool_offset_for_fd) {
+        if (g_pool_offset_for_fd(fd, iova, len, &file_off) != 0) {
+            errno = EINVAL;          /* fd is not one of our arenas */
+            return NULL;
+        }
+    }
+    void *map = NULL;
+    if (len) {
+        map = mmap(NULL, len, PROT_READ | PROT_WRITE, MAP_SHARED, fd, (off_t)file_off);
+        if (map == MAP_FAILED) { errno = EINVAL; return NULL; }
+        if (memcmp(map, (void *)(uintptr_t)iova, len) != 0) {
+            munmap(map, len);        /* same fd, different bytes: refuse */
+            errno = EINVAL;
+            return NULL;
+        }
+    }
+    struct ibv_mr *mr = mk_mr(pd, map ? map : (void *)(uintptr_t)iova, iova, len, access);
+    if (!mr) {
+        if (map) munmap(map, len);
+        return NULL;
+    }
+    ((struct fake_mr *)mr)->map = map;
+    ((struct fake_mr *)mr)->map_len = map ? len : 0;
+    __atomic_add_fetch(&fakeib_dmabuf_registrations, 1, __ATOMIC_RELAXED);
     return mr;
 }
 int ibv_dereg_mr(struct ibv_mr *mr) {
@@ -536,7 +567,9 @@ int ibv_dereg_mr(struct ibv_mr *mr) {
     for (int i = 0; i < MAX_MRS; i++)
         if (g_mrs[i].used && g_mrs[i].rkey == mr->rkey) g_mrs[i].used = 0;
     pthread_mutex_unlock(&g_mr_lock);
-    free((struct fake_mr *)mr);
+    struct fake_mr *fm = (struct fake_mr *)mr;
+    if (fm->map) munmap(fm->map, fm->map_len);
+    free(fm);
     return 0;
 }
 

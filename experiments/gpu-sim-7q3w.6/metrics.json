@@ -1,0 +1,21 @@
+{
+  "bead": "gpu-sim-7q3w.6",
+  "demonstrated": "THE MODEL CONTRACT ONLY: the device pool is memfd-backed; the fake driver returns a dup'd fd for a real allocation; the fake runtime exports cuMemGetHandleForAddressRange; the registration path resolves the offset by fstat instead of trusting NCCL's offset=0; the contract test exercises export -> register -> alias both ways -> byte-identical transfer.",
+  "gate": "none -- the model contract is measured by measure.json and re-run by the staleness stage; this record cites no queue handle because the evidence is a CPU test, and the tree-wide check log directory for the commit is the record of the rest",
+  "metrics": {
+    "dmabuf_contract_assertions": 12,
+    "dmabuf_contract_failures": 0,
+    "dmabuf_dereg_keeps_counter": 1,
+    "dmabuf_export_refuses_non_device_memory": 1,
+    "dmabuf_export_returns_real_fd": 1,
+    "dmabuf_mr_aliases_device_pointer": 1,
+    "dmabuf_probe_fd_negative_is_attempt_only": 1,
+    "dmabuf_registration_counter_moves_once": 1,
+    "dmabuf_registration_refuses_alien_fd": 1,
+    "dmabuf_transfer_byte_identical": 1,
+    "dmabuf_write_dev_to_mr_visible": 1,
+    "dmabuf_write_mr_to_dev_visible": 1
+  },
+  "narrative": "The model's dmabuf path is real after this bead: the device pool is memfd-backed, the fake driver hands back a dup of the arena (or fails instead of returning success with no handle), and the verbs shim maps the fd, proves the mapping aliases the iova bytes and builds the MR over it. The counter moves exactly once per real registration and never for NCCL's fd<0 probe or for an fd naming other memory. NCCL-level registration is still not reached: NCCL 2.32 loads every driver symbol through cudaGetDriverEntryPointByVersion from the RUNTIME, which the model's fake runtime does not implement, so the arm's NCCL gets the real driver's functions.",
+  "not_demonstrated": "THAT REAL NCCL USES IT. NCCL loads the driver API through cudaGetDriverEntryPointByVersion on the RUNTIME, and our runtime does not implement cudaGetDriverEntryPoint*, so NCCL's export/registration entry point is not ours to intercept. The 7q3w.3 arm reports the dmabuf predicate NOT EXERCISED, and that arm fails the SAME SEVEN ASSERTIONS on unmodified main as on this branch, so no arm-level registration evidence exists and none is claimed here. The NCCL-level acceptance is gpu-sim-smhb (duplicate gpu-sim-c6q1 closed), which blocks gpu-sim-7q3w's closure."
+}
