@@ -35,6 +35,9 @@ class Scratch:
             src = open(path).read()
             src = src.replace('    rel = str(Path(exp).relative_to(root) / "metrics.json")',
                               '    return None\n    rel = str(Path(exp).relative_to(root) / "metrics.json")', 1)
+            # and the record scope: judge every TOUCHED artifact again, as before gpu-sim-qfgy
+            src = src.replace("        scoped, err = _changed_records(root, base)",
+                              "        scoped, err = _changed_artifacts(root, base)", 1)
             open(path, "w").write(src)
         self.write("experiments/gpu-sim-x/metrics.json", json.dumps({"bw_gbps": 1.0}) + "\n")
         self.write("experiments/gpu-sim-x/shim.c", "/* v1 */\n")
@@ -73,8 +76,11 @@ class TestClosedRecordIsPinnedToItsOwnLand(unittest.TestCase):
         s.commit("a later bead edits the shim")
         r = s.run()
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn("UNCHANGED since its own land", r.stdout)
-        self.assertIn("gpu-sim-j27s", r.stdout)
+        # TWO guards can produce this PASS, and either is enough: gpu-sim-qfgy scopes the stage to
+        # artifacts whose RECORD changed (the sibling edit is then "code-only"), and gpu-sim-j27s pins a
+        # closed record to its own land.  Asserting the OUTCOME keeps the arm meaningful when both exist.
+        self.assertTrue("UNCHANGED since its own land" in r.stdout or "code-only" in r.stdout, r.stdout)
+        self.assertFalse("not what this tree measures" in r.stdout, r.stdout)
 
     def test_b_editing_the_record_itself_still_fails(self):
         """arm B: the pin is not a general amnesty -- the record moved, so it must declare a mode."""
@@ -89,7 +95,7 @@ class TestClosedRecordIsPinnedToItsOwnLand(unittest.TestCase):
 
 class TestThePlantGoesRed(unittest.TestCase):
     def test_c_head_comparison_makes_arm_a_fail(self):
-        """arm C: the plant -- revert to HEAD-comparison and arm A must go red."""
+        """arm C: the plant -- revert BOTH guards (the record scope and the pin) and arm A must go red."""
         s = Scratch(pin=False)
         self.addCleanup(s.close)
         s.write("experiments/gpu-sim-x/shim.c", "/* v2: a later bead's feature */\n")
