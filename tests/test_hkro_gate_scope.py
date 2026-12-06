@@ -443,6 +443,8 @@ def test_a_dirty_worktree_abort_names_the_reason_and_the_path():
     reason = doc.get("aborted_early", "")
     assert "dirty at start" in reason, doc
     assert "[scripts/gate.sh:" in reason, doc
+    rel = subprocess.check_output(["git", "-C", str(ROOT), "ls-files"], text=True).splitlines()[0]
+    assert rel in reason, (rel, reason)   # the guard must name the path whose CONTENT differs
     assert (doc["stages_passed"], doc["stages_failed"]) == (0, 0), doc
 
 
@@ -526,19 +528,27 @@ def test_a_zero_stage_record_without_a_reason_is_unverifiable():
 def test_a_non_ignored_lab_file_does_not_abort_the_gate():
     """NEGATIVE CONTROL for the dirty-worktree refusal (reviewer ruling, PI 2026-12-06).
 
-    The digest has excluded .lab since gpu-sim-4l2s; snapshot_paths had not, so the new dirty guard
-    refused every gate run from the repo root that carried any untracked .lab state -- a guard keyed
-    to something other than the quantity that matters, which is the fourth instance of that shape
-    tonight. This arm creates a NON-IGNORED .lab file, runs the PRODUCTION gate, and asserts the two
-    things the refusal must not do: abort, or lose the real stage count. (The dirty arm above only
-    drives the refusal's firing side; a guard is a predicate and it needs both arms.)
+    TWO false-positive classes, one real gate run:
+      * the digest has excluded .lab since gpu-sim-4l2s; snapshot_paths had not, so the guard
+        refused every gate run with untracked .lab state (the fourth shape-of-the-night instance);
+      * at 22:18:31 the guard named .agents/skills/beads/SKILL.md dirty while its mtime was EIGHT
+        HOURS old -- a stale index stat / race. The guard now re-confirms dirt by CONTENT
+        (git diff --quiet HEAD) and refuses only when the bytes differ.
+    This arm creates a NON-IGNORED .lab file AND touches a tracked file's mtime without changing
+    its bytes, runs the PRODUCTION gate, and asserts it does NOT abort and keeps a real stage count.
+    (The dirty arm above drives the firing side; a guard is a predicate and needs both arms.)
     """
     probe = ROOT / ".lab" / "negative-control-probe"
     probe.parent.mkdir(parents=True, exist_ok=True)
     probe.write_text("lab runtime state, not what a gate grades\n")
+    rel = subprocess.check_output(["git", "-C", str(ROOT), "ls-files"], text=True).splitlines()[0]
+    tracked = ROOT / rel
+    st = tracked.stat()
     try:
+        os.utime(tracked, ns=(st.st_atime_ns, st.st_mtime_ns + 3600 * 10**9))
         out, rundir = _run_gate(timeout=900)
     finally:
+        os.utime(tracked, ns=(st.st_atime_ns, st.st_mtime_ns))
         probe.unlink()
     assert "GATE ABORTED" not in out.stderr, out.stdout + out.stderr
     assert rundir is not None, "the gate printed no 'gate logs:' line: %s" % (out.stdout + out.stderr)

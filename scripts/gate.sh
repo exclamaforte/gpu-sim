@@ -69,6 +69,30 @@ snapshot_paths() {
   } | sort -u | tr '\n' ' ' | sed 's/ $//'
 }
 
+confirmed_dirty_paths() {
+  # gpu-sim-hkro (PI 2026-12-06, the fourth false positive): refuse ONLY on CONTENT, never on a
+  # stat cache. Measured at 22:18:31: the guard named .agents/skills/beads/SKILL.md "dirty" while
+  # that file's mtime was EIGHT HOURS old and git status in the same worktree showed only untracked
+  # .lab/ -- a stale index stat (or a race with a concurrent process), i.e. a refusal naming a
+  # reason that is not the reason. For every path git names: an UNTRACKED path outside .lab is dirt
+  # by definition; a tracked path is dirt only if git diff --quiet HEAD says the CONTENT differs.
+  # Stale-stat entries are reported by the caller and NOT gated on.
+  local out="" line st rest p
+  while IFS= read -r line; do
+    [ -n "$line" ] || continue
+    st="${line:0:2}"; rest="${line:3}"
+    case "$rest" in *" -> "*) p="${rest##* -> }";; *) p="$rest";; esac
+    [ -n "$p" ] || continue
+    case "$st" in
+      '??'|'!!') out="$out${out:+ }$p";;
+      *) if ! git -C "$gate_root" diff --quiet HEAD -- "$p" 2>/dev/null; then
+           out="$out${out:+ }$p"
+         fi;;
+    esac
+  done < <(git -C "$gate_root" status --porcelain=v1 -- . ':!.lab' 2>/dev/null)
+  printf '%s' "$out"
+}
+
 start_raw="$GATE_TMP/dirty_start_raw.$$"
 snapshot_raw "$start_raw"
 start_digest="$(sha256sum "$start_raw" | cut -d' ' -f1)"
@@ -207,9 +231,14 @@ trap end_report EXIT
 # hypothesis named -- refuse a DIRTY worktree, and say so in the record. A gate on a dirty tree is
 # grading a tip the tree does not describe; the digest check at the end catches a tree that changes
 # DURING the run, this catches one that was already changed before it started.
-if [ -n "${start_paths:-}" ]; then
-  abort_early "worktree is dirty at start (${start_paths})"
+start_dirty="$(confirmed_dirty_paths)"
+if [ -n "$start_dirty" ]; then
+  abort_early "worktree is dirty at start (${start_dirty})"
 fi
+if [ -n "${start_paths:-}" ] && [ -z "$start_dirty" ]; then
+  echo "GATE DIRTY-AT-START: git named '${start_paths}' but the CONTENT matches HEAD (stale stat); not gating on it"
+fi
+echo "GATE DIRTY-AT-START CONFIRMED: ${start_dirty:-none}"
 
 # Preflight: /dev/shm utilisation (gpu-sim-e5w2). Reclaim is in shm_preflight.py
 # so it can be exercised directly by tests (behavioural, not a source scan).
