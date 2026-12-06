@@ -31,5 +31,11 @@
     "families": "divergent_branch (the only family in this corpus)",
     "why": "the arm's signal is bimodal: 11 cells run at ~46 us and clear a 6.40 us floor, 45 cells run at ~3.2 us -- below the EMPTY KERNEL's own launch floor -- so no honest threshold admits them. This is the reviewer's prediction (11/56 stable) and the PI's 'shortfall is a finding': the arm is 11 real cells, and the fix for the other 45 is more WORK per cell, not a lower floor."
   },
-  "before_and_after_are_one_session_each": "BEFORE and AFTER each measured their own empty series in their own process; that is exactly the quantity whose between-process variance the session floor exists to stop propagating into every cell."
+  "before_and_after_are_one_session_each": "BEFORE and AFTER each measured their own empty series in their own process; that is exactly the quantity whose between-process variance the session floor exists to stop propagating into every cell.",
+  "the_15_is_the_luck_inflated_predecessor": "READ THIS BEFORE COMPARING 15 WITH 11: 15 is NOT the better predecessor and 11 is NOT a regression caused by the fix. The before estimator was a 842%-across-cell-spread instrument -- p95 at n=20 is the maximum sample, so one slow launch set each cell's threshold -- and it happened to admit FOUR EXTRA CELLS BY ACCIDENT. A 15-vs-11 difference produced by an 842%-spread instrument is not a measurement of anything; 0.0% spread with 45 cells below the empty-kernel launch floor is.",
+  "the_11_is_not_wrongly_rejected": "The 11 admitted cells are cells doing REAL WORK (median kernel_us 46.208); the 45 rejected cells do TOO LITTLE WORK to clear an empty-kernel launch floor (median 3.168 us against a 6.404832 us floor), so they are unmeasurable, not misjudged. A floor lowered until the arms pass would turn the threshold into decoration and contradict the reason this bead exists -- the floor was NOT lowered, and the 5x multiplier is unchanged.",
+  "successor": {
+    "bead": "gpu-sim-21no",
+    "why": "an unmet acceptance files the successor rather than being absorbed into a lowered bar: the 45 unmeasurable cells need MORE WORK per cell so their signal clears the launch floor."
+  }
 }
