@@ -63,7 +63,15 @@ def load_tests():
 def pytest_count():
     env = {"CUDA_VISIBLE_DEVICES": "", "PATH": "/usr/bin:/bin:/usr/local/bin",
            "HOME": str(Path.home())}
-    run = subprocess.run([sys.executable, "-m", "pytest", "-q", "--no-header", str(TESTS)],
+    # The negative-control arm DRIVES the full gate; run.sh executes INSIDE the gate's staleness
+    # stage, so running it here would recurse gate -> run.sh -> pytest -> gate. It is deselected in
+    # the MEASURE only (the lab suite still runs it): tests_passed is therefore the arms the measure
+    # can run (25 of the module's 26; the 26th is measured by the suite itself).
+    # PATH IS RELATIVE ON PURPOSE: pytest matches --deselect against the invocation path, and an
+    # absolute target with an absolute deselect matches nothing (measured: 26 collected, not 25).
+    rel = str(TESTS.relative_to(ROOT))
+    run = subprocess.run([sys.executable, "-m", "pytest", "-q", "--no-header", rel,
+                          "--deselect", rel + "::test_a_non_ignored_lab_file_does_not_abort_the_gate"],
                          cwd=str(ROOT), env=env, capture_output=True, text=True)
     print("hkro: pytest %s -> %s" % (TESTS.name, (run.stdout or run.stderr).strip().splitlines()[-1]))
     if run.returncode != 0:

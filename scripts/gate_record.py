@@ -88,26 +88,43 @@ def _slug(name):
 
 
 def is_landable(doc, directory=None):
-    """Can a land predicate rest on this record? (gpu-sim-hkro, PI 2026-12-06)
+    """Can a land predicate rest on this record? (gpu-sim-hkro, PI + reviewer 2026-12-06)
 
-    THE RULE: land requires suite_ran, OR (fast mode with aborted_early ABSENT
-    and stages_passed > 0). A record with stages_passed == 0 and no aborted_early
-    reason is UNVERIFIABLE -- it cannot tell "nothing ran because I refused" from
-    "nothing ran because there was nothing to run", and the 18:48 records proved
-    a reader cannot either. Same rule as "a pass whose suite you cannot see is
-    not a pass", one level down: a pass whose STAGES you cannot count is not one.
+    THE RULE: a record must NAME its stages, show a log for each, and account for the declared set.
+    Refused, in order:
+      * aborted_early -- the gate refused before the stage loop (a reasonless stop is not a pass);
+      * no stages[] list -- counts alone cannot tell "3 of a truncated 19" from "a 3-stage scope";
+      * a failed stage -- a red gate is not landable;
+      * executed < expected_stages -- a truncated run must read as a subset, not as a scope;
+      * no gate directory given -- the stage logs cannot be verified;
+      * any executed stage without its log file -- evidence that cannot be shown is not evidence.
+    Same rule as "a pass whose suite you cannot see is not a pass", one level down.
 
     Returns (ok, reason).
     """
     if doc.get("aborted_early"):
-        reason = doc["aborted_early"]
-    if reason:
-        return False, "the gate aborted before the stage loop: %s" % reason
-    if doc.get("mode") == "fast" and int(doc.get("stages_passed") or 0) > 0:
-        return True, "fast mode: %d static stage(s) ran, the suite was not required" % int(doc["stages_passed"])
-    return False, ("UNVERIFIABLE: %d stage(s) ran and the record carries no aborted_early "
-                   "reason -- a stopped gate and an empty run look identical"
-                   % int(doc.get("stages_passed") or 0))
+        return False, "the gate aborted before the stage loop: %s" % doc["aborted_early"]
+    stages = doc.get("stages")
+    if not stages:
+        return False, ("UNVERIFIABLE: the record carries counts but no stages[] list, so a reader "
+                       "cannot tell which stages ran (or whether a truncated run is a scope)")
+    executed = [st for st in stages if st.get("outcome") in ("pass", "fail", "deferred")]
+    failed = [st["name"] for st in executed if st.get("outcome") == "fail"]
+    if failed:
+        return False, "stage(s) failed: %s" % ", ".join(failed)
+    expected = doc.get("expected_stages")
+    if expected is not None and len(executed) < int(expected):
+        return False, ("ran %d of %d declared stages -- a truncated gate must read as a subset, "
+                       "not as a scope" % (len(executed), int(expected)))
+    if directory is None:
+        return False, ("the record names its stages but no gate directory was given, so the stage "
+                       "LOGS cannot be verified -- evidence that cannot be shown is not evidence")
+    from pathlib import Path
+    missing = [st["name"] for st in executed
+               if not (Path(directory) / (_slug(st["name"]) + ".log")).exists()]
+    if missing:
+        return False, "no stage log for: %s" % ", ".join(missing)
+    return True, "%d stage(s), every one with its log" % len(executed)
 
 
 def main(argv=None):
