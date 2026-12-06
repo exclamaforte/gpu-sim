@@ -40,7 +40,71 @@ class TestB1MeasureBeforeBlaming(unittest.TestCase):
             self.assertIn("gpusim-probe-%d" % dead, summary)
             self.assertIn("DEAD owner", summary)
             self.assertNotIn("gpusim-probe-%d" % live, summary)
+    def test_a_real_producer_name_is_read_by_its_OWNER_pid(self):
+        """gpu-sim-ga1b: the names that actually leaked are hex-suffixed run ids.
 
+        experiments/gpu-sim-hqxw/measure.py sets GPUSIM_RUN_ID to hqxw-<tag>-<uuid4 hex10>, and
+        the fabric appends the owner when the run id ends in no pid, so the segment is
+        gpusim-hqxw-4mib-3e031b9c40-<owner pid>. The owner is the TRAILING pid; the hex tag is a
+        tag. The segment is this repo's leak exactly when that owner is gone -- which is the
+        state the 17 measured segments were in and the state this parser used to call 'not
+        stale', deferring a repo-caused leak to host memory.
+        """
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            dead = 999999
+            live = os.getpid()
+            dead_name = "gpusim-hqxw-4mib-3e031b9c40-%d" % dead
+            live_name = "gpusim-hqxw-4mib-3e031b9c40-%d" % live
+            Path(d, dead_name).write_bytes(b"x" * 48)
+            Path(d, live_name).write_bytes(b"x" * 16)
+            st = walk._shm_state(d)
+            self.assertEqual([e["name"] for e in st["stale"]], [dead_name],
+                             "a hex-suffixed producer name must be read by its owner pid")
+            self.assertEqual(st["stale_bytes"], 48)
+            self.assertIn("DEAD owner", walk._shm_summary(st))
+
+    def test_every_producer_shape_the_repo_writes_is_readable_by_both_parsers(self):
+        """gpu-sim-ga1b: the two parsers and the producer must agree on ONE convention.
+
+        The names below are computed the way src/fakegpu_fabric.c:shm_name() computes them
+        (append -<owner> unless the run id already ends in -<pid>) from the run ids this repo
+        actually writes. Both the land-gate parser (check_append_only) and the sweeper
+        (check_shm_leaks) must read the ONLY pid the name carries -- the owner.
+
+        NOT covered here, and filed as its own bead rather than enshrined: a run id whose suffix
+        is all digits (a hex uuid that happens to be numeric) is indistinguishable by shape from
+        a pid, so the fabric does not append an owner; the follow-up is the pid_max bound.
+        """
+        import check_shm_leaks as sweeper
+        owner = 4242          # only the NAME is read here; pid liveness is the other arm's job
+        shapes = {
+            # experiments/gpu-sim-hqxw/measure.py: f"hqxw-{tag}-{uuid.uuid4().hex[:10]}"
+            "hqxw-4mib-3e031b9c40": "gpusim-hqxw-4mib-3e031b9c40-%d" % owner,
+            # experiments/gpu-sim-pkb/test_pkb.py: "pkb-negtest" (no digits at all)
+            "pkb-negtest": "gpusim-pkb-negtest-%d" % owner,
+            # m3d.8/*.sh: "dump-$$" / "topo-$$" -- already ends in the launcher's pid
+            "dump-4242": "gpusim-dump-4242",
+            # caller-supplied RUNID that spells a pid out (m3d.8 run_2rank.sh)
+            "3v6d2-4242": "gpusim-3v6d2-4242",
+        }
+        for run_id, name in shapes.items():
+            with self.subTest(run_id=run_id):
+                self.assertEqual(walk.SHM_NAME_RE.match(name).group(1), str(owner))
+                self.assertEqual(sweeper.parse_owner(name), owner)
+
+    def test_a_pid_less_name_stays_unknown_for_BOTH_parsers(self):
+        """The defensive half: a name with no owner is reported and KEPT, never guessed."""
+        import tempfile
+        import check_shm_leaks as sweeper
+        name = "gpusim-hqxw-4mib-3e031b9c40"     # the shape the old fabric created
+        self.assertIsNone(sweeper.parse_owner(name))
+        self.assertIsNone(walk.SHM_NAME_RE.match(name))
+        with tempfile.TemporaryDirectory() as d:
+            Path(d, name).write_bytes(b"x" * 24)
+            st = walk._shm_state(d)
+            self.assertEqual([e["name"] for e in st["stale"]], [],
+                             "an unreadable name is not a licence to call it a leak")
     def test_every_deferral_site_measures_and_fails_on_a_repo_leak(self):
         """Both deferral sites (post-restore and mutation run) must measure /dev/shm first."""
         src = (ROOT / "scripts" / "check_append_only.py").read_text()
