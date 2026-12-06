@@ -51,7 +51,13 @@ def med(xs): return statistics.median(xs) if xs else 0.0
 # gpu-sim-mgxy: both series are launch sequences that start cold. Trial 0 is the
 # slowest in most runs (gpu-sim-qfgy), so the first launches are discarded before
 # either series is summarised.
+# gpu-sim-qfgy ASK-4 item 1: ONE source. The warm-discard count had two names
+# (WARM_LAUNCHES here, SESSION_WARM below) and the multiplier was the bare
+# literal 5 at four sites, so a change to either moved the contract without any
+# arm being able to see it.
 WARM_LAUNCHES = 5
+SESSION_WARM = WARM_LAUNCHES          # same number, one name; see the alias below
+LAUNCH_FACTOR = 5.0                   # the 5x launch/residual rule, cited not typed
 
 
 def warm(xs):
@@ -81,8 +87,11 @@ def floor_ms(empty_trials):
 # 43/56 to 11/56. Three independent estimators over 400 measured trials agree the floor is ~5.5-6.0 us, so
 # the fix is about STABILITY, not yield: estimate the spread ONCE per measurement session, from WARM
 # launches, with a statistic a single sample cannot move (MAD). The 5x multiplier keeps its meaning.
+ROBUST_FACTOR = 1.4826   # sigma = ROBUST_FACTOR * MAD (ASK-4 item 4: named so an
+                         # absolute-value arm can pin it)
 SESSION_TRIALS = 60      # warm empty launches pooled behind one session floor
-SESSION_WARM = 5         # cold launches discarded first (trial0 was the max in 75% of measured runs)
+# SESSION_WARM is WARM_LAUNCHES (defined once at the top); kept as a name because
+# the session estimator's docstring and output refer to it.
 
 
 def robust_sigma_us(trials):
@@ -97,7 +106,7 @@ def robust_sigma_us(trials):
         return 0.0
     m = statistics.median(w)
     mad = statistics.median([abs(x - m) for x in w])
-    return 1.4826 * mad * 1000.0
+    return ROBUST_FACTOR * mad * 1000.0
 
 
 def session_floor_us(h, build, specs):
@@ -183,13 +192,13 @@ def build_row(d, scale_trials, empty_trials, session_within_us=None):
     # the timed region separable from a launch, which is a statement about the TOTAL; dividing the
     # floor by K would make admission easier the more passes a cell did, which is the arithmetic
     # equivalent of measuring launches instead of work.
-    threshold = 5 * max(within_us, residual) if (within_us > 0 or residual > 0) else 0.0
+    threshold = LAUNCH_FACTOR * max(within_us, residual) if (within_us > 0 or residual > 0) else 0.0
     md = d.get("metadata", {})
     compute_bound = bool(md.get("compute_bound", False))
     grid = d["grid"]
     gc = _row_grid_capped(grid)
     if compute_bound:
-        threshold = 5 * residual if residual > 0 else threshold
+        threshold = LAUNCH_FACTOR * residual if residual > 0 else threshold
     usable = (kernel_us >= threshold) and (not gc) and (kernel_us > 0)
     rejection_reason = None
     if not usable:
@@ -251,9 +260,9 @@ def gate_decision(row, compute_bound_families=("gemm_naive", "matmul")):
     md = row.get("metadata", {}) if isinstance(row.get("metadata"), dict) else {}
     compute_bound = (family in compute_bound_families) or bool(md.get("compute_bound", False))
     if compute_bound and residual > 0:
-        threshold = 5 * residual
+        threshold = LAUNCH_FACTOR * residual
     else:
-        threshold = 5 * max(within, residual) if (within > 0 or residual > 0) else 0.0
+        threshold = LAUNCH_FACTOR * max(within, residual) if (within > 0 or residual > 0) else 0.0
     grid = row["grid"]
     from scripts.grid_limits import grid_capped as _gc
     gc = bool(_gc(grid))

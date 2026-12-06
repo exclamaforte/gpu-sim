@@ -173,7 +173,13 @@ class FixedCorpusAdmissionTest(unittest.TestCase):
         """Effective threshold = max(per-cell launch floor, the shared session floor)."""
         admitted = 0
         for r in rows:
-            derived = max(5.0 * max(float(r["within_std_us"]), float(r["residual_us"])), floor_us)
+            # gpu-sim-qfgy ASK-4 item 3: the multiplier comes from the LIVE
+            # contract (measure.LAUNCH_FACTOR), never a literal here. A literal
+            # was measured invisible: changing the live factor 5 -> 4 at all
+            # four sites in measure.py left every arm passing, because the arms
+            # compared ratios against stored rows instead of consulting it.
+            derived = max(M.LAUNCH_FACTOR * max(float(r["within_std_us"]),
+                                               float(r["residual_us"])), floor_us)
             self.assertAlmostEqual(derived, float(r["threshold_us"]), delta=self.TOLERANCE_US,
                                    msg="the stored threshold no longer follows the contract")
             admitted += 1 if float(r["kernel_us"]) >= derived else 0
@@ -185,6 +191,41 @@ class FixedCorpusAdmissionTest(unittest.TestCase):
         self.assertEqual(self._admit(rows), 3)
         self.assertEqual(sum(1 for r in rows if r["target_usable"]), 3,
                          "the record and the contract disagree about the pre-fix corpus")
+
+
+    def test_the_contract_constants_are_the_ones_the_arms_use(self):
+        """ASK-4 item 1/2: one source, and the arms READ it.
+
+        The contract's constants are named and the arms import them, so a change
+        to the multiplier or the warm-discard count is a change the arms see.
+        """
+        self.assertEqual(M.LAUNCH_FACTOR, 5.0)
+        self.assertEqual(M.SESSION_WARM, M.WARM_LAUNCHES)
+        self.assertEqual(M.ROBUST_FACTOR, 1.4826)
+
+    def test_robust_sigma_is_pinned_to_an_ABSOLUTE_value(self):
+        """ASK-4 item 4: a fixed series must produce a FIXED absolute sigma.
+
+        Ratio-only arms cancel a constant factor: the reviewer measured that
+        1.4826 -> 2.0 changed nothing. This arm pins the ABSOLUTE number, so the
+        factor is observable, and it also pins the warm-discard count by
+        checking that the discarded prefix does not influence the result.
+        """
+        # NOTE the length: warm() keeps a series WHOLE when trimming would gut it
+        # (len <= 2*WARM_LAUNCHES), so this fixture must be longer than that or it
+        # measures the untrimmed series -- measured: 10 samples gave 29.5us here.
+        warm_ms = [0.0100, 0.0102, 0.0098, 0.0101, 0.0099,
+                   0.0100, 0.0101, 0.0099, 0.0100, 0.0100]
+        sigma_us = M.robust_sigma_us([0.0500] * M.SESSION_WARM + warm_ms)
+        # MAD of the five warm values is 0.0001 ms -> 0.1 us; sigma = 1.4826*0.1
+        self.assertAlmostEqual(sigma_us, 0.14826, places=6,
+                               msg="robust_sigma_us is not the named constant times "
+                                   "the MAD of the WARM trials")
+        # the cold prefix is discarded: the same warm series with a wildly
+        # different cold prefix yields the identical sigma
+        self.assertAlmostEqual(
+            M.robust_sigma_us([9.9] * M.SESSION_WARM + warm_ms), sigma_us, places=12,
+            msg="the warm-discard count is not being applied")
 
     def test_the_post_fix_corpus_admits_2_of_56_through_the_contract(self):
         rows = [r for r in self._rows("measured_rows_v2_sessionfloor.jsonl") if r["family"] == "divergent_branch"]
