@@ -13,6 +13,7 @@
    "command": "scripts/gpu_run.sh 10m -- bash .lab/tmp/n7tp_accept.sh",
    "exit_code": 0,
    "job_id": "20261206t054717-9e73af22",
+   "log": "/home/gabe/.local/state/gpqueue/jobs/20261206t054717-9e73af22.log",
    "what": "THE ACCEPTANCE JOB: four arm-runs in one submission -- 1:1, 2:1 and 4:1 at FAKEIB_DELAY_SCALE=1.0 and 1:1 at 0.5 -- each with GPUSIM_DEVICE_RUN=1 and GPUSIM_WIRE_ACCOUNTING=1, 8 ranks, 22848 charge calls per arm"
   },
   {
@@ -22,6 +23,7 @@
    "command": "scripts/gpu_run.sh 8m -- bash .lab/tmp/n7tp_plant.sh",
    "exit_code": 0,
    "job_id": "20261206t054841-fe87c991",
+   "log": "/home/gabe/.local/state/gpqueue/jobs/20261206t054841-fe87c991.log",
    "log_defect": "this job's own SUMMARY was wrong: the script's bash heredoc was QUOTED (<<'PY'), so the literal '$OUT' path globbed nothing and the summary printed calls=0 ns=0 and 'NO' for both comparisons, then printed the BITE sentence unconditionally. The CAPTURE it wrote is exact (reviewer verified it line-for-line; totals 22848 / 54432896 / 27021066240 equal the 1:1 arm). A log that prints a conclusion unconditionally is the defect -- the numbers it printed were not the numbers it saw.",
    "superseded_by": "20261206t080507-9feb1fe8",
    "what": "THE PLANT: ARM=plant keeps the 1:1 rate table while ARM_LABEL says 4to1; the account must reproduce the 1:1 numbers exactly, and it does to the picosecond"
@@ -33,6 +35,7 @@
    "command": "scripts/gpu_run.sh 10m -- bash .lab/tmp/n7tp_repeat.sh",
    "exit_code": 0,
    "job_id": "20261206t035003-d6e0d569",
+   "log": "/home/gabe/.local/state/gpqueue/jobs/20261206t035003-d6e0d569.log",
    "note": "scratch, not committed: the RESULT is recorded in metrics.json under reproducibility",
    "what": "REPRODUCIBILITY: two independent repeats of 1:1 and 2:1 on the committed code -- byte-identical (54432896 / 61187280 ns, ratio 1.124086, spread 0.0000%)"
   },
@@ -43,6 +46,7 @@
    "command": "scripts/gpu_run.sh 10m -- bash .lab/tmp/n7tp_scale.sh",
    "exit_code": 0,
    "job_id": "20261206t042702-61df9129",
+   "log": "/home/gabe/.local/state/gpqueue/jobs/20261206t042702-61df9129.log",
    "what": "THE BIAS MEASUREMENT: 1:1 and 2:1 at scale 1.0 and 0.5 on the PRE-FIX ns account -- linearity 0.499860 where exact gives 0.500000, and the ratio moved 1.124086 -> 1.124181"
   },
   {
@@ -52,6 +56,7 @@
    "command": "scripts/gpu_run.sh 10m -- bash .lab/tmp/n7tp_scale2.sh",
    "exit_code": 0,
    "job_id": "20261206t050208-41496e0e",
+   "log": "/home/gabe/.local/state/gpqueue/jobs/20261206t050208-41496e0e.log",
    "what": "THE DECISIVE TEST OF THE CAUSE: scale 2.0 must exceed 2x its scale-1.0 value by between 0 and 2N ns if per-charge truncation is the mechanism, and must NOT come out below 2T; measured +2240 and +5488 ns -- positive and inside the band"
   },
   {
@@ -61,6 +66,7 @@
    "command": "scripts/gpu_run.sh 8m -- bash .lab/tmp/n7tp_plant2.sh",
    "exit_code": 0,
    "job_id": "20261206t080507-9feb1fe8",
+   "log": "/home/gabe/.local/state/gpqueue/jobs/20261206t080507-9feb1fe8.log",
    "relationship_to_committed_raw": "this run's capture is IDENTICAL to raw/wire-plant-4to1.jsonl as a sorted set and in every aggregate, differing only in per-rank line ORDER (the processes write concurrently). raw/ keeps the committed bytes so gen_metrics --check stays stable; the re-run is cited for its LOG, which is the artifact that was wrong.",
    "what": "THE PLANT, RE-RUN WITH A CORRECT SUMMARY: the summary path is passed as ARGV instead of being interpolated into a quoted heredoc, and the BITE line is now CONDITIONAL on all four comparisons being equal. It prints calls=22848 ns=54432896 bw_ps=27021066240 lat_ps=27417600000, each equal to the 1:1 arm: YES, and only then the bite sentence."
   }
