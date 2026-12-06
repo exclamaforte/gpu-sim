@@ -12,8 +12,10 @@ This bead makes the wire term a measured quantity instead of an inferred residua
 `experiments/gpu-sim-7q3w.3/ibverbs_shim.c`: inside the send loop, the accounting accumulates **the very
 `charge_ns` that `model_wire_ns_peer()` returns and that the transfer then waits on**, per rank. There is no
 second copy of the arithmetic: the value added is the value applied (vg7i rule). With
-`GPUSIM_WIRE_ACCOUNTING=1` the shim appends `{rank, wire_charge_calls, wire_charged_ns}` to
-`GPUSIM_WIRE_ACCOUNTING_OUT` from its destructor -- its **own** file, never the counters JSON, so with the
+`GPUSIM_WIRE_ACCOUNTING=1` the shim appends `{rank, wire_charge_calls, wire_charged_ns, wire_bw_ps, wire_lat_ps}` to
+`GPUSIM_WIRE_ACCOUNTING_OUT` from its destructor -- its **own** file, never the counters JSON.  `wire_charged_ns` is the
+integer charge the transfer waits on; `wire_bw_ps`/`wire_lat_ps` are the UNROUNDED terms in picoseconds, which
+is what makes the account a pure function of the rate table (see the bias section below) -- so with the
 flag absent every existing output is byte-for-byte unchanged (ffcc/tbc7 rule).
 
 ## Measured (all declared-ratio arms at DEFAULT scale 1.0)

@@ -129,12 +129,12 @@ def build():
             "note": ("the ns ratio is the BEHAVIOUR path and is deliberately unchanged (0.499860); the "
                      "acceptance is on the ps account, which is exactly linear"),
         },
-        "plant_declared_share_4to1": {
+        "plant_label_only_4to1": {
             "total_ns": P, "ratio_vs_1to1": round(P / A, 6),
             "bw_ps": tbw["plant4to1"], "ns": tns["plant4to1"],
             "identical_to_1to1": tbw["plant4to1"] == tbw["1to1"] and P == A,
             "per_rank_ns": {str(k): v for k, v in sorted(per["plant4to1"].items())},
-            "why": ("the plant keeps the 1:1 RATE TABLE while ARM_LABEL says 4to1: a record labelled 4:1 "
+            "why": ("THE PLANT IS LABEL-ONLY: it keeps the 1:1 RATE TABLE while ARM_LABEL says 4to1, so a record labelled 4:1 "
                     "measures %.6fx the 1:1 charge, so the charge follows the DECLARATION and never the name"
                     % (P / A)),
         },
