@@ -178,23 +178,21 @@ class OneParserTest(unittest.TestCase):
             self.assertIsNone(self.leaks.parse_owner(name), name)
             self.assertEqual(reap.embedded_pids(name), [], name)
 
-    def test_the_preflight_does_not_reclaim_what_it_cannot_probe(self):
-        """EPERM means ALIVE. The preflight used to `except (ProcessLookupError, OSError)` and call that death,
-        which deletes a running root-owned job's segment -- the failure this whole sweep exists to avoid."""
+    def test_a_segment_whose_owner_refuses_the_probe_is_not_reclaimed(self):
+        """EPERM means ALIVE. pid 1 is the real case: it exists and an unprivileged process may not signal it, so
+        the liveness probe answers EPERM, not "no such process". The preflight used to catch bare OSError and
+        call that death, which deletes a running root-owned job's segment -- the failure this whole sweep exists
+        to avoid.
+
+        Deliberately no stubbed probe here: a fake EPERM would prove only that the stub worked. If this box ever
+        runs the test as root the probe succeeds, the pid is still alive, and the arm holds either way.
+        """
+        self.assertTrue(self.names.pid_alive(1), "EPERM was read as death")
         with tempfile.TemporaryDirectory() as td:
-            seg = Path(td) / ("gpusim-corpus-%d-0-c0ffee00" % os.getpid())
+            seg = Path(td) / "gpusim-corpus-1-0-c0ffee00"
             seg.write_bytes(b"x")
-            real_kill = os.kill
-
-            def deny(pid, sig):
-                raise PermissionError(1, "Operation not permitted")
-
-            os.kill = deny
-            try:
-                removed = self.preflight.reclaim(td)
-            finally:
-                os.kill = real_kill
-            self.assertEqual(removed, [], "the preflight deleted a segment whose owner it could not probe")
+            self.assertEqual(self.preflight.reclaim(td), [],
+                             "the preflight deleted a segment whose owner it could not probe")
             self.assertTrue(seg.exists())
 
 
