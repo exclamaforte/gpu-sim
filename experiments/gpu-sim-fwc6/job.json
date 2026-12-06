@@ -1,0 +1,14 @@
+{
+  "bead": "gpu-sim-fwc6",
+  "ts_jobs": [],
+  "gpu_used": false,
+  "cpu_only": true,
+  "cpu_runs": [
+    {
+      "command": "python experiments/gpu-sim-fwc6/measure_durations.py .lab/tmp/fwc6-measure-2",
+      "exit_code": 1,
+      "log": "experiments/gpu-sim-fwc6/output.log",
+      "what": "one full-lane suite run (GPUSIM_FULL_SUITE=1) recording per-test wall and CPU time (children included); exit 1 on ONE environmental id, tests/test_dliz_gate_citations.py::test_gate_citations_green, because this worktree carries no gate run records -- unrelated to this branch and to the timings"
+    }
+  ]
+}

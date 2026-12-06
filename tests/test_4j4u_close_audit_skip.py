@@ -1,4 +1,5 @@
 """Guard: close audit reports UNVERIFIABLE (rc=1) in a checkout with no beads DB (gpu-sim-4j4u rework)."""
+import pytest
 import subprocess, os, tempfile, shutil
 from pathlib import Path
 
@@ -38,6 +39,7 @@ def test_close_audit_skips_without_db():
     finally:
         shutil.rmtree(dst, ignore_errors=True)
 
+@pytest.mark.slow
 def test_close_audit_audits_with_db():
     # In a worktree (DB available via parent), the audit runs and rc=0
     r = subprocess.run(["python3", "scripts/close_requires_artifact.py"],

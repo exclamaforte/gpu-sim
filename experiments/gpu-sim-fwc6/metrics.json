@@ -1,0 +1,225 @@
+{
+  "buckets": {
+    "0-1s": 1563,
+    "1-5s": 58,
+    "20-60s": 5,
+    "5-20s": 18,
+    "60-300s": 6,
+    ">=300s": 1
+  },
+  "candidate_thresholds_s": [
+    5,
+    10,
+    20,
+    30,
+    60,
+    90,
+    120,
+    300
+  ],
+  "cpu_total_s": 1355.48,
+  "excluded_by_file": {
+    "tests/test_4j4u_close_audit_skip.py": {
+      "funcs": 1,
+      "wall_s": 134.625
+    },
+    "tests/test_e2lf_gate_append_only.py": {
+      "funcs": 1,
+      "wall_s": 412.043
+    },
+    "tests/test_error_budget_ranking.py": {
+      "funcs": 1,
+      "wall_s": 185.668
+    }
+  },
+  "fast_lane": {
+    "budget_s": 1100.0,
+    "count": 1648,
+    "fits": true,
+    "headroom_s": 299.667,
+    "projected_s": 800.333
+  },
+  "gate": "none -- this record is a suite TIMING measurement, not a gate run; it carries no verdict and cites no run",
+  "slow_lane": {
+    "count": 3,
+    "cpu_sum_s": 769.19,
+    "share_pct": 47.8,
+    "threshold_s": 90.0,
+    "wall_sum_s": 732.336
+  },
+  "tests_total": 1651,
+  "threshold_curve": [
+    {
+      "excluded_functions": 30,
+      "excluded_share_pct": 85.0,
+      "excluded_wall_s": 1302.163,
+      "fast_projected_s": 230.506,
+      "fits_budget": true,
+      "threshold_s": 5
+    },
+    {
+      "excluded_functions": 18,
+      "excluded_share_pct": 79.6,
+      "excluded_wall_s": 1219.626,
+      "fast_projected_s": 313.043,
+      "fits_budget": true,
+      "threshold_s": 10
+    },
+    {
+      "excluded_functions": 12,
+      "excluded_share_pct": 74.3,
+      "excluded_wall_s": 1138.31,
+      "fast_projected_s": 394.359,
+      "fits_budget": true,
+      "threshold_s": 20
+    },
+    {
+      "excluded_functions": 10,
+      "excluded_share_pct": 71.2,
+      "excluded_wall_s": 1090.858,
+      "fast_projected_s": 441.811,
+      "fits_budget": true,
+      "threshold_s": 30
+    },
+    {
+      "excluded_functions": 7,
+      "excluded_share_pct": 64.7,
+      "excluded_wall_s": 991.991,
+      "fast_projected_s": 540.678,
+      "fits_budget": true,
+      "threshold_s": 60
+    },
+    {
+      "excluded_functions": 3,
+      "excluded_share_pct": 47.8,
+      "excluded_wall_s": 732.336,
+      "fast_projected_s": 800.333,
+      "fits_budget": true,
+      "threshold_s": 90
+    },
+    {
+      "excluded_functions": 3,
+      "excluded_share_pct": 47.8,
+      "excluded_wall_s": 732.336,
+      "fast_projected_s": 800.333,
+      "fits_budget": true,
+      "threshold_s": 120
+    },
+    {
+      "excluded_functions": 1,
+      "excluded_share_pct": 26.9,
+      "excluded_wall_s": 412.043,
+      "fast_projected_s": 1120.626,
+      "fits_budget": false,
+      "threshold_s": 300
+    }
+  ],
+  "top20": [
+    {
+      "cpu_s": 565.26,
+      "test": "tests/test_e2lf_gate_append_only.py::test_stage_fails_on_induced_violation_and_leaves_no_worktree",
+      "wall_s": 412.043
+    },
+    {
+      "cpu_s": 184.33,
+      "test": "tests/test_error_budget_ranking.py::TestErrorBudgetRanking::test_bw_anchor",
+      "wall_s": 185.668
+    },
+    {
+      "cpu_s": 19.6,
+      "test": "tests/test_4j4u_close_audit_skip.py::test_close_audit_audits_with_db",
+      "wall_s": 134.625
+    },
+    {
+      "cpu_s": 70.49,
+      "test": "tests/test_ledger_node_ids.py::TestLedgerNodeIds::test_all_rows_resolve",
+      "wall_s": 75.869
+    },
+    {
+      "cpu_s": 53.09,
+      "test": "tests/test_hsuv_manifest_relative.py::TestHsuvBuildScratch::test_build_into_scratch_produces_byte_identical_manifest",
+      "wall_s": 62.131
+    },
+    {
+      "cpu_s": 59.89,
+      "test": "tests/test_bch9.py::TestBch9::test_elq2_cross_check_zero_mismatches",
+      "wall_s": 61.11
+    },
+    {
+      "cpu_s": 60.15,
+      "test": "tests/test_bch9.py::TestBch9::test_metrics_reproducible",
+      "wall_s": 60.545
+    },
+    {
+      "cpu_s": 33.63,
+      "test": "tests/test_overfit_111.py::TestOverfitSanity::test_overfits_fixed_real_subset",
+      "wall_s": 35.179
+    },
+    {
+      "cpu_s": 25.34,
+      "test": "tests/test_96uk_mutation_byte_length.py::MutationByteLengthTest::test_every_mutation_changes_byte_length",
+      "wall_s": 33.521
+    },
+    {
+      "cpu_s": 29.92,
+      "test": "tests/test_training_loop_96.py::TestLoopOnRealData::test_train_eval_checkpoint_resume",
+      "wall_s": 30.167
+    },
+    {
+      "cpu_s": 6.64,
+      "test": "tests/test_6f9q_collect_ignore.py::test_collect_only_clean",
+      "wall_s": 27.013
+    },
+    {
+      "cpu_s": 20.0,
+      "test": "tests/test_3v6d3_nccl_enforce.py::test_allreduce_trace_has_enforced_within_5pct",
+      "wall_s": 20.439
+    },
+    {
+      "cpu_s": 10.14,
+      "test": "tests/test_append_only.py::TestLedgerNodeIds::test_ledger_node_ids_resolve",
+      "wall_s": 18.522
+    },
+    {
+      "cpu_s": 14.3,
+      "test": "tests/test_sensitivity_radius.py::test_script_runs",
+      "wall_s": 14.395
+    },
+    {
+      "cpu_s": 0.07,
+      "test": "tests/test_qpzu_ci_gates_budget.py::test_a_hang_above_the_old_plant_value_still_names_itself",
+      "wall_s": 13.046
+    },
+    {
+      "cpu_s": 4.98,
+      "test": "tests/test_bd_ready_filter.py::TestAgainstTheRealDatabase::test_a_bead_blocked_by_an_OPEN_issue_stays_hidden",
+      "wall_s": 12.701
+    },
+    {
+      "cpu_s": 4.68,
+      "test": "tests/test_close_requires_artifact.py::TestCoverageMustBeProven::test_a_fully_covering_query_is_proven",
+      "wall_s": 12.272
+    },
+    {
+      "cpu_s": 0.38,
+      "test": "tests/test_s11n_stage_teardown.py::TestStageTeardown::test_the_stage_refuses_to_remove_a_tree_whose_job_cannot_be_settled",
+      "wall_s": 10.38
+    },
+    {
+      "cpu_s": 4.45,
+      "test": "tests/test_wty2.py::TestWty2::test_analysis_reproducible",
+      "wall_s": 9.833
+    },
+    {
+      "cpu_s": 4.09,
+      "test": "tests/test_bd_ready_filter.py::TestStatusLookupFailsLoudly::test_the_live_map_is_not_all_closed",
+      "wall_s": 9.35
+    }
+  ],
+  "top20_share_pct": 80.8,
+  "top20_wall_sum_s": 1238.809,
+  "wall_max_s": 412.043,
+  "wall_median_s": 0.014,
+  "wall_p90_s": 0.19,
+  "wall_total_s": 1532.669
+}

@@ -1,0 +1,17 @@
+{
+  "bead": "gpu-sim-fwc6",
+  "fast_lane_budget_s": 1100.0,
+  "fast_lane_command": "python -m pytest -m 'not multiproc' tests/",
+  "full_lane_command": "GPUSIM_FULL_SUITE=1 python -m pytest -m 'not multiproc' tests/",
+  "gate_note": "none -- this record is a suite TIMING measurement, not a gate run; it carries no verdict and cites no run",
+  "marker": "slow",
+  "measurement": {
+    "conditions": "conditions.json",
+    "durations": "durations.json",
+    "how": "python -m pytest -m 'not multiproc' tests/ in the full lane"
+  },
+  "rule": "A test function whose committed MEASURED wall time is at or above 90 s carries @pytest.mark.slow and runs in the full/nightly lane. The gate's fast lane deselects it; GPUSIM_FULL_SUITE=1 runs everything. The decision is made from the committed measurement under the conditions recorded in conditions.json, never from a live run, because on this shared box a live wall time cannot tell 'slower test' from 'busy neighbour'.",
+  "slow_lane_threshold_s": 90.0,
+  "why_90s": "90 s sits in the measured GAP between 75.9 s and 134.6 s. At 90 s the slow lane is 3 functions costing 732.3 s (47.8% of the per-test wall) and the fast lane is 800.3 s. Every number here is a row of metrics.json's threshold_curve, which is derived from durations.json.",
+  "why_not_60s": "The committed measurement answers this with its own numbers, not a preference: at 60 s, SEVEN functions leave the lane (992.0 s, 64.7%) and the fast lane drops to 540.7 s. The four functions 60 s removes that 90 s keeps are 75.9 s, 62.1 s, 61.1 s and 60.5 s -- two of them (the bch9 pair) sit within 2% of 60 s, i.e. a 60 s threshold would run INSIDE that cluster, and the next measurement, not the rule, would decide whether the gate runs those checks. 90 s takes the same three functions as 120 s (the curve's rows agree), so it is the lowest threshold that does not sit inside a cluster."
+}

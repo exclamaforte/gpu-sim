@@ -6,6 +6,7 @@ embeds its output, so a wrong sort key propagates into facts and doc together
 and that check still passes. This test pins the anchors and the top row so a
 regression in the sort key fails presubmit.
 """
+import pytest
 import sys
 import unittest
 from pathlib import Path
@@ -61,6 +62,7 @@ class TestErrorBudgetRanking(unittest.TestCase):
         r = _row(self.ranked, "term_scale_pp", "N16_winner")
         self.assertAlmostEqual(r["flip_value"], 1.857551, places=5)
 
+    @pytest.mark.slow
     def test_bw_anchor(self):
         r = _row(self.ranked, "achieved_bw_scale", "N8_winner")
         self.assertAlmostEqual(r["flip_value"], 0.814132, places=5)

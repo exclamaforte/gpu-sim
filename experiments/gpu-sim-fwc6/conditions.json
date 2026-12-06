@@ -1,0 +1,24 @@
+{
+  "at_utc": "2026-12-05T21:18:08Z",
+  "wall_s": 1578.9,
+  "exit_code": 1,
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "-m",
+    "not multiproc",
+    "tests/",
+    "-p",
+    "durations_plugin",
+    "-p",
+    "no:cacheprovider",
+    "-q"
+  ],
+  "host": {
+    "cpu_max": null,
+    "load1": 26.07,
+    "idle_pct": 59.1,
+    "mem_available_mb": 11404
+  }
+}
