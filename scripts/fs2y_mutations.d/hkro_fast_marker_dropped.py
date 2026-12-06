@@ -10,8 +10,8 @@ def apply(root):
     import os
     path = os.path.join(root, "scripts", "gate_record.py")
     backup = open(path).read()
-    old = "    if fast:\n        marker.write_text("
-    new = "    if False:  # MUTATED: fast-mode marker not written\n        marker.write_text("
+    old = "    if not suite_ran:\n        marker.write_text("
+    new = "    if False:  # MUTATED: suite-not-run marker not written\n        marker.write_text("
     if old not in backup:
         raise RuntimeError("hkro_fast_marker_dropped: the marker write is not where it was")
     mutated = backup.replace(old, new, 1)

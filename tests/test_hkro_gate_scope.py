@@ -277,3 +277,75 @@ def test_a_record_parsed_from_a_log_says_the_load_is_UNKNOWN():
                          {"passed": 1333, "skipped": 2}, 41.0, "pytest (from log)",
                          load=[None, None, None])
         assert doc["load_1_5_15"] == [None, None, None], doc
+
+
+def test_the_production_entry_writes_the_record():
+    """The arms must drive the PRODUCTION entry, not write_record on a temp dir.
+
+    Reviewer verdict on dbb04ed2, blocking item 1: all sixteen arms called
+    write_record directly, so a gate that never invoked the writer passed every
+    arm -- the check-that-cannot-fail shape this bead exists to remove. This arm
+    runs the exact command line gate.sh runs (the module's CLI), and it covers
+    the ACTUAL-suite fact: a full-mode run that never reached the suite stage
+    must record suite_ran false, not 'full therefore the suite ran'.
+    """
+    with tempfile.TemporaryDirectory() as td:
+        fast = subprocess.run(
+            [sys.executable, str(ROOT / "scripts" / "gate_record.py"),
+             "--dir", td, "--mode", "fast", "--suite-ran", "false",
+             "--passed", "3", "--failed", "0", "--advisory", "0",
+             "--tip", "abc1234", "--started", "2026-12-06T00:00:00Z"],
+            capture_output=True, text=True)
+        assert fast.returncode == 0, fast.stderr
+        doc = json.loads((Path(td) / "RUN.json").read_text())
+        assert doc["mode"] == "fast", doc
+        assert doc["suite_ran"] is False, doc
+        assert doc["stages_passed"] == 3, doc
+        marker = Path(td) / "skipped_suite"
+        assert marker.exists(), doc
+    with tempfile.TemporaryDirectory() as td:
+        full = subprocess.run(
+            [sys.executable, str(ROOT / "scripts" / "gate_record.py"),
+             "--dir", td, "--mode", "full", "--suite-ran", "false",
+             "--passed", "0", "--failed", "1", "--tip", "abc1234"],
+            capture_output=True, text=True)
+        assert full.returncode == 0, full.stderr
+        doc = json.loads((Path(td) / "RUN.json").read_text())
+        assert doc["suite_ran"] is False, doc
+        assert any("did NOT run" in c for c in doc["criteria"]), doc
+
+
+def test_gate_sh_writes_the_record_on_every_exit_path():
+    """Pin the CALL SITE against gate.sh: the writer must run from the EXIT trap.
+
+    The measured regression this round: scripts/gate_record.py had NO production
+    caller (a rebase conflict resolution dropped the block), so every new gate
+    dir stayed 'legacy', and the citation checker passed it as UNVERIFIABLE.
+    A pin on the source is the arm that goes red when the invocation is removed
+    again -- the same shape as tests/test_cywp_headroom.py's stage pin.
+    """
+    src = (ROOT / "scripts" / "gate.sh").read_text()
+    assert "trap end_report EXIT" in src, "the single record site is the EXIT trap"
+    assert "end_report() {" in src, src[-2000:]
+    body = src.split("end_report() {", 1)[1].split("\ntrap end_report EXIT", 1)[0]
+    assert "gate_record.py" in body, "gate.sh does not call the record writer"
+    assert "--dir \"$GATE_RUN_LOG_DIR\"" in body, body
+    assert "--suite-ran" in body, "the record must carry the ACTUAL suite fact"
+    assert "record_suite.py --check" in src, \
+        "the durable suite record is not read by any gate stage"
+
+
+def test_the_citation_scope_states_its_boundary_on_every_run():
+    """A green citation line must say what the stage did NOT read.
+
+    Reviewer item 3: the stage reads artifact 'gate' fields only; the four
+    measured 15/15 citations lived in comments/verdicts, which are post-gate and
+    cannot be read here. The boundary is printed on every run (and the
+    zero-citation case says VACUOUS instead of a bare OK).
+    """
+    out = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "check_gate_citation_scope.py"), "--all"],
+        capture_output=True, text=True, cwd=str(ROOT))
+    assert out.returncode == 0, out.stdout + out.stderr
+    assert "scope: artifact metrics.json 'gate' fields only" in out.stdout, out.stdout
+    assert "bead comments and" in out.stdout, out.stdout

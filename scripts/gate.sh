@@ -121,6 +121,24 @@ end_report() {
     print_summary
     summary_printed=1
   fi
+  # gpu-sim-hkro: write down WHAT THIS RUN WAS, on EVERY exit path. This trap is
+  # the SINGLE record site, so a run that failed a stage or aborted before the
+  # stage loop is recorded too. The measured defect (reviewer verdict on
+  # dbb04ed2): gate.sh never called the writer at all, so every new gate dir
+  # stayed 'legacy', the citation checker called that UNVERIFIABLE, and a --fast
+  # dir with a red stage could still be cited as if it said nothing had gone
+  # wrong. An unwired writer is not coverage, and a record written only on the
+  # success path is not a record of the failing ones.
+  local _suite_ran=false _exec="${EXECUTED[*]:-}"
+  if [ "${FAST:-0}" -eq 0 ] && [[ " $_exec " == *" pytest tests/ "* ]]; then
+    _suite_ran=true
+  fi
+  python3 scripts/gate_record.py --dir "$GATE_RUN_LOG_DIR" \
+    --mode "$([ "${FAST:-0}" -eq 1 ] && echo fast || echo full)" \
+    --suite-ran "$_suite_ran" \
+    --passed "${pass:-0}" --failed "${fail:-0}" --advisory "${advisory:-0}" \
+    --tip "$gate_tip" --started "${gate_ts:-}" || \
+    echo "GATE RECORD: could not write RUN.json into $GATE_RUN_LOG_DIR (the gate continues)" >&2
   local end_raw="$GATE_TMP/dirty_end_raw.$$"
   snapshot_raw "$end_raw"
   local end_digest end_paths
@@ -309,6 +327,13 @@ run_hard "blob size" python3 scripts/check_blob_size.py
 # ASSERT-LOSS-OK token only covers assertions in tests/, and a wholesale "resolve ours" on
 # a file another bead just changed passed every other guard (measured on gpu-sim-wknt).
 run_hard "deletes landed" python3 scripts/check_deletes_landed.py --strict
+# gpu-sim-hkro: the record of the last post-land suite, so "main was red at tip X"
+# is readable before more work stacks on it. ADVISORY on purpose: an unrecorded
+# suite is a gap, not a branch defect, and the stage prints the remedy on every
+# run -- which is how the land path learns to record one. This stage was in the
+# branch's earlier commits and was dropped by a rebase conflict resolution; its
+# absence is what the reviewer measured as 'no reader'.
+run_advisory "suite record" python3 scripts/record_suite.py --check
 run_advisory "worktree hygiene" python3 scripts/check_worktree_hygiene.py
 run_advisory "byte reconciliation" python3 scripts/reconcile_bytes.py --trace experiments/gpu-sim-wrvw/trace_fixture.jsonl --tp 2 --pp 1 --cp 1 --dp 2 --zero 3 --steps 2 --batch 8
 run_advisory "byte reconciliation cp" python3 scripts/reconcile_bytes.py --trace experiments/gpu-sim-juzb/trace_fixture.jsonl --tp 1 --pp 1 --cp 2 --dp 1 --zero 0 --steps 2 --batch 8 --cp-grad-mode production

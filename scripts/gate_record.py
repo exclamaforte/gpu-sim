@@ -30,27 +30,39 @@ from pathlib import Path
 MARKER = "skipped_suite"
 
 
-def write_record(directory, mode, passed=0, failed=0, advisory=0, tip="unknown", started=""):
-    """Write RUN.json (+ the skipped_suite marker in fast mode); returns the paths written."""
+def write_record(directory, mode, passed=0, failed=0, advisory=0, tip="unknown",
+                 started="", suite_ran=None):
+    """Write RUN.json (+ the skipped_suite marker when the suite did NOT run).
+
+    `suite_ran` is the ACTUAL fact, not a function of the mode: a full-mode gate
+    that aborted before the suite stage never ran pytest either, and a record
+    that claims otherwise is the same overclaim as an unqualified --fast
+    citation. None means 'derive from the mode' (the CLI's old behaviour, kept
+    for callers that have nothing better); gate.sh passes the measured value.
+    """
     d = Path(directory)
     d.mkdir(parents=True, exist_ok=True)
-    fast = mode == "fast"
+    if suite_ran is None:
+        suite_ran = mode == "full"
+    suite_ran = bool(suite_ran)
     doc = {
         "mode": mode,
-        "suite_ran": not fast,
+        "suite_ran": suite_ran,
         "stages_passed": int(passed),
         "stages_failed": int(failed),
         "advisory": int(advisory),
         "tip": tip,
         "started": started,
         "criteria": (["static stages only: the pytest suite did NOT run"]
-                     if fast else ["static stages + the pytest suite"]),
+                     if not suite_ran else
+                     ["static stages + the pytest suite"]),
     }
     (d / "RUN.json").write_text(json.dumps(doc, indent=2, sort_keys=True) + "\n")
     written = [d / "RUN.json"]
     marker = d / MARKER
-    if fast:
-        marker.write_text("suite NOT RUN: --fast skipped pytest tests/ (gpu-sim-hkro)\n")
+    if not suite_ran:
+        marker.write_text("suite NOT RUN: the pytest suite did not run in this gate "
+                          "(gpu-sim-hkro)\n")
         written.append(marker)
     elif marker.exists():
         # a re-run in full mode in the same directory must not leave a stale marker behind
@@ -62,13 +74,17 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--dir", required=True)
     ap.add_argument("--mode", required=True, choices=("fast", "full"))
+    ap.add_argument("--suite-ran", choices=("true", "false"), default=None,
+                    help="whether the pytest suite ACTUALLY ran; default: mode == full")
     ap.add_argument("--passed", type=int, default=0)
     ap.add_argument("--failed", type=int, default=0)
     ap.add_argument("--advisory", type=int, default=0)
     ap.add_argument("--tip", default="unknown")
     ap.add_argument("--started", default="")
     a = ap.parse_args(argv)
-    for p in write_record(a.dir, a.mode, a.passed, a.failed, a.advisory, a.tip, a.started):
+    ran = None if a.suite_ran is None else (a.suite_ran == "true")
+    for p in write_record(a.dir, a.mode, a.passed, a.failed, a.advisory, a.tip,
+                          a.started, suite_ran=ran):
         print("GATE RECORD: wrote %s" % p)
     return 0
 

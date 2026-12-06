@@ -38,6 +38,12 @@ ARMS = (
     ("check_refuses_red_record", "test_check_refuses_a_record_of_a_failing_suite"),
     ("check_accepts_green_record", "test_check_accepts_a_green_record_on_this_history"),
     ("from_log_records_existing_run", "test_from_log_records_a_run_that_already_happened"),
+    # reviewer verdict on dbb04ed2, blocking item 1: the arms above all call
+    # write_record on a temp dir, so a gate that never invoked the writer passed
+    # them. These two drive the PRODUCTION entry and pin the CALL SITE in gate.sh.
+    ("production_entry_writes_record", "test_the_production_entry_writes_the_record"),
+    ("gate_sh_call_site_pinned", "test_gate_sh_writes_the_record_on_every_exit_path"),
+    ("citation_scope_boundary_stated", "test_the_citation_scope_states_its_boundary_on_every_run"),
 )
 
 

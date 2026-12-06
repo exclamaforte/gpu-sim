@@ -17,6 +17,14 @@ LEGACY IS NOT FAILED: a gate directory written before gpu-sim-hkro has neither R
 marker, so nothing is known about its suite; it is reported as UNVERIFIABLE (like the citation
 checker's other declared-unknown forms), never silently passed and never blamed.
 
+COVERAGE BOUNDARY, STATED ON EVERY RUN (reviewer verdict on dbb04ed2, item 3): this stage reads
+the `gate` FIELD of artifact metrics.json files. It does NOT read bead comments or verdicts --
+the surface where the four measured 15/15 citations lived. That surface is inherently post-gate
+(the reviewer writes the verdict AFTER this stage runs), so it cannot be enforced here; the
+land/harness is where it must be checked. The output says so on every run, including the
+zero-citation case, so a green line is never read as coverage of a surface this stage did not
+read.
+
 Usage:
   python3 scripts/check_gate_citation_scope.py              # artifacts this branch touches
   python3 scripts/check_gate_citation_scope.py --all        # every artifact in the tree
@@ -116,12 +124,23 @@ def main(argv=None):
         print("UNVERIFIABLE: %s: %s" % (rel, msg))
     for rel, msg in bad:
         print("FAIL: %s: %s" % (rel, msg))
+    scope = ("scope: artifact metrics.json 'gate' fields only; bead comments and "
+             "verdicts are NOT read by this stage (they are post-gate and are the "
+             "land/harness's surface)")
     if bad:
         print("\ngate citation scope: %d citation(s) overclaim their run; %d dir(s) checked"
               % (len(bad), checked))
+        print(scope)
         return 1
+    if checked == 0:
+        # A vacuous pass is the defect this bead is about: say NOTHING was checked
+        # instead of printing an OK line a reader will quote as coverage.
+        print("OK (VACUOUS): gate citation scope: 0 citation(s) in scope -- nothing was checked")
+        print(scope)
+        return 0
     print("OK: gate citation scope: %d citation(s) checked against what their runs recorded"
           % checked)
+    print(scope)
     return 0
 
 
