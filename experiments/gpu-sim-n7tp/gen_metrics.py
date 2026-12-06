@@ -27,10 +27,14 @@ ARMS = {
 }
 MODEL_P2P = 1.968               # vg7i's 256 MiB POINT-TO-POINT time ratio -- a different measurement
 PER_WR, BYTE_WEIGHTED = 1.744446, 1.186111   # the ring's own predictions (uplink.derive)
+# The plant's committed captures are byte-identical to the corrected-log re-run 20261206t080507-9feb1fe8
+# (same aggregates, only per-rank line order differs -- processes write concurrently). The re-run is cited
+# because the first run's log (20261206t054841-fe87c991) printed its BITE conclusion UNCONDITIONALLY: that
+# log is not evidence of anything (job.json.superseded_by, gpu-sim-n7tp).
 JOBS = {
     "1to1": "20261206t054717-9e73af22", "2to1": "20261206t054717-9e73af22",
     "4to1": "20261206t054717-9e73af22", "1to1@0.5": "20261206t054717-9e73af22",
-    "plant4to1": "20261206t054841-fe87c991",
+    "plant4to1": "20261206t080507-9feb1fe8",
 }
 
 

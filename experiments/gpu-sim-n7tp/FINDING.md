@@ -27,7 +27,7 @@ This table is DERIVED from `raw/*.jsonl` by `gen_metrics.py`; `metrics.json` is 
 | 1:1 | `20261206t054717-9e73af22` | 27,021,066,240 | 27,417,600,000 | 1.000000 | 1.000000 |
 | 2:1 | `20261206t054717-9e73af22` | 33,776,332,800 | 27,417,600,000 | **1.250000** | 1.000000 |
 | 4:1 | `20261206t054717-9e73af22` | 47,286,865,920 | 27,417,600,000 | **1.750000** | 1.000000 |
-| 1:1 LABELLED 4:1 (plant) | `20261206t054841-fe87c991` | 27,021,066,240 | 27,417,600,000 | 1.000000 | 1.000000 |
+| 1:1 LABELLED 4:1 (plant) | `20261206t080507-9feb1fe8` | 27,021,066,240 | 27,417,600,000 | 1.000000 | 1.000000 |
 
 The charge counts are identical between the arms (22,848 each), so the ratio is a ratio of rates, not of
 work.  The ns totals (54,432,896 at 1:1, 61,187,280 at 2:1 -- ratio **1.124086**) are the BEHAVIOUR path and
