@@ -16,24 +16,43 @@ second copy of the arithmetic: the value added is the value applied (vg7i rule).
 `GPUSIM_WIRE_ACCOUNTING_OUT` from its destructor -- its **own** file, never the counters JSON, so with the
 flag absent every existing output is byte-for-byte unchanged (ffcc/tbc7 rule).
 
-## Measured (DEFAULT scale 1.0 -- no FAKEIB_DELAY_SCALE)
+## Measured (all declared-ratio arms at DEFAULT scale 1.0)
 
-| arm | job | accounted wire ns (all 8 ranks) | ratio to 1:1 |
-|---|---|---|---|
-| 1:1 | `20261205t060825-1babfef1` | 54,432,896 | 1.000000 |
-| 2:1 | `20261205t060845-975e010e` | 61,187,280 | **1.124086** |
-| 2:1 with the declared share PLANTED to 4:1 | `20261205t060953-3ec6e163` | 74,699,296 | **1.372319** |
+This table is DERIVED from `raw/*.jsonl` by `gen_metrics.py`; `metrics.json` is its output and `--check` re-derives it.
+
+| arm | job | bw_ps (all 8 ranks) | lat_ps | ratio_bw to 1:1 | ratio_lat |
+|---|---|---|---|---|---|
+| 1:1 | `20261206t054717-9e73af22` | 27,021,066,240 | 27,417,600,000 | 1.000000 | 1.000000 |
+| 2:1 | `20261206t054717-9e73af22` | 33,776,332,800 | 27,417,600,000 | **1.250000** | 1.000000 |
+| 4:1 | `20261206t054717-9e73af22` | 47,286,865,920 | 27,417,600,000 | **1.750000** | 1.000000 |
+| 1:1 LABELLED 4:1 (plant) | `20261206t054841-fe87c991` | 27,021,066,240 | 27,417,600,000 | 1.000000 | 1.000000 |
 
 The charge counts are identical between the arms (22,848 each), so the ratio is a ratio of rates, not of
-work. The excess sits exactly where the ring crosses the slow leaf: ranks **3 and 7** charge 10,180,352 ns
-in the 2:1 arm against 6,804,112 ns for every other rank, and in the plant they charge 16,933,504 ns.
+work.  The ns totals (54,432,896 at 1:1, 61,187,280 at 2:1 -- ratio **1.124086**) are the BEHAVIOUR path and
+are unchanged by the instrumentation work; the response curve above is the account's own quantity, where the
+bandwidth term carries the declared share exactly.
+
+**ratio_lat is 1.000000 in every declared-ratio arm because lat_ps is the same integer, 27,417,600,000:**
+latency is share-independent, and `gen_metrics.py` FAILS TO BUILD if the arms ever disagree rather than
+printing the sentence over captures that contradict it.
 
 ## The plant bites, and a label change cannot
 
-Editing the DECLARED share (1 uplink instead of 2, i.e. 4:1 instead of 2:1) and re-running the same rate
-table path moves the accounted ratio from 1.124086 to 1.372319. The accounting is a function of the link
-table alone -- it reads no label anywhere -- so a label-only change cannot move it; 9pa0's plant measured
-that direction (SPEC_KEY=1to1 with ARM_LABEL=2to1 reads the 1:1 numbers).
+The plant keeps the 1:1 rate table while the label says 4:1, and it reproduces the 1:1 charge EXACTLY --
+27,021,066,240 ps of bandwidth term and 54,432,896 ns of charge, identical to the picosecond.  The accounting
+is a function of the link table alone (it reads no label anywhere), so a label-only change cannot move it.
+The complement is the measured response: editing the DECLARATION from 2:1 to 4:1 moves ratio_bw from 1.250000
+to 1.750000 through the same rate-table path, which is what `ARM=4to1` now exercises from the repo.
+
+## The instrument had a bias, and it was measured rather than assumed
+
+`model_wire_ns_peer()` truncates twice per charge, and truncation does NOT scale: the ns sums were not linear
+under `FAKEIB_DELAY_SCALE` (0.499860 where an exact account gives 0.500000), and the 2:1/1:1 ratio moved
+1.124086 -> 1.124181 between scale 1.0 and 0.5.  The mechanism was confirmed by a prediction it could have
+failed -- at scale 2.0 the ns account exceeded 2x its scale-1.0 value by +2240 and +5488 ns, inside the
+[0, 2N] band that only per-charge truncation predicts; a fixed additive cost would have had the opposite sign.
+The BEHAVIOUR keeps the integer charge; the ACCOUNT accumulates the unrounded terms in picoseconds, so the
+residual is 0.5 ps per term (1000x smaller than the 0.5 ns it replaced) and linearity is 0.500000000 exactly.
 
 ## What is NOT claimed
 
