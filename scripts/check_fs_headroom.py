@@ -21,12 +21,37 @@ reports the DATA profile and cannot see this, which is why the error sends peopl
 hunting the wrong thing.  /tmp is not an escape either: it is a quota-limited
 tmpfs (gpu-sim-u6j5).
 
-This check reads the two numbers that actually decide it, and fails loudly BEFORE
+This check reads the numbers that actually decide it, and fails loudly BEFORE
 the box becomes unusable:
 
   metadata used/total  >= --pct (default 97%)           -> FAIL
   metadata used/total  >= --warm-pct (default 90%) AND
       device unallocated < --unalloc-gib (default 1)    -> FAIL (cannot grow it)
+        ... but only when FREE METADATA ITSELF is below
+      --free-floor-gib (default 1)                       -> otherwise OK
+
+WHY THE FREE-METADATA FLOOR EXISTS (gpu-sim-cywp2, measured 2026-12-06). The warm
+rule above is expressed as a RATIO, and a ratio is not the number that decides
+whether rename() dies. Measured on this box the same evening:
+
+  96.8% used -> free metadata 0.55 GiB -> rename() DID fail ENOSPC (Dolt manifest,
+                                          and gates died mid-suite)
+  92.5% used -> free metadata 1.20 GiB -> writes fine; two gates COMPLETED at
+                                          91.3% earlier the same night
+
+So the failure boundary is around half a GiB of FREE METADATA, while the warm
+ratio alone failed the box for hours at a state where writes demonstrably worked.
+Worse, the ratio is not even a proxy for the free amount: it moves with the
+ALLOCATED block-group size, which changes as chunks are added or removed (the same
+box reported 16.00 GiB total at 92.5% and 17.18 GiB total at 96.8%).
+
+And reclaim cannot fix it from user space, which is why this matters: freeing
+2.6 GB of data (23k .pyc) moved the ratio 92.7% -> 92.5%, and freeing 33.5 GB
+earlier moved it 96.8% -> 96.6%. Those are chunk allocations, not file counts.
+A guard that blocks all work while the only remedy needs root has to be keyed to
+the thing that actually fails, or it becomes a permanent outage with a number
+attached. The fix remains `sudo btrfs balance start -musage=50 /home`; this rule
+only stops the guard from refusing work the box can still do.
 
 On a non-btrfs path (CI, another machine, a container) it prints one line and
 exits 0: there is nothing to measure, and a skip is not a failure.
@@ -115,6 +140,10 @@ def main(argv=None):
                     default=float(os.environ.get("FS_HEADROOM_WARM_PCT", "90")))
     ap.add_argument("--unalloc-gib", type=float,
                     default=float(os.environ.get("FS_HEADROOM_UNALLOC_GIB", "1")))
+    ap.add_argument("--free-floor-gib", type=float,
+                    default=float(os.environ.get("FS_HEADROOM_FREE_FLOOR_GIB", "1")),
+                    help="the warm rule fires only when FREE metadata is below this "
+                         "(gpu-sim-cywp2: the measured rename() failure was ~0.55 GiB free)")
     ap.add_argument("--simulate", default=None,
                     help="test hook: 'used,total,unalloc' in bytes ('-' for "
                          "unknown unallocated). Skips the btrfs calls.")
@@ -147,11 +176,20 @@ def main(argv=None):
               f"measure")
         return 0
     pct = 100.0 * used / total
-    short = f"metadata {human(used)}/{human(total)} = {pct:.1f}% " \
-            f"(limit {args.pct:.0f}%), device unallocated {human(unalloc)}"
     floor = args.unalloc_gib * GiB
+    free = total - used
+    free_floor = args.free_floor_gib * GiB
+    short = f"metadata {human(used)}/{human(total)} = {pct:.1f}% " \
+            f"(limit {args.pct:.0f}%), free {human(free)} " \
+            f"(warm floor {human(free_floor)}), device unallocated {human(unalloc)}"
     full = pct >= args.pct
-    warm = pct >= args.warm_pct and (unalloc is not None and unalloc < floor)
+    # gpu-sim-cywp2: the warm rule fires on the RATIO but is decided by the FREE
+    # amount -- see the module docstring for the two measured points (0.55 GiB free
+    # failed; 1.20 GiB free wrote fine, two gates completed). Without the floor a
+    # box that can still write refuses all work until someone with root intervenes.
+    warm = (pct >= args.warm_pct
+            and (unalloc is not None and unalloc < floor)
+            and free < free_floor)
 
     if full or warm:
         why = ("The metadata block group is full" if full else
