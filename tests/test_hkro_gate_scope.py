@@ -359,7 +359,7 @@ def test_the_citation_scope_states_its_boundary_on_every_run():
     assert "bead comments and" in out.stdout, out.stdout
 
 
-def _run_gate(env_extra=None, read_only_tmp=False, dirty=False):
+def _run_gate(env_extra=None, read_only_tmp=False, dirty=False, timeout=900):
     """Run the PRODUCTION gate entry with --fast; return (CompletedProcess, gate run dir or None).
 
     dirty=True dirties one TRACKED file for the duration of the run, so the dirty-at-start guard (and
@@ -383,7 +383,7 @@ def _run_gate(env_extra=None, read_only_tmp=False, dirty=False):
             old_bytes = dirty_path.read_bytes()
             dirty_path.write_bytes(old_bytes + b"\n")
         out = subprocess.run(["bash", "scripts/gate.sh", "--fast"], cwd=str(ROOT), env=env,
-                             capture_output=True, text=True, timeout=900)
+                             capture_output=True, text=True, timeout=timeout)
     finally:
         if dirty_path is not None:
             dirty_path.write_bytes(old_bytes)
@@ -494,3 +494,27 @@ def test_a_zero_stage_record_without_a_reason_is_unverifiable():
         r = _run_scope(root)
         assert r.returncode == 0, (r.returncode, r.stdout, r.stderr)
         assert "UNVERIFIABLE" in r.stdout and "0 and no aborted_early" in r.stdout, r.stdout
+
+
+def test_a_non_ignored_lab_file_does_not_abort_the_gate():
+    """NEGATIVE CONTROL for the dirty-worktree refusal (reviewer ruling, PI 2026-12-06).
+
+    The digest has excluded .lab since gpu-sim-4l2s; snapshot_paths had not, so the new dirty guard
+    refused every gate run from the repo root that carried any untracked .lab state -- a guard keyed
+    to something other than the quantity that matters, which is the fourth instance of that shape
+    tonight. This arm creates a NON-IGNORED .lab file, runs the PRODUCTION gate, and asserts the two
+    things the refusal must not do: abort, or lose the real stage count. (The dirty arm above only
+    drives the refusal's firing side; a guard is a predicate and it needs both arms.)
+    """
+    probe = ROOT / ".lab" / "negative-control-probe"
+    probe.parent.mkdir(parents=True, exist_ok=True)
+    probe.write_text("lab runtime state, not what a gate grades\n")
+    try:
+        out, rundir = _run_gate(timeout=1800)
+    finally:
+        probe.unlink()
+    assert "GATE ABORTED" not in out.stderr, out.stdout + out.stderr
+    assert rundir is not None, "the gate printed no 'gate logs:' line: %s" % (out.stdout + out.stderr)
+    doc = json.loads((rundir / "RUN.json").read_text())
+    assert "aborted_early" not in doc, doc
+    assert doc["stages_passed"] + doc["stages_failed"] >= 1, doc

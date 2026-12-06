@@ -58,9 +58,14 @@ snapshot_raw() {
 }
 
 snapshot_paths() {
+  # gpu-sim-hkro (reviewer ruling 2026-12-06, the false-positive half of the dirty guard): .lab is NOT
+  # what a gate grades -- snapshot_raw has known that since gpu-sim-4l2s, and a second notion of dirt
+  # here made the guard refuse every gate run with untracked .lab state (the repo root is full of it).
+  # The pathspec is the fix; the negative-control arm creates a non-ignored .lab file and asserts the
+  # gate does not abort and still records a real stage count.
   {
-    git -C "$gate_root" status --porcelain=v1 2>/dev/null | sed 's/^...//' | sed 's/.* -> //'
-    git -C "$gate_root" diff --name-only HEAD 2>/dev/null
+    git -C "$gate_root" status --porcelain=v1 -- . ':!.lab' 2>/dev/null | sed 's/^...//' | sed 's/.* -> //'
+    git -C "$gate_root" diff --name-only HEAD -- . ':!.lab' 2>/dev/null
   } | sort -u | tr '\n' ' ' | sed 's/ $//'
 }
 
