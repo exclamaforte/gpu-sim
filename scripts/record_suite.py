@@ -1,11 +1,17 @@
 #!/usr/bin/env python3
-"""A post-land suite run must leave a durable record the NEXT land can read (gpu-sim-hkro).
+"""A post-land suite run must leave a durable record a HUMAN AND THE GATE can read (gpu-sim-hkro).
 
 WHY: `scripts/gate.sh --fast` skips the suite, so the only thing that runs the suite on a landed tip
 is a person remembering to. When gpu-sim-vuoq landed at fc19b058 with 15/15 static stages green, the
 post-land suite was 4 failed / 1333 passed -- and that fact lived in a chat transcript, not
-anywhere the next land could read. A record of (tip, rc, counts, when) turns "main was red at X" into
+anywhere a reader could check. A record of (tip, rc, counts, when) turns "main was red at X" into
 something a stranger can check.
+
+WHO READS IT: the gate's ADVISORY stage 'suite record' (gate.sh's run_advisory) and a human. The LAND
+does not: the land does not run gate.sh, and lab.py in the harness repo has ZERO references to
+suite_record (reviewer verdict on 7cb0578c, item 2). "The next land can read it" was an overclaim
+this docstring used to make; the harness-side land reader is filed as gpu-sim-viic. Until that lands,
+nothing refuses on this record.
 
 WHAT IT WRITES (`docs/suite_record.json`, committed by whoever ran it):
 
@@ -15,7 +21,7 @@ WHAT IT WRITES (`docs/suite_record.json`, committed by whoever ran it):
 
 MODES
   --write            run the suite here (CPU-only; pins the BLAS threads, hides CUDA) and record it
-  --from-log <path>  parse a suite run that already happened (the land path runs one) and record it
+  --from-log <path>  parse a suite run that already happened (recorded by the land or by hand) and record it
   --check            report what the committed record says about THIS branch; exit 1 when there is no
                      record, when it records a failure, or when its tip is not in this branch's
                      history (a record from a rewritten tip is not evidence)

@@ -14,6 +14,8 @@ These arms pin the three pieces that close it:
 """
 import importlib.util
 import json
+import os
+import re
 import shutil
 import subprocess
 import sys
@@ -333,6 +335,12 @@ def test_gate_sh_writes_the_record_on_every_exit_path():
     assert "--suite-ran" in body, "the record must carry the ACTUAL suite fact"
     assert "record_suite.py --check" in src, \
         "the durable suite record is not read by any gate stage"
+    # reviewer item 1 on 7cb0578c: installed after the aborts, the trap recorded nothing for them.
+    # The behavioral arms above force both aborts; this pins the ORDER in the source too.
+    assert src.index("trap end_report EXIT") < src.index("if [ -d /dev/shm ]"), \
+        "the EXIT trap must be installed BEFORE the preflight that can abort"
+    assert src.index("trap end_report EXIT") < src.index('GATE_LOG="$GATE_TMP/gate.$$.out"'), \
+        "the EXIT trap must be installed BEFORE the log-creation abort"
 
 
 def test_the_citation_scope_states_its_boundary_on_every_run():
@@ -349,3 +357,52 @@ def test_the_citation_scope_states_its_boundary_on_every_run():
     assert out.returncode == 0, out.stdout + out.stderr
     assert "scope: artifact metrics.json 'gate' fields only" in out.stdout, out.stdout
     assert "bead comments and" in out.stdout, out.stdout
+
+
+def _run_gate(env_extra=None, read_only_tmp=False):
+    """Run the PRODUCTION gate entry with --fast; return (CompletedProcess, gate run dir or None)."""
+    env = dict(os.environ)
+    if env_extra:
+        env.update(env_extra)
+    tmp = ROOT / ".lab" / "tmp"
+    tmp.mkdir(parents=True, exist_ok=True)
+    old_mode = None
+    try:
+        if read_only_tmp:
+            old_mode = tmp.stat().st_mode
+            tmp.chmod(0o555)
+        out = subprocess.run(["bash", "scripts/gate.sh", "--fast"], cwd=str(ROOT), env=env,
+                             capture_output=True, text=True, timeout=900)
+    finally:
+        if old_mode is not None:
+            tmp.chmod(old_mode)
+    match = re.search(r"^gate logs: (.+)$", out.stdout, re.M)
+    return out, (Path(match.group(1).strip()) if match else None)
+
+
+def test_an_abort_before_the_stage_loop_still_writes_the_record():
+    """Reviewer item 1 on 7cb0578c: the EXIT trap must be installed BEFORE the preflight aborts.
+
+    The first fix installed the trap after the two abort_early exits, so an abort wrote no RUN.json --
+    the same shape as a headroom guard after the suite. This arm FORCES the first abort (the shm
+    preflight refuses any usage at threshold 0) and asserts the record exists for the aborted run.
+    """
+    out, rundir = _run_gate({"SHM_THRESHOLD_PCT": "0"})
+    assert out.returncode == 1, out.stdout + out.stderr
+    assert "GATE ABORTED" in out.stderr, out.stdout + out.stderr
+    assert "no stage ran" in (out.stdout + out.stderr), out.stdout + out.stderr
+    assert rundir is not None, "the gate printed no 'gate logs:' line: %s" % (out.stdout + out.stderr)
+    doc = json.loads((rundir / "RUN.json").read_text())
+    head = subprocess.check_output(["git", "-C", str(ROOT), "rev-parse", "HEAD"], text=True).strip()
+    assert doc["tip"] == head, doc
+    assert (doc["stages_passed"], doc["stages_failed"]) == (0, 0), doc
+
+
+def test_an_unwritable_gate_log_still_writes_the_record():
+    """The SECOND early abort (gate.sh's own `: > "$GATE_LOG"`), forced with a read-only .lab/tmp."""
+    out, rundir = _run_gate(read_only_tmp=True)
+    assert out.returncode == 1, out.stdout + out.stderr
+    assert "cannot write" in out.stderr, out.stdout + out.stderr
+    assert rundir is not None, "the gate printed no 'gate logs:' line: %s" % (out.stdout + out.stderr)
+    doc = json.loads((rundir / "RUN.json").read_text())
+    assert (doc["stages_passed"], doc["stages_failed"]) == (0, 0), doc

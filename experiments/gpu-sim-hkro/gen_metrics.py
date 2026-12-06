@@ -44,6 +44,11 @@ ARMS = (
     ("production_entry_writes_record", "test_the_production_entry_writes_the_record"),
     ("gate_sh_call_site_pinned", "test_gate_sh_writes_the_record_on_every_exit_path"),
     ("citation_scope_boundary_stated", "test_the_citation_scope_states_its_boundary_on_every_run"),
+    # reviewer verdict on 7cb0578c: the trap was installed after the two abort_early exits, so an
+    # early abort wrote no record; these two FORCE each abort through the real gate.sh and assert
+    # RUN.json exists afterwards (the happy exit alone was the same hole one level down).
+    ("early_abort_writes_record", "test_an_abort_before_the_stage_loop_still_writes_the_record"),
+    ("unwritable_log_abort_writes_record", "test_an_unwritable_gate_log_still_writes_the_record"),
 )
 
 

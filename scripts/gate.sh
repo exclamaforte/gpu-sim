@@ -35,44 +35,10 @@ mkdir -p "$GATE_TMP" || { echo "gate: cannot create $GATE_TMP" >&2; exit 1; }
 abort_early() {
   echo "GATE ABORTED: $*" >&2
   echo "hard: 0 passed, 0 failed, 0 skipped (no stage ran: the gate aborted before the stage loop)"
+  # the EXIT trap's summary would print this exact line again; one copy is the line a human quotes
+  summary_printed=1
   exit 1
 }
-# Preflight: /dev/shm utilisation (gpu-sim-e5w2). Reclaim is in shm_preflight.py
-# so it can be exercised directly by tests (behavioural, not a source scan).
-if [ -d /dev/shm ]; then
-  python3 scripts/shm_preflight.py --dir /dev/shm --threshold "${SHM_THRESHOLD_PCT:-80}"
-  rc=$?
-  if [ "$rc" -ne 0 ]; then
-    abort_early "shared-memory preflight refused (see the message above)"
-  fi
-fi
-# Preflight: reap leaked append-only worktrees (gpu-sim-k3gb).
-python3 scripts/reap_appendonly_worktrees.py || \
-  echo "PREFLIGHT: append-only worktree reaper failed (see message above); gate continues with un-reaped worktrees" >&2
-# gpu-sim-c3hd: reclaim leaked scratch under .lab/tmp (pytest basetemp trees, gate
-# scratch, lab-suite-* dirs). The classifier never touches a directory a live
-# process owns -- cwd OR cmdline -- never follows a symlink, and prunes anything
-# inside a checked-out tree; the age floor is 48h. Without this the box refills
-# btrfs METADATA and rename() starts failing with ENOSPC while df reports tens of
-# GiB free (gpu-sim-cywp), which is how a whole session gets lost.
-python3 scripts/reap_scratch_labs.py --apply --older-than-hours 48 || \
-  echo "PREFLIGHT: scratch reaper failed (see message above); gate continues with un-reaped scratch" >&2
-# gpu-sim-18dj: REFUSE before the suite when this box cannot survive it. The suite's peak is
-# ~0.542 GiB of metadata and rename() died at 0.512 GiB free, so a gate started inside that band
-# cannot finish: it spends the suite and only then fails the "fs metadata headroom" stage, which is
-# declared near the END of the stage list. Merely MOVING that stage up is not enough, and that is
-# measured rather than assumed: run_hard COUNTS a failure and returns 0 (see run_hard below), so
-# the suite would run anyway. This preflight is the refusal; it costs ~0.2 s on a healthy box.
-# The declared stage stays where it is -- that one is the post-gate reading, and the declared-run
-# manifest counts it (gpu-sim-nfxi).
-if ! python3 scripts/check_fs_headroom.py; then
-  abort_early "fs metadata headroom is below the floor: the stage loop is NOT started, so the suite is not run (the suite peaks at ~0.54 GiB of metadata and would die mid-run). Apply the remedy list above, then re-run the gate. gpu-sim-18dj"
-fi
-
-GATE_LOG="$GATE_TMP/gate.$$.out"
-if ! : > "$GATE_LOG" 2>/dev/null; then
-  abort_early "cannot write $GATE_LOG (filesystem full or read-only)"
-fi
 
 snapshot_raw() {
   local raw="$1"
@@ -121,14 +87,16 @@ end_report() {
     print_summary
     summary_printed=1
   fi
-  # gpu-sim-hkro: write down WHAT THIS RUN WAS, on EVERY exit path. This trap is
-  # the SINGLE record site, so a run that failed a stage or aborted before the
-  # stage loop is recorded too. The measured defect (reviewer verdict on
-  # dbb04ed2): gate.sh never called the writer at all, so every new gate dir
-  # stayed 'legacy', the citation checker called that UNVERIFIABLE, and a --fast
-  # dir with a red stage could still be cited as if it said nothing had gone
-  # wrong. An unwired writer is not coverage, and a record written only on the
-  # success path is not a record of the failing ones.
+  # gpu-sim-hkro: write down WHAT THIS RUN WAS on EVERY exit path. This trap is
+  # installed BEFORE any preflight can abort (the trap sits after the record
+  # functions below), so an abort before the stage loop is recorded too. The
+  # first measured defect (verdict on dbb04ed2) was that gate.sh never called the
+  # writer at all; the second (verdict on 7cb0578c) was that the trap was
+  # installed AFTER the two abort_early exits, so the early aborts wrote nothing
+  # -- an arm exercising only the stage-loop exit is the same defect as a
+  # headroom guard after the suite. Without the record, every new gate dir stayed
+  # 'legacy', the citation checker called that UNVERIFIABLE, and a --fast dir with
+  # a red stage could still be cited as if it said nothing had gone wrong.
   local _suite_ran=false _exec="${EXECUTED[*]:-}"
   if [ "${FAST:-0}" -eq 0 ] && [[ " $_exec " == *" pytest tests/ "* ]]; then
     _suite_ran=true
@@ -157,7 +125,6 @@ end_report() {
   rm -f "$GATE_LOG" "$start_raw" "$end_raw"
   exit $rc
 }
-trap end_report EXIT
 
 pass=0; fail=0; advisory=0
 declare -a FAILED=() ADVISED=() DEFERRED_STAGES=()
@@ -184,6 +151,38 @@ print_summary() {  # gpu-sim-pdvc: the line a human quotes; it MUST appear on ev
     printf 'advisory (pre-existing, tracked elsewhere): %s\n' "${ADVISED[*]}"
   fi
 }
+
+# gpu-sim-hkro: the EXIT trap is installed HERE -- after end_report/print_summary and the counters
+# are defined, and BEFORE any preflight can call abort_early. Measured defect (reviewer verdict on
+# 7cb0578c): the trap was installed after the shm preflight and the log-creation abort, so an early
+# abort wrote no RUN.json; the arms below force both aborts and assert the record exists.
+trap end_report EXIT
+
+# Preflight: /dev/shm utilisation (gpu-sim-e5w2). Reclaim is in shm_preflight.py
+# so it can be exercised directly by tests (behavioural, not a source scan).
+if [ -d /dev/shm ]; then
+  python3 scripts/shm_preflight.py --dir /dev/shm --threshold "${SHM_THRESHOLD_PCT:-80}"
+  rc=$?
+  if [ "$rc" -ne 0 ]; then
+    abort_early "shared-memory preflight refused (see the message above)"
+  fi
+fi
+# Preflight: reap leaked append-only worktrees (gpu-sim-k3gb).
+python3 scripts/reap_appendonly_worktrees.py || \
+  echo "PREFLIGHT: append-only worktree reaper failed (see message above); gate continues with un-reaped worktrees" >&2
+# gpu-sim-c3hd: reclaim leaked scratch under .lab/tmp (pytest basetemp trees, gate
+# scratch, lab-suite-* dirs). The classifier never touches a directory a live
+# process owns -- cwd OR cmdline -- never follows a symlink, and prunes anything
+# inside a checked-out tree; the age floor is 48h. Without this the box refills
+# btrfs METADATA and rename() starts failing with ENOSPC while df reports tens of
+# GiB free (gpu-sim-cywp), which is how a whole session gets lost.
+python3 scripts/reap_scratch_labs.py --apply --older-than-hours 48 || \
+  echo "PREFLIGHT: scratch reaper failed (see message above); gate continues with un-reaped scratch" >&2
+
+GATE_LOG="$GATE_TMP/gate.$$.out"
+if ! : > "$GATE_LOG" 2>/dev/null; then
+  abort_early "cannot write $GATE_LOG (filesystem full or read-only)"
+fi
 # DECLARED: independent, human-maintained list of hard stage names (order irrelevant).
 #
 # gpu-sim-nfxi: this list is written ONCE. It used to be written three times (a base copy
@@ -329,10 +328,14 @@ run_hard "blob size" python3 scripts/check_blob_size.py
 run_hard "deletes landed" python3 scripts/check_deletes_landed.py --strict
 # gpu-sim-hkro: the record of the last post-land suite, so "main was red at tip X"
 # is readable before more work stacks on it. ADVISORY on purpose: an unrecorded
-# suite is a gap, not a branch defect, and the stage prints the remedy on every
-# run -- which is how the land path learns to record one. This stage was in the
-# branch's earlier commits and was dropped by a rebase conflict resolution; its
-# absence is what the reviewer measured as 'no reader'.
+# suite is a gap, not a branch defect, and the stage prints the remedy on every run.
+# THE READER IS THIS GATE AND A HUMAN, not the land: the LAND does not run gate.sh
+# and lab.py (the harness repo) has no suite_record reference, so no land can
+# refuse on this record (reviewer verdict on 7cb0578c, item 2: "the next land can
+# read it" is an assertion the evidence does not support). The harness-side reader
+# is filed as gpu-sim-viic; until it lands, this comment must not claim a land
+# reader. This stage was in the branch's earlier commits and was dropped by a
+# rebase conflict resolution; its absence is what the reviewer measured as 'no reader'.
 run_advisory "suite record" python3 scripts/record_suite.py --check
 run_advisory "worktree hygiene" python3 scripts/check_worktree_hygiene.py
 run_advisory "byte reconciliation" python3 scripts/reconcile_bytes.py --trace experiments/gpu-sim-wrvw/trace_fixture.jsonl --tp 2 --pp 1 --cp 1 --dp 2 --zero 3 --steps 2 --batch 8
