@@ -28,7 +28,7 @@ the box becomes unusable:
   metadata used/total  >= --warm-pct (default 90%) AND
       device unallocated < --unalloc-gib (default 1)    -> FAIL (cannot grow it)
         ... but only when FREE METADATA ITSELF is below
-      --free-floor-gib (default 1)                       -> otherwise OK
+      --free-floor-gib (default 1.05)                    -> otherwise OK
 
 WHY THE FREE-METADATA FLOOR EXISTS (gpu-sim-cywp2, measured 2026-12-06). The warm
 rule above is expressed as a RATIO, and a ratio is not the number that decides
@@ -50,7 +50,21 @@ And reclaim cannot fix it from user space, which is why this matters: freeing
 earlier moved it 96.8% -> 96.6%. Those are chunk allocations, not file counts.
 A guard that blocks all work while the only remedy needs root has to be keyed to
 the thing that actually fails, or it becomes a permanent outage with a number
-attached. The fix remains `sudo btrfs balance start -musage=50 /home`; this rule
+attached.
+
+THE FLOOR IS NOT A GUESS, AND MY FIRST NUMBER WAS WRONG IN A SPECIFIC WAY (reviewer
+verdict on gpu-sim-36ug, NEEDS-REWORK at 8347fa1c). The requirement is that a gate's
+own peak write must not carry the box into the failure band:
+
+    free  -  peak  >  failure_threshold
+    0.512 GiB (the measured free when rename() died) + 0.542 GiB (the pessimistic
+    LINEAR extrapolation of the 51-test peak, 17.3 MB, to the 1635-test lane)
+                                                              =>  floor >= 1.054 GiB
+
+I first shipped 1.0 and justified it as "1.8x margin", which was floor/peak
+(1.0/0.542) -- a margin over the WORKLOAD, not over the failure point. Those are
+different quantities and only the second one is safety. The floor is now 1.05: it
+still runs a gate at today's 1.18 GiB free, and it closes only the 1.00-1.04 band. The fix remains `sudo btrfs balance start -musage=50 /home`; this rule
 only stops the guard from refusing work the box can still do.
 
 On a non-btrfs path (CI, another machine, a container) it prints one line and
@@ -141,7 +155,7 @@ def main(argv=None):
     ap.add_argument("--unalloc-gib", type=float,
                     default=float(os.environ.get("FS_HEADROOM_UNALLOC_GIB", "1")))
     ap.add_argument("--free-floor-gib", type=float,
-                    default=float(os.environ.get("FS_HEADROOM_FREE_FLOOR_GIB", "1")),
+                    default=float(os.environ.get("FS_HEADROOM_FREE_FLOOR_GIB", "1.05")),
                     help="the warm rule fires only when FREE metadata is below this "
                          "(gpu-sim-cywp2: the measured rename() failure was ~0.55 GiB free)")
     ap.add_argument("--simulate", default=None,

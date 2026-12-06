@@ -79,6 +79,17 @@ def test_warm_ratio_alone_does_not_refuse_a_box_that_can_still_write():
     assert "free 1.20 GiB" in r.stdout, "the deciding number must be printed: " + r.stdout
 
 
+def test_the_band_the_reviewer_closed_actually_closes():
+    """NEEDS-REWORK on gpu-sim-36ug: free - peak must exceed the failure threshold,
+    so the floor is 1.054 GiB, not 1.0. The 1.00-1.04 band must now FAIL, and this
+    arm is the one that would have caught the under-set floor: 1.02 GiB free leaves
+    only 0.48 GiB after a full-lane peak (0.542) -- under the 0.512 GiB that killed
+    rename() -- while 1.0 as a floor would have admitted it."""
+    r = run("--simulate", "%d,%d,1048576" % (int(14.98 * GIB), 16 * GIB))   # 1.02 GiB free
+    assert r.returncode == 1, r.stdout + r.stderr
+    assert "FS METADATA HEADROOM: FAIL" in r.stdout
+
+
 def test_the_measured_failure_point_fails():
     """96.8% of 17.18 GiB = 0.55 GiB free: the state that produced 'no space left on
     device: error renaming file store manifest' and killed two gates mid-suite."""
