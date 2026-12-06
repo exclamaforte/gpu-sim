@@ -359,21 +359,34 @@ def test_the_citation_scope_states_its_boundary_on_every_run():
     assert "bead comments and" in out.stdout, out.stdout
 
 
-def _run_gate(env_extra=None, read_only_tmp=False):
-    """Run the PRODUCTION gate entry with --fast; return (CompletedProcess, gate run dir or None)."""
+def _run_gate(env_extra=None, read_only_tmp=False, dirty=False):
+    """Run the PRODUCTION gate entry with --fast; return (CompletedProcess, gate run dir or None).
+
+    dirty=True dirties one TRACKED file for the duration of the run, so the dirty-at-start guard (and
+    only it) fires; the file's bytes are restored in finally, never via a tree-scoped git command.
+    """
     env = dict(os.environ)
     if env_extra:
         env.update(env_extra)
     tmp = ROOT / ".lab" / "tmp"
     tmp.mkdir(parents=True, exist_ok=True)
     old_mode = None
+    dirty_path = old_bytes = None
     try:
         if read_only_tmp:
             old_mode = tmp.stat().st_mode
             tmp.chmod(0o555)
+        if dirty:
+            rel = subprocess.check_output(["git", "-C", str(ROOT), "ls-files"],
+                                          text=True).splitlines()[0]
+            dirty_path = ROOT / rel
+            old_bytes = dirty_path.read_bytes()
+            dirty_path.write_bytes(old_bytes + b"\n")
         out = subprocess.run(["bash", "scripts/gate.sh", "--fast"], cwd=str(ROOT), env=env,
                              capture_output=True, text=True, timeout=900)
     finally:
+        if dirty_path is not None:
+            dirty_path.write_bytes(old_bytes)
         if old_mode is not None:
             tmp.chmod(old_mode)
     match = re.search(r"^gate logs: (.+)$", out.stdout, re.M)
@@ -396,6 +409,9 @@ def test_an_abort_before_the_stage_loop_still_writes_the_record():
     head = subprocess.check_output(["git", "-C", str(ROOT), "rev-parse", "HEAD"], text=True).strip()
     assert doc["tip"] == head, doc
     assert (doc["stages_passed"], doc["stages_failed"]) == (0, 0), doc
+    # PI 2026-12-06: the zeros must say WHY they are zeros, and where the gate stopped.
+    assert "shared-memory preflight refused" in doc.get("aborted_early", ""), doc
+    assert "scripts/gate.sh:" in doc["aborted_early"], doc
 
 
 def test_an_unwritable_gate_log_still_writes_the_record():
@@ -406,3 +422,75 @@ def test_an_unwritable_gate_log_still_writes_the_record():
     assert rundir is not None, "the gate printed no 'gate logs:' line: %s" % (out.stdout + out.stderr)
     doc = json.loads((rundir / "RUN.json").read_text())
     assert (doc["stages_passed"], doc["stages_failed"]) == (0, 0), doc
+    assert "cannot write" in doc.get("aborted_early", ""), doc
+    assert "scripts/gate.sh:" in doc["aborted_early"], doc
+
+
+def test_a_dirty_worktree_abort_names_the_reason_and_the_path():
+    """PI 2026-12-06: the CHEAPEST early abort is a dirty worktree, and it must say so.
+
+    The 18:48 records carried stages_passed 0 / stages_failed 0 / suite_ran false with no reason, so a
+    land predicate could not tell a refused gate from an empty one. This arm forces the dirty-at-start
+    guard (the gate now refuses it), and asserts the record carries the guard label, the path and the
+    call site -- not just the zeros.
+    """
+    out, rundir = _run_gate(dirty=True)
+    assert out.returncode == 1, out.stdout + out.stderr
+    assert "worktree is dirty at start" in out.stderr, out.stdout + out.stderr
+    assert rundir is not None, "the gate printed no 'gate logs:' line: %s" % (out.stdout + out.stderr)
+    doc = json.loads((rundir / "RUN.json").read_text())
+    reason = doc.get("aborted_early", "")
+    assert "dirty at start" in reason, doc
+    assert "[scripts/gate.sh:" in reason, doc
+    assert (doc["stages_passed"], doc["stages_failed"]) == (0, 0), doc
+
+
+def test_the_land_predicate_refuses_a_zero_stage_record_without_a_reason():
+    """PI 2026-12-06's rule, encoded: land requires suite_ran OR (fast + no aborted_early + stages>0).
+
+    A record with stages_passed == 0 and no aborted_early reason is UNVERIFIABLE and must not be
+    landable -- the 18:48 shape is the fixture here, because that is the record that made the rule.
+    """
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import gate_record
+    shape_1848 = {"mode": "fast", "suite_ran": False, "stages_passed": 0,
+                  "stages_failed": 0, "advisory": 0}
+    # one plain comparison per assert on purpose: the pre-submit's vacuous-test rule only counts
+    # Compare nodes (lab.py _strength_of_assert_expr), so an `and`-chain reads as no assertions.
+    ok, why = gate_record.is_landable(shape_1848)
+    assert ok is False, (ok, why)
+    assert "UNVERIFIABLE" in why, (ok, why)
+    ok, why = gate_record.is_landable(dict(shape_1848, aborted_early="dirty at start [scripts/gate.sh:174]"))
+    assert ok is False, (ok, why)
+    assert "aborted" in why, (ok, why)
+    ok, _ = gate_record.is_landable({"mode": "fast", "suite_ran": False, "stages_passed": 1})
+    assert ok is True
+    ok, _ = gate_record.is_landable({"mode": "full", "suite_ran": True, "stages_passed": 18})
+    assert ok is True
+
+
+def test_a_citation_of_an_aborted_gate_must_say_it_aborted():
+    with tempfile.TemporaryDirectory() as td:
+        root = _scope_repo(td, "scripts/gate.sh --fast PASS; gate logs .lab/gate-logs/abc12345-20261202T000000Z")
+        d = root / ".lab" / "gate-logs" / "abc12345-20261202T000000Z"
+        d.mkdir(parents=True)
+        (d / "RUN.json").write_text(json.dumps({
+            "mode": "fast", "suite_ran": False, "stages_passed": 0,
+            "aborted_early": "worktree is dirty at start (README) [scripts/gate.sh:174]",
+        }) + "\n")
+        r = _run_scope(root)
+        assert r.returncode == 1, (r.returncode, r.stdout, r.stderr)
+        assert "ABORTED" in r.stdout and "dirty at start" in r.stdout, r.stdout
+
+
+def test_a_zero_stage_record_without_a_reason_is_unverifiable():
+    with tempfile.TemporaryDirectory() as td:
+        root = _scope_repo(td, "scripts/gate.sh --fast PASS; suite NOT RUN; "
+                              "gate logs .lab/gate-logs/abc12345-20261202T000000Z")
+        d = root / ".lab" / "gate-logs" / "abc12345-20261202T000000Z"
+        d.mkdir(parents=True)
+        (d / "RUN.json").write_text(json.dumps({"mode": "fast", "suite_ran": False,
+                                                 "stages_passed": 0}) + "\n")
+        r = _run_scope(root)
+        assert r.returncode == 0, (r.returncode, r.stdout, r.stderr)
+        assert "UNVERIFIABLE" in r.stdout and "0 and no aborted_early" in r.stdout, r.stdout

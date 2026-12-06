@@ -11,7 +11,9 @@ suite passed" from "the suite never ran".
 WHAT IT WRITES into the gate's log directory:
 
   RUN.json          {"mode": "fast"|"full", "suite_ran": bool, "stages_passed": N, ...,
-                     "criteria": [...], "tip": <sha>, "started": <utc stamp>}
+                     "criteria": [...], "tip": <sha>, "started": <utc stamp>,
+                     "aborted_early": "<guard label> [scripts/gate.sh:<line>]" (ONLY when
+                     the gate refused before the stage loop)}
   skipped_suite     ONLY in fast mode: the plain marker, so `ls` answers the question without
                     parsing JSON ("suite NOT RUN: --fast skipped pytest tests/").
 
@@ -31,7 +33,7 @@ MARKER = "skipped_suite"
 
 
 def write_record(directory, mode, passed=0, failed=0, advisory=0, tip="unknown",
-                 started="", suite_ran=None):
+                 started="", suite_ran=None, aborted_early=None):
     """Write RUN.json (+ the skipped_suite marker when the suite did NOT run).
 
     `suite_ran` is the ACTUAL fact, not a function of the mode: a full-mode gate
@@ -57,6 +59,8 @@ def write_record(directory, mode, passed=0, failed=0, advisory=0, tip="unknown",
                      if not suite_ran else
                      ["static stages + the pytest suite"]),
     }
+    if aborted_early:
+        doc["aborted_early"] = str(aborted_early)
     (d / "RUN.json").write_text(json.dumps(doc, indent=2, sort_keys=True) + "\n")
     written = [d / "RUN.json"]
     marker = d / MARKER
@@ -70,6 +74,30 @@ def write_record(directory, mode, passed=0, failed=0, advisory=0, tip="unknown",
     return written
 
 
+def is_landable(doc):
+    """Can a land predicate rest on this record? (gpu-sim-hkro, PI 2026-12-06)
+
+    THE RULE: land requires suite_ran, OR (fast mode with aborted_early ABSENT
+    and stages_passed > 0). A record with stages_passed == 0 and no aborted_early
+    reason is UNVERIFIABLE -- it cannot tell "nothing ran because I refused" from
+    "nothing ran because there was nothing to run", and the 18:48 records proved
+    a reader cannot either. Same rule as "a pass whose suite you cannot see is
+    not a pass", one level down: a pass whose STAGES you cannot count is not one.
+
+    Returns (ok, reason).
+    """
+    if doc.get("suite_ran"):
+        return True, "the pytest suite ran"
+    reason = doc.get("aborted_early")
+    if reason:
+        return False, "the gate aborted before the stage loop: %s" % reason
+    if doc.get("mode") == "fast" and int(doc.get("stages_passed") or 0) > 0:
+        return True, "fast mode: %d static stage(s) ran, the suite was not required" % int(doc["stages_passed"])
+    return False, ("UNVERIFIABLE: %d stage(s) ran and the record carries no aborted_early "
+                   "reason -- a stopped gate and an empty run look identical"
+                   % int(doc.get("stages_passed") or 0))
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--dir", required=True)
@@ -81,10 +109,12 @@ def main(argv=None):
     ap.add_argument("--advisory", type=int, default=0)
     ap.add_argument("--tip", default="unknown")
     ap.add_argument("--started", default="")
+    ap.add_argument("--aborted-early", default=None,
+                    help="the guard label + call site when the gate stopped before the stage loop")
     a = ap.parse_args(argv)
     ran = None if a.suite_ran is None else (a.suite_ran == "true")
     for p in write_record(a.dir, a.mode, a.passed, a.failed, a.advisory, a.tip,
-                          a.started, suite_ran=ran):
+                          a.started, suite_ran=ran, aborted_early=a.aborted_early):
         print("GATE RECORD: wrote %s" % p)
     return 0
 

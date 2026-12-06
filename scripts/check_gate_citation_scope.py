@@ -85,6 +85,17 @@ def _suite_ran(directory):
     return None
 
 
+def _record(directory):
+    """The RUN.json of a gate dir, or None when it predates the record (legacy)."""
+    run = ROOT / directory / "RUN.json"
+    if not run.exists():
+        return None
+    try:
+        return json.loads(run.read_text())
+    except (ValueError, OSError):
+        return None
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--base", default=None)
@@ -108,12 +119,25 @@ def main(argv=None):
             continue
         for handle in GATE_DIR_RE.findall(gate):
             checked += 1
+            doc = _record(".lab/gate-logs/%s" % handle)
+            if doc is not None and doc.get("aborted_early"):
+                if not re.search(r"abort|refus", gate, re.I):
+                    bad.append((rel, "cites gate dir %s, whose record says the gate ABORTED (%s), "
+                                     "but the citation does not say so (add 'gate aborted' and the "
+                                     "reason to the gate field)" % (handle, doc["aborted_early"])))
+                continue
             ran = _suite_ran(".lab/gate-logs/%s" % handle)
             if ran is None:
                 unverifiable.append((rel, "gate dir %s predates the RUN.json marker, so whether its "
                                           "suite ran is unknown" % handle))
                 continue
             if ran:
+                continue
+            # gpu-sim-hkro: a 0-stage record with no reason is UNVERIFIABLE -- a stopped gate and an
+            # empty run look identical, and the 18:48 records were exactly that shape.
+            if doc is not None and int(doc.get("stages_passed") or 0) == 0:
+                unverifiable.append((rel, "gate dir %s has stages_passed 0 and no aborted_early "
+                                          "reason, so whether the gate ran anything is unknown" % handle))
                 continue
             if "suite" not in gate.lower() or not SAYS_NOT_RUN.search(gate):
                 bad.append((rel, "cites gate dir %s, whose record says the pytest suite did NOT run, "

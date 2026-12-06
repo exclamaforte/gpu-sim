@@ -32,7 +32,13 @@ mkdir -p "$GATE_TMP" || { echo "gate: cannot create $GATE_TMP" >&2; exit 1; }
 
 # gpu-sim-pdvc: an abort BEFORE the stage loop still owes the reader a status line -- otherwise the
 # absence of the summary is indistinguishable from a killed or truncated run.
+# gpu-sim-hkro (PI 2026-12-06): it also owes the reader the REASON and WHERE. The 18:48 records
+# carried stages_passed 0 / stages_failed 0 / suite_ran false and no reason, so a reader (or a land
+# predicate) could not tell "stopped because a guard refused" from "ran and had nothing to do".
+# ABORT_REASON is set here, with the CALLER's line, and end_report writes it to RUN.json.
+ABORT_REASON=""
 abort_early() {
+  ABORT_REASON="$* [scripts/gate.sh:${BASH_LINENO[0]}]"
   echo "GATE ABORTED: $*" >&2
   echo "hard: 0 passed, 0 failed, 0 skipped (no stage ran: the gate aborted before the stage loop)"
   # the EXIT trap's summary would print this exact line again; one copy is the line a human quotes
@@ -101,11 +107,13 @@ end_report() {
   if [ "${FAST:-0}" -eq 0 ] && [[ " $_exec " == *" pytest tests/ "* ]]; then
     _suite_ran=true
   fi
+  local _abort_args=()
+  [ -n "${ABORT_REASON:-}" ] && _abort_args=(--aborted-early "$ABORT_REASON")
   python3 scripts/gate_record.py --dir "$GATE_RUN_LOG_DIR" \
     --mode "$([ "${FAST:-0}" -eq 1 ] && echo fast || echo full)" \
     --suite-ran "$_suite_ran" \
     --passed "${pass:-0}" --failed "${fail:-0}" --advisory "${advisory:-0}" \
-    --tip "$gate_tip" --started "${gate_ts:-}" || \
+    --tip "$gate_tip" --started "${gate_ts:-}" "${_abort_args[@]}" || \
     echo "GATE RECORD: could not write RUN.json into $GATE_RUN_LOG_DIR (the gate continues)" >&2
   local end_raw="$GATE_TMP/dirty_end_raw.$$"
   snapshot_raw "$end_raw"
@@ -157,6 +165,14 @@ print_summary() {  # gpu-sim-pdvc: the line a human quotes; it MUST appear on ev
 # 7cb0578c): the trap was installed after the shm preflight and the log-creation abort, so an early
 # abort wrote no RUN.json; the arms below force both aborts and assert the record exists.
 trap end_report EXIT
+
+# gpu-sim-hkro (PI 2026-12-06): the cheapest guard that can stop a gate, and the one the 18:48
+# hypothesis named -- refuse a DIRTY worktree, and say so in the record. A gate on a dirty tree is
+# grading a tip the tree does not describe; the digest check at the end catches a tree that changes
+# DURING the run, this catches one that was already changed before it started.
+if [ -n "${start_paths:-}" ]; then
+  abort_early "worktree is dirty at start (${start_paths})"
+fi
 
 # Preflight: /dev/shm utilisation (gpu-sim-e5w2). Reclaim is in shm_preflight.py
 # so it can be exercised directly by tests (behavioural, not a source scan).
