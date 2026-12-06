@@ -89,21 +89,24 @@ implemented, admits **zero** cells at these work levels — that is the contract
 that do too little work. ptr5 (m=32/64 arms) is the **only** path by which this contract can admit
 anything: not a refinement, the critical path.
 
-## The stage this bead also fixed (`scripts/check_metrics_staleness.py`)
+## The stale stage, and why this bead no longer changes it
 
-The 96l8 staleness stage demanded a declared measuring mode for **every artifact whose files a branch
-touches**. This bead must edit the shared measurer under `experiments/gpu-sim-8zqr/`, whose `metrics.json`
-embeds gpqueue job ids/states/timestamps and authored prose — a generator could only reproduce it by
-**inventing queue state**, which is the failure the stage exists to prevent, inverted.
+The 96l8 staleness stage originally demanded a declared measuring mode for **every artifact whose files a
+branch touches**, including a shared measurer's code, where a declaration would force the branch to invent a
+reproduction that does not exist (`experiments/gpu-sim-8zqr/`'s `metrics.json` embeds gpqueue job
+ids/states/timestamps and authored prose). This bead used to carry a scoping fix for that.
 
-Per PI ruling, the stage is now scoped to artifacts whose **record** the branch changes:
-`metrics.json`, `measure.json`, `job.json`, `RUN.json`, `manifest.json`, any `*.jsonl` / `*.csv` rows, and
-anything an artifact's own `measure.json` lists as an output (`is_record` + `RECORD_NAMES`, each name
-carrying its reason). Code — `run.sh`, `gen_metrics.py`, a shared measurer — is not a record: such a branch
-claims no numbers, so there is nothing to re-measure. The declaration requirement is unchanged for
-record-changing artifacts, and the plant
-(`tests/test_qfgy_staleness_scope.py::…::test_a_code_only_edit_is_not_asked_for_a_declaration`) fails when
-the scope is widened again (`qfgy_stage_scope_all_files`).
+**That fix is now gpu-sim-a71c** (PI ruling, 2026-12-06 18:53, on gpu-sim-qfgy): a branch cannot fix the
+stage that grades it, and the measured fact that settles it is that MAIN's unmodified checker passes this
+tree. This bead keeps main's checker behaviour and cites main's checker as its staleness evidence:
+
+```
+python3 scripts/check_metrics_staleness.py --root . --base main
+PASS: gpu-sim-qfgy: metrics.json matches a fresh measurement of this tree
+```
+
+The scoping change -- RECORD_NAMES/RECORD_SUFFIXES, the is_record rule, the j27s composition, its arms and
+its plant -- lives in gpu-sim-a71c and is reviewed there on its own merits.
 
 ## Reproduce
 

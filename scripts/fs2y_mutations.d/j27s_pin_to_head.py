@@ -17,12 +17,5 @@ def apply(root):
     marker = '    rel = str(Path(exp).relative_to(root) / "metrics.json")'
     assert src.count(marker) == 1, "the pin's first line is gone; the mutation is stale"
     out = src.replace(marker, "    return None  # pre-fix: compare against HEAD\n" + marker, 1)
-    # gpu-sim-qfgy's record scope also exempts a sibling edit; a plant that reverts only the pin would
-    # leave arm A green for the other reason.  Revert the scope with it -- but WITHOUT naming the function
-    # qfgy removed (_changed_artifacts), which made this plant die as a NameError instead of biting: the
-    # pre-fix shape is "every changed path counts as a record", so that is what the plant restores.
-    scope = "        if is_record(Path(rel).name, _declared_outputs(exp)):"
-    if out.count(scope) == 1:
-        out = out.replace(scope, "        if True:  # PRE-FIX: every changed path is a record", 1)
     open(path, "w").write(out)
     return src, path

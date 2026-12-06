@@ -30,7 +30,7 @@ INPUTS (all committed; the measured inputs are rows files produced by gpqueue jo
   experiments/gpu-sim-u5r4/measured_rows_v2.jsonl              -- pre-fix rows, job 20261103t102403-9457806c
   experiments/gpu-sim-u5r4/measured_rows_v2_sessionfloor.jsonl -- one session under the fix, job 20261202t122702-990b9d47
   experiments/gpu-sim-qfgy/pair_20261206_{before,after}.jsonl  -- the pair's own rows, job 20261206t144146-490d27ec
-  tests/test_qfgy_session_floor.py, tests/test_qfgy_staleness_scope.py -- the arms, RUN here, not counted
+  tests/test_qfgy_session_floor.py -- the arms, RUN here, not counted
 
 The corpus files are NOT rewritten: kernel_us and within_us are the measurements and are untouched. Every
 derived column this record uses (residual_us, threshold_us, admission) is recomputed HERE from those
@@ -61,9 +61,8 @@ ROWS_NEW = ROOT / "experiments" / "gpu-sim-u5r4" / "measured_rows_v2_sessionfloo
 PAIR_BEFORE = HERE / "pair_20261206_before.jsonl"
 PAIR_AFTER = HERE / "pair_20261206_after.jsonl"
 PAIR_JSON = HERE / "pair_20261206.json"
-ARMS = [ROOT / "tests" / "test_qfgy_session_floor.py",
-        ROOT / "tests" / "test_qfgy_staleness_scope.py"]
-LEDGER = ["tests/fs2y_ledger.d/qfgy_session_floor.json", "tests/fs2y_ledger.d/qfgy_stage_scope.json"]
+ARMS = [ROOT / "tests" / "test_qfgy_session_floor.py"]
+LEDGER = ["tests/fs2y_ledger.d/qfgy_session_floor.json"]
 
 # The job ids are the populations' provenance; a number without one is not a measurement.
 JOB_OLD_CORPUS = "20261103t102403-9457806c"       # u5r4 in-range arm: gemm 23/24, div 3/56 under the mixed unit

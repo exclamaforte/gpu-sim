@@ -1,7 +1,7 @@
 gpu-sim-qfgy: the launch floor's spread, measured once per session
 
-arms: 15 measured, 15 passed (15 passed)
-ledger rows: qfgy_session_floor, qfgy_stage_scope
+arms: 9 measured, 9 passed (9 passed)
+ledger rows: qfgy_session_floor
 
 contract: experiments/gpu-sim-8zqr/measure.py (sha 4c540ddf950a), residual us, factor 5
 session floor (the estimator's measured sigma): 1.0437 us (session_mad_floor); under the unit-correct contract the threshold is the PER-CELL residual floor (20-390 us here), not a shared 5*sigma. The old 5.219 us line was the pre-fix mixed-unit number and describes no cell
@@ -19,12 +19,11 @@ stability: the estimator is stable: within-sigma spread across cells 1023.6% (pr
 METRICS JSON:
 {
   "bead": "gpu-sim-qfgy",
-  "arms_measured": 15,
-  "tests_passed": 15,
-  "arms_summary": "15 passed",
+  "arms_measured": 9,
+  "tests_passed": 9,
+  "arms_summary": "9 passed",
   "ledger_rows": [
-    "qfgy_session_floor",
-    "qfgy_stage_scope"
+    "qfgy_session_floor"
   ],
   "contract": {
     "measure_py": "experiments/gpu-sim-8zqr/measure.py",
