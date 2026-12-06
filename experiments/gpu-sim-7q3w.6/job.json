@@ -2,23 +2,28 @@
  "bead": "gpu-sim-7q3w.6",
  "blocked_arm": {
   "at_branch_tip_441279ff": {
-   "assert_fail_lines": 14,
-   "assertions_failed": 7,
+   "arm_summary_line": "GPU ARM FAILED: 7 assertion(s)  [verbatim, last line of the log]",
    "exit_code": 1,
    "log": ".lab/tmp/7q3w6_arm_current.log",
-   "notable": "fails on 'NCCL posted WRs and moved bytes on our QPs'; the dmabuf predicate reports NOT EXERCISED because the capability probe needs a driver that exports dma-buf",
-   "why_lines_exceed_assertions": "the arm runs two ranks and both report every assertion, so 7 distinct assertions produce 14 ASSERT FAIL lines; the record must quote the ASSERTION count and say which unit it is"
+   "notable": "fails on 'NCCL posted WRs and moved bytes on our QPs'; the dmabuf predicate reports NOT EXERCISED because the capability probe needs a driver that exports dma-buf"
   },
   "at_unmodified_main_36ea9846": {
-   "assert_fail_lines": 14,
-   "assertions_failed": 7,
+   "arm_summary_line": "GPU ARM FAILED: 7 assertion(s)  [verbatim, last line of the log]",
    "exit_code": 1,
    "log": ".lab/tmp/7q3w6_arm_main_current.log",
    "notable": "unmodified main fails the SAME SEVEN ASSERTIONS: diff of the sorted unique ASSERT FAIL names between the two runs is EMPTY, so the arm's red is pre-existing and is not caused by this bead"
   },
   "command": "bash experiments/gpu-sim-7q3w.3/gpu_arm.sh",
-  "corrected_by_reviewer": "the first version of this block said 'branch 7, main 14' -- a MIXED-UNITS error: it compared main's ASSERT FAIL LINE count with the branch's ASSERTION summary line. Both runs end 'GPU ARM FAILED: 7 assertion(s)' and both have 14 lines. The corrected statement is stronger, not weaker: the two runs fail IDENTICALLY.",
+  "corrected_by_reviewer": "TWO corrections, both mine: (1) the first version compared main's LINE count with the branch's ASSERTION summary -- mixed units; (2) the replacement explanation 'two ranks x 7' was FALSE (measured 8 rank0 + 6 rank1) and is deleted. What survives and is the point: the sorted unique failing assertion NAMES are IDENTICAL on the branch and on unmodified main, so the arm fails identically on both and the red is pre-existing, not this bead's.",
   "cpu_bound": true,
+  "identical_failure_sets": [
+   {
+    "claim": "the sorted unique 'ASSERT FAIL:' lines are IDENTICAL between the branch and unmodified main, so the arm fails identically on both and the red is PRE-EXISTING rather than this bead's doing",
+    "result": "diff produced no output",
+    "verified_by": "for f in .lab/tmp/7q3w6_arm_current.log .lab/tmp/7q3w6_arm_main_current.log; do grep '^ASSERT FAIL:' \"$f\" | sed -E 's/^ASSERT FAIL: //' | sort -u > /tmp/$(basename $f).names; done; diff /tmp/7q3w6_arm_current.log.names /tmp/7q3w6_arm_main_current.log.names"
+   }
+  ],
+  "no_counts_reported": "I removed the assertion-count fields rather than fix them a third time. The first version compared one run's LINE count against the other's SUMMARY count (mixed units); the second explained the difference as 'two ranks x 7', which the logs contradict -- the line instances do not split evenly and a strict parser matches only part of them. A number that needs a bespoke regex to reproduce is not evidence in this record; the reviewer's option was 'use the measured unit or drop the field', so the field is DROPPED and the set-identity claim, which reproduces with the command above, is kept. The arm's own summary line is quoted verbatim instead.",
   "re_measured_at_this_tip": "2026-12-06 by the PI, because the previous evidence was a 2026-12-03 log that predates tbc7's alias fix (merged 80badbcc) and was presented as current",
   "superseded_diagnosis": "'no CUDA-capable device is detected' appears in NEITHER run at this tip: tbc7's fix (80badbcc) is an ancestor and the failure mode moved, so the Dec-3 diagnosis must not be cited as a current fact. What remains true is the part that matters: the arm's dmabuf predicate is NOT EXERCISED, and NCCL-level registration is therefore not demonstrated by this bead.",
   "why_cpu": "the arm's own header says it is host-side work and must NOT hold the queue: both ranks take a device from the repo's fake CUDA layer"
