@@ -137,7 +137,11 @@ def admitted(row, unit_correct):
 
 def admission(rows_, unit_correct):
     """One admission figure WITH its population, floor and job id -- the three things the PI required."""
-    thresholds = [threshold_us(r, unit_correct) for r in rows_]
+    # The per-row threshold list that used to live here was computed and never read (admitted()
+    # recomputes it per row). Deleted per the reviewer's gpu-sim-qfgy finding 1: a dead local in the
+    # function that DEFINES the admission figure is a reader trap -- it implies a shared threshold
+    # exists to be inspected, which is the same misreading the unit bug produced. The identical
+    # list in threshold_stats() below IS used and stays.
     return {"admitted": sum(1 for r in rows_ if admitted(r, unit_correct)), "of": len(rows_)}
 
 
