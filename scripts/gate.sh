@@ -112,13 +112,22 @@ end_report() {
   if [ "${FAST:-0}" -eq 0 ] && [[ " $_exec " == *" pytest tests/ "* ]]; then
     _suite_ran=true
   fi
-  local _abort_args=()
+  local _abort_args=() _stage_args=() _expected
   [ -n "${ABORT_REASON:-}" ] && _abort_args=(--aborted-early "$ABORT_REASON")
+  # how many DECLARED stages this mode runs: the whole list, minus the suite in --fast. Computed at
+  # exit time (the list is assigned later in the file) and 0 when the trap fires before it exists.
+  _expected=${#_DECLARED_ALL[@]}
+  [ "${FAST:-0}" -eq 1 ] && [ "$_expected" -gt 0 ] && _expected=$((_expected-1))
+  if [ ${#STAGE_OUT[@]} -gt 0 ]; then
+    local _one
+    for _one in "${STAGE_OUT[@]}"; do _stage_args+=(--stage "$_one"); done
+  fi
+  [ "$_expected" -gt 0 ] && _stage_args+=(--expected-stages "$_expected")
   python3 scripts/gate_record.py --dir "$GATE_RUN_LOG_DIR" \
     --mode "$([ "${FAST:-0}" -eq 1 ] && echo fast || echo full)" \
     --suite-ran "$_suite_ran" \
     --passed "${pass:-0}" --failed "${fail:-0}" --advisory "${advisory:-0}" \
-    --tip "$gate_tip" --started "${gate_ts:-}" "${_abort_args[@]}" || \
+    --tip "$gate_tip" --started "${gate_ts:-}" "${_abort_args[@]}" "${_stage_args[@]}" || \
     echo "GATE RECORD: could not write RUN.json into $GATE_RUN_LOG_DIR (the gate continues)" >&2
   local end_raw="$GATE_TMP/dirty_end_raw.$$"
   snapshot_raw "$end_raw"
@@ -141,11 +150,34 @@ end_report() {
 
 pass=0; fail=0; advisory=0
 declare -a FAILED=() ADVISED=() DEFERRED_STAGES=()
+# NOTE: _DECLARED_ALL must exist BEFORE the EXIT trap is installed -- an abort before the stage loop
+# still records expected_stages, so a 0-stage record says "0 of 19", not "0 of 0".
+# DECLARED: independent, human-maintained list of hard stage names (order irrelevant).
+#
+# gpu-sim-nfxi: this list is written ONCE. It used to be written three times (a base copy
+# plus a per-mode copy for --fast and for the full gate), and gpu-sim-0fr1's new "shard
+# format" stage was added to two of the three -- so --fast was green (13 ran, 13 declared)
+# while the FULL gate went red (14 ran, 13 declared) on main. Adding a stage is now a
+# ONE-place edit, and the mode only decides whether "pytest tests/" is excluded.
+_DECLARED_ALL=("pytest tests/" "docs section 0 vs model" "append-only records"
+  "close_audit unchanged" "close audit (concrete artifacts)"
+  "interposer guard uniqueness" "all shim freshness" "prose-number provenance"
+  "claims register" "radius prose" "no vacuous assertions" "gate citations"
+  "trunk refs agree" "shard format" "fs metadata headroom" "blob size"
+  "metrics staleness (re-measured)"
+    "nccl demo control"
+  "gate citation scope"
+  "deletes landed")
+
 deferred=0
 summary_printed=0
 
 RAN=()
 EXECUTED=()
+# gpu-sim-hkro (reviewer re-measure, 2026-12-06): the record carries the stage LIST, not only the
+# counts -- "3 stages" without names can be a truncated gate or a scoped one, and only the names let
+# a reader (or is_landable) see the subset. STAGE_OUT entries are "name|outcome".
+STAGE_OUT=()
 
 print_summary() {  # gpu-sim-pdvc: the line a human quotes; it MUST appear on every exit path
   if [ "${#RAN[@]}" -eq 0 ]; then
@@ -204,22 +236,6 @@ GATE_LOG="$GATE_TMP/gate.$$.out"
 if ! : > "$GATE_LOG" 2>/dev/null; then
   abort_early "cannot write $GATE_LOG (filesystem full or read-only)"
 fi
-# DECLARED: independent, human-maintained list of hard stage names (order irrelevant).
-#
-# gpu-sim-nfxi: this list is written ONCE. It used to be written three times (a base copy
-# plus a per-mode copy for --fast and for the full gate), and gpu-sim-0fr1's new "shard
-# format" stage was added to two of the three -- so --fast was green (13 ran, 13 declared)
-# while the FULL gate went red (14 ran, 13 declared) on main. Adding a stage is now a
-# ONE-place edit, and the mode only decides whether "pytest tests/" is excluded.
-_DECLARED_ALL=("pytest tests/" "docs section 0 vs model" "append-only records"
-  "close_audit unchanged" "close audit (concrete artifacts)"
-  "interposer guard uniqueness" "all shim freshness" "prose-number provenance"
-  "claims register" "radius prose" "no vacuous assertions" "gate citations"
-  "trunk refs agree" "shard format" "fs metadata headroom" "blob size"
-  "metrics staleness (re-measured)"
-    "nccl demo control"
-  "gate citation scope"
-  "deletes landed")
 run_hard() {  # name, command...
   local name="$1"; shift
   RAN+=("$name")
@@ -247,6 +263,7 @@ run_hard() {  # name, command...
     cp "$GATE_LOG" "$check_log" 2>/dev/null || true
     cp "$GATE_LOG" "$run_log" 2>/dev/null || true
     echo "DEFERRED"
+    STAGE_OUT+=("$name|deferred")
     deferred=$((deferred+1)); DEFERRED_STAGES+=("$name")
     grep -m1 -E 'DEFERRED \(host memory\)|DEFERRED:' "$GATE_LOG" 2>/dev/null | sed 's/^/    /' || true
     return 0
@@ -255,6 +272,7 @@ run_hard() {  # name, command...
     cp "$GATE_LOG" "$check_log" 2>/dev/null || true
     cp "$GATE_LOG" "$run_log" 2>/dev/null || true
     echo "PASS"; pass=$((pass+1))
+    STAGE_OUT+=("$name|pass")
     # re-print audit lines (BYPASSED, retroactive, exempt, skipped (exempt), grandfather)
     local audit_lines
     audit_lines=$(grep -iE 'BYPASSED|retroactive|exempt|skipped \(exempt\)|grandfather' "$GATE_LOG" 2>/dev/null || true)
@@ -269,6 +287,7 @@ run_hard() {  # name, command...
   else
     cp "$GATE_LOG" "$check_log" 2>/dev/null || true
     echo "FAIL"; fail=$((fail+1)); FAILED+=("$name")
+    STAGE_OUT+=("$name|fail")
     if [ -s "$GATE_LOG" ]; then
       python3 scripts/gate_stage_report.py --stage "$name" --log "$GATE_LOG" --copy-to "$GATE_RUN_LOG_DIR"
     else
@@ -283,9 +302,11 @@ run_advisory() {  # name, command...
   printf '%-42s ' "$name (advisory)"
   if "$@" >"$GATE_LOG" 2>&1; then
     echo "PASS"
+    STAGE_OUT+=("$name|advisory")
   else
     echo "FINDINGS: $(tail -1 "$GATE_LOG")"
     advisory=$((advisory+1)); ADVISED+=("$name")
+    STAGE_OUT+=("$name|advisory")
   fi
 }
 

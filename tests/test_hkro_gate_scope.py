@@ -412,6 +412,7 @@ def test_an_abort_before_the_stage_loop_still_writes_the_record():
     # PI 2026-12-06: the zeros must say WHY they are zeros, and where the gate stopped.
     assert "shared-memory preflight refused" in doc.get("aborted_early", ""), doc
     assert "scripts/gate.sh:" in doc["aborted_early"], doc
+    assert doc.get("expected_stages") == 19, doc
 
 
 def test_an_unwritable_gate_log_still_writes_the_record():
@@ -446,27 +447,53 @@ def test_a_dirty_worktree_abort_names_the_reason_and_the_path():
 
 
 def test_the_land_predicate_refuses_a_zero_stage_record_without_a_reason():
-    """PI 2026-12-06's rule, encoded: land requires suite_ran OR (fast + no aborted_early + stages>0).
+    """PI 2026-12-06's rule, encoded: a record must name its stages, and a subset must be visible.
 
-    A record with stages_passed == 0 and no aborted_early reason is UNVERIFIABLE and must not be
-    landable -- the 18:48 shape is the fixture here, because that is the record that made the rule.
+    A record with stages_passed == 0 and no aborted_early reason is UNVERIFIABLE; a record with counts
+    but no stages[] list is unreadable (3 stages cannot be told from a truncated 19); a record whose
+    stage logs are absent is not evidence. The 18:48 shape is the fixture, because it made the rule.
     """
     sys.path.insert(0, str(ROOT / "scripts"))
     import gate_record
-    shape_1848 = {"mode": "fast", "suite_ran": False, "stages_passed": 0,
-                  "stages_failed": 0, "advisory": 0}
     # one plain comparison per assert on purpose: the pre-submit's vacuous-test rule only counts
     # Compare nodes (lab.py _strength_of_assert_expr), so an `and`-chain reads as no assertions.
+    shape_1848 = {"mode": "fast", "suite_ran": False, "stages_passed": 0,
+                  "stages_failed": 0, "advisory": 0}
     ok, why = gate_record.is_landable(shape_1848)
     assert ok is False, (ok, why)
     assert "UNVERIFIABLE" in why, (ok, why)
     ok, why = gate_record.is_landable(dict(shape_1848, aborted_early="dirty at start [scripts/gate.sh:174]"))
     assert ok is False, (ok, why)
     assert "aborted" in why, (ok, why)
-    ok, _ = gate_record.is_landable({"mode": "fast", "suite_ran": False, "stages_passed": 1})
-    assert ok is True
-    ok, _ = gate_record.is_landable({"mode": "full", "suite_ran": True, "stages_passed": 18})
-    assert ok is True
+    # counts without the stage list: the 19:23 shape (3 stages, no logs, no reason)
+    ok, why = gate_record.is_landable({"mode": "fast", "suite_ran": False,
+                                       "stages_passed": 3, "stages_failed": 0})
+    assert ok is False, (ok, why)
+    assert "no stages" in why, (ok, why)
+    # a named-but-truncated run is a subset, not a scope
+    truncated = {"mode": "fast", "suite_ran": False, "stages_passed": 1, "stages_failed": 0,
+                 "stages": [{"name": "docs section 0 vs model", "outcome": "pass"}],
+                 "expected_stages": 19}
+    ok, why = gate_record.is_landable(truncated)
+    assert ok is False, (ok, why)
+    assert "truncated" in why, (ok, why)
+    # a complete run with every log present IS landable
+    with tempfile.TemporaryDirectory() as td:
+        stages = [{"name": "docs section 0 vs model", "outcome": "pass"},
+                  {"name": "deletes landed", "outcome": "pass"}]
+        (Path(td) / "docs_section_0_vs_model.log").write_text("ok\n")
+        (Path(td) / "deletes_landed.log").write_text("ok\n")
+        complete = {"mode": "fast", "suite_ran": False, "stages_passed": 2, "stages_failed": 0,
+                    "stages": stages, "expected_stages": 2}
+        ok, why = gate_record.is_landable(complete, directory=td)
+        assert ok is True, (ok, why)
+        ok, why = gate_record.is_landable(complete)
+        assert ok is False, (ok, why)
+        assert "directory" in why, (ok, why)
+        (Path(td) / "deletes_landed.log").unlink()
+        ok, why = gate_record.is_landable(complete, directory=td)
+        assert ok is False, (ok, why)
+        assert "no stage log" in why, (ok, why)
 
 
 def test_a_citation_of_an_aborted_gate_must_say_it_aborted():
@@ -510,7 +537,7 @@ def test_a_non_ignored_lab_file_does_not_abort_the_gate():
     probe.parent.mkdir(parents=True, exist_ok=True)
     probe.write_text("lab runtime state, not what a gate grades\n")
     try:
-        out, rundir = _run_gate(timeout=1800)
+        out, rundir = _run_gate(timeout=900)
     finally:
         probe.unlink()
     assert "GATE ABORTED" not in out.stderr, out.stdout + out.stderr
@@ -518,3 +545,12 @@ def test_a_non_ignored_lab_file_does_not_abort_the_gate():
     doc = json.loads((rundir / "RUN.json").read_text())
     assert "aborted_early" not in doc, doc
     assert doc["stages_passed"] + doc["stages_failed"] >= 1, doc
+    # the record must name what ran (reviewer re-measure, 2026-12-06): counts alone let a truncated
+    # gate look like a scoped one, and a record whose logs are absent is not evidence.
+    assert isinstance(doc.get("stages"), list), doc
+    assert len(doc["stages"]) >= doc["stages_passed"] + doc["stages_failed"], doc
+    assert doc.get("expected_stages") == 19, doc
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import gate_record
+    landable, why = gate_record.is_landable(doc, directory=rundir)
+    assert landable is True, (landable, why)

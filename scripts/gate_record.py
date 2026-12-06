@@ -13,7 +13,9 @@ WHAT IT WRITES into the gate's log directory:
   RUN.json          {"mode": "fast"|"full", "suite_ran": bool, "stages_passed": N, ...,
                      "criteria": [...], "tip": <sha>, "started": <utc stamp>,
                      "aborted_early": "<guard label> [scripts/gate.sh:<line>]" (ONLY when
-                     the gate refused before the stage loop)}
+                     the gate refused before the stage loop),
+                     "stages": [{"name": ..., "outcome": "pass"|"fail"|"deferred"|"advisory"}, ...],
+                     "expected_stages": N}   # how many declared stages this mode runs
   skipped_suite     ONLY in fast mode: the plain marker, so `ls` answers the question without
                     parsing JSON ("suite NOT RUN: --fast skipped pytest tests/").
 
@@ -33,7 +35,8 @@ MARKER = "skipped_suite"
 
 
 def write_record(directory, mode, passed=0, failed=0, advisory=0, tip="unknown",
-                 started="", suite_ran=None, aborted_early=None):
+                 started="", suite_ran=None, aborted_early=None, stages=None,
+                 expected_stages=None):
     """Write RUN.json (+ the skipped_suite marker when the suite did NOT run).
 
     `suite_ran` is the ACTUAL fact, not a function of the mode: a full-mode gate
@@ -61,6 +64,10 @@ def write_record(directory, mode, passed=0, failed=0, advisory=0, tip="unknown",
     }
     if aborted_early:
         doc["aborted_early"] = str(aborted_early)
+    if stages is not None:
+        doc["stages"] = [{"name": str(n), "outcome": str(o)} for n, o in stages]
+    if expected_stages is not None:
+        doc["expected_stages"] = int(expected_stages)
     (d / "RUN.json").write_text(json.dumps(doc, indent=2, sort_keys=True) + "\n")
     written = [d / "RUN.json"]
     marker = d / MARKER
@@ -74,7 +81,13 @@ def write_record(directory, mode, passed=0, failed=0, advisory=0, tip="unknown",
     return written
 
 
-def is_landable(doc):
+def _slug(name):
+    """The stage-log filename gate.sh's run_hard writes: spaces and slashes to _, then alnum/_/- only."""
+    import re
+    return re.sub(r"[^A-Za-z0-9_-]", "", str(name).replace(" ", "_").replace("/", "_"))
+
+
+def is_landable(doc, directory=None):
     """Can a land predicate rest on this record? (gpu-sim-hkro, PI 2026-12-06)
 
     THE RULE: land requires suite_ran, OR (fast mode with aborted_early ABSENT
@@ -86,9 +99,8 @@ def is_landable(doc):
 
     Returns (ok, reason).
     """
-    if doc.get("suite_ran"):
-        return True, "the pytest suite ran"
-    reason = doc.get("aborted_early")
+    if doc.get("aborted_early"):
+        reason = doc["aborted_early"]
     if reason:
         return False, "the gate aborted before the stage loop: %s" % reason
     if doc.get("mode") == "fast" and int(doc.get("stages_passed") or 0) > 0:
@@ -109,12 +121,25 @@ def main(argv=None):
     ap.add_argument("--advisory", type=int, default=0)
     ap.add_argument("--tip", default="unknown")
     ap.add_argument("--started", default="")
+    ap.add_argument("--stage", action="append", default=None, metavar="NAME|OUTCOME",
+                    help="one executed stage (repeatable); outcome pass/fail/deferred/advisory")
+    ap.add_argument("--expected-stages", type=int, default=None,
+                    help="how many declared stages this mode runs")
     ap.add_argument("--aborted-early", default=None,
                     help="the guard label + call site when the gate stopped before the stage loop")
     a = ap.parse_args(argv)
     ran = None if a.suite_ran is None else (a.suite_ran == "true")
+    stages = None
+    if a.stage:
+        stages = []
+        for raw in a.stage:
+            name, sep, outcome = raw.partition("|")
+            if not sep:
+                ap.error("--stage expects NAME|OUTCOME, got %r" % raw)
+            stages.append((name, outcome))
     for p in write_record(a.dir, a.mode, a.passed, a.failed, a.advisory, a.tip,
-                          a.started, suite_ran=ran, aborted_early=a.aborted_early):
+                          a.started, suite_ran=ran, aborted_early=a.aborted_early,
+                          stages=stages, expected_stages=a.expected_stages):
         print("GATE RECORD: wrote %s" % p)
     return 0
 
