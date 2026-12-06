@@ -40,6 +40,24 @@ BOUND = [
 # artifact's evidence is a CPU contract that measure.json re-runs, not a queued
 # job, so there is no run handle to cite. The words the checker treats as a run
 # claim ("gate.sh", "PASS", "tip") are avoided on purpose.
+# gpu-sim-7q3w.6 serves a verdict re-scope: this bead is the MODEL CONTRACT, and the record must SAY
+# what it demonstrates and what it does not, in the artifact itself.  The reviewer's blocking item was
+# that these two keys were hand-added to metrics.json and then DROPPED on --write, so the gate's
+# metrics-bytes stage could never pass at the tip: the record a reader saw and the record the generator
+# produced disagreed.  They are constants here, emitted with everything else, so that cannot recur.
+DEMONSTRATED = (
+    "THE MODEL CONTRACT ONLY: the device pool is memfd-backed; the fake driver returns a dup'd fd for a "
+    "real allocation; the fake runtime exports cuMemGetHandleForAddressRange; the registration path "
+    "resolves the offset by fstat instead of trusting NCCL's offset=0; the contract test exercises "
+    "export -> register -> alias both ways -> byte-identical transfer.")
+NOT_DEMONSTRATED = (
+    "THAT REAL NCCL USES IT. NCCL loads the driver API through cudaGetDriverEntryPointByVersion on the "
+    "RUNTIME, and our runtime does not implement cudaGetDriverEntryPoint*, so NCCL's export/registration "
+    "entry point is not ours to intercept. The 7q3w.3 arm reports the dmabuf predicate NOT EXERCISED, and "
+    "that arm fails the SAME SEVEN ASSERTIONS on unmodified main as on this branch, so no arm-level "
+    "registration evidence exists and none is claimed here. The NCCL-level acceptance is "
+    "gpu-sim-smhb (duplicate gpu-sim-c6q1 closed), which blocks gpu-sim-7q3w's closure.")
+
 GATE = (
     "none -- the model contract is measured by measure.json and re-run by the staleness stage; "
     "this record cites no queue handle because the evidence is a CPU test, and the tree-wide "
@@ -79,7 +97,8 @@ def main():
     metrics["dmabuf_contract_assertions"] = len(ok)
     metrics["dmabuf_contract_failures"] = failures
     record = {"bead": "gpu-sim-7q3w.6", "metrics": metrics, "narrative": NARRATIVE,
-              "gate": GATE}
+              "gate": GATE, "demonstrated": DEMONSTRATED,
+              "not_demonstrated": NOT_DEMONSTRATED}
     blob = json.dumps(record, indent=2, sort_keys=True) + "\n"
     if "--write" in sys.argv:
         (EXP / "metrics.json").write_text(blob)
