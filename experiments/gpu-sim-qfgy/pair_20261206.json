@@ -1,0 +1,35 @@
+{
+  "before": {
+    "side": "before",
+    "rows": 56,
+    "admitted": 15,
+    "of": 56,
+    "threshold_us_median": 10.2128,
+    "threshold_spread_pct": 841.9,
+    "estimators": [
+      "warm_min_floor"
+    ]
+  },
+  "after": {
+    "side": "after",
+    "rows": 56,
+    "admitted": 11,
+    "of": 56,
+    "threshold_us_median": 6.4048,
+    "threshold_spread_pct": 0.0,
+    "estimators": [
+      "session_mad_floor"
+    ]
+  },
+  "statement": "BEFORE admits 15/56, AFTER admits 11/56. The before estimator's p95 at n=20 IS the maximum sample, so its per-cell threshold is one slow launch; the after estimator pools one warm series per session and cannot be moved by a single sample. A shortfall in the after count is a finding about the arm, not a bug.",
+  "job_id": "20261206t144146-490d27ec",
+  "session_floor_us": 6.404832,
+  "shortfall": {
+    "admitted_median_kernel_us": 46.208,
+    "rejected_median_kernel_us": 3.168,
+    "rejected_reason": "below_threshold (all 45)",
+    "families": "divergent_branch (the only family in this corpus)",
+    "why": "the arm's signal is bimodal: 11 cells run at ~46 us and clear a 6.40 us floor, 45 cells run at ~3.2 us -- below the EMPTY KERNEL's own launch floor -- so no honest threshold admits them. This is the reviewer's prediction (11/56 stable) and the PI's 'shortfall is a finding': the arm is 11 real cells, and the fix for the other 45 is more WORK per cell, not a lower floor."
+  },
+  "before_and_after_are_one_session_each": "BEFORE and AFTER each measured their own empty series in their own process; that is exactly the quantity whose between-process variance the session floor exists to stop propagating into every cell."
+}
