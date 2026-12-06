@@ -1,0 +1,610 @@
+{
+  "admission": {
+    "budget_note": "the 40 us figure is ptr5's cell-cost budget (K=32 x 1.298 us/pass = 39.424 us); a cell above it cannot be afforded whatever its admission says, so every row is counted both ways",
+    "budget_us": 40.0,
+    "corpus": "experiments/gpu-sim-qfgy/pair_20261206_after.jsonl @ 37142f698dc8 (56 cells, copied and pinned in cells.json)",
+    "published_rederivation_reproduced": {
+      "5.0": 19,
+      "5.5": 15,
+      "6.0": 14,
+      "6.405": 11,
+      "7.5": 11,
+      "78.0": 0
+    },
+    "rows": [
+      {
+        "admitted": 0,
+        "admitted_cells": [],
+        "admitted_within_40us_budget": 0,
+        "label": "BEFORE table residual (unit-correct)",
+        "of": 56,
+        "threshold_us_max": 390.0,
+        "threshold_us_min": 20.0
+      },
+      {
+        "admitted": 0,
+        "admitted_cells": [],
+        "admitted_within_40us_budget": 0,
+        "label": "AFTER measured empty floor at the cell's own geometry",
+        "of": 56,
+        "threshold_us_max": 158.08,
+        "threshold_us_min": 15.2
+      },
+      {
+        "admitted": 11,
+        "admitted_cells": [
+          {
+            "kernel_us": 48.064,
+            "size": 16777216,
+            "threshold_us": 6.405
+          },
+          {
+            "kernel_us": 47.072,
+            "size": 16777216,
+            "threshold_us": 6.405
+          },
+          {
+            "kernel_us": 47.008,
+            "size": 16777216,
+            "threshold_us": 6.405
+          },
+          {
+            "kernel_us": 46.624,
+            "size": 16777216,
+            "threshold_us": 6.405
+          },
+          {
+            "kernel_us": 46.496,
+            "size": 16777216,
+            "threshold_us": 6.405
+          },
+          {
+            "kernel_us": 46.208,
+            "size": 16777216,
+            "threshold_us": 6.405
+          },
+          {
+            "kernel_us": 46.176,
+            "size": 16777216,
+            "threshold_us": 6.405
+          },
+          {
+            "kernel_us": 46.048,
+            "size": 16777216,
+            "threshold_us": 6.405
+          },
+          {
+            "kernel_us": 45.76,
+            "size": 16777216,
+            "threshold_us": 6.405
+          },
+          {
+            "kernel_us": 45.696,
+            "size": 16777216,
+            "threshold_us": 6.405
+          },
+          {
+            "kernel_us": 45.024,
+            "size": 16777216,
+            "threshold_us": 6.405
+          }
+        ],
+        "admitted_within_40us_budget": 0,
+        "label": "LAUNCH measured pure-launch floor (grid 1x1; no double count)",
+        "of": 56,
+        "threshold_us_max": 6.405,
+        "threshold_us_min": 6.405
+      },
+      {
+        "admitted": 11,
+        "admitted_cells": [
+          {
+            "kernel_us": 48.064,
+            "size": 16777216,
+            "threshold_us": 6.405
+          },
+          {
+            "kernel_us": 47.072,
+            "size": 16777216,
+            "threshold_us": 6.405
+          },
+          {
+            "kernel_us": 47.008,
+            "size": 16777216,
+            "threshold_us": 6.405
+          },
+          {
+            "kernel_us": 46.624,
+            "size": 16777216,
+            "threshold_us": 6.405
+          },
+          {
+            "kernel_us": 46.496,
+            "size": 16777216,
+            "threshold_us": 6.405
+          },
+          {
+            "kernel_us": 46.208,
+            "size": 16777216,
+            "threshold_us": 6.405
+          },
+          {
+            "kernel_us": 46.176,
+            "size": 16777216,
+            "threshold_us": 6.405
+          },
+          {
+            "kernel_us": 46.048,
+            "size": 16777216,
+            "threshold_us": 6.405
+          },
+          {
+            "kernel_us": 45.76,
+            "size": 16777216,
+            "threshold_us": 6.405
+          },
+          {
+            "kernel_us": 45.696,
+            "size": 16777216,
+            "threshold_us": 6.405
+          },
+          {
+            "kernel_us": 45.024,
+            "size": 16777216,
+            "threshold_us": 6.405
+          }
+        ],
+        "admitted_within_40us_budget": 0,
+        "label": "NONE residual term removed (5*within_us only)",
+        "of": 56,
+        "threshold_us_max": 6.405,
+        "threshold_us_min": 6.405
+      }
+    ],
+    "rule": "kernel_us > 0 and not grid_capped and kernel_us >= threshold, threshold = 5*max(within_us, residual_us) (compute-bound families: 5*residual_us)"
+  },
+  "bead": "gpu-sim-6ofy",
+  "claims": {
+    "admitted_by_label": {
+      "AFTER measured empty floor at the cell's own geometry": 0,
+      "BEFORE table residual (unit-correct)": 0,
+      "LAUNCH measured pure-launch floor (grid 1x1; no double count)": 11,
+      "NONE residual term removed (5*within_us only)": 11
+    },
+    "admitted_cells_are_all_the_16MiB_cells": {
+      "AFTER measured empty floor at the cell's own geometry": [],
+      "BEFORE table residual (unit-correct)": [],
+      "LAUNCH measured pure-launch floor (grid 1x1; no double count)": [
+        16777216
+      ],
+      "NONE residual term removed (5*within_us only)": [
+        16777216
+      ]
+    },
+    "admitted_within_budget_by_label": {
+      "AFTER measured empty floor at the cell's own geometry": 0,
+      "BEFORE table residual (unit-correct)": 0,
+      "LAUNCH measured pure-launch floor (grid 1x1; no double count)": 0,
+      "NONE residual term removed (5*within_us only)": 0
+    },
+    "cells_below_launch_threshold_us": 45,
+    "cells_that_must_cross_to_reach_43_of_56": 32,
+    "crosscheck_agrees_within_10pct": true,
+    "crosscheck_max_rel_diff": 0.0547,
+    "grid_floor_is_monotone_increasing_with_grid": true,
+    "largest_grid": 65536,
+    "largest_grid_floor_us": 31.616,
+    "launch_floor_us": 1.184,
+    "measured_floor_us_by_size": {
+      "1048576": 3.04,
+      "16777216": 31.616,
+      "2097152": 4.928,
+      "4194304": 8.768,
+      "8388608": 16.384
+    },
+    "no_measured_floor_reaches_the_table_max": true,
+    "table_is_not_monotone_in_size_where_the_floor_is": true,
+    "table_over_measured_by_size": {
+      "1048576": 25.658,
+      "16777216": 0.854,
+      "2097152": 15.828,
+      "4194304": 0.456,
+      "8388608": 0.244
+    },
+    "table_over_or_under_by_size": {
+      "1048576": "over",
+      "16777216": "under",
+      "2097152": "over",
+      "4194304": "under",
+      "8388608": "under"
+    },
+    "table_us_by_corpus_size": {
+      "1048576": 78.0,
+      "16777216": 27.0,
+      "2097152": 78.0,
+      "4194304": 4.0,
+      "8388608": 4.0
+    }
+  },
+  "corpus_shape": {
+    "cells_below_5x_within_us": 45,
+    "cells_with_kernel_above_40us": 11,
+    "within_us": [
+      1.281
+    ]
+  },
+  "corpus_sizes": [
+    {
+      "block": 256,
+      "cells": 12,
+      "corpus_dispatch_us_median": 3.216,
+      "corpus_kernel_us_max": 3.104,
+      "corpus_kernel_us_median": 2.08,
+      "corpus_kernel_us_min": 1.472,
+      "grid": 4096,
+      "launch_threshold_us": 6.405,
+      "measured_floor_median_run_us": 3.136,
+      "measured_floor_us": 3.04,
+      "measured_threshold_us": 15.2,
+      "session_floors_us": {
+        "0": 3.04,
+        "1": 3.072,
+        "2": 3.136,
+        "3": 3.104,
+        "4": 3.072
+      },
+      "size": 1048576,
+      "table_over_measured": 25.658,
+      "table_residual_us": 78.0,
+      "table_threshold_us": 390.0,
+      "within_us": 1.281
+    },
+    {
+      "block": 256,
+      "cells": 11,
+      "corpus_dispatch_us_median": 5.024,
+      "corpus_kernel_us_max": 3.168,
+      "corpus_kernel_us_median": 2.24,
+      "corpus_kernel_us_min": 2.048,
+      "grid": 8192,
+      "launch_threshold_us": 6.405,
+      "measured_floor_median_run_us": 4.992,
+      "measured_floor_us": 4.928,
+      "measured_threshold_us": 24.64,
+      "session_floors_us": {
+        "0": 4.992,
+        "1": 4.928,
+        "2": 4.96,
+        "3": 4.96,
+        "4": 4.928
+      },
+      "size": 2097152,
+      "table_over_measured": 15.828,
+      "table_residual_us": 78.0,
+      "table_threshold_us": 390.0,
+      "within_us": 1.281
+    },
+    {
+      "block": 256,
+      "cells": 11,
+      "corpus_dispatch_us_median": 8.864,
+      "corpus_kernel_us_max": 4.64,
+      "corpus_kernel_us_median": 4.16,
+      "corpus_kernel_us_min": 3.552,
+      "grid": 16384,
+      "launch_threshold_us": 6.405,
+      "measured_floor_median_run_us": 8.944,
+      "measured_floor_us": 8.768,
+      "measured_threshold_us": 43.84,
+      "session_floors_us": {
+        "0": 8.864,
+        "1": 8.768,
+        "2": 8.8,
+        "3": 8.8,
+        "4": 8.8
+      },
+      "size": 4194304,
+      "table_over_measured": 0.456,
+      "table_residual_us": 4.0,
+      "table_threshold_us": 20.0,
+      "within_us": 1.281
+    },
+    {
+      "block": 256,
+      "cells": 11,
+      "corpus_dispatch_us_median": 17.024,
+      "corpus_kernel_us_max": 6.176,
+      "corpus_kernel_us_median": 5.376,
+      "corpus_kernel_us_min": 4.608,
+      "grid": 32768,
+      "launch_threshold_us": 6.405,
+      "measured_floor_median_run_us": 16.88,
+      "measured_floor_us": 16.384,
+      "measured_threshold_us": 81.92,
+      "session_floors_us": {
+        "0": 16.384,
+        "1": 16.928,
+        "2": 16.864,
+        "3": 16.416,
+        "4": 16.416
+      },
+      "size": 8388608,
+      "table_over_measured": 0.244,
+      "table_residual_us": 4.0,
+      "table_threshold_us": 20.0,
+      "within_us": 1.281
+    },
+    {
+      "block": 256,
+      "cells": 11,
+      "corpus_dispatch_us_median": 31.712,
+      "corpus_kernel_us_max": 48.064,
+      "corpus_kernel_us_median": 46.208,
+      "corpus_kernel_us_min": 45.024,
+      "grid": 65536,
+      "launch_threshold_us": 6.405,
+      "measured_floor_median_run_us": 31.824,
+      "measured_floor_us": 31.616,
+      "measured_threshold_us": 158.08,
+      "session_floors_us": {
+        "0": 31.616,
+        "1": 31.648,
+        "2": 31.616,
+        "3": 31.712,
+        "4": 31.648
+      },
+      "size": 16777216,
+      "table_over_measured": 0.854,
+      "table_residual_us": 27.0,
+      "table_threshold_us": 135.0,
+      "within_us": 1.281
+    }
+  ],
+  "crosscheck": {
+    "agrees_within_10pct": true,
+    "max_rel_diff": 0.0547,
+    "per_size": {
+      "1048576": {
+        "corpus_session_us": 3.216,
+        "rel_diff": 0.0547,
+        "this_session_us": 3.04
+      },
+      "16777216": {
+        "corpus_session_us": 31.712,
+        "rel_diff": 0.003,
+        "this_session_us": 31.616
+      },
+      "2097152": {
+        "corpus_session_us": 5.024,
+        "rel_diff": 0.0191,
+        "this_session_us": 4.928
+      },
+      "4194304": {
+        "corpus_session_us": 8.864,
+        "rel_diff": 0.0108,
+        "this_session_us": 8.768
+      },
+      "8388608": {
+        "corpus_session_us": 17.024,
+        "rel_diff": 0.0376,
+        "this_session_us": 16.384
+      }
+    },
+    "what": "the same quantity measured in an INDEPENDENT session: the corpus's own dispatch_us column (per-cell empty floor, gpu-sim-qfgy job 20261206t144146-490d27ec), days of work away from this session"
+  },
+  "definition": "The launch residual of a cell is the empty-kernel launch floor at that cell's own launch geometry -- the warm minimum over 20 event-timed single launches of an empty kernel body on the cell's (grid, block) after 20 warm launches -- which is exactly what experiments/gpu-sim-8zqr/measure.py stores as dispatch_us (:99, floor_ms :34-47) and is the only launch quantity the artifact has ever MEASURED.",
+  "grid_curve": [
+    {
+      "floor_us": 1.184,
+      "grid": 1,
+      "max_run_floor_us": 1.888,
+      "median_run_floor_us": 1.232,
+      "n_runs": 20,
+      "n_trials": 300,
+      "p05_trial_us": 1.248,
+      "p95_trial_us": 4.576,
+      "session_floors_us": {
+        "0": 1.216,
+        "1": 1.216,
+        "2": 1.216,
+        "3": 1.216,
+        "4": 1.184
+      }
+    },
+    {
+      "floor_us": 1.216,
+      "grid": 64,
+      "max_run_floor_us": 3.04,
+      "median_run_floor_us": 1.296,
+      "n_runs": 20,
+      "n_trials": 300,
+      "p05_trial_us": 1.248,
+      "p95_trial_us": 6.688,
+      "session_floors_us": {
+        "0": 1.248,
+        "1": 1.216,
+        "2": 1.312,
+        "3": 1.216,
+        "4": 1.216
+      }
+    },
+    {
+      "floor_us": 1.28,
+      "grid": 256,
+      "max_run_floor_us": 2.144,
+      "median_run_floor_us": 1.344,
+      "n_runs": 20,
+      "n_trials": 300,
+      "p05_trial_us": 1.312,
+      "p95_trial_us": 4.576,
+      "session_floors_us": {
+        "0": 1.312,
+        "1": 1.28,
+        "2": 1.344,
+        "3": 1.28,
+        "4": 1.28
+      }
+    },
+    {
+      "floor_us": 1.6,
+      "grid": 1024,
+      "max_run_floor_us": 2.144,
+      "median_run_floor_us": 1.632,
+      "n_runs": 20,
+      "n_trials": 300,
+      "p05_trial_us": 1.632,
+      "p95_trial_us": 4.8,
+      "session_floors_us": {
+        "0": 1.6,
+        "1": 1.6,
+        "2": 1.6,
+        "3": 1.6,
+        "4": 1.6
+      }
+    },
+    {
+      "floor_us": 3.04,
+      "grid": 4096,
+      "max_run_floor_us": 3.68,
+      "median_run_floor_us": 3.136,
+      "n_runs": 20,
+      "n_trials": 300,
+      "p05_trial_us": 3.136,
+      "p95_trial_us": 6.432,
+      "session_floors_us": {
+        "0": 3.04,
+        "1": 3.072,
+        "2": 3.136,
+        "3": 3.104,
+        "4": 3.072
+      }
+    },
+    {
+      "floor_us": 4.928,
+      "grid": 8192,
+      "max_run_floor_us": 5.248,
+      "median_run_floor_us": 4.992,
+      "n_runs": 20,
+      "n_trials": 300,
+      "p05_trial_us": 4.992,
+      "p95_trial_us": 7.968,
+      "session_floors_us": {
+        "0": 4.992,
+        "1": 4.928,
+        "2": 4.96,
+        "3": 4.96,
+        "4": 4.928
+      }
+    },
+    {
+      "floor_us": 8.768,
+      "grid": 16384,
+      "max_run_floor_us": 9.664,
+      "median_run_floor_us": 8.944,
+      "n_runs": 20,
+      "n_trials": 300,
+      "p05_trial_us": 8.928,
+      "p95_trial_us": 11.712,
+      "session_floors_us": {
+        "0": 8.864,
+        "1": 8.768,
+        "2": 8.8,
+        "3": 8.8,
+        "4": 8.8
+      }
+    },
+    {
+      "floor_us": 16.384,
+      "grid": 32768,
+      "max_run_floor_us": 18.08,
+      "median_run_floor_us": 16.88,
+      "n_runs": 20,
+      "n_trials": 300,
+      "p05_trial_us": 16.832,
+      "p95_trial_us": 20.256,
+      "session_floors_us": {
+        "0": 16.384,
+        "1": 16.928,
+        "2": 16.864,
+        "3": 16.416,
+        "4": 16.416
+      }
+    },
+    {
+      "floor_us": 31.616,
+      "grid": 65536,
+      "max_run_floor_us": 32.768,
+      "median_run_floor_us": 31.824,
+      "n_runs": 20,
+      "n_trials": 300,
+      "p05_trial_us": 31.744,
+      "p95_trial_us": 34.816,
+      "session_floors_us": {
+        "0": 31.616,
+        "1": 31.648,
+        "2": 31.616,
+        "3": 31.712,
+        "4": 31.648
+      }
+    }
+  ],
+  "method_citations": [
+    "experiments/gpu-sim-8zqr/measure.py:34-47 (floor_ms: warm minimum of the empty series)",
+    "experiments/gpu-sim-8zqr/measure.py:99 (dispatch_us = that floor, in us)",
+    "experiments/gpu-sim-8zqr/build.py:87-118 (the empty-baseline binary and its 20 warm + 20 timed launches)",
+    "experiments/gpu-sim-8zqr/measure.py:17-19 (the RESIDUAL table and nearest_residual, IMPORTED as the BEFORE row)"
+  ],
+  "question": "what is the launch residual AT the corpus sizes, and does the admission figure follow it",
+  "schema": 1,
+  "session": {
+    "block": 256,
+    "cells_sha256": "ff41c990695b7dbbb4b8dbf3278922d9305c74f7be32dd009a820901d4b7f558",
+    "device": "NVIDIA GeForce RTX 5090",
+    "grids": [
+      1,
+      64,
+      256,
+      1024,
+      4096,
+      8192,
+      16384,
+      32768,
+      65536
+    ],
+    "job_id": "20261206t234955-423de90d",
+    "launch_floor_x5_us": 5.92,
+    "n_runs": 180,
+    "n_trials": 3600,
+    "reps_per_session": 4,
+    "rows_sha256": "881ddcd3d3f0d6419985e9b0e4860d7c2d897f55a712f1f697b11b20057d1a15",
+    "session_floor_us_by_session": {
+      "0": 1.216,
+      "1": 1.216,
+      "2": 1.216,
+      "3": 1.216,
+      "4": 1.184
+    },
+    "sessions": 5,
+    "started_utc": "2026-12-06T23:50:06Z",
+    "trials_per_run": 20,
+    "warm_launches": 20
+  },
+  "table_provenance": {
+    "finding": "no measurement record: the table entered main in 7f75f210 with no body text, no job id, no session floor and no fit (PI, gpu-sim-6ofy 19:23); this record therefore does not cite a method for the old five points -- it measures the quantity those points are named after and prints both",
+    "table_raw_as_written": {
+      "1024": 0.018,
+      "16384": 0.068,
+      "16777216": 0.027,
+      "262144": 0.078,
+      "4194304": 0.004
+    },
+    "table_unit_read_as": "ms_in_table_scaled_to_us",
+    "table_us": {
+      "1024": 18.0,
+      "16384": 68.0,
+      "16777216": 27.0,
+      "262144": 78.0,
+      "4194304": 4.0
+    }
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "bead": "gpu-sim-6ofy",
+  "queue": "ts (gpqueue) on gpu 0 through scripts/gpu_run.sh; the record itself is CPU-only",
+  "measurement_version": 1,
+  "jobs": [
+    {
+      "job_id": "20261206t234955-423de90d",
+      "command": "bash experiments/gpu-sim-6ofy/device_run.sh (submitted with scripts/gpu_run.sh 600s --job-file .lab/tmp/6ofy-jobids.txt -L 'gpu-sim-6ofy: empty-kernel launch floor vs geometry (9 grids, 5 sessions x 4 reps)')",
+      "exit_code": 0,
+      "max_runtime": "600s",
+      "what": "the ONLY device run: builds 9 empty-kernel binaries with nvcc -arch=sm_120 -O2 and runs 5 sessions x 4 reps x 9 grids = 180 process runs, 300 trials per geometry, interleaved geometry-major; writes rows_residual.jsonl",
+      "log": "/home/gabe/.local/state/gpqueue/jobs/20261206t234955-423de90d.log",
+      "log_copy": "experiments/gpu-sim-6ofy/device_run.log",
+      "device": "NVIDIA GeForce RTX 5090"
+    }
+  ],
+  "cpu_runs": [
+    {
+      "command": "bash experiments/gpu-sim-6ofy/run.sh --measure",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-6ofy/metrics.json",
+      "what": "the record itself: every number in metrics.json derived from the committed device rows and the pinned 56-cell corpus (plus the RESIDUAL table IMPORTED from experiments/gpu-sim-8zqr/measure.py as the BEFORE row)"
+    },
+    {
+      "command": "python3 -m pytest tests/test_6ofy_residual_floor.py -q",
+      "exit_code": 0,
+      "log": "11 passed: the per-size floors, the admission rows, the 40 us budget counts and the published re-derivation are each recomputed from the committed rows by a second path",
+      "what": "the record's own falsification tests"
+    }
+  ],
+  "note": "No queue job produced any committed number except rows_residual.jsonl; metrics.json is a function of that file, of cells.json (pinned corpus copy, provenance inside it) and of queue_jobs.txt. Nothing was measured on a CPU: the floor is a device quantity and the empty binaries are built (nvcc) inside the same queued job that runs them."
+}
