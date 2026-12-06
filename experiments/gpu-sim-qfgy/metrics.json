@@ -7,31 +7,144 @@
     "qfgy_session_floor",
     "qfgy_stage_scope"
   ],
+  "contract": {
+    "measure_py": "experiments/gpu-sim-8zqr/measure.py",
+    "measure_py_sha256_12": "4c540ddf950a",
+    "launch_factor": 5.0,
+    "residual_table_unit": "ms",
+    "residual_unit": "us",
+    "unit_rule": "nearest_residual(size) = RESIDUAL_MS[size] * 1000 (microseconds); asserted at the comparison, so a revert to the ms value fails",
+    "derivation": "every residual_us/threshold_us/admission in this record is recomputed from the committed kernel_us, within_us/session sigma and size through this contract; the corpora's stored derived columns are PRE-FIX (mixed unit) and are not read"
+  },
+  "arm_of_record": {
+    "population": "the BEFORE/AFTER pair on the SAME 56 divergent_branch cells, one session per estimator; the pair's own rows are committed as pair_20261206_{before,after}.jsonl",
+    "job_id": "20261206t144146-490d27ec",
+    "pair_file": "experiments/gpu-sim-qfgy/pair_20261206.json",
+    "rows": [
+      {
+        "label": "INSTRUMENT COMPARISON -- PRE-FIX floor, mixed unit common to both limbs",
+        "contract": "pre-fix (residual ms used as us)",
+        "before": {
+          "estimator": "warm_min_floor",
+          "admitted": 15,
+          "of": 56,
+          "threshold_us_median": 10.2128,
+          "within_sigma_spread_pct": 841.9
+        },
+        "after": {
+          "estimator": "session_mad_floor",
+          "admitted": 11,
+          "of": 56,
+          "threshold_us_median": 6.4048,
+          "session_floor_us": 6.404832,
+          "within_sigma_spread_pct": 0.0
+        },
+        "valid_finding": "the p95-at-n=20 estimator's 842%-spread instrument admitted four extra cells BY ACCIDENT; the 15-vs-11 difference is the estimator's effect, not a regression caused by the fix",
+        "population_and_job_id": "56 cells, sizes 1M-16M, one session per estimator, job 20261206t144146-490d27ec"
+      },
+      {
+        "label": "ADMISSION UNDER THE UNIT-CORRECT CONTRACT",
+        "contract": "unit-correct (residual_us = RESIDUAL_MS * 1000)",
+        "before": {
+          "estimator": "warm_min_floor",
+          "admitted": 0,
+          "of": 56
+        },
+        "after": {
+          "estimator": "session_mad_floor",
+          "admitted": 0,
+          "of": 56
+        },
+        "why": "the pair's admitted cells are all 16M; the unit-correct floor there is 5 * 27us = 135us against kernels of 45-48us, so neither estimator admits a cell. 5 * 27us is the residual floor; the session sigma is 1.28us and did not bind.",
+        "threshold_stats": {
+          "threshold_min_us": 20.0,
+          "threshold_median_us": 135.0,
+          "threshold_max_us": 390.0,
+          "threshold_spread_pct": 274.074
+        },
+        "population_and_job_id": "56 cells, sizes 1M-16M, job 20261206t144146-490d27ec"
+      }
+    ],
+    "headline": "0 of 56 cells admit under the unit-correct contract. THE V2 CONTRACT, CORRECTLY IMPLEMENTED, ADMITS ZERO CELLS AT THESE WORK LEVELS: that is the contract telling the truth about arms that do too little work. gpu-sim-ptr5 (m=32/64 arms) is the ONLY path by which this contract can admit anything -- not a refinement, the critical path.",
+    "withdrawn_claim": {
+      "quoted": "the 842% spread was the artifact and the 11/56 is a REAL PROPERTY OF THE ARMS (PI ruling, 2026-12-06 14:54)",
+      "status": "RETRACTED by the PI himself after the unit measurement (2026-12-06 16:46): with the unit corrected, the pair admits 0/56 -- 5 * 27us = 135us against kernels of 45-48us. The 11 was an artifact of the SAME unit bug, in the opposite direction from what the ruling assumed: the bug made the threshold small, which is exactly why sub-floor cells appeared to pass. The 842% finding survives; the count does not."
+    }
+  },
+  "superseded_corpus": {
+    "label": "SUPERSEDED-WITH-REASON -- pre-contract-fix, mixed unit; it is a different instrument reading, kept labelled, and it does not appear in any sentence that summarises current admission",
+    "population": "56 divergent_branch cells of build_div_v2, PER-CELL p95 estimator, sizes 1M-16M, one session's rows in experiments/gpu-sim-u5r4/measured_rows_v2_sessionfloor.jsonl",
+    "job_id": "20261202t122702-990b9d47",
+    "session_floor_us": 1.04375,
+    "pre_fix": {
+      "admitted": 2,
+      "of": 56,
+      "threshold_us": 5.219,
+      "contract": "mixed unit (residual 0.078 us)"
+    },
+    "unit_correct": {
+      "admitted": 0,
+      "of": 56,
+      "threshold_stats": {
+        "threshold_min_us": 20.0,
+        "threshold_median_us": 390.0,
+        "threshold_max_us": 390.0,
+        "threshold_spread_pct": 94.872
+      }
+    }
+  },
+  "old_corpus": {
+    "population": "56 divergent_branch cells of build_div_v2, PER-CELL p95 estimator, the pre-fix rows in experiments/gpu-sim-u5r4/measured_rows_v2.jsonl",
+    "job_id": "20261103t102403-9457806c",
+    "session_floor_us": null,
+    "pre_fix": {
+      "admitted": 3,
+      "of": 56,
+      "threshold_stats": {
+        "threshold_min_us": 2.869,
+        "threshold_median_us": 10.091,
+        "threshold_max_us": 106.164,
+        "threshold_spread_pct": 1023.614
+      }
+    },
+    "unit_correct": {
+      "admitted": 0,
+      "of": 56,
+      "threshold_stats": {
+        "threshold_min_us": 20.0,
+        "threshold_median_us": 390.0,
+        "threshold_max_us": 390.0,
+        "threshold_spread_pct": 94.872
+      }
+    }
+  },
+  "stability_statement": "the estimator is stable: within-sigma spread across cells 1023.6% (pre-fix per-cell p95) -> 0.0% (one session floor, 1.0437 us). The THRESHOLD is not shared once the unit is corrected: the size-dependent residual floor (4-78 us) is larger than every session sigma here and binds in every cell, so the threshold spread is 94.9% (this corpus) / 274.1% (the pair) on both limbs. The 0.0% threshold spread was a mixed-unit artifact and is retracted.",
+  "admission_statement": "0 of 56 cells admit under the unit-correct contract (headline). The v2 contract, correctly implemented, admits zero cells at these work levels; gpu-sim-ptr5 (m=32/64 arms) is the only path by which it can admit anything.",
+  "admission_scope_note": "every figure above carries its population, floor and gpqueue job id; the pre-fix mixed-unit counts (3/56, 2/56, 15/56, 11/56) are labelled as such and none of them is the current admission. The 15-vs-11 comparison is the estimator finding and lives in arm_of_record.rows[0].",
   "session_floor_us": 1.04375,
-  "shared_threshold_us": 5.218752,
-  "threshold_spread_pct_new": 0.0,
+  "shared_threshold_us": 5.21875,
+  "threshold_spread_pct_new": 94.872,
   "estimators_new": [
     "session_mad_floor"
   ],
   "cells_new": 56,
-  "cells_admit_new": 2,
+  "cells_admit_new": 0,
   "kernel_us_median_new": 1.696,
-  "old_corpus": {
-    "families": [
-      "divergent_branch"
+  "unit_correction": {
+    "what": "the residual table is milliseconds; it was max()'d against microseconds and stored as residual_us, so a 0.078 ms floor bound as 0.078 us -- 1000x too small",
+    "fix": "RESIDUAL_MS + nearest_residual returns us; the unit is asserted at the comparison; the arm pins 78.0 us / 390.0 us and fails if nearest_residual reverts to ms",
+    "measured_inputs_untouched": [
+      "kernel_us",
+      "within_std_us",
+      "session_within_us",
+      "size"
     ],
-    "rows_mixed_file": 80,
-    "rows": 56,
-    "thresholds": 80,
-    "threshold_min_us": 2.8693009118541024,
-    "threshold_median_us": 10.091,
-    "threshold_max_us": 106.16413373860182,
-    "threshold_spread_pct": 1023.614,
-    "cells_admit": 3,
-    "note": "divergent_branch rows only; gemm_naive (threshold == 5*residual) is a different, compute-bound corpus and is excluded"
+    "derived_columns": [
+      "residual_us",
+      "threshold_us",
+      "target_usable"
+    ],
+    "corpus_files": "unchanged; their derived columns are pre-fix and this record does not read them"
   },
-  "admission_statement": "2 of 56 cells admit under a stable floor of 1.044 us on this corpus",
-  "admission_scope_note": "corpus-scoped: these 56 cells (build_div_v2, gpqueue job in job.json) sit 0-2 us above the floor; the reviewer's 11-12 belongs to a corpus whose cells reach ~6 us and must not be cited for these cells (PI ruling 2026-12-02). Raising admission is gpu-sim-21no's question.",
-  "stability_statement": "threshold spread across cells: 1023.6% (pre-fix rows) -> 0.0% (one session floor shared by every cell)",
-  "gate": "pending -- paired gate requested with this branch; the arms above run inside its --measure mode, so the gate re-execution is what checks them"
+  "gate": "not run: the host is below the corrected fs-metadata headroom floor; the arms above run inside this --measure mode, and the review-request fires at the fixed tip when the balance lands"
 }

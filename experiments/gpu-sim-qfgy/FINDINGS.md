@@ -8,11 +8,11 @@ index is `int(20 * 0.95) = 19` — the **maximum**. So one slow launch set the t
 and the cold first launch was the maximum in 75% of measured runs.
 
 Measured consequence in the committed pre-fix rows (`experiments/gpu-sim-u5r4/measured_rows_v2.jsonl`,
-this arm's 56 `divergent_branch` rows): per-cell thresholds from **2.869 µs to 106.164 µs**, a spread of
-**1023.6% around their median (10.091 µs)**. (The same file also holds 24 `gemm_naive` rows, whose thresholds
-are exactly 5×residual -- a compute-bound residual floor, not this estimator; they are excluded here, and their
-0.135 µs minimum is not this corpus's.) Admission was a lottery over which cell happened to catch a slow launch, not a property of
-the cell.
+this arm's 56 `divergent_branch` rows): the **within-sigma** runs from **0.574 µs to 21.233 µs**, a spread of
+**1023.6% around its median (2.018 µs)**. (The same file also holds 24 `gemm_naive` rows, whose thresholds
+are exactly 5×residual -- a compute-bound residual floor, not this estimator; they are excluded here.) The
+threshold inherited that spread, so admission was a lottery over which cell happened to catch a slow
+launch, not a property of the cell.
 
 ## The fix (`experiments/gpu-sim-8zqr/measure.py`)
 
@@ -26,33 +26,68 @@ Measure **one session floor** before the sweep and give it to every cell:
 * every row records the estimator it used (`session_mad_floor`, or `warm_min_floor` for callers that measure
   no session floor — the per-cell formula survives only as that documented fallback).
 
+## The unit correction (same contract, and it changes the conclusion)
+
+The residual table `RESIDUAL` is **milliseconds** (0.004–0.078 ms) and was `max()`'d against microseconds,
+then stored under the name `residual_us`. The latent consequence: while the per-cell sigma was 0.3–3 µs the
+residual never bound; once the session estimator collapsed the sigma to ~1 µs, a 0.078 ms residual still
+read as 0.078 µs and the floor stayed 5.2 µs instead of 390 µs.
+
+The contract now converts once (`RESIDUAL_MS`, `nearest_residual` returns µs), asserts the unit at the
+comparison, and the arm pins `nearest_residual(262144) == 78.0` µs and `threshold_us == 390.0` µs so a revert
+to ms fails. The record re-derives every residual/threshold/admission from the committed `kernel_us`,
+`within_us` and size through the live contract; the corpora's stored derived columns are PRE-FIX and are
+not read.
+
 ## What is ESTABLISHED (this bead)
 
-Measured on the device, one session, gpqueue job **`20261202t122702-990b9d47`** (exit 0, 56 cells,
-`build_div_v2`; rows in `experiments/gpu-sim-u5r4/measured_rows_v2_sessionfloor.jsonl`):
+Matched-pair measurement on the device, one session per estimator, gpqueue job
+**`20261206t144146-490d27ec`** (the pair's own rows are committed as
+`experiments/gpu-sim-qfgy/pair_20261206_{before,after}.jsonl`):
 
-| quantity | pre-fix rows | this session |
+| quantity | BEFORE (per-cell p95) | AFTER (session MAD) |
 |---|---|---|
-| threshold spread across cells | 1023.6% | **0.0%** |
-| threshold | 2.869 – 106.164 µs (median 10.091) | one value, **5.219 µs** |
-| session floor | — | **1.044 µs** from 60 warm launches |
+| within-sigma spread across cells | 841.9% | **0.0%** |
+| admitted, PRE-FIX floor (mixed unit) | 15/56 | 11/56 |
+| admitted, UNIT-CORRECT contract | **0/56** | **0/56** |
+| threshold spread, unit-correct | 274.1% | 274.1% |
 
-Matched-pair arms (`tests/test_qfgy_session_floor.py`), both driven through the real estimator:
+The instrument finding survives: the p95 estimator's 842%-spread instrument admitted four extra cells **by
+accident**, so a 15-vs-11 difference from it is not a measurement of anything. The unit correction changes
+the conclusion: the unit-correct floor on the pair's 16M cells is `5 * 27 µs = 135 µs` against kernels of
+45–48 µs, so **neither estimator admits a cell**.
 
-* the **pre-fix** estimator moves **>5×** on one slow launch (the negative control, reproduced line for
-  line from the old formula);
-* the **session** estimator moves **<10%** on the same change — the reviewer's acceptance criterion;
-* a cold first launch is discarded; every cell in a session shares one threshold; a tight session still
-  cannot admit below `5 * residual`.
+**The withdrawn claim, quoted and retracted** (PI, 14:54 → 16:46): *"the 842% spread was the artifact and
+the 11/56 is a REAL PROPERTY OF THE ARMS."* With the unit corrected the pair admits 0/56. The 11 was an
+artifact of the **same unit bug**, in the opposite direction from what the ruling assumed: the bug made the
+threshold small, which is exactly why sub-floor cells appeared to pass. The 842% finding survives; the count
+does not.
 
-## What is NOT claimed
+**The "0.0% threshold spread" claim is also retracted.** It was computed on the mixed unit, where the
+residual was negligible and the threshold was just 5×session sigma. Unit-corrected, the size-dependent
+residual floor (4–78 µs) is larger than every session sigma here and **binds in every cell**, so the
+threshold spread is 94.9% (the artifact corpus) / 274.1% (the pair) on **both** limbs. What the session
+estimator makes stable is the **within-sigma** (1023.6% / 841.9% → 0.0%), not the threshold.
 
-**No admission number is quoted for any other corpus** (PI ruling, 2026-12-02). On *these* 56 cells the
-admission under the stable floor is **2 of 56 cells** (`metrics.json.admission_statement`), because these
-cells sit 0–2 µs above the floor (median `kernel_us` 1.70 µs). The reviewer's 11–12-cell curve belongs to a
-corpus whose cells reach ~6 µs; citing it here would be the same error as citing an unrelated run. Raising
-admission on this corpus is **gpu-sim-21no** (raise the work per cell), not a weaker estimator — and the 5×
-multiplier is unchanged.
+## Admission, with populations
+
+Every figure carries its population, floor and gpqueue job id; none of the pre-fix counts is the current
+admission.
+
+* **Arm of record — the pair, job `20261206t144146-490d27ec`** (56 cells, sizes 1M–16M, one session per
+  estimator). Two labelled rows: (i) instrument comparison **15 → 11** on the pre-fix floor with the mixed
+  unit common to both limbs; (ii) admission under the unit-correct contract **0/56 on both limbs**.
+* **The artifact's own 56-cell corpus, job `20261202t122702-990b9d47`** (build_div_v2, one session, floor
+  1.044 µs): **SUPERSEDED-WITH-REASON** — pre-contract-fix, mixed unit. Its 2/56 was measured against a
+  mixed-unit floor of 5.219 µs; under the unit-correct contract it is 0/56 (floor 390 µs vs kernels
+  5.9/6.2 µs). It stays labelled and out of any sentence that summarises current admission.
+* **The pre-fix 56-cell corpus, job `20261103t102403-9457806c`**: 3/56 under the mixed unit, 0/56 under the
+  unit-correct contract.
+
+**The headline admission figure is 0/56 until gpu-sim-ptr5 changes the cells.** The v2 contract, correctly
+implemented, admits **zero** cells at these work levels — that is the contract telling the truth about arms
+that do too little work. ptr5 (m=32/64 arms) is the **only** path by which this contract can admit
+anything: not a refinement, the critical path.
 
 ## The stage this bead also fixed (`scripts/check_metrics_staleness.py`)
 
@@ -78,5 +113,5 @@ bash experiments/gpu-sim-qfgy/run.sh --verify     # re-derives in memory and com
 ```
 
 Both run with `CUDA_VISIBLE_DEVICES=""` and five thread pins; the arms execute inside the measuring mode, so
-the gate's re-execution is what validates them. The device run itself is cited by queue job id (external
-state); it is not re-derived here by design.
+the gate's re-execution is what validates them. The device runs are cited by queue job id (external state);
+they are not re-derived here by design.

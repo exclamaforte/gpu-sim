@@ -117,11 +117,24 @@ class QfgySessionFloorTest(unittest.TestCase):
         p_large = M.build_row(large, _scale_trials(seed=4), _jittered(seed=5, jitter_ms=0.0004))
         self.assertNotEqual(p_small["within_std_us"], p_large["within_std_us"])
 
-    def test_the_residual_floor_still_binds_when_the_session_is_tight(self):
-        """A tiny session sigma must not admit cells below the contract's residual floor: 5x still applies."""
+    def test_the_residual_floor_is_microseconds_and_still_binds(self):
+        """The residual table is MILLISECONDS; the contract compares MICROSECONDS (PI 13:39, unit fix).
+
+        This arm replaces one that asserted threshold_us == 5 * nearest_residual(262144) == 0.39 and so
+        PINNED the mixed us-vs-ms max as the contract (reviewer, NEEDS-REWORK on 9feb1eb4). The unit is
+        named on both sides now: 0.078 ms is 78 us, so a tight session's floor is 390 us. The row band at
+        the end is the assertion that would have caught the original bug: an ms value passed as us is < 1.
+        """
+        residual_us = M.nearest_residual(262144)
+        self.assertEqual(residual_us, 78.0, "nearest_residual must return MICROSECONDS: 0.078 ms is 78 us")
         row = M.build_row(_spec(problem_size=262144), _scale_trials(), _jittered(),
                           session_within_us=0.01)
-        self.assertAlmostEqual(row["threshold_us"], 5 * M.nearest_residual(262144), places=6)
+        self.assertAlmostEqual(row["threshold_us"], 5 * residual_us, places=6)
+        self.assertAlmostEqual(row["threshold_us"], 390.0, places=6,
+                               msg="a tight session must bind on the unit-correct 5 * 78 us residual floor")
+        self.assertEqual(row["residual_us"], residual_us)
+        self.assertGreaterEqual(row["residual_us"], 1.0,
+                                "residual_us is MICROSECONDS; an ms value passed as us is < 1")
 
 
 if __name__ == "__main__":
@@ -129,19 +142,21 @@ if __name__ == "__main__":
 
 
 class FixedCorpusAdmissionTest(unittest.TestCase):
-    """ASK 4 (reviewer's REQUIRED item on gpu-sim-qfgy): pin the pass rate on the FIXED reference corpus.
+    """ASK 4 (reviewer's REQUIRED item on gpu-sim-qfgy): pin admission on the FIXED reference corpora.
 
-    Before this arm, cells_admit_new was read from the rows' STORED target_usable field ($HOME/documents/gpu-sim
-    /experiments/gpu-sim-qfgy/gen_metrics.py), so a contract change to the session estimator's factor (1.4826),
-    SESSION_TRIALS or SESSION_WARM would move the threshold and the admission WITHOUT failing any arm -- the
-    record would simply restate whatever the rows said.
+    Before this arm, cells_admit_new was read from the rows' STORED target_usable field
+    (experiments/gpu-sim-qfgy/gen_metrics.py), so a contract change to the session estimator's factor
+    (1.4826), SESSION_TRIALS or SESSION_WARM would move the threshold and the admission WITHOUT failing any
+    arm -- the record would simply restate whatever the rows said.
 
-    This re-derives admission from the committed bytes through the contract:
-        threshold_us = 5 * max(within_std_us, residual_us)     (the launch floor, per cell)
-        admitted     <=> kernel_us >= threshold_us             (the kernel must clear the noise floor)
-    and asserts the counts: 3/56 on the pre-fix divergent_branch rows, 2/56 on the post-fix ones. The gemm_naive
-    rows are excluded on purpose -- their thresholds are exactly 5*residual, a compute-bound floor, not this
-    estimator (that is the other half of the same review).
+    This re-derives admission from the committed measured inputs through the LIVE contract:
+        threshold_us = LAUNCH_FACTOR * max(within_std_us, nearest_residual(size))   (both MICROSECONDS)
+        admitted     <=> kernel_us >= threshold_us                                  (clear the noise floor)
+    and it reads nearest_residual, NOT the corpus's stored residual_us/threshold_us: those columns are
+    PRE-FIX (the ms value used as us), and the unit fix is exactly why the record must not trust them.
+    Both corpora admit 0 of 56 under the unit-correct contract: the residual floor (20-390 us) is above
+    every kernel here. The gemm_naive rows are excluded on purpose -- their thresholds are exactly
+    5*residual, a compute-bound floor, not this estimator (that is the other half of the same review).
     """
 
     TOLERANCE_US = 1e-6
@@ -170,7 +185,7 @@ class FixedCorpusAdmissionTest(unittest.TestCase):
                      ["shared_threshold_us"])
 
     def _admit(self, rows, floor_us=0.0):
-        """Effective threshold = max(per-cell launch floor, the shared session floor)."""
+        """Effective threshold = max(per-cell UNIT-CORRECT launch floor, the shared session floor)."""
         admitted = 0
         for r in rows:
             # gpu-sim-qfgy ASK-4 item 3: the multiplier comes from the LIVE
@@ -178,19 +193,19 @@ class FixedCorpusAdmissionTest(unittest.TestCase):
             # was measured invisible: changing the live factor 5 -> 4 at all
             # four sites in measure.py left every arm passing, because the arms
             # compared ratios against stored rows instead of consulting it.
-            derived = max(M.LAUNCH_FACTOR * max(float(r["within_std_us"]),
-                                               float(r["residual_us"])), floor_us)
-            self.assertAlmostEqual(derived, float(r["threshold_us"]), delta=self.TOLERANCE_US,
-                                   msg="the stored threshold no longer follows the contract")
+            # ASK-4 + the unit fix: the residual comes from the contract too (us),
+            # never from the corpus's stored ms value under a _us name.
+            residual_us = M.nearest_residual(float(r["size"]))
+            self.assertGreaterEqual(residual_us, 1.0,
+                                    "nearest_residual must return MICROSECONDS (the table is ms)")
+            derived = max(M.LAUNCH_FACTOR * max(float(r["within_std_us"]), residual_us), floor_us)
             admitted += 1 if float(r["kernel_us"]) >= derived else 0
         return admitted
 
-    def test_the_pre_fix_corpus_admits_3_of_56_through_the_contract(self):
+    def test_the_pre_fix_corpus_admits_0_of_56_under_the_unit_correct_contract(self):
         rows = [r for r in self._rows("measured_rows_v2.jsonl") if r["family"] == "divergent_branch"]
         self.assertEqual(len(rows), 56)
-        self.assertEqual(self._admit(rows), 3)
-        self.assertEqual(sum(1 for r in rows if r["target_usable"]), 3,
-                         "the record and the contract disagree about the pre-fix corpus")
+        self.assertEqual(self._admit(rows), 0)
 
 
     def test_the_contract_constants_are_the_ones_the_arms_use(self):
@@ -227,9 +242,7 @@ class FixedCorpusAdmissionTest(unittest.TestCase):
             M.robust_sigma_us([9.9] * M.SESSION_WARM + warm_ms), sigma_us, places=12,
             msg="the warm-discard count is not being applied")
 
-    def test_the_post_fix_corpus_admits_2_of_56_through_the_contract(self):
+    def test_the_post_fix_corpus_admits_0_of_56_through_the_contract(self):
         rows = [r for r in self._rows("measured_rows_v2_sessionfloor.jsonl") if r["family"] == "divergent_branch"]
         self.assertEqual(len(rows), 56)
-        self.assertEqual(self._admit(rows, floor_us=self._floor()), 2)
-        self.assertEqual(sum(1 for r in rows if r["target_usable"]), 2,
-                         "the record and the contract disagree about the post-fix corpus")
+        self.assertEqual(self._admit(rows, floor_us=self._floor()), 0)

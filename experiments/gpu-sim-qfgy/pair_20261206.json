@@ -1,41 +1,52 @@
 {
   "before": {
     "side": "before",
+    "estimator": "warm_min_floor (per-cell p95 at n=20 = the maximum sample)",
     "rows": 56,
     "admitted": 15,
     "of": 56,
     "threshold_us_median": 10.2128,
     "threshold_spread_pct": 841.9,
-    "estimators": [
-      "warm_min_floor"
-    ]
+    "contract": "PRE-FIX MIXED UNIT: the residual table is milliseconds and was compared as if microseconds",
+    "row_file": "experiments/gpu-sim-qfgy/pair_20261206_before.jsonl"
   },
   "after": {
     "side": "after",
+    "estimator": "session_mad_floor (one warm empty series per session, 1.4826*MAD)",
     "rows": 56,
     "admitted": 11,
     "of": 56,
     "threshold_us_median": 6.4048,
     "threshold_spread_pct": 0.0,
-    "estimators": [
-      "session_mad_floor"
-    ]
+    "contract": "PRE-FIX MIXED UNIT: the residual table is milliseconds and was compared as if microseconds",
+    "row_file": "experiments/gpu-sim-qfgy/pair_20261206_after.jsonl"
   },
-  "statement": "BEFORE admits 15/56, AFTER admits 11/56. The before estimator's p95 at n=20 IS the maximum sample, so its per-cell threshold is one slow launch; the after estimator pools one warm series per session and cannot be moved by a single sample. A shortfall in the after count is a finding about the arm, not a bug.",
+  "statement": "INSTRUMENT COMPARISON ON THE PRE-FIX FLOOR (mixed unit common to both limbs): BEFORE admits 15/56, AFTER admits 11/56. This is the valid estimator finding -- the before estimator's p95 at n=20 IS the maximum sample, so one slow launch set each cell's threshold and admitted four extra cells BY ACCIDENT; the after estimator pools one warm series per session and cannot be moved by a single sample. A 15-vs-11 difference produced by an 842%-spread instrument is not a measurement of anything.",
   "job_id": "20261206t144146-490d27ec",
   "session_floor_us": 6.404832,
+  "unit_correct_admission": {
+    "label": "ADMISSION UNDER THE UNIT-CORRECT CONTRACT",
+    "before": {"admitted": 0, "of": 56},
+    "after": {"admitted": 0, "of": 56},
+    "why": "the pair's admitted cells are all size 16M, where the residual (0.027 ms) is 27 us and the floor is 5*27us = 135 us; their kernels are 45-48 us, so neither estimator admits a cell. The session sigma (1.281 us) is below the residual and does not bind.",
+    "threshold_stats": {"min_us": 20.0, "median_us": 135.0, "max_us": 390.0, "spread_pct": 274.1},
+    "derivation": "recomputed from this job's own rows (kernel_us, within_us, size) through the unit-corrected contract; no device re-run"
+  },
+  "withdrawn_claim": {
+    "quoted": "the 842% spread was the artifact and the 11/56 is a REAL PROPERTY OF THE ARMS (PI ruling, 2026-12-06 14:54)",
+    "status": "RETRACTED by the PI himself after the unit measurement (2026-12-06 16:46): with the unit corrected the pair admits 0/56 -- the 11 was an artifact of the SAME unit bug, in the opposite direction from what the ruling assumed: the bug made the threshold small, which is exactly why sub-floor cells appeared to pass. The 842% finding survives; the count does not."
+  },
   "shortfall": {
     "admitted_median_kernel_us": 46.208,
     "rejected_median_kernel_us": 3.168,
-    "rejected_reason": "below_threshold (all 45)",
+    "rejected_reason": "below_threshold (all 56 under the unit-correct contract; all 45 previously-rejected cells under the pre-fix floor)",
     "families": "divergent_branch (the only family in this corpus)",
-    "why": "the arm's signal is bimodal: 11 cells run at ~46 us and clear a 6.40 us floor, 45 cells run at ~3.2 us -- below the EMPTY KERNEL's own launch floor -- so no honest threshold admits them. This is the reviewer's prediction (11/56 stable) and the PI's 'shortfall is a finding': the arm is 11 real cells, and the fix for the other 45 is more WORK per cell, not a lower floor."
+    "why": "the arm's signal is bimodal under the PRE-FIX floor: 11 cells run at ~46 us (above the mixed-unit 6.40 us floor), 45 run at ~3.2 us (below the EMPTY KERNEL's own launch floor ~6.4 us). Under the UNIT-CORRECT floor all 56 sit below 20-390 us: the 45 are unmeasurable at any honest threshold, and the 11 do real work but not enough to clear the corrected floor. The fix for both is more WORK per cell (gpu-sim-ptr5/21no), not a lower floor."
   },
   "before_and_after_are_one_session_each": "BEFORE and AFTER each measured their own empty series in their own process; that is exactly the quantity whose between-process variance the session floor exists to stop propagating into every cell.",
-  "the_15_is_the_luck_inflated_predecessor": "READ THIS BEFORE COMPARING 15 WITH 11: 15 is NOT the better predecessor and 11 is NOT a regression caused by the fix. The before estimator was a 842%-across-cell-spread instrument -- p95 at n=20 is the maximum sample, so one slow launch set each cell's threshold -- and it happened to admit FOUR EXTRA CELLS BY ACCIDENT. A 15-vs-11 difference produced by an 842%-spread instrument is not a measurement of anything; 0.0% spread with 45 cells below the empty-kernel launch floor is.",
-  "the_11_is_not_wrongly_rejected": "The 11 admitted cells are cells doing REAL WORK (median kernel_us 46.208); the 45 rejected cells do TOO LITTLE WORK to clear an empty-kernel launch floor (median 3.168 us against a 6.404832 us floor), so they are unmeasurable, not misjudged. A floor lowered until the arms pass would turn the threshold into decoration and contradict the reason this bead exists -- the floor was NOT lowered, and the 5x multiplier is unchanged.",
+  "the_15_is_the_luck_inflated_predecessor": "READ THIS BEFORE COMPARING 15 WITH 11: 15 is NOT the better predecessor and 11 is NOT a regression caused by the fix. The before estimator was an 842%-across-cell-spread instrument -- p95 at n=20 is the maximum sample, so one slow launch set each cell's threshold -- and it happened to admit FOUR EXTRA CELLS BY ACCIDENT. A 15-vs-11 difference produced by an 842%-spread instrument is not a measurement of anything; the within-sigma spread of 0.0% under the session estimator is.",
   "successor": {
-    "bead": "gpu-sim-21no",
-    "why": "an unmet acceptance files the successor rather than being absorbed into a lowered bar: the 45 unmeasurable cells need MORE WORK per cell so their signal clears the launch floor."
+    "bead": "gpu-sim-ptr5",
+    "why": "an unmet acceptance files the successor rather than being absorbed into a lowered bar: the v2 contract correctly implemented admits zero cells at these work levels, so the only path is MORE WORK per cell (m=32/64 arms). gpu-sim-21no is the same direction."
   }
 }
