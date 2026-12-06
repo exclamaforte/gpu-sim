@@ -231,7 +231,7 @@ uint64_t fakeib_wire_charge_calls;
  * FAKEIB_DELAY_SCALE -- measured linearity 0.499860 where an exact account predicts 0.500000, and the
  * 2:1/1:1 ratio moved 1.124086 -> 1.124181 between scale 1.0 and 0.5.  The BEHAVIOUR keeps the integer
  * charge (a delay must be integer nanoseconds); the ACCOUNT accumulates the UNROUNDED terms in PICOSECONDS
- * so it is a pure function of the rate table: the residual is 0.5 ps per term instead of 0.5 ns, i.e. 2000x
+ * so it is a pure function of the rate table: the residual is 0.5 ps per term instead of 0.5 ns, i.e. 1000x
  * smaller, and charged(2s) == 2*charged(s) holds to ~1e-6 instead of 1.4e-4.  Picoseconds as uint64_t and
  * __atomic_add_fetch because the accumulators are shared across threads, where long double += is not atomic. */
 uint64_t fakeib_wire_bw_ps;

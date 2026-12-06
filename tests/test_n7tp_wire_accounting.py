@@ -64,6 +64,27 @@ class N7tpWireAccountingTest(unittest.TestCase):
                  specs.four_to_one()["leaf"]["ports"]}
         self.assertEqual(ports, {4}, "the three arms must share one 4-port leaf, got ports %r" % (ports,))
 
+    def test_run_sh_maps_each_ARM_to_the_SPEC_it_claims(self):
+        """THE GAP THE REVIEWER FOUND BY PROVING IT (2026-12-06): they rewired run.sh so that ARM=4to1 used
+        SPEC_KEY=2to1 and ALL FOUR tests still passed. The tests above read specs.py directly, so none of them
+        could see the wiring between a label and the declaration it selects -- which is precisely the thing the
+        plant exists to test. This reads run.sh's case statement and pins every arm, including that plant keeps
+        the 1:1 TABLE while its LABEL says 4to1 (the bite)."""
+        import re
+        body = (ROOT / "experiments" / "gpu-sim-9pa0" / "run.sh").read_text()
+        block = body.split('case "$ARM" in', 1)[1].split("esac", 1)[0]
+        wired = {}
+        for line in block.splitlines():
+            m = re.match(r"\s*(\w+)\)\s*SPEC_KEY=(\w+);\s*ARM_LABEL=(\w+)", line)
+            if m:
+                wired[m.group(1)] = (m.group(2), m.group(3))
+        self.assertEqual(wired.get("1to1"), ("1to1", "1to1"), "ARM=1to1 must select the 1:1 table: %r" % (wired,))
+        self.assertEqual(wired.get("2to1"), ("2to1", "2to1"), "ARM=2to1 must select the 2:1 table: %r" % (wired,))
+        self.assertEqual(wired.get("4to1"), ("4to1", "4to1"), "ARM=4to1 must select the 4:1 table: %r" % (wired,))
+        self.assertEqual(wired.get("plant"), ("1to1", "4to1"),
+                         "ARM=plant must keep the 1:1 table while its LABEL says 4to1 -- that disagreement IS "
+                         "the plant; got %r" % (wired,))
+
 
 if __name__ == "__main__":
     unittest.main()
