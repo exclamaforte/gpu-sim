@@ -7,18 +7,22 @@ from __future__ import annotations
 
 import argparse
 import os
-import re
+import argparse
+import os
 import shutil
 import subprocess
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+# ONE name parser for the whole tree (gpu-sim-a8mb): this module, check_shm_leaks.py and reap_devshm.py all read
+# owners through scripts/shm_names.py, so one name shape cannot be understood three different ways.
+from shm_names import corpus_owner, pid_alive  # noqa: E402
+
 
 def _pid_from_name(name: str) -> int | None:
     # only the documented corpus form: gpusim-corpus-<pid>-<N>-<uuid8>
-    m = re.match(r"gpusim-corpus-(\d+)-", name)
-    if not m:
-        return None
-    return int(m.group(1))
+    return corpus_owner(name)
 
 
 def reclaim(directory: str) -> list[str]:
@@ -34,13 +38,9 @@ def reclaim(directory: str) -> list[str]:
         if pid is None or pid <= 0:
             continue
         path = os.path.join(directory, base)
-        # owner liveness: remove only if the creating pid is dead
-        try:
-            os.kill(pid, 0)
-            alive = True
-        except (ProcessLookupError, OSError):
-            alive = False
-        if not alive:
+        # owner liveness: remove only if the creating pid is DEAD. EPERM means the pid exists and is somebody
+        # else's -- alive. Reading EPERM as death (a broad `except OSError`) would delete a live job's segment.
+        if not pid_alive(pid):
             try:
                 if os.path.isdir(path) and not os.path.islink(path):
                     shutil.rmtree(path, ignore_errors=True)

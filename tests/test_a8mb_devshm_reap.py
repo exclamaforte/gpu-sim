@@ -120,6 +120,83 @@ class ReapTest(unittest.TestCase):
         # and only that the human field is a float here.
         self.assertIsInstance(res["stale_bytes_gib"], float)
 
+    def test_a_transport_segment_with_no_owner_is_a_candidate(self):
+        """fgcoll_<kind>_n... carries no pid at all (src/fakegpu_transport.c:185), so only the maps scan can
+        speak for it: with nobody mapping it, an old one is an orphan and must be collectible."""
+        name = "fgcoll_p2p_n2s4096_c8_d1_o0_k1"
+        _seg(self.shm, name, age_min=60 * 24)
+        _proc(self.proc, 1212)
+        res = reap.scan(self.shm, self.proc, older_than_min=15)
+        self.assertEqual([r["name"] for r in res["candidates"]], [name])
+
+
+class OneParserTest(unittest.TestCase):
+    """One name parser, three tools (gpu-sim-a8mb). Before scripts/shm_names.py existed, check_shm_leaks.py,
+    shm_preflight.py and reap_devshm.py each carried their own regex; these arms fail if any of them drifts again.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        def load(modname, rel):
+            spec = importlib.util.spec_from_file_location(modname, REPO / rel)
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            return mod
+        cls.names = load("shm_names_under_test", "scripts/shm_names.py")
+        cls.leaks = load("check_shm_leaks_under_test", "scripts/check_shm_leaks.py")
+        cls.preflight = load("shm_preflight_under_test", "scripts/shm_preflight.py")
+
+    def test_a_trailing_pid_is_read_the_same_way_everywhere(self):
+        name = "gpusim-3v6d2-%d" % os.getpid()
+        self.assertEqual(self.names.trailing_owner(name), os.getpid())
+        self.assertEqual(self.leaks.parse_owner(name), os.getpid())
+        self.assertEqual(reap.embedded_pids(name), [os.getpid()])
+
+    def test_a_corpus_pid_is_read_the_same_way_everywhere(self):
+        name = "gpusim-corpus-%d-0-d00dfeed" % os.getpid()
+        self.assertEqual(self.names.corpus_owner(name), os.getpid())
+        self.assertEqual(self.preflight._pid_from_name(name), os.getpid())
+        self.assertEqual(reap.embedded_pids(name), [os.getpid()])
+
+    def test_a_name_with_no_pid_claims_nobody(self):
+        for name in ("gpusim-hqxw-4mib", "gpusim-t1048576", "fgcoll_p2p_n2s4096_c8_d1_o0_k1"):
+            self.assertEqual(self.names.owners_in_name(name), [], name)
+            self.assertIsNone(self.leaks.parse_owner(name), name)
+            self.assertIsNone(self.preflight._pid_from_name(name), name)
+
+    def test_an_all_digit_hex_tail_above_pid_max_is_not_an_owner(self):
+        """gpu-sim-a51h: a uuid-hex slice can be ALL DIGITS, so it parses as a number -- and a reader that
+        believes it calls a live, unrelated process the segment's owner (keeps a leak, or worse, reaps a live
+        one). Both readers must agree it is NOT an owner. 9999999 is the discriminating case: above pid_max
+        (4194304) but below the 0x7FFFFFFF bound parse_owner used to carry, so only a pid_max reader passes."""
+        discriminating, huge = "9999999", "99999999999"
+        self.assertGreater(int(discriminating), self.names.pid_max())
+        self.assertLess(int(discriminating), 0x7FFFFFFF)
+        for tail in (discriminating, huge):
+            name = "gpusim-hqxw-4mib-%s" % tail
+            self.assertIsNone(self.names.trailing_owner(name), name)
+            self.assertIsNone(self.leaks.parse_owner(name), name)
+            self.assertEqual(reap.embedded_pids(name), [], name)
+
+    def test_the_preflight_does_not_reclaim_what_it_cannot_probe(self):
+        """EPERM means ALIVE. The preflight used to `except (ProcessLookupError, OSError)` and call that death,
+        which deletes a running root-owned job's segment -- the failure this whole sweep exists to avoid."""
+        with tempfile.TemporaryDirectory() as td:
+            seg = Path(td) / ("gpusim-corpus-%d-0-c0ffee00" % os.getpid())
+            seg.write_bytes(b"x")
+            real_kill = os.kill
+
+            def deny(pid, sig):
+                raise PermissionError(1, "Operation not permitted")
+
+            os.kill = deny
+            try:
+                removed = self.preflight.reclaim(td)
+            finally:
+                os.kill = real_kill
+            self.assertEqual(removed, [], "the preflight deleted a segment whose owner it could not probe")
+            self.assertTrue(seg.exists())
+
 
 if __name__ == "__main__":
     unittest.main()

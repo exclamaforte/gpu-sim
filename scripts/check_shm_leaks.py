@@ -23,9 +23,14 @@ Usage:
 """
 import argparse
 import os
-import re
 import sys
 import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+# ONE name parser for the whole tree (gpu-sim-a8mb): this module, shm_preflight.py and reap_devshm.py all read
+# owners through here, so a shape cannot be understood three ways (see scripts/shm_names.py and gpu-sim-a51h).
+from shm_names import pid_alive, trailing_owner  # noqa: E402,F401  (re-exported: callers import it from here)
 
 PREFIX = "gpusim-"
 DEFAULT_DIR = "/dev/shm"
@@ -36,21 +41,7 @@ def parse_owner(name):
     """The owner pid is the trailing '-<digits>' of the segment name; None if there is none."""
     if not name.startswith(PREFIX):
         return None
-    m = re.search(r"-(\d+)$", name)
-    if not m:
-        return None
-    pid = int(m.group(1))
-    return pid if 0 < pid <= 0x7FFFFFFF else None
-
-
-def pid_alive(pid):
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
-    return True
+    return trailing_owner(name)
 
 
 def scan(directory=DEFAULT_DIR, now=None, prefix=""):

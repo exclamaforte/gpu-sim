@@ -27,30 +27,30 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import re
 import sys
 import time
 from pathlib import Path
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+# ONE name parser for the whole tree (gpu-sim-a8mb): check_shm_leaks.py and shm_preflight.py read owners through
+# the same module, so the sweep cannot disagree with the fabric about who owns a segment.
+# Owner LIVENESS is decided against the proc dir this run is handed (tests point it at a fake /proc), not by
+# shm_names.pid_alive; only the name -> pid mapping is shared.
+from shm_names import is_repo_name, owners_in_name  # noqa: E402
+
 SHM = Path("/dev/shm")
 PROC = Path("/proc")
 
-# The classes this repo creates. A name outside these is NEVER a candidate, however stale it looks.
-PREFIXES = ("gpusim-", "gpu-sim-", "fg_fab_", "fgcoll_")
-CORPUS_RE = re.compile(r"^gpusim-corpus-(\d+)-")
-EMBEDDED_PID_RE = re.compile(r"-(\d{2,})(?:-|$)")
-
 
 def is_candidate(name: str) -> bool:
-    return any(name.startswith(p) for p in PREFIXES)
+    """A class this repo creates; anything else in /dev/shm is somebody's and is NEVER a candidate."""
+    return is_repo_name(name)
 
 
 def embedded_pids(name: str) -> list[int]:
-    """Pids the NAME claims to belong to (corpus naming is explicit; other classes may embed one)."""
-    pids = [int(m.group(1)) for m in CORPUS_RE.finditer(name)]
-    if not pids:
-        pids = [int(m.group(1)) for m in EMBEDDED_PID_RE.finditer(name) if int(m.group(1)) < 4194304]
-    return pids
+    """Pids the NAME claims to belong to (corpus field or trailing pid; see scripts/shm_names.py)."""
+    return owners_in_name(name)
 
 
 def mapped_by(path: Path, proc: Path) -> list[int]:
