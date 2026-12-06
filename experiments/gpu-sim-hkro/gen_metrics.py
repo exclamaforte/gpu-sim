@@ -63,15 +63,19 @@ def load_tests():
 def pytest_count():
     env = {"CUDA_VISIBLE_DEVICES": "", "PATH": "/usr/bin:/bin:/usr/local/bin",
            "HOME": str(Path.home())}
-    # The negative-control arm DRIVES the full gate; run.sh executes INSIDE the gate's staleness
-    # stage, so running it here would recurse gate -> run.sh -> pytest -> gate. It is deselected in
-    # the MEASURE only (the lab suite still runs it): tests_passed is therefore the arms the measure
-    # can run (25 of the module's 26; the 26th is measured by the suite itself).
+    # Three tests cannot run INSIDE the measure and are deselected here (the lab suite still runs
+    # them): the negative-control arm DRIVES the full gate (recursion: gate -> run.sh -> pytest ->
+    # gate), and the two early-abort arms assert the reason of a gate run on a DIRTY tree -- the
+    # staleness stage moves this artifact's record aside, which is exactly that dirt. The two abort
+    # arms are also in ARMS and are measured on the clean tree in the phase above. tests_passed is
+    # therefore the count the measure can honestly run (23 of the module's 26).
     # PATH IS RELATIVE ON PURPOSE: pytest matches --deselect against the invocation path, and an
     # absolute target with an absolute deselect matches nothing (measured: 26 collected, not 25).
     rel = str(TESTS.relative_to(ROOT))
     run = subprocess.run([sys.executable, "-m", "pytest", "-q", "--no-header", rel,
-                          "--deselect", rel + "::test_a_non_ignored_lab_file_does_not_abort_the_gate"],
+                          "--deselect", rel + "::test_a_non_ignored_lab_file_does_not_abort_the_gate",
+                          "--deselect", rel + "::test_an_abort_before_the_stage_loop_still_writes_the_record",
+                          "--deselect", rel + "::test_an_unwritable_gate_log_still_writes_the_record"],
                          cwd=str(ROOT), env=env, capture_output=True, text=True)
     print("hkro: pytest %s -> %s" % (TESTS.name, (run.stdout or run.stderr).strip().splitlines()[-1]))
     if run.returncode != 0:
