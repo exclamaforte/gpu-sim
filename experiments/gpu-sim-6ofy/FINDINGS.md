@@ -154,29 +154,33 @@ Two things follow:
   below the 6.405 us floor.
 
 
-## 6. Consumers: nothing outside the code under test moves, and three private copies keep computing
+## 6. Consumers: nothing outside the code under test moves now -- and hundreds of cells would move if re-derived
 
 A change to a shared constant that moves other artifacts' numbers without saying so is the offence
 this bead was filed against, so the record carries the announcement: `metrics.json:consumers`, and
 `consumers.json` beside it, generated from the tree by `scan_consumers.py`. **`moves_now_count` is 1
 -- the only file whose committed numbers this commit changes is `experiments/gpu-sim-8zqr/measure.py`
-itself.** The `residual lines` and `call sites` columns are counted, not judged, and the last three
-columns are what a RE-DERIVATION under 1.184 would do -- the consequence a consumer's owner has to
-see, not a claim about this commit.
+itself.** `residual lines` and `call sites` are counted, not judged.
 
-| consumer | how it sees the residual | residual lines | call sites | rows | usable now | at 1.184 | cells that flip |
+**Read the last three columns as WHAT WOULD MOVE IF RE-DERIVED, not as the artifacts' current
+numbers.** Nothing below already reports the right-hand side: `u5r4` does not report 0 today, and
+`1jf` does not report 400. And there is deliberately **no total**: the populations are different
+quantities -- `rows` in one artifact, `cells` in another, `gate_decision` calls in a third -- and adding
+them would be the counts-must-name-their-unit defect in its purest form.
+
+| consumer | how it sees the residual | residual lines | call sites | population (its own unit) | usable NOW | IF RE-DERIVED at 1.184 (would move, not current) | cells that would flip |
 |---|---|---|---|---|---|---|---|
 | `experiments/gpu-sim-8zqr/measure.py` | IS the constant | 10 | 4 | - | - | - | - |
-| `experiments/gpu-sim-1jf/compute_metrics.py` | own private table | 6 | 2 | 807 | 673 | 400 | 273 |
-| `experiments/gpu-sim-8zqr/parse_powered.py` | own private table | 5 | 2 | 539 | 430 | 289 | 141 |
-| `experiments/gpu-sim-bk9/compute_metrics.py` | own private table | 3 | 0 | 25 | 8 | 4 | 4 |
-| `experiments/gpu-sim-nlgf/measure_power.py` | own private table | 6 | 2 | 168 | 39 | 33 | 6 |
-| `experiments/gpu-sim-4r9k/gen_ac3.py` | imports measure.py | 3 | 0 | 24 | 24 | 20 | 4 |
-| `experiments/gpu-sim-4r9k/run.sh` | imports measure.py | 1 | 0 | 24 | 24 | 20 | 4 |
+| `experiments/gpu-sim-1jf/compute_metrics.py` | own private table | 6 | 2 | rows, n=807 | 673 | 400 | 273 |
+| `experiments/gpu-sim-8zqr/parse_powered.py` | own private table | 5 | 2 | rows, n=539 | 430 | 289 | 141 |
+| `experiments/gpu-sim-bk9/compute_metrics.py` | own private table | 3 | 0 | cells, n=25 | 8 | 4 | 4 |
+| `experiments/gpu-sim-nlgf/measure_power.py` | own private table | 6 | 2 | rows, n=168 | 39 | 33 | 6 |
+| `experiments/gpu-sim-4r9k/gen_ac3.py` | imports measure.py | 3 | 0 | gate_decision calls, n=24 | 24 | 20 | 4 |
+| `experiments/gpu-sim-4r9k/run.sh` | imports measure.py | 1 | 0 | gate_decision calls, n=24 | 24 | 20 | 4 |
 | `experiments/gpu-sim-21no/gen_metrics.py` | probes measure.py for robust_sigma_us only | 3 | 0 | - | - | - | - |
-| `experiments/gpu-sim-u5r4/analyze.py (measured_rows.jsonl)` | reads row['residual_us'] | 1 | 0 | 80 | 23 | 0 | 23 |
-| `experiments/gpu-sim-u5r4/analyze.py (measured_rows_sizescale.jsonl)` | reads row['residual_us'] | 1 | 0 | 56 | 43 | 16 | 27 |
-| `experiments/gpu-sim-u5r4/analyze.py (measured_rows_v2.jsonl)` | reads row['residual_us'] | 1 | 0 | 80 | 26 | 21 | 5 |
+| `experiments/gpu-sim-u5r4/analyze.py (measured_rows.jsonl)` | reads row['residual_us'] | 1 | 0 | rows, n=80 | 23 | 0 | 23 |
+| `experiments/gpu-sim-u5r4/analyze.py (measured_rows_sizescale.jsonl)` | reads row['residual_us'] | 1 | 0 | rows, n=56 | 43 | 16 | 27 |
+| `experiments/gpu-sim-u5r4/analyze.py (measured_rows_v2.jsonl)` | reads row['residual_us'] | 1 | 0 | rows, n=80 | 26 | 21 | 5 |
 | `experiments/gpu-sim-4r9k/measure_gemm.sh` | runs measure.py as a CLI | 0 | 0 | - | - | - | - |
 | `experiments/gpu-sim-5uu9/measure_13th.sh` | runs measure.py as a CLI | 0 | 0 | - | - | - | - |
 | `experiments/gpu-sim-5uu9/measure_power.sh` | runs measure.py as a CLI | 0 | 0 | - | - | - | - |
@@ -190,35 +194,37 @@ see, not a claim about this commit.
 | `experiments/gpu-sim-u2o.6.6.3/preflight_static.py` | nothing | 0 | 0 | - | - | - | - |
 | `experiments/gpu-sim-u2o.6.6/dose_analyze.py` | nothing | 0 | 0 | - | - | - | - |
 
-**The PI's own file-by-file measurement, reproduced here because it is the reason this section is
-short.** Five files reference measure.py: the four `u2o.6.*` files score `0` residual lines (they use
-the module's other helpers), and `experiments/gpu-sim-4r9k/gen_ac3.py` imports `nearest_residual` at
+What that says, stated carefully: re-deriving at the measured 1.184 us changes the verdict for
+hundreds of cells across six artifacts, including u5r4's `23 -> 0` -- **one artifact's entire
+admission record rests on the deleted constant**. The constant was not a stale detail in one file; it
+was load-bearing for the repo's published numbers, and that is exactly why nobody noticed: every
+artifact agreed with every other artifact because they all carried the same five numbers.
+
+**The follow-ups that make these numbers actually move, and the reason this column is not work already
+done:** `gpu-sim-gzct` re-points the four private copies (1jf, 8zqr/parse_powered, bk9, nlgf) at the
+one measured constant, and `gpu-sim-fl42` stops `4r9k` computing admission from a STORED
+`residual_us` column. Until those land, the right-hand column is a consequence report, not a change.
+
+**The PI's file-by-file measurement, reproduced here because it is the reason this section is short.**
+Five files reference measure.py: the four `u2o.6.*` files score `0` residual lines (they use the
+module's other helpers), and `experiments/gpu-sim-4r9k/gen_ac3.py` imports `nearest_residual` at
 line 12 and never calls it -- `0` call sites, and its threshold functions read the STORED
 `residual_us` column. So no artifact outside this bead changes its numbers.
 
-**One count corrected, in both directions.** The PI first wrote "nine importers and five private
-copies" (a grep over filenames), then corrected it to "three private copies", naming 1jf,
-8zqr/parse_powered and nlgf. The objective count is FOUR: `experiments/gpu-sim-bk9/compute_metrics.py`
+**Counts corrected twice, both times against the grease of a filename grep.** The PI's first count was
+"nine importers and five private copies", its correction was "three private copies" (1jf,
+8zqr/parse_powered, nlgf), and the objective count is FOUR: `experiments/gpu-sim-bk9/compute_metrics.py`
 line 8 defines `RESIDUAL_661` with the same five numbers (used at line 78, default `0.027`), which its
-own record calls `residual_661_us` in `threshold_inputs`. The earlier "five" and the corrected "three"
-both miss it, so the sentence "three artifacts will keep computing from a deleted constant" is
-actually four. That is a one-file correction to a correction, recorded rather than negotiated: the
-sequencing ruling it supports (6ofy, then gzct, then qfgy) does not depend on the count.
-
-**The defect this change merely fails to reveal** (the PI's fourth point, filed rather than fixed
-here): `experiments/gpu-sim-4r9k/gen_ac3.py` and its `run.sh` compute admission from a STORED
-`residual_us` column instead of re-deriving it from `kernel_us`/`within_us`/`size`. That is the
-pattern qfgy's ASK 4 already punishes, and it means the assertion `usable == 24` in `run.sh` is true
-today and would be false the moment the rows are regenerated (the same rows give 20 at 1.184). It is
-filed as **gpu-sim-fl42** (blocked on gpu-sim-gzct); this record names the numbers and does not touch
-that branch's files.
+own record names as `residual_661_us` in `threshold_inputs`. gzct's title now says four. The counts in
+this section are counted fields in the artifact, which is the available answer to a count that drifted
+twice in an hour.
 
 The section is a CHECK, not a snapshot: `scan_consumers.py --check` (and a test) re-derives every
 verdict from the consumer's own committed rows, so a consumer's code or rows changing fails this
 artifact until the section is regenerated with `python3 experiments/gpu-sim-6ofy/scan_consumers.py
---write`. Each recomputation also reports `rule_reproduces_stored` -- whether the consumer's own
-stored verdicts are reachable from its own columns -- and it is True for all six row sources, which is
-what makes the "at 1.184" column trustworthy rather than a rule invented here.
+--write`. Each recomputation also reports `rule_reproduces_stored` -- whether the consumer's own stored
+verdicts are reachable from its own columns -- and it is True for all six row sources, which is what
+makes the right-hand column trustworthy rather than a rule invented here.
 
 ## 7. Where ptr5 actually lives now
 

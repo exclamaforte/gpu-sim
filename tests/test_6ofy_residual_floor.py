@@ -346,3 +346,29 @@ def test_every_consumer_that_can_recompute_reports_whether_its_rule_reproduces_i
     # the cross-bead consequence has to be somewhere, and it is in these numbers
     moved = [name for name, r in recomputed if r["cells_that_flip"] > 0]
     assert moved, "no consumer would move under the new constant: that claim needs a reason, not silence"
+
+
+def test_the_rederivation_column_names_its_population_and_has_no_total():
+    """The rederived numbers are different quantities per artifact; the record must say so, must not
+    sum them, and must point at the beads that would make them real (PI ruling 2026-12-07)."""
+    doc = _consumers()
+    pops = set()
+    entries = []
+    for c in doc["consumers"]:
+        r = c.get("rederived_at_1_184")
+        if isinstance(r, dict) and "rows" in r:
+            entries.append(r)
+        elif isinstance(r, dict):
+            entries.extend(r.values())
+    assert entries, "no rederivation entries at all"
+    for r in entries:
+        pops.add(r["population"])
+        assert r["population"] in ("rows", "cells", "gate_decision calls"), r
+    assert len(pops) >= 3, f"populations collapsed to {pops}: the columns are not the same quantity"
+    # no aggregate: adding cells to gate_decision calls is the defect this asserts against
+    blob = json.dumps(doc).lower()
+    for forbidden in ('"total_flips"', '"sum_flips"', '"all_together"', '"grand_total"'):
+        assert forbidden not in blob, forbidden
+    prose = (ART / "FINDINGS.md").read_text()
+    assert "IF RE-DERIVED" in prose, "the column is not labelled as a would-move projection"
+    assert "gpu-sim-gzct" in prose and "gpu-sim-fl42" in prose, "the follow-ups are not named"

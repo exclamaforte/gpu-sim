@@ -52,7 +52,7 @@ PI_LIST = [
 # stores, so the recomputation is the consumer's rule and not a house rule imposed on it.
 ROW_SOURCES = {
     "experiments/gpu-sim-1jf/metrics.json": {
-        "kind": "dict_list", "list_key": "rows", "within": "within_std_us",
+        "kind": "dict_list", "list_key": "rows", "population": "rows", "within": "within_std_us",
         "residual": "residual_us", "family": "family", "grid_capped": "grid_capped",
         # 1jf's rule has no compute-bound branch (compute_metrics.py:47)
         "compute_bound": False},
@@ -60,7 +60,7 @@ ROW_SOURCES = {
         "kind": "jsonl", "within": "within_std_us", "residual": "residual_us",
         "family": "family", "grid_capped": "grid_capped", "compute_bound": True},
     "experiments/gpu-sim-bk9/metrics.json": {
-        "kind": "dict_list", "list_key": "cells", "within": "within_process_std_us",
+        "kind": "dict_list", "list_key": "cells", "population": "cells", "within": "within_process_std_us",
         "residual": "residual_661_us", "family": "family", "grid_capped": "grid_capped",
         # bk9's stated rule (metrics.json:threshold_rule) has no compute-bound branch
         "compute_bound": False},
@@ -234,6 +234,7 @@ def _rederive(spec_path, spec):
             now += bool(r["target_usable"]) if has_stored else a
             flips += ((bool(r["target_usable"]) if has_stored else a) != b)
         out = {"input": spec_path, "input_sha256": _sha(ROOT / spec_path),
+               "population": spec.get("population", "rows"),
                "rows": len(rows), "usable_now": now, "usable_rederived_at_1_184": then,
                "cells_that_flip": flips,
                "now_from": "the consumer's stored target_usable" if has_stored
@@ -241,6 +242,7 @@ def _rederive(spec_path, spec):
                "rule_reproduces_stored": (old_rederived == now) if has_stored else None}
         return out
     return {"input": spec_path, "input_sha256": _sha(ROOT / spec_path),
+            "population": "gate_decision calls",
             "rows": len(rows), "usable_now": now, "usable_rederived_at_1_184": then,
             "cells_that_flip": flips, "now_from": "gate_decision applied to the committed rows",
             "rule_reproduces_stored": None}
@@ -252,8 +254,9 @@ def _u5r4_rederive():
     for name in ("measured_rows.jsonl", "measured_rows_v2.jsonl", "measured_rows_sizescale.jsonl"):
         p = ROOT / "experiments" / "gpu-sim-u5r4" / name
         if p.exists():
-            spec = {"kind": "jsonl", "within": "within_std_us", "residual": "residual_us",
-                    "family": "family", "grid_capped": "grid_capped", "compute_bound": True}
+            spec = {"kind": "jsonl", "population": "rows", "within": "within_std_us",
+                    "residual": "residual_us", "family": "family", "grid_capped": "grid_capped",
+                    "compute_bound": True}
             out[name] = _rederive(str(p.relative_to(ROOT)), spec)
     return out
 
