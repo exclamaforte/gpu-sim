@@ -1,0 +1,36 @@
+{
+  "arms_passed": 3,
+  "arms_run": 3,
+  "bead": "gpu-sim-89mu",
+  "cases": [
+    {
+      "case": "scratch_outside_work_tree",
+      "exit_code": 0,
+      "ok": true
+    },
+    {
+      "case": "borrow_control",
+      "exit_code": 0,
+      "ok": true
+    },
+    {
+      "case": "refuses_run_allows_collect",
+      "exit_code": 0,
+      "ok": true
+    }
+  ],
+  "cpu_only": true,
+  "gate": "none -- gate-infrastructure fix; no gate run is claimed by this record (the pre-submit gate is requested separately)",
+  "gpu_used": false,
+  "mismatches": 0,
+  "plant": {
+    "applied_to_copy": true,
+    "clean_exit_code": 0,
+    "clean_green": true,
+    "mutant_exit_code": 1,
+    "mutant_red_by_assertion": true,
+    "mutation": "89mu_scratch_inside_repo",
+    "real_tree_untouched": true,
+    "restored_byte_identical": true
+  }
+}
