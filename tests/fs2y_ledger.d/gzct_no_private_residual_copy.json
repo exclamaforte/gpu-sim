@@ -1,0 +1,11 @@
+{
+  "name": "gzct_no_private_residual_copy",
+  "beads": [
+    "gpu-sim-gzct"
+  ],
+  "state": "passing",
+  "test": "tests/test_gzct_no_private_residual_copies.py::test_no_consumer_can_drift_because_each_follows_the_source",
+  "bound_calls": 1,
+  "mutation": "gzct_private_residual_copy_returns",
+  "verification": "mutation_plant"
+}

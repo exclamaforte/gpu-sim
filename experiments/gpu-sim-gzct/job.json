@@ -1,0 +1,19 @@
+{
+  "bead": "gpu-sim-gzct",
+  "queue": "none -- this bead needs no device (the four consumers are re-derived from committed rows and traces)",
+  "jobs": [],
+  "cpu_runs": [
+    {
+      "command": "python3 -m pytest tests/test_gzct_no_private_residual_copies.py -q",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-gzct/tests.log",
+      "what": "the 5 arms: no .py in the tree defines a residual table; all four consumers import the one source; moving the one constant moves every consumer (a copy would not); bk9's record names the source"
+    },
+    {
+      "command": "bash experiments/gpu-sim-gzct/run.sh --measure",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-gzct/output.log",
+      "what": "re-derives the four consumers' admission counts: BEFORE from their committed records, AFTER from their own entry points, each in its own unit, with no total"
+    }
+  ]
+}

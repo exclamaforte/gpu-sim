@@ -1,17 +1,14 @@
 #!/usr/bin/env python3
-import json, math, pathlib, argparse, statistics
+import json, math, pathlib, argparse, statistics, sys
 
 HERE = pathlib.Path(__file__).resolve().parent
 TRACES = HERE / "traces"
-RESIDUAL_661 = {1024:0.018,16384:0.068,262144:0.078,4194304:0.004,16777216:0.027}
-
-def nearest_residual(n):
-    ks=sorted(RESIDUAL_661)
-    # nearest by log
-    import bisect
-    # simple nearest
-    best=min(ks, key=lambda k: abs(k-n))
-    return RESIDUAL_661[best]
+# gpu-sim-gzct: the residual is ONE quantity, measured once (gpu-sim-6ofy: the 1.184 us launch
+# floor). It lives in experiments/gpu-sim-8zqr/measure.py. A private copy here is exactly how this
+# file came to carry a table the measurement had already deleted -- so the copy is gone and the
+# source is imported, which is what makes a drift impossible rather than merely unlikely.
+sys.path.insert(0, str(HERE.parent / "gpu-sim-8zqr"))
+from measure import RESIDUAL_US, nearest_residual  # noqa: E402  (the single source)
 
 def parse_trace(path):
     scale=None; empty=None; gc=False
