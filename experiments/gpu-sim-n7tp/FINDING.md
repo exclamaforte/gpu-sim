@@ -71,3 +71,26 @@ not bandwidth.
 Do not use total-time throughput for this question. The floor is the EMULATION (shim launch, fake-runtime
 work, NCCL iteration overhead), not the wire; no payload or iteration count lifts the share above it. The
 measured numbers are in `metrics.json:instrument_resolution`.
+
+## Why landed lines moved, and the lands that added them
+
+The accounting is a change to code that other beads landed, so four lines that
+`check_deletes_landed --strict` traces to an earlier land were replaced rather than
+kept. Each replacement keeps the landed behaviour and adds the instrument beside it;
+the commit that carries this section names all of them, so the guard can tie the
+deletion to the land that introduced the line instead of taking a path as evidence:
+
+* `ibverbs_shim.c`, the `model_wire_ns_peer` signature line (land e918984ab368) --
+  the function is split into `model_wire_ns_peer_parts`, so the account can carry
+  the UNROUNDED bandwidth and latency terms while `model_wire_ns_peer` keeps
+  returning the same integer the transfer waits on.
+* `ibverbs_shim.c`, the truncated return expression (land d7942e97060c) -- it is now
+  `(uint64_t)bw + (uint64_t)lat`, the same value with the same two truncations, and
+  the unrounded terms go to the picosecond accumulators.
+* `9pa0/run.sh`, the `plant)` ARM case (land e918984ab368) -- the case gains `4to1`
+  so the DECLARED share can vary from the repo; the label-only control it used to be
+  is still there and is what the record calls `plant_label_only_4to1`.
+* `9pa0/specs.py`, the two-arm `SPECS` return (land e918984ab368) -- it gains
+  `four_to_one()`, and the reachable set is noted beside it: a 4-port leaf declares an
+  INTEGER uplink count, so 8:3 is not expressible at 8 ranks; 4:1 is, and it separates
+  further (1.75 against 1.4167 on the 1.2500 reference).
