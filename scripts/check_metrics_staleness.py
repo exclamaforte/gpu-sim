@@ -262,6 +262,21 @@ def check(root, exp, verbose=False, base=None):
     return True, msgs or ["%s: metrics.json matches a fresh measurement of this tree" % exp.name]
 
 
+def _resolve_explicit(path_arg, root):
+    """Resolve a caller-supplied artifact path against --root, never against the script's tree.
+
+    THE DEFECT THIS CLOSES (gpu-sim-f2wn): `--root <tree> experiments/<id>` resolved the PATH against
+    the tree the script lives in, so a caller asking about another worktree got "is not a directory",
+    a zero-artifact pass, and the reassuring OK line -- indistinguishable from a tree whose records all
+    match. A relative path is therefore joined onto --root (the same root every git read already uses),
+    and an absolute path is accepted only if it is inside that root: an artifact is checkable only in
+    the tree that holds it, because the committed bytes it is compared with come from `git -C root`.
+    """
+    resolved = (Path(path_arg) if Path(path_arg).is_absolute() else root / path_arg).resolve()
+    inside = resolved == root or root in resolved.parents
+    return resolved, inside
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", default=".")
@@ -271,29 +286,46 @@ def main(argv=None):
     a = ap.parse_args(argv)
     root = Path(a.root).resolve()
     base = a.base or _trunk(root)
-    if a.paths:
-        exps = [Path(p).resolve() for p in a.paths]
+    explicit = bool(a.paths)
+    if explicit:
+        resolved = [_resolve_explicit(p, root) for p in a.paths]
+        for path, inside in resolved:
+            if not inside:
+                print("SKIP %s: outside --root %s (its committed bytes cannot be read from this tree)" % (path, root))
+        exps = [path for path, inside in resolved if inside]
+        if not any(exp.is_dir() for exp in exps):
+            # A PASS OVER ZERO ARTIFACTS IS NOT A PASS. Name the root that was actually used, every
+            # path that was tried, and exit non-zero -- never the OK line (gpu-sim-f2wn).
+            print("nothing was checked: %d path(s) given, none found under %s" % (len(a.paths), root))
+            for path, inside in resolved:
+                print("  %s%s" % (path, "" if path.is_dir() else " (not a directory)"))
+            return 2
     else:
         exps, err = _changed_artifacts(root, base)
         if exps is None:
             print("UNVERIFIABLE: cannot diff against %r (%s); refusing to pass" % (base, err))
             return 2
-    if not exps:
-        print("OK: no artifact is changed by this branch, so no record is being claimed")
-        return 0
+        if not exps:
+            print("OK: no artifact is changed by this branch, so no record is being claimed")
+            return 0
+    checked = 0
     bad = 0
     for exp in exps:
         if not exp.is_dir():
             print("skip: %s is not a directory" % exp)
             continue
+        checked += 1
         ok, msgs = check(root, exp, a.verbose, base)
         for m in msgs:
             print(("PASS: " if ok else "FAIL: ") + m)
         bad += 0 if ok else 1
     if bad:
-        print("metrics staleness: %d artifact(s) carry a record this tree does not produce" % bad)
+        print("metrics staleness: %d of %d artifact(s) carry a record this tree does not produce"
+              % (bad, checked))
         return 1
-    print("OK: every changed artifact's record matches a fresh measurement of this tree")
+    # THE COUNT IS IN THE PASS, so a zero is visible in the sentence itself rather than inferred from
+    # the absence of a skip line (gpu-sim-f2wn).
+    print("OK: %d artifact(s) checked, 0 stale" % checked)
     return 0
 
 
