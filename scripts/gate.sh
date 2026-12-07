@@ -215,7 +215,17 @@ print_summary() {  # gpu-sim-pdvc: the line a human quotes; it MUST appear on ev
 # are defined, and BEFORE any preflight can call abort_early. Measured defect (reviewer verdict on
 # 7cb0578c): the trap was installed after the shm preflight and the log-creation abort, so an early
 # abort wrote no RUN.json; the arms below force both aborts and assert the record exists.
-trap end_report EXIT
+# 89mu + hkro interaction (PI 2026-12-07): ONE exit trap, because bash REPLACES a trap rather than
+# chaining it -- the TMPDIR cleanup below used to install its own EXIT trap and thereby silently
+# displaced end_report, so every abort path lost its RUN.json (measured: three of hkro's gate-scope
+# tests fail with FileNotFoundError on RUN.json, and the record that says WHY a gate stopped is
+# exactly what those tests exist to protect). The cleanup is a guarded rm, safe before GATE_TMPDIR
+# exists (every abort path above line 251 exits through here with it unset).
+gate_exit() {
+  end_report
+  if [ -n "${GATE_TMPDIR:-}" ] && [ -d "${GATE_TMPDIR:-}" ]; then rm -rf "$GATE_TMPDIR"; fi
+}
+trap gate_exit EXIT
 
 # gpu-sim-hkro (PI 2026-12-06): the cheapest guard that can stop a gate, and the one the 18:48
 # hypothesis named -- refuse a DIRTY worktree, and say so in the record. A gate on a dirty tree is
@@ -248,7 +258,7 @@ echo "GATE DIRTY-AT-START CONFIRMED: ${start_dirty:-none}"
 # and printed here, so a reader can tell which isolation a measurement was taken under.
 GATE_TMPDIR="$(python3 scripts/gate_tmpdir.py 2>&1)" || abort_early "no scratch directory outside a work tree: $GATE_TMPDIR"
 export TMPDIR="$GATE_TMPDIR" TEMP="$GATE_TMPDIR" TMP="$GATE_TMPDIR"
-trap 'rm -rf "$GATE_TMPDIR"' EXIT
+# (the cleanup runs from gate_exit, the single EXIT trap -- see its comment)
 echo "gate: $(python3 scripts/gate_tmpdir.py --describe "$TMPDIR") -- replacing the inherited TMPDIR for the whole gate"
 # ... and written into the RUN RECORD, so a reader of the gate logs can tell which isolation
 # the measurement was taken under without re-reading a console transcript (gpu-sim-89mu).
