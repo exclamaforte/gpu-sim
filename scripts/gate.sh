@@ -250,6 +250,9 @@ GATE_TMPDIR="$(python3 scripts/gate_tmpdir.py 2>&1)" || abort_early "no scratch 
 export TMPDIR="$GATE_TMPDIR" TEMP="$GATE_TMPDIR" TMP="$GATE_TMPDIR"
 trap 'rm -rf "$GATE_TMPDIR"' EXIT
 echo "gate: $(python3 scripts/gate_tmpdir.py --describe "$TMPDIR") -- replacing the inherited TMPDIR for the whole gate"
+# ... and written into the RUN RECORD, so a reader of the gate logs can tell which isolation
+# the measurement was taken under without re-reading a console transcript (gpu-sim-89mu).
+python3 scripts/gate_tmpdir.py --describe "$TMPDIR" > "$GATE_RUN_LOG_DIR/isolation.txt" 2>/dev/null || true
 
 # Preflight: /dev/shm utilisation (gpu-sim-e5w2). Reclaim is in shm_preflight.py
 # so it can be exercised directly by tests (behavioural, not a source scan).
