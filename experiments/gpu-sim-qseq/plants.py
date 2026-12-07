@@ -27,7 +27,6 @@ import pathlib
 import shutil
 import subprocess
 import sys
-import tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 REPO = HERE.parents[1]   # <repo>/experiments/gpu-sim-qseq -> <repo>
