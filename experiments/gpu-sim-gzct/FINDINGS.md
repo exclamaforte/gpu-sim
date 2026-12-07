@@ -79,3 +79,35 @@ table back in `parse_powered.py`): the bound test fails under it (2 failed) and 
 from anywhere but the repo root returns zero rows. The record's measuring mode therefore calls it
 from the repo root; a "after usable = 0" column would have been a measurement of the working
 directory, not of the consumer.
+
+## Why a closed bead's consumer inventory moved (PI ruling, 2026-12-07)
+
+6ofy's `CONSUMERS` section is a census of every file that can see the launch residual, and 6ofy's own
+reproducibility arm re-runs that census against the tree. This branch changed the tree in exactly the
+way that arm watches, so the section had to be **regenerated** (`scan_consumers.py --write`, then
+6ofy's own `run.sh --measure`) — never hand-edited. Four entries moved because their files stopped
+carrying copies and started importing the source: `own_table_copy` → `imports_constant`, with prose
+that now says what they import. The rows those files produced are untouched; only their future runs
+change, which is what `rederived_at_1_184` already described.
+
+**The verifying bead is itself a consumer.** `experiments/gpu-sim-gzct/gen_metrics.py` re-derives
+nlgf's admission rule (`_nlgf_rule(row, residual)`) against nlgf's stored rows in order to prove the
+importing consumer agrees with the one source. A file that reads the constant to check another
+consumer is, unavoidably, a file that reads the constant. The scanner refused to ignore it, which is
+the correct behaviour: an inventory with a hole where its own verifier sits is not an inventory.
+
+**The recursion, stated once so the next reader does not have to ask:** the inventory's own verifier
+appears in the inventory. It is *listed* rather than exempted so the count stays honest in both
+directions — complete enough to see every reader of the constant, and classified so it cannot inflate
+the number that matters. That is why it carries a distinct kind, `verification_replica`: it re-derives
+a rule to check it and decides no admission in any published artifact, so production consumers
+(`code_under_test`, `imports_constant`, `row_column_reader`, `cli_invoker`) are counted separately
+from verification replicas.
+
+**Known limitation, deliberately not fixed here:** the census's detection is a substring test
+(`nearest_residual|RESIDUAL_661|RESIDUAL\s*=|gpu-sim-8zqr/measure\.py|from measure import`), so a file
+that reads `measure.RESIDUAL_US` after a plain `import measure` is invisible to it — which is the case
+for `experiments/gpu-sim-ptr5/gen_metrics.py`. Widening the detection is a change to the check that
+grades branches (and it would require ptr5's entry on ptr5's branch); narrowing it, or exempting this
+branch's file, would be the "a branch cannot fix the stage that grades it" defect. Neither is done
+here.
