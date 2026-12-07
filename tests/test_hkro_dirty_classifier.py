@@ -136,8 +136,8 @@ class _Run:
 def _fake_git(status_line, diff_rc, diff_err=""):
     """Answer like the git that produced the measured false positive.
 
-    The RACE itself is not reproducible on demand (that is why it took five gate runs to
-    see it): a status that names a path whose bytes match HEAD, and a `diff` that cannot
+    The RACE itself is not reproducible on demand (the 12:26:20Z abort is the case that
+    shows it): a status that names a path whose bytes match HEAD, and a `diff` that cannot
     answer.  What we own is the DECISION made from those two answers, so the arm pins the
     decision and the gate arms in test_hkro_gate_scope.py still drive production.
     """
