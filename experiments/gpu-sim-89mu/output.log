@@ -1,0 +1,12 @@
+SUBJECT: scripts/gate_tmpdir.py + conftest.py + tests/test_89mu_tmpdir_isolation.py
+SCRATCH: <scratch> (chosen and proven by scripts/gate_tmpdir.py, outside every work tree)
+ARM scratch_outside_work_tree  exit=0 OK
+ARM borrow_control             exit=0 OK
+ARM refuses_run_allows_collect exit=0 OK
+PLANT 89mu_scratch_inside_repo applied_to_copy=yes
+PLANT mutant exit=1 red-by-assertion=yes OK
+PLANT 89mu_scratch_inside_repo restored_byte_identical=yes real_tree_untouched=yes
+PLANT clean exit=0 green=yes       OK
+
+RESULT: PASS (0 mismatch(es))
+wrote metrics.json

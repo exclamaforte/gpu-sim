@@ -1,0 +1,18 @@
+{
+  "bead": "gpu-sim-89mu",
+  "gpu_used": false,
+  "cpu_only": true,
+  "why_no_gpu": "the subject is a temp-directory isolation rule: which directory the gate's scratch comes from, and whether the suite refuses to run under a borrowed one. It is measured with pytest subprocesses and file copies on the host; a device would measure nothing, and holding the queue's only slot for CPU-only work is what the fair-share rule forbids.",
+  "jobs": [],
+  "ts_jobs": [],
+  "cpu_runs": [
+    {
+      "command": "bash experiments/gpu-sim-89mu/run.sh --measure",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-89mu/output.log",
+      "what": "three arms (scratch outside every work tree; the borrow negative control; the suite refuses to RUN under an in-repo TMPDIR while --collect-only is allowed) plus the ledger row's plant: 89mu_scratch_inside_repo applied to a throwaway copy (its own git repository), bound arm RED by an assertion, then GREEN after the restore; the real tree is never written and metrics.json is byte-identical across runs"
+    }
+  ],
+  "wall_bound_s": 300,
+  "wall_bound_note": "the arms plus the plant run in ~5 s in one process tree (measured twice, 5.4 s and 5.4 s on this host); the bound exists so a loaded box cannot be misread as a failing arm, and so check_metrics_staleness can re-run the declared mode under it."
+}

@@ -159,6 +159,11 @@ end_report() {
   # "unbound variable" traceback on the refusal path. Measured in the arm that drives
   # that refusal: the record was right and the console said the guard had crashed.
   rm -f "${GATE_LOG:-}" "$start_raw" "$end_raw"
+  # gpu-sim-89mu: the scratch dir the gate chose is reaped HERE, not in a second EXIT trap.
+  # bash REPLACES a trap rather than chaining it, so a separate "trap ... EXIT" for the cleanup
+  # silently displaced this one and every abort path lost its RUN.json (measured: three of
+  # hkro's gate-scope tests failed with FileNotFoundError on RUN.json). One exit site: this one.
+  if [ -n "${GATE_TMPDIR:-}" ] && [ -d "${GATE_TMPDIR:-}" ]; then rm -rf "$GATE_TMPDIR"; fi
   exit $rc
 }
 
@@ -238,6 +243,22 @@ if [ -n "${start_paths:-}" ] && [ -z "$start_dirty" ]; then
   echo "GATE DIRTY-AT-START: git named '${start_paths}' but the CONTENT matches HEAD (stale stat); not gating on it"
 fi
 echo "GATE DIRTY-AT-START CONFIRMED: ${start_dirty:-none}"
+
+# gpu-sim-89mu: TMPDIR MUST BE OUTSIDE EVERY WORK TREE, and the gate says which one it used.
+# A temp dir inside the repository is not isolated: `git -C <subdir>` resolves to the repo that
+# CONTAINS it, so every tempfile-based "clean copy" the suite builds is a window onto the real
+# repo's refs -- measured: the same arm FAILED with TMPDIR=/tmp and PASSED with an in-repo
+# TMPDIR, i.e. it was BORROWING the repository it claims to be independent of. The value is
+# chosen and PROVEN by scripts/gate_tmpdir.py (it refuses any path that resolves to a repo)
+# and printed here, so a reader can tell which isolation a measurement was taken under.
+GATE_TMPDIR="$(python3 scripts/gate_tmpdir.py 2>&1)" || abort_early "no scratch directory outside a work tree: $GATE_TMPDIR"
+export TMPDIR="$GATE_TMPDIR" TEMP="$GATE_TMPDIR" TMP="$GATE_TMPDIR"
+# (the cleanup runs from end_report, the SINGLE EXIT trap -- see the comment there; a second
+#  trap would displace it, which is the bug this line pairs with)
+echo "gate: $(python3 scripts/gate_tmpdir.py --describe "$TMPDIR") -- replacing the inherited TMPDIR for the whole gate"
+# ... and written into the RUN RECORD, so a reader of the gate logs can tell which isolation
+# the measurement was taken under without re-reading a console transcript (gpu-sim-89mu).
+python3 scripts/gate_tmpdir.py --describe "$TMPDIR" > "$GATE_RUN_LOG_DIR/isolation.txt" 2>/dev/null || true
 
 # Preflight: /dev/shm utilisation (gpu-sim-e5w2). Reclaim is in shm_preflight.py
 # so it can be exercised directly by tests (behavioural, not a source scan).

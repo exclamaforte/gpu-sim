@@ -40,8 +40,65 @@ def _git(*args):
                           capture_output=True, text=True)
 
 
+def _enclosing_repo(path):
+    """The repository containing `path`, or None (GIT_CEILING_DIRECTORIES removed: a ceiling
+    HIDES an enclosing repository, and hiding is how a fixture comes to think it is alone)."""
+    r = subprocess.run(["git", "-C", str(path), "rev-parse", "--show-toplevel"],
+                       capture_output=True, text=True,
+                       env={k: v for k, v in os.environ.items()
+                            if k != "GIT_CEILING_DIRECTORIES"})
+    top = r.stdout.strip()
+    return top if r.returncode == 0 and top else None
+
+
+def _refnames():
+    """The repository's ref names as a set: what a leaked fixture changes (it CREATES a branch
+    such as lab/plant) without any legitimate land touching it."""
+    out = _git("for-each-ref", "--format=%(refname)").stdout
+    return {ln.strip() for ln in out.splitlines() if ln.strip()}
+
+
+def _refuse_tempdir_inside_a_repo():
+    """gpu-sim-89mu: a temp dir inside a work tree is NOT isolated.
+
+    `git -C <subdir>` resolves to the repository that CONTAINS it, so every tempfile-based
+    "clean copy" the suite builds under an in-repo TMPDIR is a window onto the real repo:
+    `git show main:path` there reads the LAB's main. Measured both directions (2026-12-07):
+    the same arm FAILED with TMPDIR=/tmp and PASSED with TMPDIR=<tree>/.lab/tmp -- the green
+    was BORROWED. The daemon sets TMPDIR to <repo>/.lab/tmp/<role>, so this is the default
+    environment, not an exotic one.
+
+    Refusing here makes the class unrepresentable for EVERY fixture that uses tmp_path, in one
+    place, and it checks the PROPERTY rather than trusting the environment. The remedy is in
+    the message: scripts/gate_tmpdir.py picks and proves a directory outside every work tree.
+
+    CALLED FOR AN EXECUTING SESSION ONLY (gpu-sim-89mu): --collect-only runs no test and no
+    fixture, so there is no scratch to protect and nothing to borrow. See pytest_configure.
+    """
+    import tempfile
+    td = Path(tempfile.gettempdir()).resolve()
+    enc = _enclosing_repo(td)
+    if enc:
+        raise pytest.UsageError(
+            "gpu-sim-89mu: TMPDIR=%s is INSIDE the repository at %s. A temp dir there is not "
+            "isolated -- `git -C <subdir>` resolves to the repo that contains it, so a fixture "
+            "that builds a 'clean copy' under it can read and MOVE the real refs (that is how "
+            "qseq moved main on 2026-12-07, and how an arm passed by borrowing). Re-run with a "
+            "temp dir outside every work tree: `export TMPDIR=$(python3 scripts/gate_tmpdir.py)`."
+            % (td, enc))
+
+
 def pytest_configure(config):
     assert_fresh()
+    # gpu-sim-89mu: --collect-only EXECUTES NOTHING (no test body, no fixture), so it cannot
+    # build a scratch tree under the ambient TMPDIR and cannot borrow the repository. The
+    # pre-submit asks pytest to COLLECT a branch's new test file with the daemon's inherited
+    # TMPDIR (which is inside the repo), and a refusal here was read as a fact about the
+    # BRANCH: "collected 0 tests in tests/test_89mu_tmpdir_isolation.py: not evidence".
+    # Exemption limited to collection; pytest_runtest_setup keeps enforcing the property for
+    # every test that actually runs.
+    if not getattr(config.option, "collectonly", False):
+        _refuse_tempdir_inside_a_repo()
     # gpu-sim-ztree: a test once ran `git checkout -b` + `git commit` in the MAIN tree and
     # left the whole repository checked out on a test branch (taking master's HEAD with
     # it). Record which branch/commit the suite started on so the session can be checked
@@ -54,12 +111,42 @@ def pytest_configure(config):
         config._dirty_at_start = _dirty_paths()
         config._start_branch = _git("rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
         config._start_commit = _git("rev-parse", "HEAD").stdout.strip()
+        # gpu-sim-89mu: the refs are SHARED by every worktree, so a fixture that resolves to
+        # this repository can move the trunk for all of them (it did: qseq's plant force-moved
+        # main on 2026-12-07). Snapshot the ref NAME SET and main's tip; session end enforces
+        # that no ref appeared or disappeared and that main only moved FORWARD (a land).
+        config._start_refnames = _refnames()
+        config._start_main = _git("rev-parse", "refs/heads/main").stdout.strip()
         if config._start_branch == "HEAD":
             print("\n[conftest] WARNING: pytest is running on a DETACHED HEAD. If the suite "
                   "finishes on a different branch than it started, a test mutated the shared "
                   "repository (see gpu-sim-ztree).", file=sys.stderr)
     config.addinivalue_line("markers", "slow: marks tests as slow (deselect with -m 'not slow')")
     config.addinivalue_line("markers", "multiproc: marks tests that spawn multiple processes (skip under contention)")
+
+
+_CHECKED_TMPDIRS = set()
+
+
+def pytest_runtest_setup(item):
+    """Re-check the property for EVERY test, not only at session start (gpu-sim-89mu).
+
+    A test may override TMPDIR in-process before creating its tmp trees, and pytest's own
+    basetemp is realpath'd once. Re-checking here (once per distinct value: the call is a
+    ~2 ms `git rev-parse`) means no fixture can be built under a borrowed TMPDIR even if the
+    environment changed after configure.
+    """
+    import tempfile
+    td = str(Path(tempfile.gettempdir()).resolve())
+    if td in _CHECKED_TMPDIRS:
+        return
+    enc = _enclosing_repo(td)
+    if enc:
+        raise pytest.UsageError(
+            "gpu-sim-89mu: TMPDIR=%s is INSIDE the repository at %s -- a fixture built there "
+            "can read and move the real refs (qseq moved main this way on 2026-12-07). "
+            "Remedy: export TMPDIR=$(python3 scripts/gate_tmpdir.py)" % (td, enc))
+    _CHECKED_TMPDIRS.add(td)
 
 
 def pytest_collection_modifyitems(config, items):
@@ -255,6 +342,26 @@ def pytest_sessionfinish(session, exitstatus):
         print(f"\n[conftest] ERROR: the suite moved HEAD from {start_branch!r} to "
               f"{now_branch!r}. Tests must not mutate the shared repository; use a scratch "
               f"git worktree (see tests/test_verify_committed_run.py).", file=sys.stderr)
+    if start_branch and hasattr(session.config, "_start_refnames"):
+        started_names = session.config._start_refnames
+        now_names = _refnames()
+        added, removed = sorted(now_names - started_names), sorted(started_names - now_names)
+        if added or removed:
+            session.exitstatus = 1
+            print(f"\n[conftest] ERROR: the suite changed the repository's REF SET "
+                  f"(added {added}, removed {removed}). Refs are shared with every worktree; a "
+                  f"fixture that resolves to this repository must build its own (gpu-sim-89mu, "
+                  f"gpu-sim-qnz9).", file=sys.stderr)
+        start_main = session.config._start_main
+        now_main = _git("rev-parse", "refs/heads/main").stdout.strip()
+        if start_main and now_main and now_main != start_main:
+            fwd = _git("merge-base", "--is-ancestor", start_main, now_main)
+            if fwd.returncode != 0:
+                session.exitstatus = 1
+                print(f"\n[conftest] ERROR: refs/heads/main moved from {start_main[:8]} to "
+                      f"{now_main[:8]} but the old tip is NOT an ancestor of the new one: that is "
+                      f"a forced ref move, not a land (gpu-sim-89mu, gpu-sim-qnz9).",
+                      file=sys.stderr)
     _report_session_pollution(session)
 
 
