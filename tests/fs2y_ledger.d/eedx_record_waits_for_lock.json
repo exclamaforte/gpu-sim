@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "name": "eedx_record_waits_for_lock",
+      "beads": [
+        "gpu-sim-eedx"
+      ],
+      "state": "passing",
+      "test": "test_eedx_registry_lost_update.LockTest.test_a_record_waits_for_the_lock_too",
+      "bound_calls": 1,
+      "mutation": "eedx_no_lock_at_all",
+      "construct": "gpu-sim-eedx: a RECORD participates in registry_lock, so while another writer holds it no line can land between that writer's read and its whole-file rewrite (the lost update the bead measured)"
+    }
+  ]
+}
