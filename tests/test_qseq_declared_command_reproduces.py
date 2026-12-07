@@ -12,6 +12,7 @@ cwd, and asserts: every declared output is reproduced byte-for-byte, every one i
 status is blind to ignored paths), and the run left no file behind that the repo does not track.
 """
 import json
+import os
 import shutil
 import subprocess
 import tarfile
@@ -41,20 +42,47 @@ def _clean_copy(td: Path) -> Path:
     return td / "tree" / REL
 
 
+OLD_PIN_REL = REL + "/fixtures/check_gate_citations_old.py"
+
+
+def _tempdir_outside_every_repository():
+    """A scratch base that is not inside ANY repository.
+
+    narz, measured: this shell's TMPDIR is the harness's .lab/tmp (inside pi-research-lab),
+    so the ambient tempfile base is INSIDE a repository -- and plants.py rightly refuses
+    QSEQ_OUT there, because its fixture builds a git repo and moves branches in it and a
+    directory inside a repository does not scope that (gpu-sim-qnz9). The same candidates
+    the plant uses, in the same order.
+    """
+    cands = [Path(tempfile.gettempdir()), Path(tempfile.gettempdir()).parent,
+             Path.home() / ".cache"]
+    for cand in cands:
+        if not cand.is_dir():
+            continue
+        # strip GIT_CEILING_DIRECTORIES: a worker shell sets it to the lab's .lab/tmp,
+        # which HIDES the enclosing harness repository from git's search and would make
+        # this probe call the ambient TMPDIR "outside" (plants.enclosing_repo strips it
+        # for the same reason).
+        env = {k: v for k, v in os.environ.items() if k != "GIT_CEILING_DIRECTORIES"}
+        r = subprocess.run(["git", "-C", str(cand), "rev-parse", "--show-toplevel"],
+                           capture_output=True, env=env)
+        if r.returncode != 0:          # not a work tree: safe as a fixture base
+            return tempfile.TemporaryDirectory(dir=str(cand))
+    raise AssertionError("no scratch base outside every repository (tried %r)" % (cands,))
+
+
 def _run(copy: Path):
     cmd, outs = _declared()
-    # The declared command reads the BASE ref's checker. A `git archive` copy has no
-    # object store, so the bytes TRAVEL WITH the copy instead of being re-fetched
-    # inside it (reviewer fix direction at 4502404a: fetching was the bug, not the
-    # premise). Same bytes, same base name in the record -- only the checker differs.
-    base = "main"  # plants.py's default base; the declared command declares no --base
-    old = subprocess.run(["git", "-C", str(ROOT), "show", base + ":scripts/check_gate_citations.py"],
-                         capture_output=True, check=True).stdout
-    old_path = copy.parent / "old_checker_from_base.py"
-    old_path.write_bytes(old)
+    # narz: the OLD checker is the PINNED FIXTURE inside the copy, not a byte string read
+    # from the live main ref. The old version of this helper did `git show main:...`, which
+    # is the same defect as the plant's: after the fix lands, main IS the fixed checker, so
+    # the "old" side became the new one and the declared command could no longer reproduce
+    # (measured on a clean clone of c652f08d: 4 failed, 1 passed). Nothing is injected here
+    # any more: the declared command reads its own tree's fixture, as a clone would.
+    pinned = ROOT / OLD_PIN_REL
+    assert pinned.is_file(), "the OLD checker's pinned fixture is missing: %s" % pinned
     env = {"CUDA_VISIBLE_DEVICES": "", "PATH": "/usr/local/bin:/usr/bin:/bin",
-           "QSEQ_OUT": str(copy.parent / "qseq-plant"),
-           "QSEQ_OLD_CHECKER": str(old_path)}
+           "QSEQ_OUT": str(copy.parent / "qseq-plant")}
     r = subprocess.run(cmd, cwd=str(copy), env=env, capture_output=True, text=True, timeout=600)
     assert r.returncode == 0, "declared command failed: %s\n%s" % (cmd, r.stderr[-1000:])
     return {name: (copy / name).read_bytes() for name in outs}
@@ -72,7 +100,7 @@ def _tracked(rel: str) -> bool:
 
 def test_the_declared_command_reproduces_the_whole_declared_set():
     _, outs = _declared()
-    with tempfile.TemporaryDirectory() as td:
+    with _tempdir_outside_every_repository() as td:
         copy = _clean_copy(Path(td))
         before = sorted(str(p.relative_to(copy)) for p in copy.rglob("*") if p.is_file())
         produced = _run(copy)
@@ -95,7 +123,7 @@ def test_the_declared_command_reproduces_the_whole_declared_set():
 
 def test_an_artifact_that_differs_from_the_declared_command_fails_the_check():
     """NEGATIVE CONTROL: a check that can only ever pass is indistinguishable from one that never runs."""
-    with tempfile.TemporaryDirectory() as td:
+    with _tempdir_outside_every_repository() as td:
         copy = _clean_copy(Path(td))
         produced = _run(copy)
         stale = dict(produced)
@@ -107,7 +135,7 @@ def test_an_artifact_that_differs_from_the_declared_command_fails_the_check():
 def test_the_measurement_never_repairs_the_tree_it_inspects():
     """c55k: the declared command runs in the COPY -- this worktree's bytes are untouched."""
     before = {n: (ART / n).read_bytes() for n in _declared()[1] if (ART / n).exists()}
-    with tempfile.TemporaryDirectory() as td:
+    with _tempdir_outside_every_repository() as td:
         _run(_clean_copy(Path(td)))
     after = {n: (ART / n).read_bytes() for n in before}
     assert before == after, "the check modified the tree it inspects"
@@ -136,7 +164,7 @@ def _real_refs():
 def test_a_full_run_leaves_the_real_repository_s_refs_untouched():
     """(a) The property is asserted against the REAL repo, not against the fixture's own report."""
     before = _real_refs()
-    with tempfile.TemporaryDirectory() as td:
+    with _tempdir_outside_every_repository() as td:
         _run(_clean_copy(Path(td)))
     after = _real_refs()
     assert before[0] and before[0] == after[0], (
@@ -154,7 +182,7 @@ def test_with_git_init_failing_the_command_refuses_and_the_real_refs_are_unchang
     and, because the refusal comes BEFORE any ref operation, the real refs must be identical.
     """
     before = _real_refs()
-    with tempfile.TemporaryDirectory() as td:
+    with _tempdir_outside_every_repository() as td:
         copy = _clean_copy(Path(td))
         stub = Path(td) / "bin"
         stub.mkdir()
@@ -178,3 +206,54 @@ def test_with_git_init_failing_the_command_refuses_and_the_real_refs_are_unchang
     after = _real_refs()
     assert before == after, ("the real repository's refs changed during the refusal path: %r -> %r"
                              % (before, after))
+
+def test_the_old_checker_is_pinned_and_not_read_from_live_main():
+    """gpu-sim-narz: the OLD side must come from the committed fixture, NOT from main.
+
+    The record now names the sha256 of the bytes the declared command read. This arm ties
+    that digest to the COMMITTED FIXTURE, so a plant that re-points the OLD side at main
+    (the defect verbatim) makes it fail: main carries the FIXED checker, whose digest is
+    not the fixture's."""
+    import hashlib
+    pin = ART / "fixtures" / "check_gate_citations_old.py"
+    assert pin.is_file(), "the pinned OLD checker is missing: %s" % pin
+    assert _tracked(OLD_PIN_REL), OLD_PIN_REL
+    with _tempdir_outside_every_repository() as td:
+        copy = _clean_copy(Path(td))
+        assert (copy / "fixtures" / "check_gate_citations_old.py").read_bytes() == pin.read_bytes(), (
+            "the copy's fixture differs from the committed one")
+        _run(copy)                       # the declared command, run in the copy
+        produced = (copy / "plants.json").read_bytes()
+        rec = json.loads(produced)["old_checker"]
+    assert rec["source"].endswith("check_gate_citations_old.py"), rec
+    assert rec["sha256"] == hashlib.sha256(pin.read_bytes()).hexdigest(), (
+        "the measured OLD checker is not the committed fixture: %r" % rec)
+    live = subprocess.run(["git", "-C", str(ROOT), "show", "main:scripts/check_gate_citations.py"],
+                          capture_output=True).stdout
+    assert live, "cannot read main's checker"
+    assert live != pin.read_bytes(), (
+        "the pinned OLD checker is byte-identical to main's checker: the fixture was "
+        "re-pointed at the live trunk, which is exactly the gpu-sim-narz defect -- old and "
+        "new would be the same checker and the plant would demonstrate nothing")
+
+def test_old_checker_source_ignores_the_live_trunk_in_a_real_checkout():
+    """The arm that bites the mutant the repo-less copy cannot see.
+
+    Re-pointing old_checker_source() at `git show <base>:...` passes in a `git archive`
+    copy (there is no object store, git fails, the code falls back to the fixture) and
+    only bites in a REAL checkout -- which is exactly where the P0 was measured. So this
+    arm calls the function in THIS checkout, where main HAS the fix.
+    """
+    import sys as _sys
+    _sys.path.insert(0, str(ART))
+    import plants as plants_mod
+    pin = (ART / "fixtures" / "check_gate_citations_old.py").read_bytes()
+    got = plants_mod.old_checker_source("main").encode()
+    assert got == pin, (
+        "old_checker_source() did not return the committed fixture's bytes in a real "
+        "checkout: it read %d bytes from somewhere else" % len(got))
+    live = subprocess.run(["git", "-C", str(ROOT), "show", "main:scripts/check_gate_citations.py"],
+                          capture_output=True).stdout
+    assert live and got != live, (
+        "the OLD side came back byte-identical to main's checker: the baseline is the "
+        "trunk this branch lands into, which is the gpu-sim-narz defect")
