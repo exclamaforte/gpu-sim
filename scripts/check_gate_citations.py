@@ -296,7 +296,11 @@ def main() -> int:
                 grandfathered.add(ln)
     # files modified in the current branch vs its merge base with master/main
     modified = set()
-    trunk = resolve_trunk()
+    # gpu-sim-89mu/qnz9: resolve the trunk of the repository this run JUDGES (REPO, which
+    # `judge` points at the fixture), never of the file's own path: that path is a
+    # repo-less copy in a clean run, and borrowing the ambient repo is what made this
+    # arm green only when TMPDIR happened to be inside the repository.
+    trunk = resolve_trunk(str(REPO))
     if trunk is None:
         print("FAIL: cannot resolve trunk (tried main, master); refusing to judge citations")
         return 1

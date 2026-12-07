@@ -158,7 +158,7 @@ def build_fixture(root):
     return d, base
 
 
-def old_checker_source(base):
+def old_checker_source(base, args_old=None):
     """The OLD checker must TRAVEL WITH the tree this command runs in.
 
     A `git archive` copy of HEAD has no object store, so `git show <base>:...`
@@ -171,7 +171,7 @@ def old_checker_source(base):
     record's old_checker.ref stays the base NAME either way, so the measurement
     keeps its meaning: same claim, same bytes, only the checker differs.
     """
-    carried = os.environ.get("QSEQ_OLD_CHECKER")
+    carried = args_old or os.environ.get("QSEQ_OLD_CHECKER")
     if carried:
         src = pathlib.Path(carried)
         if not src.is_file():
@@ -208,6 +208,10 @@ def main():
     ap.add_argument("--record", action="store_true",
                     help="the measuring mode: write plants.json AND metrics.json, deterministically")
     ap.add_argument("--base", default="main", help="git ref whose checker is the OLD one")
+    ap.add_argument("--old-checker", default=None,
+                    help="PATH to the OLD checker's bytes: the caller CARRIES them in instead of "
+                         "this command reading them out of the repository (needed where no repo "
+                         "exists: a git-archive copy, or a TMPDIR outside every tree)")
     args = ap.parse_args()
     # NOTE the harness exports TMPDIR=<repo>/.lab/tmp/implementer -- tempfile's
     # DEFAULT base is therefore INSIDE the repository, and the guard below
@@ -238,8 +242,13 @@ def main():
                  "a repository does not scope that (gpu-sim-qnz9). Pass a path outside "
                  "every repository." % (out_root, containing))
     fixture, base = build_fixture(out_root)
-    old_src = out_root / "old_checker.py"
-    old_src.write_text(old_checker_source(args.base))
+    # The OLD checker is loaded from INSIDE the fixture, because its own `__file__`-derived
+    # `resolve_trunk()` is main's code and cannot be changed: placed anywhere else (a scratch
+    # dir, a repo-less copy) it resolves NO trunk and returns 1 -- which is the same ambient
+    # borrowing as the new one, seen from the other side. Untracked, so the fixture's commit
+    # ids and the record's fixture digest do not move.
+    old_src = fixture / "scripts" / "check_gate_citations.py"
+    old_src.write_text(old_checker_source(args.base, args.old_checker))
     old = load_checker(old_src, "old_checker")
     new = load_checker(REPO / "scripts" / "check_gate_citations.py", "new_checker")
     old_rc, old_out = judge(old, fixture)

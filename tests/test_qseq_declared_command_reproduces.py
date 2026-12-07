@@ -12,6 +12,7 @@ cwd, and asserts: every declared output is reproduced byte-for-byte, every one i
 status is blind to ignored paths), and the run left no file behind that the repo does not track.
 """
 import json
+import shutil
 import subprocess
 import tarfile
 import tempfile
@@ -110,3 +111,70 @@ def test_the_measurement_never_repairs_the_tree_it_inspects():
         _run(_clean_copy(Path(td)))
     after = {n: (ART / n).read_bytes() for n in before}
     assert before == after, "the check modified the tree it inspects"
+
+
+# ---------------------------------------------------------------------------------------------------
+# gpu-sim-qnz9: THE FIXTURE MUST PROVE IT IS IN ITS OWN REPOSITORY, and the proof is checked against
+# the REAL repo -- because that is the repository a leak would move (the P0: plants.py's fixture
+# force-moved refs/heads/main and switched the main worktree to lab/plant on 2026-12-07).
+#
+#   (a) POSITIVE: a full run leaves the real repo's refs/heads/main and its ref COUNT identical;
+#   (b) NEGATIVE CONTROL: with `git init` forced to fail, the command REFUSES, names the toplevel
+#       mismatch, and the real refs are STILL identical -- the guard, not luck, is what stopped it.
+# ---------------------------------------------------------------------------------------------------
+
+def _real_refs():
+    """(refs/heads/main sha, number of refs) of the REAL repository, read once per call."""
+    main = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "refs/heads/main"],
+                          capture_output=True, text=True)
+    refs = subprocess.run(["git", "-C", str(ROOT), "for-each-ref", "--format=%(refname) %(objectname)"],
+                          capture_output=True, text=True)
+    lines = [l for l in refs.stdout.splitlines() if l.strip()]
+    return main.stdout.strip(), len(lines)
+
+
+def test_a_full_run_leaves_the_real_repository_s_refs_untouched():
+    """(a) The property is asserted against the REAL repo, not against the fixture's own report."""
+    before = _real_refs()
+    with tempfile.TemporaryDirectory() as td:
+        _run(_clean_copy(Path(td)))
+    after = _real_refs()
+    assert before[0] and before[0] == after[0], (
+        "refs/heads/main moved during a fixture run: %s -> %s" % (before[0], after[0]))
+    assert before[1] == after[1], (
+        "the ref COUNT changed during a fixture run (%d -> %d): a ref was created or deleted"
+        % (before[1], after[1]))
+
+
+def test_with_git_init_failing_the_command_refuses_and_the_real_refs_are_unchanged():
+    """(b) NEGATIVE CONTROL: the guard fires when the fixture is not its own repository.
+
+    A PATH stub makes `git init` exit 1. Everything else is the real declared command, run in the
+    same kind of clean copy. The expected outcome is a REFUSAL that names the toplevel mismatch --
+    and, because the refusal comes BEFORE any ref operation, the real refs must be identical.
+    """
+    before = _real_refs()
+    with tempfile.TemporaryDirectory() as td:
+        copy = _clean_copy(Path(td))
+        stub = Path(td) / "bin"
+        stub.mkdir()
+        real_git = shutil.which("git")
+        assert real_git, "no git on PATH"
+        fake = stub / "git"
+        fake.write_text("#!/bin/sh\n"
+                        "for a in \"$@\"; do [ \"$a\" = init ] && { echo 'stub: init fails' >&2; exit 1; }; done\n"
+                        "exec %s \"$@\"\n" % real_git)
+        fake.chmod(0o755)
+        env = {"CUDA_VISIBLE_DEVICES": "", "PATH": str(stub) + ":/usr/local/bin:/usr/bin:/bin",
+               "QSEQ_OUT": str(Path(td) / "qseq-plant")}
+        cmd, _outs = _declared()
+        r = subprocess.run(cmd, cwd=str(copy), env=env, capture_output=True, text=True, timeout=600)
+        both = r.stdout + r.stderr
+        assert r.returncode != 0, (
+            "the declared command SUCCEEDED with `git init` failing: the fixture cannot be its own "
+            "repository and something still ran ref operations -- output: %s" % both[-1500:])
+        assert "REFUSED" in both, "the refusal must be named as such: %s" % both[-1500:]
+        assert "repository" in both and "not" in both, both[-1500:]
+    after = _real_refs()
+    assert before == after, ("the real repository's refs changed during the refusal path: %r -> %r"
+                             % (before, after))
