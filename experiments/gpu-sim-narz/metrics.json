@@ -1,0 +1,19 @@
+{
+  "bead": "gpu-sim-narz",
+  "claim": "the OLD checker is a COMMITTED FIXTURE, not the live trunk: the plant survives its own land",
+  "old_checker": {
+    "role": "old",
+    "source": "experiments/gpu-sim-narz/fixtures/check_gate_citations_old.py",
+    "pinned_from": "d3bdd141^ (the commit that introduced the delta rule)",
+    "sha256": "caf02150375dccc5876d5ec8282450e5c19afc5396506f062482cd3fd2955afc"
+  },
+  "new_checker": {
+    "role": "new",
+    "source": "scripts/check_gate_citations.py",
+    "sha256": "2d936350e31912eee1272ad30c405ed294b0cca99aeff1dd02bbcf54e0cd99f6"
+  },
+  "distinct": true,
+  "defect_demonstrable": true,
+  "gate": "none -- P0 main-red fix; no gate run is claimed by this record",
+  "note": "main c652f08d fails tests/test_qseq_declared_command_reproduces.py 4 of 5 in a clean clone; this branch passes the file (7 arms). The numbers live in the test run, which needs a repository; this record is the git-free half: WHICH bytes the old side is."
+}

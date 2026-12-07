@@ -1,0 +1,12 @@
+{
+  "bead": "gpu-sim-narz",
+  "measurement_version": 1,
+  "jobs": [],
+  "cpu_runs": [
+    {
+      "command": "python3 experiments/gpu-sim-narz/run.sh",
+      "what": "the P0 reproduction: tests/test_qseq_declared_command_reproduces.py (7 arms) plus measure.py, which names the sha256 of the pinned OLD checker and of this tree's checker and refuses if they are the same bytes. The arms need a repository; measure.py deliberately does not, so the declared artifacts are reproducible from bytes alone."
+    }
+  ],
+  "note": "No device and no gpqueue job: the whole measurement is CPU-side. The red main is c652f08d, where this same file fails 4 of its 5 arms in a clean clone; on this branch it passes."
+}
