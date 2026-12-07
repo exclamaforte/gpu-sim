@@ -279,13 +279,20 @@ def _tracked_dirt():
     return {ln[3:].strip() for ln in out.splitlines() if ln.strip()}
 
 
+# The two arms below can only judge a tree that IS a git checkout (`_tracked_dirt`
+# returns None outside one, and "nothing was modified" is unfalsifiable there). The
+# condition is decided ONCE, at import, through the sanctioned decorator: an in-test
+# `self.skipTest` is a skip SITE that tests/skip_allowlist.json must register, and a
+# registration for a condition this generic would be a licence, not a derivation.
+_IN_GIT_CHECKOUT = _tracked_dirt() is not None
+
+
+@unittest.skipUnless(_IN_GIT_CHECKOUT, "not a git checkout: nothing to assert")
 class TreeCleanlinessTest(unittest.TestCase):
     """The declared-command arms may not write into the tree under test."""
 
     def test_the_declared_command_arms_leave_the_real_tree_clean(self):
         before = _tracked_dirt()
-        if before is None:
-            self.skipTest("not a git checkout: nothing to assert")
         with _tempdir_outside_every_repository() as td:
             copy = _clean_copy(Path(td))
             _run(copy)
@@ -296,8 +303,6 @@ class TreeCleanlinessTest(unittest.TestCase):
 
     def test_the_pinned_checker_arm_does_not_write_into_the_tree(self):
         before = _tracked_dirt()
-        if before is None:
-            self.skipTest("not a git checkout: nothing to assert")
         test_old_checker_source_ignores_the_live_trunk_in_a_real_checkout()
         after = _tracked_dirt()
         self.assertEqual(before, after,
