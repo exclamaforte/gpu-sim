@@ -11,12 +11,18 @@ The guard used to read ``git status`` and, for every path it named, treat a NON-
     rc>=2 git could not answer (stale/corrupt index,
           a concurrent writer holding the index)    -> UNKNOWN, not "dirty"
 
-On 2026-12-07 between 12:26Z and 12:40Z five gate runs aborted with
-``worktree is dirty at start (.agents/skills/beads/SKILL.md
-experiments/gpu-sim-hkro/metrics.json experiments/gpu-sim-hkro/output.log)`` while all
-three files were byte-identical to HEAD (measured twice, in two trees, with
-``git diff --quiet HEAD -- <f>``).  The refusal named a reason that was not the reason,
-and it blocked the bead the gate exists to judge.
+The case that names this defect is the 12:26:20Z abort on 2026-12-07: it named ONE
+path, ``.agents/skills/beads/SKILL.md``.  That file is tracked, its mtime was 12:08:37Z
+-- BEFORE the abort -- and its bytes are HEAD's, then and now.  A tracked file whose
+bytes never changed cannot make ``git diff --quiet HEAD`` answer rc=1, so the only
+answer left is rc>=2 (git could not answer: a stale or corrupt index, a concurrent
+writer), and ``! git diff --quiet`` reported that as "dirty".  The refusal named a
+reason that was not the reason.
+
+The two later aborts in that window (12:34Z and 12:40Z) are NOT this defect: they ran
+DURING the artifact regeneration, when the content genuinely differed.  Under this
+classifier they are rc=1, i.e. TRUE dirt, and they still refuse -- which is why the
+guard keeps four answers instead of dropping the check.
 
 So: refresh the stat cache FIRST (a stale cache is what makes ``status`` name clean
 files), then classify every path explicitly, keeping "the bytes differ" apart from
@@ -126,6 +132,10 @@ def main(argv=None):
     else:
         if dirty:
             print(" ".join(dirty))
+            if unknown:
+                # reviewer item: rc=2 can coexist with real dirt. The caller's UNKNOWN
+                # abort must be able to name both, so say which is which here too.
+                print(f"dirty: {' '.join(dirty)}", file=sys.stderr)
         for item in unknown:
             print(
                 f"{item['path']}: git diff rc={item['rc']} {item['error']}".strip(),

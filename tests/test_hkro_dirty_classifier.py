@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
 """gpu-sim-hkro: the dirty-at-start classifier has THREE answers, not two.
 
-Measured defect (2026-12-07 12:26Z-12:40Z): five gate runs aborted with
-``worktree is dirty at start (.agents/skills/beads/SKILL.md
-experiments/gpu-sim-hkro/metrics.json experiments/gpu-sim-hkro/output.log)`` while every
-one of those files was byte-identical to HEAD.  The old guard asked one question
-(``git diff --quiet HEAD -- <path>``) and read every non-zero answer as "the bytes
-differ", so a git that could not answer (rc>=2: stale or corrupt index, a concurrent
-writer) was reported as dirt -- a refusal naming a reason that is not the reason.
+The defect is the 12:26:20Z abort of 2026-12-07, which named ONE path:
+``.agents/skills/beads/SKILL.md`` -- tracked, mtime 12:08:37Z (before the abort), bytes
+HEAD's then and now.  A tracked file whose bytes never changed cannot make ``git diff
+--quiet HEAD`` answer rc=1, so the old guard's ``!`` folded the only remaining answer
+(rc>=2: git could not answer) into "the bytes differ" -- a refusal naming a reason that
+was not the reason.
+
+The 12:34Z/12:40Z aborts in the same window are NOT this defect: they ran during the
+artifact regeneration, when the content genuinely differed.  Those are rc=1, TRUE dirt,
+and the classifier still refuses them -- the guard keeps four answers rather than
+dropping the check.
 
 These arms are the classifier's, not the gate's: they are cheap, deterministic and they
 pin the two answers apart.  The gate arms in tests/test_hkro_gate_scope.py still drive
@@ -163,8 +167,9 @@ def test_a_stale_stat_is_not_dirt(monkeypatch):
 def test_a_git_that_cannot_answer_is_unknown_not_dirty(monkeypatch):
     """rc>=2 is "git could not answer", which is NOT evidence that the tree changed.
 
-    This is the arm the old one-liner could not have: `! git diff --quiet` turned this
-    exact 128 into "dirty", and the gate refused the bead for it.
+    This is the arm the old one-liner could not have: `! git diff --quiet` turned a
+    git failure into "dirty", which is what the 12:26:20Z abort did to a tracked file
+    whose bytes were HEAD's.  (The 12:34/12:40 aborts were real dirt and still refuse.)
     """
     mod = _load_classifier()
     monkeypatch.setattr(
@@ -177,6 +182,27 @@ def test_a_git_that_cannot_answer_is_unknown_not_dirty(monkeypatch):
     assert unknown[0]["path"] == "tracked.txt", unknown
     assert unknown[0]["rc"] == 128, unknown
     assert "index file corrupt" in unknown[0]["error"], unknown
+
+
+def test_dirty_and_unknown_together_are_both_named(monkeypatch, capsys):
+    """Reviewer item: rc=2 can coexist with REAL dirt, and the record must say so.
+
+    A run where one path genuinely differs (rc=1) and another cannot be answered
+    (rc>=2) used to print the dirty path on stdout, the unknown on stderr, and exit 2;
+    a caller that only read its UNKNOWN message lost the dirty half.
+    """
+    mod = _load_classifier()
+    monkeypatch.setattr(
+        mod, "classify",
+        lambda root: (["a.py"], [{"path": "b.py", "rc": 128, "error": "fatal: index"}], []),
+    )
+    monkeypatch.setattr(sys, "argv", ["gate_dirty.py", "--root", "/nowhere"])
+    rc = mod.main()
+    out = capsys.readouterr()
+    assert rc == 2, rc
+    assert "a.py" in out.out, out          # the caller's stdout still carries the paths
+    assert "dirty: a.py" in out.err, out   # ... and the run says WHICH half is dirt
+    assert "b.py" in out.err, out          # ... next to the unanswerable one
 
 
 def test_the_stat_cache_is_refreshed_before_status_is_believed(tmp_path):

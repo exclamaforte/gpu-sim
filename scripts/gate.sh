@@ -227,7 +227,9 @@ if [ "$dirty_rc" -eq 1 ] && [ -n "$start_dirty" ]; then
   abort_early "worktree is dirty at start (${start_dirty})"
 fi
 if [ "$dirty_rc" -eq 2 ]; then
-  abort_early "cannot tell whether the worktree is dirty at start: git could not answer (the path, the rc and git's message are printed above; classifier scripts/gate_dirty.py). A git FAILURE is not evidence that the tree changed, so this is refused as UNKNOWN, not as dirty"
+  # reviewer item: rc=2 can coexist with REAL dirt (a dirty path plus a path git could
+  # not answer for). Name both, so the record never hides the dirty half.
+  abort_early "cannot tell whether the worktree is dirty at start: git could not answer (the path, the rc and git's message are printed above; classifier scripts/gate_dirty.py). A git FAILURE is not evidence that the tree changed, so the UNKNOWN half is refused as UNKNOWN, not as dirty -- dirty paths in the same run: ${start_dirty:-none}"
 fi
 if [ "$dirty_rc" -ne 0 ]; then
   abort_early "the dirty-at-start guard itself failed (scripts/gate_dirty.py exit ${dirty_rc})"
