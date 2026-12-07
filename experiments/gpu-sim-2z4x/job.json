@@ -1,0 +1,18 @@
+{
+  "bead": "gpu-sim-2z4x",
+  "gpu_used": false,
+  "cpu_only": true,
+  "why_no_gpu": "the subject is a git identity checker: it reads git config and the common dir of a real linked worktree. No device, no kernel, no queue -- a GPU would be pure overhead, and the arms build throwaway repositories under a scratch dir outside every work tree.",
+  "jobs": [],
+  "ts_jobs": [],
+  "cpu_runs": [
+    {
+      "command": "bash experiments/gpu-sim-2z4x/run.sh --measure",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-2z4x/output.log",
+      "what": "nine arms, one pytest process each: a lab identity passes; a foreign identity is refused; plant-by-name and plant-email are refused; a non-repository is UNKNOWN rather than ok or dirty; an absent local identity passes while a restore is still required; a commit with no explicit identity is not a plant; and two REAL git worktree arms prove the expected prefix comes from the git COMMON DIR's parent in both directions"
+    }
+  ],
+  "wall_bound_s": 300,
+  "wall_bound_note": "nine pytest processes over throwaway repos run in ~4 s (measured: 4.2 s, 4.2 s); the bound is 75x that so a hung arm is caught rather than waited on"
+}
