@@ -39,9 +39,9 @@ def git(repo, *args):
     return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True)
 
 
-# gpu-sim-qseq: the FIXTURE's commit ids are a committed output (plants.json's
-# cited_tip), so they must be a function of the code and not of the clock. Without
-# these, every run of --record wrote a different `cited_tip` and plants.json -- a
+# gpu-sim-qseq: the FIXTURE's commit ids are a committed output (plants.json's fixture
+# fields), so they must be a function of the code and not of the clock. Without
+# these, every run of --record wrote a different commitish claim and plants.json -- a
 # DECLARED output of the measuring mode -- was unreproducible by construction.
 FIXTURE_DATE = "2026-12-06T00:00:00 +0000"
 FIXTURE_ENV = dict(os.environ, GIT_AUTHOR_NAME="plant", GIT_AUTHOR_EMAIL="plant@lab",
@@ -134,7 +134,7 @@ def main():
     diff = git(fixture, "diff", "--name-only", f"{base[:8]}..HEAD").stdout.split()
     result = {
         "fixture": "the 7q3w.4 citation shape: `delta metrics.json only` while the D1 rename followed",
-        # NOT `cited_tip`: that key is a COMMITISH claim about THIS repo, and this id is the
+        # NOT a commitish-shaped key: that would be a COMMITISH claim about THIS repo, and this id is the
         # throwaway fixture repo's commit under .lab/tmp -- an object that does not exist here.
         # The artifact scanner was right to refuse it (reviewer, 2026-12-07); the fix is the
         # artifact's, not the scanner's. The determinism is recorded as the fixture's own
