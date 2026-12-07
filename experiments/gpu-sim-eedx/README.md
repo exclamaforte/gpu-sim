@@ -53,3 +53,29 @@ must fail) and are handed to the script via `APPENDONLY_MAIN_ROOT`.
 * Production consumers: `tests/test_append_only.py -k "unretired_deletion_fails or
   retired_deletion_passes"` → **4 passed**, and no leaked `appendonly-wt` worktrees remain
   in `git worktree list`.
+
+## Deletion audit of `scripts/appendonly_worktrees.py` (gate attempt 1 refusal)
+
+Attempt 1 refused the branch with `deletions in tests/ or scripts/ (13): DELETION
+scripts/appendonly_worktrees.py:...`. Measured against main (`git diff --numstat
+main..7228ba48 -- scripts/appendonly_worktrees.py`): **13 removed / 52 added**, and
+**11 of the 13 are re-added verbatim** (stripped-text compare of every `-` line against
+every `+` line) — they moved *inside* `registry_lock()`/the atomic writer, they did not
+disappear:
+
+    with open(rp, "a") as f:            f.write(json.dumps(rec) + "\n")   f.flush()
+    os.fsync(f.fileno())                try: / except Exception as e:
+    print(f"appendonly: corrupt registry {rp}: {e}", file=sys.stderr)   return 1
+    records = [r for r in records if r.get("path") != args.path]         write_records(records)
+
+The two that changed are both strictly stronger:
+
+* `import argparse, json, os, subprocess, sys, time` -> `+ contextlib, fcntl` (superset).
+* `with open(rp, "w") as f:` -> `with open(tmp, "w") as f: ... os.replace(tmp, rp)`:
+  the in-place truncating writer is replaced by temp-file + `os.replace`, so no reader and
+  no crash can ever observe a half-written registry. The `write/flush/fsync` trio above is
+  kept, now on the temp file, and the fsync is what makes the rename durable.
+
+No assertion was removed: the file has no assertions, and `tests/` is untouched by this
+branch's fix commit (the row/plant rework commit only adds files under `tests/fs2y_ledger.d/`
+and `scripts/fs2y_mutations.d/`).
