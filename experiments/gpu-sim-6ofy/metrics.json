@@ -406,6 +406,7 @@
     },
     "note": "a per-geometry floor is the DRAIN (the empty grid still has to be scheduled and retired) and must NOT be added to a kernel time that already had it subtracted -- it is recorded here as the labelled comparison the ruling keeps, never as a threshold term"
   },
+  "gate": "none -- declared: no gate run is cited for this record, by explicit PI instruction on this bead. The host's fs-metadata headroom guard is red, so a run there would be DEFERRED at best and an ENOSPC risk mid-suite. Nothing in this record depends on a gate having run; fire lab review-request when the host can hold one.",
   "grid_curve": [
     {
       "floor_us": 1.184,

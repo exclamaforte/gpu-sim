@@ -205,3 +205,9 @@ python3 -m pytest tests/test_6ofy_residual_floor.py -q
 
 The device path is `device_run.sh` through `scripts/gpu_run.sh` (job id above); it rebuilds the nine
 empty-launch binaries with `nvcc` and rewrites `rows_residual.jsonl`.
+
+**The pre-submit gate has not been run for this record, and the record says so**: `metrics.json`'s
+`gate` field declares none, with the reason (the host's fs-metadata headroom guard is red, so a run
+would be deferred at best and an ENOSPC risk mid-suite). Nothing here depends on a gate having run --
+but nothing here has been graded by one either, and this artifact should not be merged before one
+does.

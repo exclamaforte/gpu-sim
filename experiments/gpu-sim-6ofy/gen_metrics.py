@@ -308,6 +308,13 @@ def build_record():
         "schema": 1,
         "question": ("what is the launch residual AT the corpus sizes, and does the admission "
                      "figure follow it"),
+        # check_gate_citations reads this field; the declared-none form is the honest one for a tip
+        # whose pre-submit gate has not run. No host measurement is quoted here on purpose: a record
+        # must not carry a number that changes because another tenant's process ran.
+        "gate": ("none -- declared: no gate run is cited for this record, by explicit PI instruction on "
+                 "this bead. The host's fs-metadata headroom guard is red, so a run there would be "
+                 "DEFERRED at best and an ENOSPC risk mid-suite. Nothing in this record depends on a "
+                 "gate having run; fire lab review-request when the host can hold one."),
         "definition": (
             "The launch residual of a cell is the empty-kernel launch floor at that cell's own "
             "launch geometry -- the warm minimum over 20 event-timed single launches of an empty "
