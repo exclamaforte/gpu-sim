@@ -158,18 +158,25 @@ def build_fixture(root):
     return d, base
 
 
-def old_checker_source(base, args_old=None):
-    """The OLD checker must TRAVEL WITH the tree this command runs in.
+PINNED_OLD = pathlib.Path(__file__).resolve().parent / "fixtures" / "check_gate_citations_old.py"
 
-    A `git archive` copy of HEAD has no object store, so `git show <base>:...`
-    cannot work there -- measured at 4502404a: the declared command exited 1 in a
-    clean copy with 'cannot read the OLD checker from main: fatal: not a git
-    repository (or any parent up to mount point /)' (reviewer verdict,
-    2026-12-07). QSEQ_OLD_CHECKER carries the base ref's BYTES for exactly that
-    case, written by whoever made the copy from the same ref; in a real checkout
-    nothing sets it and the bytes come from the object store as before. The
-    record's old_checker.ref stays the base NAME either way, so the measurement
-    keeps its meaning: same claim, same bytes, only the checker differs.
+
+def old_checker_source(base, args_old=None):
+    """The OLD checker is a PINNED FIXTURE FILE, never read from the live trunk.
+
+    gpu-sim-narz (P0, measured 2026-12-07 on a clean clone of main c652f08d): this
+    function resolved the OLD side with `git show main:scripts/check_gate_citations.py`,
+    i.e. from the branch the fix was ABOUT TO LAND INTO. Once the fix landed, old and
+    new were the SAME checker, so there was no defect left to demonstrate: the declared
+    command exited 1 with "defect_reproduced": false and took four tests down with it
+    -- test_qseq_declared_command_reproduces: 4 failed, 1 passed. A measurement whose
+    baseline is the trunk it will be merged into can only pass BEFORE its own land; no
+    land can survive that.
+
+    So the pre-fix bytes are COMMITTED here (fixtures/check_gate_citations_old.py, taken
+    from d3bdd141^ -- the commit that introduced the rule) and travel with the tree. main
+    moving can no longer change what the OLD side is. An explicit --old-checker /
+    QSEQ_OLD_CHECKER still wins, for a caller that carries different bytes in.
     """
     carried = args_old or os.environ.get("QSEQ_OLD_CHECKER")
     if carried:
@@ -177,10 +184,11 @@ def old_checker_source(base, args_old=None):
         if not src.is_file():
             sys.exit(f"QSEQ_OLD_CHECKER names no file: {src}")
         return src.read_text()
-    r = git(REPO, "show", f"{base}:scripts/check_gate_citations.py")
-    if r.returncode != 0:
-        sys.exit(f"cannot read the OLD checker from {base}: {r.stderr.strip()}")
-    return r.stdout
+    if not PINNED_OLD.is_file():
+        sys.exit("REFUSED: the OLD checker must be a PINNED FIXTURE "
+                 f"({PINNED_OLD}); refusing to read the baseline from {base}, "
+                 "which is the trunk this branch lands into (gpu-sim-narz)")
+    return PINNED_OLD.read_text()
 
 
 def install_fixture_trunk_resolver(fixture):
@@ -301,7 +309,10 @@ def main():
             b"qseq-fixture-v1|" + base.encode()).hexdigest(),
         "files_changed_after_gate": len(diff),
         "files_changed_after_gate_names": diff,
-        "old_checker": {"ref": args.base, "rc": old_rc},
+        "old_checker": {"ref": "pinned fixture (d3bdd141^)", "rc": old_rc,
+                        "source": "experiments/gpu-sim-qseq/fixtures/check_gate_citations_old.py",
+                        "sha256": __import__("hashlib").sha256(
+                            old_checker_source(args.base, args.old_checker).encode()).hexdigest()},
         "new_checker": {"ref": "this branch", "rc": new_rc},
         "new_checker_said": [ln for ln in new_out.splitlines() if "INVALID" in ln],
         "defect_reproduced": old_rc == 0 and new_rc != 0,
