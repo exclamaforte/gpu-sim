@@ -117,21 +117,27 @@ class QfgySessionFloorTest(unittest.TestCase):
         p_large = M.build_row(large, _scale_trials(seed=4), _jittered(seed=5, jitter_ms=0.0004))
         self.assertNotEqual(p_small["within_std_us"], p_large["within_std_us"])
 
-    def test_the_residual_floor_is_microseconds_and_still_binds(self):
-        """The residual table is MILLISECONDS; the contract compares MICROSECONDS (PI 13:39, unit fix).
+    def test_the_residual_floor_is_the_measured_launch_floor_and_still_binds(self):
+        """The residual is gpu-sim-6ofy's MEASURED launch floor (1.184 us), not a size table.
 
-        This arm replaces one that asserted threshold_us == 5 * nearest_residual(262144) == 0.39 and so
-        PINNED the mixed us-vs-ms max as the contract (reviewer, NEEDS-REWORK on 9feb1eb4). The unit is
-        named on both sides now: 0.078 ms is 78 us, so a tight session's floor is 390 us. The row band at
-        the end is the assertion that would have caught the original bug: an ms value passed as us is < 1.
+        This arm replaces one that pinned nearest_residual(262144) == 78.0 and threshold == 390.0:
+        those described the five-point table that gpu-sim-6ofy DELETED, and a pin on them would land
+        an assertion the next bead must break (the rework's item 1). What survives is the UNIT band:
+        residual_us is MICROSECONDS, and a millisecond quantity used as microseconds is < 1.
         """
         residual_us = M.nearest_residual(262144)
-        self.assertEqual(residual_us, 78.0, "nearest_residual must return MICROSECONDS: 0.078 ms is 78 us")
+        self.assertEqual(residual_us, M.RESIDUAL_US,
+                         "nearest_residual must return the contract's measured floor")
+        self.assertAlmostEqual(residual_us, 1.184, places=3,
+                               msg="the measured launch floor is 1.184 us (gpu-sim-6ofy)")
+        # the size is accepted and IGNORED: no table may return
+        self.assertEqual(M.nearest_residual(1024), M.nearest_residual(16777216),
+                         "a size-dependent residual means a table came back")
         row = M.build_row(_spec(problem_size=262144), _scale_trials(), _jittered(),
                           session_within_us=0.01)
-        self.assertAlmostEqual(row["threshold_us"], 5 * residual_us, places=6)
-        self.assertAlmostEqual(row["threshold_us"], 390.0, places=6,
-                               msg="a tight session must bind on the unit-correct 5 * 78 us residual floor")
+        self.assertAlmostEqual(row["threshold_us"], 5 * residual_us, places=6,
+                               msg="5 * 1.184 = 5.92 us on a session whose own sigma is below the floor")
+        self.assertAlmostEqual(row["threshold_us"], 5.92, places=6)
         self.assertEqual(row["residual_us"], residual_us)
         self.assertGreaterEqual(row["residual_us"], 1.0,
                                 "residual_us is MICROSECONDS; an ms value passed as us is < 1")
@@ -141,25 +147,18 @@ if __name__ == "__main__":
     unittest.main()
 
 
-class FixedCorpusAdmissionTest(unittest.TestCase):
-    """ASK 4 (reviewer's REQUIRED item on gpu-sim-qfgy): pin admission on the FIXED reference corpora.
+class FixedCorpusAdmission(unittest.TestCase):
+    """Admission, re-derived from the committed measured inputs through the LIVE contract.
 
-    Before this arm, cells_admit_new was read from the rows' STORED target_usable field
-    (experiments/gpu-sim-qfgy/gen_metrics.py), so a contract change to the session estimator's factor
-    (1.4826), SESSION_TRIALS or SESSION_WARM would move the threshold and the admission WITHOUT failing any
-    arm -- the record would simply restate whatever the rows said.
+    threshold_us = LAUNCH_FACTOR * max(within_us, nearest_residual(size))   (both MICROSECONDS)
+    admitted     <=> kernel_us >= threshold_us
 
-    This re-derives admission from the committed measured inputs through the LIVE contract:
-        threshold_us = LAUNCH_FACTOR * max(within_std_us, nearest_residual(size))   (both MICROSECONDS)
-        admitted     <=> kernel_us >= threshold_us                                  (clear the noise floor)
-    and it reads nearest_residual, NOT the corpus's stored residual_us/threshold_us: those columns are
-    PRE-FIX (the ms value used as us), and the unit fix is exactly why the record must not trust them.
-    Both corpora admit 0 of 56 under the unit-correct contract: the residual floor (20-390 us) is above
-    every kernel here. The gemm_naive rows are excluded on purpose -- their thresholds are exactly
-    5*residual, a compute-bound floor, not this estimator (that is the other half of the same review).
+    It reads nearest_residual, NOT the corpus's stored residual_us/threshold_us: those columns are
+    PRE-FIX (the deleted table's ms value used as us), and the unit fix is exactly why the record must
+    not trust them. Every count below is what the rows say at the contract now in measure.py
+    (RESIDUAL_US = 1.184, which does not bind: every session sigma here is larger).
     """
 
-    TOLERANCE_US = 1e-6
     TOLERANCE_CELLS = 0   # counts are exact integers; a contract change moves one and must fail here
 
     def _rows(self, name):
@@ -168,84 +167,86 @@ class FixedCorpusAdmissionTest(unittest.TestCase):
         with path.open() as fh:
             return [json.loads(line) for line in fh if line.strip()]
 
-    def _floor(self):
-        """The 5x threshold implied by the ONE measured session floor (a TEST-side bound, not a record claim).
-
-        The record no longer states a "shared threshold": under the unit-correct contract every cell's
-        threshold is the residual floor (20-390 us here), and 5*sigma describes no cell (the old 5.219 us
-        was the pre-fix mixed-unit figure; PI steer on the qfgy rework). This derives the bound from the
-        measured session sigma; the generator hands the same sigma through the environment because the
-        staleness stage MOVES metrics.json aside before it runs the measuring command -- an arm that opened
-        the record would fail on a file the command is about to produce (measured: FileNotFoundError).
-        """
+    def _pair(self, side):
         import json
-        import os
-        pinned = os.environ.get("GPUSIM_QFGY_SESSION_FLOOR_US")
-        if pinned:
-            return float(pinned)
-        return M.LAUNCH_FACTOR * float(
-            json.loads((REPO / "experiments" / "gpu-sim-qfgy" / "metrics.json").read_text())[
-                "session_floor_us"])
+        path = REPO / "experiments" / "gpu-sim-qfgy" / ("pair_20261206_%s.jsonl" % side)
+        with path.open() as fh:
+            return [json.loads(line) for line in fh if line.strip()]
 
-    def _admit(self, rows, floor_us=0.0):
-        """Effective threshold = max(per-cell UNIT-CORRECT launch floor, the shared session floor)."""
-        admitted = 0
+    def _admit(self, rows, residual_us=None, budget_us=None):
+        """Admitted count (and, with budget_us, the admitted kernels and how many fit the budget)."""
+        kernels = []
         for r in rows:
-            # gpu-sim-qfgy ASK-4 item 3: the multiplier comes from the LIVE
-            # contract (measure.LAUNCH_FACTOR), never a literal here. A literal
-            # was measured invisible: changing the live factor 5 -> 4 at all
-            # four sites in measure.py left every arm passing, because the arms
-            # compared ratios against stored rows instead of consulting it.
-            # ASK-4 + the unit fix: the residual comes from the contract too (us),
-            # never from the corpus's stored ms value under a _us name.
-            residual_us = M.nearest_residual(float(r["size"]))
-            self.assertGreaterEqual(residual_us, 1.0,
-                                    "nearest_residual must return MICROSECONDS (the table is ms)")
-            derived = max(M.LAUNCH_FACTOR * max(float(r["within_std_us"]), residual_us), floor_us)
-            admitted += 1 if float(r["kernel_us"]) >= derived else 0
-        return admitted
+            residual = (M.nearest_residual(float(r["size"])) if residual_us is None else float(residual_us))
+            self.assertGreaterEqual(residual, 1.0,
+                                    "nearest_residual must return MICROSECONDS")
+            within = float(r.get("within_std_us", r.get("within_us", 0.0)) or 0.0)
+            derived = M.LAUNCH_FACTOR * max(within, residual)
+            if float(r["kernel_us"]) > 0 and not r.get("grid_capped") and float(r["kernel_us"]) >= derived:
+                kernels.append(float(r["kernel_us"]))
+        if budget_us is None:
+            return len(kernels)
+        return len(kernels), len([k for k in kernels if k <= budget_us]), sorted(round(k, 3) for k in kernels)
 
-    def test_the_pre_fix_corpus_admits_0_of_56_under_the_unit_correct_contract(self):
+    def test_the_pre_fix_corpus_admits_1_of_56_at_the_measured_floor(self):
         rows = [r for r in self._rows("measured_rows_v2.jsonl") if r["family"] == "divergent_branch"]
         self.assertEqual(len(rows), 56)
-        self.assertEqual(self._admit(rows), 0)
-
+        self.assertEqual(self._admit(rows), 1)
 
     def test_the_contract_constants_are_the_ones_the_arms_use(self):
-        """ASK-4 item 1/2: one source, and the arms READ it.
-
-        The contract's constants are named and the arms import them, so a change
-        to the multiplier or the warm-discard count is a change the arms see.
-        """
+        """ASK-4 item 1/2: one source, and the arms READ it."""
         self.assertEqual(M.LAUNCH_FACTOR, 5.0)
         self.assertEqual(M.SESSION_WARM, M.WARM_LAUNCHES)
         self.assertEqual(M.ROBUST_FACTOR, 1.4826)
 
     def test_robust_sigma_is_pinned_to_an_ABSOLUTE_value(self):
-        """ASK-4 item 4: a fixed series must produce a FIXED absolute sigma.
-
-        Ratio-only arms cancel a constant factor: the reviewer measured that
-        1.4826 -> 2.0 changed nothing. This arm pins the ABSOLUTE number, so the
-        factor is observable, and it also pins the warm-discard count by
-        checking that the discarded prefix does not influence the result.
-        """
-        # NOTE the length: warm() keeps a series WHOLE when trimming would gut it
-        # (len <= 2*WARM_LAUNCHES), so this fixture must be longer than that or it
-        # measures the untrimmed series -- measured: 10 samples gave 29.5us here.
+        """ASK-4 item 4: a fixed series must produce a FIXED absolute sigma."""
         warm_ms = [0.0100, 0.0102, 0.0098, 0.0101, 0.0099,
                    0.0100, 0.0101, 0.0099, 0.0100, 0.0100]
         sigma_us = M.robust_sigma_us([0.0500] * M.SESSION_WARM + warm_ms)
-        # MAD of the five warm values is 0.0001 ms -> 0.1 us; sigma = 1.4826*0.1
         self.assertAlmostEqual(sigma_us, 0.14826, places=6,
-                               msg="robust_sigma_us is not the named constant times "
-                                   "the MAD of the WARM trials")
-        # the cold prefix is discarded: the same warm series with a wildly
-        # different cold prefix yields the identical sigma
+                               msg="robust_sigma_us is not the named constant times the MAD of the WARM trials")
         self.assertAlmostEqual(
             M.robust_sigma_us([9.9] * M.SESSION_WARM + warm_ms), sigma_us, places=12,
             msg="the warm-discard count is not being applied")
 
-    def test_the_post_fix_corpus_admits_0_of_56_through_the_contract(self):
+    def test_the_post_fix_corpus_admits_1_of_56_through_the_contract(self):
         rows = [r for r in self._rows("measured_rows_v2_sessionfloor.jsonl") if r["family"] == "divergent_branch"]
         self.assertEqual(len(rows), 56)
-        self.assertEqual(self._admit(rows, floor_us=self._floor()), 0)
+        self.assertEqual(self._admit(rows), 1)
+
+    def test_the_pair_limbs_admit_11_and_13_at_the_measured_floor(self):
+        """THE ADMISSION RESULT (the rework's item A): 11/56 on the AFTER limb, 13/56 on the BEFORE.
+
+        13 is the BEFORE limb at the SAME live contract -- not 15, which is the instrument comparison
+        on the superseded table and lives in the record's row (i), never here.
+        """
+        after = self._pair("after")
+        before = self._pair("before")
+        self.assertEqual(len(after), 56)
+        self.assertEqual(len(before), 56)
+        self.assertEqual(self._admit(after), 11)
+        self.assertEqual(self._admit(before), 13)
+
+    def test_the_deleted_tables_78_us_admits_0_of_56_on_both_limbs(self):
+        """ITEM C, kept as EVIDENCE: the deleted table's 0.078 ms read honestly as 78 us.
+
+        This is the number that refuted the table (5 * 78 = 390 us against 45-48 us kernels) and it is
+        NOT the headline and NOT current admission. It is computed through an EXPLICIT residual
+        override, because the live contract no longer contains 78 us anywhere.
+        """
+        self.assertEqual(self._admit(self._pair("after"), residual_us=78.0), 0)
+        self.assertEqual(self._admit(self._pair("before"), residual_us=78.0), 0)
+
+    def test_the_headline_disjunction_admission_and_budget(self):
+        """ITEM D, the headline: the admitted cells are clean of the noise floor and OUTSIDE the budget.
+
+        11 of 56 admit; NONE of those 11 is within 40 us. A cell here can clear the noise floor or stay
+        inside the budget, not both -- that is what ptr5's m=32/64 arms have to change.
+        """
+        admitted, within_budget, kernels = self._admit(self._pair("after"), budget_us=40.0)
+        self.assertEqual(admitted, 11)
+        self.assertEqual(within_budget, 0,
+                         "the disjunction moved: an admitted cell now fits the 40 us budget")
+        self.assertEqual((kernels[0], kernels[-1]), (45.024, 48.064),
+                         "the admitted cells' measured kernel range moved")

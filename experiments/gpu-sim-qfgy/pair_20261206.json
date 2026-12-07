@@ -25,28 +25,67 @@
   "job_id": "20261206t144146-490d27ec",
   "session_floor_us": 6.404832,
   "unit_correct_admission": {
-    "label": "ADMISSION UNDER THE UNIT-CORRECT CONTRACT",
-    "before": {"admitted": 0, "of": 56},
-    "after": {"admitted": 0, "of": 56},
-    "why": "the pair's admitted cells are all size 16M, where the residual (0.027 ms) is 27 us and the floor is 5*27us = 135 us; their kernels are 45-48 us, so neither estimator admits a cell. The session sigma (1.281 us) is below the residual and does not bind.",
-    "threshold_stats": {"min_us": 20.0, "median_us": 135.0, "max_us": 390.0, "spread_pct": 274.1},
-    "derivation": "recomputed from this job's own rows (kernel_us, within_us, size) through the unit-corrected contract; no device re-run"
-  },
-  "withdrawn_claim": {
-    "quoted": "the 842% spread was the artifact and the 11/56 is a REAL PROPERTY OF THE ARMS (PI ruling, 2026-12-06 14:54)",
-    "status": "RETRACTED by the PI himself after the unit measurement (2026-12-06 16:46): with the unit corrected the pair admits 0/56 -- the 11 was an artifact of the SAME unit bug, in the opposite direction from what the ruling assumed: the bug made the threshold small, which is exactly why sub-floor cells appeared to pass. The 842% finding survives; the count does not."
+    "label": "ADMISSION UNDER THE LIVE CONTRACT (gpu-sim-6ofy's measured launch floor, RESIDUAL_US = 1.184 us)",
+    "before": {
+      "admitted": 13,
+      "of": 56
+    },
+    "after": {
+      "admitted": 11,
+      "of": 56
+    },
+    "why": "with the MEASURED floor the residual does not bind (1.184 us is smaller than every session sigma here), so every cell's threshold is 5 * its own sigma; the AFTER limb's one session sigma (1.280966 us) makes that 6.404832 us for every cell, and the 11 cells at 45.02-48.06 us clear it. The BEFORE limb's per-cell p95 sigmas do not share a value and admit 13.",
+    "threshold_stats": {
+      "min_us": 6.405,
+      "median_us": 6.405,
+      "max_us": 6.405,
+      "spread_pct": 0.0
+    },
+    "budget": {
+      "budget_us": 40.0,
+      "admitted": 11,
+      "of": 56,
+      "within_budget": 0,
+      "admitted_kernel_min_us": 45.024,
+      "admitted_kernel_max_us": 48.064,
+      "reading": "ADMISSION AND BUDGET ARE DISJOINT: none of the 11 admitted cells is inside the 40 us budget"
+    },
+    "derivation": "recomputed from this job's own rows (kernel_us, within_us, size) through the live contract; no device re-run"
   },
   "shortfall": {
     "admitted_median_kernel_us": 46.208,
     "rejected_median_kernel_us": 3.168,
-    "rejected_reason": "below_threshold (all 56 under the unit-correct contract; all 45 previously-rejected cells under the pre-fix floor)",
+    "rejected_reason": "below_threshold (all 45 rejected cells under the live contract)",
     "families": "divergent_branch (the only family in this corpus)",
-    "why": "the arm's signal is bimodal under the PRE-FIX floor: 11 cells run at ~46 us (above the mixed-unit 6.40 us floor), 45 run at ~3.2 us (below the EMPTY KERNEL's own launch floor ~6.4 us). Under the UNIT-CORRECT floor all 56 sit below 20-390 us: the 45 are unmeasurable at any honest threshold, and the 11 do real work but not enough to clear the corrected floor. The fix for both is more WORK per cell (gpu-sim-ptr5/21no), not a lower floor."
+    "why": "the arm's signal is bimodal: 11 cells run at 45.02-48.06 us (above the 6.405 us session threshold), 45 run at ~3.2 us (below the EMPTY KERNEL's own launch floor). The 11 clear the noise floor but exceed the 40 us budget, and the 45 are unmeasurable at any honest threshold: admission and budget are disjoint here. The fix for both is more WORK per cell (gpu-sim-ptr5/21no), not a lower floor."
   },
   "before_and_after_are_one_session_each": "BEFORE and AFTER each measured their own empty series in their own process; that is exactly the quantity whose between-process variance the session floor exists to stop propagating into every cell.",
   "the_15_is_the_luck_inflated_predecessor": "READ THIS BEFORE COMPARING 15 WITH 11: 15 is NOT the better predecessor and 11 is NOT a regression caused by the fix. The before estimator was an 842%-across-cell-spread instrument -- p95 at n=20 is the maximum sample, so one slow launch set each cell's threshold -- and it happened to admit FOUR EXTRA CELLS BY ACCIDENT. A 15-vs-11 difference produced by an 842%-spread instrument is not a measurement of anything; the within-sigma spread of 0.0% under the session estimator is.",
   "successor": {
     "bead": "gpu-sim-ptr5",
-    "why": "an unmet acceptance files the successor rather than being absorbed into a lowered bar: the v2 contract correctly implemented admits zero cells at these work levels, so the only path is MORE WORK per cell (m=32/64 arms). gpu-sim-21no is the same direction."
-  }
+    "why": "an unmet acceptance files the successor rather than being absorbed into a lowered bar: the live contract admits 11 cells that are all outside the 40 us budget, so the only path to a cell that is BOTH is MORE WORK per cell (m=32/64 arms). gpu-sim-21no is the same direction."
+  },
+  "evidence_deleted_table_at_78us": {
+    "label": "EVIDENCE FOR THE TABLE'S DELETION -- its own 0.078 ms read honestly as 78 us (NEVER admission)",
+    "before": {
+      "admitted": 0,
+      "of": 56
+    },
+    "after": {
+      "admitted": 0,
+      "of": 56
+    },
+    "why": "5 * 78 us = 390 us against kernels of 45-48 us. This is the number that refuted the table and the number the PI's 16:46 ruling used; it is kept as evidence, never as the headline. It is a RESIDUAL OVERRIDE, because the live contract no longer contains 78 us anywhere."
+  },
+  "withdrawn_claims": [
+    {
+      "quoted": "the 842% spread was the artifact and the 11/56 is a REAL PROPERTY OF THE ARMS (PI ruling, 2026-12-06 14:54)",
+      "status": "RETRACTED by the PI himself (2026-12-06 16:46). The estimator finding survives; the causal reading of 11 at 14:54 does not."
+    },
+    {
+      "quoted": "with the unit corrected, the pair admits 0/56 -- 5 * 27us = 135us against kernels of 45-48us (PI ruling, 2026-12-06 16:46)",
+      "status": "RETRACTED by this rework (2026-12-07): 27 us was the DELETED TABLE's 16 MiB value. At the measured floor (1.184 us) the same kernels clear the noise floor and the AFTER limb admits 11/56. The same 78 us constant was wrong in BOTH directions, so a ruling computed with it inherited one error or the other."
+    }
+  ],
+  "headline": "11 of 56 cells admit under the live contract; NONE of those 11 is within the 40 us budget (45.02-48.06 us). Admission and budget are disjoint at these work levels."
 }
