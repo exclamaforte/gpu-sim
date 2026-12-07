@@ -3,7 +3,7 @@ gpu-sim-qfgy: the launch floor's spread, measured once per session
 arms: 12 measured, 12 passed (12 passed)
 ledger rows: qfgy_session_floor
 
-contract: experiments/gpu-sim-8zqr/measure.py (sha 4222abb9deff), residual 1.184 us (20261206t234955-423de90d), factor 5
+contract: experiments/gpu-sim-8zqr/measure.py (sha 69e97da6cb94), residual 1.184 us (20261206t234955-423de90d), factor 5
 session SIGMA (a sigma, never a threshold) -- artifact corpus job 20261202t122702-990b9d47: 1.043750 us under session_mad_floor, which is BELOW the 1.184 us residual, so the residual BINDS there and the live-contract THRESHOLD is 5 * 1.184 = 5.920000 us. The pair's AFTER limb is a DIFFERENT session: sigma 1.280966 us, ABOVE the residual, so there the sigma binds and the threshold is 6.404832 us
 
 ARM OF RECORD (job 20261206t144146-490d27ec):
@@ -28,7 +28,7 @@ METRICS JSON:
   ],
   "contract": {
     "measure_py": "experiments/gpu-sim-8zqr/measure.py",
-    "measure_py_sha256_12": "4222abb9deff",
+    "measure_py_sha256_12": "69e97da6cb94",
     "launch_factor": 5.0,
     "residual_us": 1.184,
     "residual_measured_by": "experiments/gpu-sim-6ofy (gpqueue job 20261206t234955-423de90d)",

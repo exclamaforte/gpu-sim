@@ -8,7 +8,7 @@
       "nearest_residual_call_sites": 4,
       "obtains_residual": "RESIDUAL_US (this commit's change)",
       "path": "experiments/gpu-sim-8zqr/measure.py",
-      "residual_reference_lines": 14,
+      "residual_reference_lines": 12,
       "why": "the constant IS this file; every row measure.py writes from now on carries residual_us = 1.184 instead of the deleted table's 0.004-0.078. Its committed rows are not rewritten: experiments/gpu-sim-8zqr/metrics.json is a closed record of run-time rows."
     },
     {

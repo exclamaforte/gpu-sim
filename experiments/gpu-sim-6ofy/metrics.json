@@ -239,7 +239,7 @@
         "nearest_residual_call_sites": 4,
         "obtains_residual": "RESIDUAL_US (this commit's change)",
         "path": "experiments/gpu-sim-8zqr/measure.py",
-        "residual_reference_lines": 14,
+        "residual_reference_lines": 12,
         "why": "the constant IS this file; every row measure.py writes from now on carries residual_us = 1.184 instead of the deleted table's 0.004-0.078. Its committed rows are not rewritten: experiments/gpu-sim-8zqr/metrics.json is a closed record of run-time rows."
       },
       {
@@ -571,7 +571,7 @@
       "why_false": "the grep substring 'import measure' also matches 'import measurement_stats' and 'import measure_contention'; none of the four references nearest_residual or a RESIDUAL table"
     },
     "regenerate": "python3 experiments/gpu-sim-6ofy/scan_consumers.py --write",
-    "sha256": "cf42a373d6346635458b77854ad79a599d21c1b9abda1973cbecf02037da0386",
+    "sha256": "72c16c8e99edb5e5630faa58522c0fa12a4614ad6703094c28142834a5349871",
     "what": "every file that can see the launch residual, and what RESIDUAL_US = 1.184 does to it"
   },
   "corpus_shape": {
