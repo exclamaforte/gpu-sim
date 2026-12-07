@@ -1,0 +1,22 @@
+{
+  "bead": "gpu-sim-smhb",
+  "ts_jobs": [],
+  "gpu_used": false,
+  "cpu_only": true,
+  "why_no_gpu": "the bridge is asked in-process and answered by the fake runtime, the fake driver's memfd and the verbs shim; no device call is made, so a GPU would measure nothing and holding the queue's only slot for host-side work is what the fair-share rule forbids.",
+  "cpu_runs": [
+    {
+      "command": "bash experiments/gpu-sim-smhb/run.sh --measure",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-smhb/output.log",
+      "what": "arm 1 (forwarding enabled): runtime cuMemAlloc -> cudaGetDriverEntryPoint forwards cuMemGetHandleForAddressRange -> a real memfd -> ibv_reg_dmabuf_mr moves the counter -> byte-identical transfer both ways; arm 2 (NEGATIVE CONTROL, libnogdr.so preloaded): the ask FAILS and the registration/transfer assertions are never reached"
+    },
+    {
+      "command": "python3 -m pytest tests/test_smhb_gdr_through_runtime.py -q",
+      "exit_code": 0,
+      "what": "the same two arms as suite tests, through the same arm.py build recipe"
+    }
+  ],
+  "wall_bound_s": 300,
+  "wall_bound_note": "two builds (six sources + shim + probe + preload) and two probe runs measured ~6 s total; the bound exists so a loaded box cannot be misread as a failing arm."
+}

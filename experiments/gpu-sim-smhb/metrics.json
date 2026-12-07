@@ -1,0 +1,22 @@
+{
+  "bead": "gpu-sim-smhb",
+  "gpu_used": false,
+  "cpu_only": true,
+  "bridge": "cudaGetDriverEntryPoint(cuMemGetHandleForAddressRange) -> memfd -> ibv_reg_dmabuf_mr -> bytes",
+  "arms": {
+    "forwarded": {"exit": 0, "assertions_ok": 8, "assertions_fail": 0, "result": "PASS"},
+    "negative_control": {"exit": 1, "assertions_ok": 1, "assertions_fail": 1, "result": "PASS"}
+  },
+  "negative_control_expects": {"ask_fails": true, "registration_never_reached": true, "transfer_never_reached": true},
+  "measured_assertions": [
+    "the buffer came from the fake RUNTIME's pool (cuMemAlloc)",
+    "cudaGetDriverEntryPoint forwards cuMemGetHandleForAddressRange",
+    "the forwarded entry point hands back a REAL fd",
+    "registering THAT fd moves the dmabuf counter",
+    "the MR maps the same bytes as the runtime allocation",
+    "writes through the MR are visible through the runtime pointer",
+    "writes through the runtime pointer are visible through the MR",
+    "transfer through the MR is byte-identical"
+  ],
+  "not_measured_here": "the NCCL-level arm (NCCL_DEBUG=INFO GDR line) -- the library that arm installs as libcudart (libfakegpu.so) exports no cudaGetDriverEntryPoint at all; see bd comment on the bead"
+}
