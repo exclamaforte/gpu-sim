@@ -82,9 +82,18 @@ def build_row(d, scale_trials, empty_trials):
     grid_limits.grid_capped symbol (runtime lookup), so a monkeypatch is
     honored and its verdict reaches the row.
     """
+    # gpu-sim-ptr5: with a --passes K build, each trial is ONE event pair around K launches, so the
+    # series is the TIMED TOTAL of K passes (the driver prints that as time_ms_total; on K=1 it is
+    # time_ms, unchanged). kernel_us keeps its meaning -- the timed kernel time of the row -- and the
+    # per-pass figure is ADDED beside it so a reader cannot mistake K for a floor divisor.
+    passes = int(d.get("passes", 1))
+    if passes < 1:
+        raise SystemExit("spec %s: passes=%d is not a launch count" % (d.get("family"), passes))
     scale_med_ms = med(warm(scale_trials))
     empty_med_ms = floor_ms(empty_trials)
     kernel_us = (scale_med_ms - empty_med_ms) * 1000.0
+    kernel_us_total = kernel_us
+    kernel_us_per_pass = (kernel_us_total / passes) if passes else kernel_us_total
     floor_jitter_us = 0.0
     if empty_trials:
         _w = sorted(warm(empty_trials))
@@ -99,6 +108,10 @@ def build_row(d, scale_trials, empty_trials):
     # gpu-sim-6ofy: the launch floor, already in us, so both terms of the max() below are us. The
     # argument is kept at the call site only so a reader can see that NOTHING selects on it.
     residual = nearest_residual(d["problem_size"])
+    # THE FLOOR IS COMPARED WITH THE TIMED TOTAL, NEVER WITH THE PER-PASS FIGURE: K exists to make
+    # the timed region separable from a launch, which is a statement about the TOTAL; dividing the
+    # floor by K would make admission easier the more passes a cell did, which is the arithmetic
+    # equivalent of measuring launches instead of work.
     threshold = 5 * max(within_us, residual) if (within_us > 0 or residual > 0) else 0.0
     md = d.get("metadata", {})
     compute_bound = bool(md.get("compute_bound", False))
@@ -126,6 +139,11 @@ def build_row(d, scale_trials, empty_trials):
         "block": d["block"][0] * d["block"][1] * d["block"][2] if len(d["block"]) >= 3 else d["block"][0],
         "grid": d["grid"],
         "kernel_us": kernel_us,
+        # gpu-sim-ptr5: passes=K, the timed TOTAL and the per-pass figure. kernel_us stays equal to
+        # kernel_us_total so a K=1 row is byte-identical to what it was before this mode existed.
+        "passes": passes,
+        "kernel_us_total": kernel_us_total,
+        "kernel_us_per_pass": kernel_us_per_pass,
         "dispatch_us": empty_med_ms * 1000.0,
         "empty_p05_ms": (sorted(empty_trials)[max(0, int(len(empty_trials) * 0.05))] if empty_trials else None),
         "empty_p95_ms": (sorted(empty_trials)[min(len(empty_trials) - 1, int(len(empty_trials) * 0.95))] if empty_trials else None),
@@ -150,9 +168,11 @@ def build_row(d, scale_trials, empty_trials):
     return row
 
 def gate_decision(row, compute_bound_families=("gemm_naive", "matmul")):
+    """Admission from a row. gpu-sim-ptr5: the comparison is on kernel_us_total (the timed total),
+    so a K-pass row is judged on the work it did, not on one pass of it."""
     """Shared gate decision for a measured row dict. Returns (usable, threshold, gc, reason).
     Used by run.sh and gen_ac3.py to avoid copying the rule."""
-    kernel_us = row["kernel_us"]
+    kernel_us = row.get("kernel_us_total", row["kernel_us"])
     within = row["within_std_us"]
     residual = row["residual_us"]
     family = row.get("family", "")
@@ -180,6 +200,61 @@ def gate_decision(row, compute_bound_families=("gemm_naive", "matmul")):
     return usable, threshold, gc, reason
 
 
+def parse_trials(stdout, passes, name="binary"):
+    """Trial series from one run's stdout, in the row's own unit (the TIMED TOTAL for K>1).
+
+    gpu-sim-ptr5 SMOKE FINDING (job 20261207t051348-451a6b61): the harness prepends its own JSON
+    telemetry to a run's stdout -- `{"mem": {...}}` -- so "a JSON line" is NOT "a trial". The first
+    cut of the K check read the mem line, saw no "k" field, defaulted it to 1 and refused a perfectly
+    good K=2 binary ("binary launched k=1 but the manifest says passes=2"). Only a line carrying
+    time_ms is a trial; everything else is telemetry and is skipped.
+    """
+    trials = []
+    for line in stdout.splitlines():
+        line = line.strip()
+        if not line.startswith("{"):
+            continue
+        try:
+            o = json.loads(line)
+        except Exception:
+            continue
+        if "time_ms" not in o:
+            continue                       # harness telemetry (mem/counters), not a trial
+        k_seen = int(o.get("k", 1))
+        if k_seen != passes:
+            raise SystemExit(f"{name}: binary launched k={k_seen} but the manifest says "
+                             f"passes={passes}; refusing to label the row")
+        if k_seen > 1:
+            if "time_ms_total" not in o:
+                raise SystemExit(f"{name}: k={k_seen} but no time_ms_total in the trial line; the "
+                                 f"binary predates the total field, so the total cannot be recovered "
+                                 f"without inventing a factor -- rebuild it")
+            trials.append(o["time_ms_total"])
+        else:
+            trials.append(o["time_ms"])
+    return trials
+
+
+def within_budget(row, budget_us=40.0):
+    """gpu-sim-ptr5: the budget is checked against the TIMED TOTAL, the same quantity the floor is
+    compared with. A K-pass cell costs what its timed region costs; dividing by K here would be the
+    same mistake as dividing the floor."""
+    return float(row.get("kernel_us_total", row["kernel_us"])) <= budget_us
+
+
+def resolve_passes(specs, requested=None):
+    """The manifest is the authority on K (it is compiled into the launcher); `requested` may only
+    CONFIRM it. Returns the single K of the corpus, or raises SystemExit naming the disagreement."""
+    seen = {int(d.get("passes", 1)) for d in specs}
+    if len(seen) > 1:
+        raise SystemExit(f"manifest mixes passes values {sorted(seen)}; one corpus has one K")
+    k = next(iter(seen)) if seen else 1
+    if requested is not None and requested != k:
+        raise SystemExit(f"--passes {requested} does not match the manifest ({k}); K is compiled into "
+                         f"the launcher, so rebuild the corpus instead of relabelling it")
+    return k
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--build-dir", default=None)
@@ -188,12 +263,18 @@ def main():
                     help="allow a partial run (some specs skipped) to exit 0")
     ap.add_argument("--strict", action="store_true",
                     help="exit non-zero if any row has a non-positive kernel_us")
+    ap.add_argument("--passes", type=int, default=None,
+                    help="gpu-sim-ptr5: assert the manifest was built with this many launches per "
+                         "timed event pair. K is compiled into the launcher, so this can only "
+                         "CONFIRM the manifest, never override it -- a row must not claim a K it was "
+                         "not measured at.")
     args = ap.parse_args()
     here = Path(__file__).resolve().parent
     build = Path(args.build_dir) if args.build_dir else (here / "build")
     out = Path(args.out) if args.out else (here / "measured.jsonl")
     manifest = json.loads((build / "manifest.json").read_text())
     specs = manifest["specs"]
+    resolve_passes(specs, args.passes)
     if not specs:
         print(f"manifest lists no specs: {build}/manifest.json", flush=True)
         raise SystemExit(1)
@@ -217,6 +298,7 @@ def main():
     fh = None
     try:
         for d in specs:
+            passes = int(d.get("passes", 1))
             key = (d["family"], d["build_idx"])
             if key in done:
                 continue
@@ -251,16 +333,7 @@ def main():
                     fh = open(out, "a")
                 fh.write(json.dumps(row) + "\n"); fh.flush()
                 continue
-            scale_trials = []
-            for line in res.stdout.splitlines():
-                line = line.strip()
-                if line.startswith("{"):
-                    try:
-                        o = json.loads(line)
-                        if "time_ms" in o:
-                            scale_trials.append(o["time_ms"])
-                    except:
-                        pass
+            scale_trials = parse_trials(res.stdout, passes, exe.name)
             if len(scale_trials) < 10:
                 n_failed += 1
                 row = {"family": d["family"], "build_idx": d["build_idx"], "error": f"few_trials {len(scale_trials)}", "target_usable": False}

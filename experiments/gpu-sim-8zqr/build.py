@@ -39,7 +39,13 @@ def main():
     ap.add_argument("--n-per-family", type=int, default=120)
     ap.add_argument("--min-size", type=int, default=0)
     ap.add_argument("--build-dir", default=None)
+    ap.add_argument("--passes", type=int, default=1,
+                    help="gpu-sim-ptr5: launches of the kernel INSIDE one timed event pair. The "
+                         "driver already supports k>1; the manifest records it so measure.py can "
+                         "label rows and so a row can never claim a K it was not measured at.")
     args = ap.parse_args()
+    if args.passes < 1:
+        ap.error("--passes must be >= 1")
     build = Path(args.build_dir) if args.build_dir else (HERE / "build")
     build.mkdir(parents=True, exist_ok=True)
     (build / "bin").mkdir(exist_ok=True)
@@ -53,7 +59,8 @@ def main():
             d = dict(d)
             d["family"] = fam
             try:
-                prog = synthesize({k: d[k] for k in ("source", "kernel_name", "grid", "block", "args", "problem_size", "shared_mem_bytes", "op_type", "metadata")})
+                prog = synthesize({k: d[k] for k in ("source", "kernel_name", "grid", "block", "args", "problem_size", "shared_mem_bytes", "op_type", "metadata")},
+                              k=args.passes)
             except Exception as e:
                 print(f"  synth fail {fam} {i}: {e}", flush=True)
                 continue
@@ -64,6 +71,10 @@ def main():
                 continue
             d["exe"] = str(exe)
             d["build_idx"] = i
+            # gpu-sim-ptr5: K is a property of the BUILD (it is compiled into the launcher), so the
+            # manifest carries it and measure.py reads it instead of being told a number that could
+            # disagree with the binary.
+            d["passes"] = args.passes
             n = d["problem_size"]
             grid = d["grid"]; block = d["block"]
             if fam == "gemm_naive":
