@@ -1,0 +1,14 @@
+{
+  "bead": "gpu-sim-qseq",
+  "measurement_version": 1,
+  "jobs": [],
+  "cpu_runs": [
+    {
+      "command": "python3 experiments/gpu-sim-qseq/plants.py --record",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-qseq/output.log",
+      "what": "the record: builds the 7q3w.4 citation fixture (a declared citation saying 'delta metrics.json only' while four files changed after the cited tip), judges the SAME fixture with main's checker (rc 0 -- the defect) and this branch's checker (rc != 0 -- the fix), and writes metrics.json, plants.json and output.log (its own stdout). The fixture's commit dates are PINNED (plants.py FIXTURE_DATE) because plants.json's the commitish claim key is a declared output: without that, every run wrote a different sha and the record was unreproducible by construction."
+    }
+  ],
+  "note": "No device and no gpqueue job: every number in this record is a CPU-side reproduction on a fixture repo of about eight files under .lab/tmp, so there is nothing to queue. The arms that hold the rule live in tests/test_qseq_delta_claim.py and run in the unit suite (and inside the gate's own paired run), not in this record."
+}

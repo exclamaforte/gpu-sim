@@ -1,0 +1,22 @@
+{
+  "bead": "gpu-sim-qseq",
+  "claim": "a DECLARED gate citation's delta prose is compared with git instead of only being required to exist; the exact 7q3w.4 sentence that passed on main fails on this branch",
+  "plant": {
+    "script": "plants.py",
+    "transcript": "plants.json",
+    "fixture": "the 7q3w.4 citation shape -- a declared citation saying 'delta metrics.json only' while the D1 rename followed it",
+    "files_changed_after_gate": 5,
+    "code_files_changed_after_gate": 4,
+    "old_checker_ref": "main",
+    "old_checker_rc": 0,
+    "new_checker_rc": 1,
+    "defect_reproduced": true
+  },
+  "rule": {
+    "named_paths": "every path named in a delta clause must appear in git diff --name-only tip..HEAD",
+    "only_or_none": "'only'/'none' additionally requires the whole diff (minus the artifact's own metrics.json/job.json) to be claimed",
+    "stated_count": "a 'N files' count must equal the paths it lists, or the files it counts",
+    "scope": "records this branch modifies, with a cited tip that is HEAD or an ancestor; a rebased tip is reported not-checkable rather than passed or failed; landed records are not re-judged"
+  },
+  "gate": "none -- this branch changes scripts/ and tests/ plus this record; the host's fs-metadata headroom guard is red, so no gate run was fired and none is claimed. The plant reproduces the before/after on both checkers with no gate."
+}

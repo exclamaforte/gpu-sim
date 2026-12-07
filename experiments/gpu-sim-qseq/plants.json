@@ -1,0 +1,26 @@
+{
+  "fixture": "the 7q3w.4 citation shape: `delta metrics.json only` while the D1 rename followed",
+  "fixture_id": "2148dd2f",
+  "fixture_id_note": "the fixture's own id inside the throwaway .lab/tmp repo; NOT an object of this repo",
+  "fixture_content_sha": "3f2dfc1f786a07421c725407f53be958b18f84e60735204c88cf341774e71402",
+  "files_changed_after_gate": 5,
+  "files_changed_after_gate_names": [
+    "experiments/x/metrics.json",
+    "fabric_spec.py",
+    "nccl_cost.py",
+    "shim/gen_spec.py",
+    "specs/b300_8x8.json"
+  ],
+  "old_checker": {
+    "ref": "main",
+    "rc": 0
+  },
+  "new_checker": {
+    "ref": "this branch",
+    "rc": 1
+  },
+  "new_checker_said": [
+    "INVALID: experiments/x/metrics.json: delta claims only experiments/x/metrics.json but the diff also changed: fabric_spec.py, nccl_cost.py, shim/gen_spec.py, specs/b300_8x8.json"
+  ],
+  "defect_reproduced": true
+}
