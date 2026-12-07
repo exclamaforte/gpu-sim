@@ -32,47 +32,19 @@ mkdir -p "$GATE_TMP" || { echo "gate: cannot create $GATE_TMP" >&2; exit 1; }
 
 # gpu-sim-pdvc: an abort BEFORE the stage loop still owes the reader a status line -- otherwise the
 # absence of the summary is indistinguishable from a killed or truncated run.
+# gpu-sim-hkro (PI 2026-12-06): it also owes the reader the REASON and WHERE. The 18:48 records
+# carried stages_passed 0 / stages_failed 0 / suite_ran false and no reason, so a reader (or a land
+# predicate) could not tell "stopped because a guard refused" from "ran and had nothing to do".
+# ABORT_REASON is set here, with the CALLER's line, and end_report writes it to RUN.json.
+ABORT_REASON=""
 abort_early() {
+  ABORT_REASON="$* [scripts/gate.sh:${BASH_LINENO[0]}]"
   echo "GATE ABORTED: $*" >&2
   echo "hard: 0 passed, 0 failed, 0 skipped (no stage ran: the gate aborted before the stage loop)"
+  # the EXIT trap's summary would print this exact line again; one copy is the line a human quotes
+  summary_printed=1
   exit 1
 }
-# Preflight: /dev/shm utilisation (gpu-sim-e5w2). Reclaim is in shm_preflight.py
-# so it can be exercised directly by tests (behavioural, not a source scan).
-if [ -d /dev/shm ]; then
-  python3 scripts/shm_preflight.py --dir /dev/shm --threshold "${SHM_THRESHOLD_PCT:-80}"
-  rc=$?
-  if [ "$rc" -ne 0 ]; then
-    abort_early "shared-memory preflight refused (see the message above)"
-  fi
-fi
-# Preflight: reap leaked append-only worktrees (gpu-sim-k3gb).
-python3 scripts/reap_appendonly_worktrees.py || \
-  echo "PREFLIGHT: append-only worktree reaper failed (see message above); gate continues with un-reaped worktrees" >&2
-# gpu-sim-c3hd: reclaim leaked scratch under .lab/tmp (pytest basetemp trees, gate
-# scratch, lab-suite-* dirs). The classifier never touches a directory a live
-# process owns -- cwd OR cmdline -- never follows a symlink, and prunes anything
-# inside a checked-out tree; the age floor is 48h. Without this the box refills
-# btrfs METADATA and rename() starts failing with ENOSPC while df reports tens of
-# GiB free (gpu-sim-cywp), which is how a whole session gets lost.
-python3 scripts/reap_scratch_labs.py --apply --older-than-hours 48 || \
-  echo "PREFLIGHT: scratch reaper failed (see message above); gate continues with un-reaped scratch" >&2
-# gpu-sim-18dj: REFUSE before the suite when this box cannot survive it. The suite's peak is
-# ~0.542 GiB of metadata and rename() died at 0.512 GiB free, so a gate started inside that band
-# cannot finish: it spends the suite and only then fails the "fs metadata headroom" stage, which is
-# declared near the END of the stage list. Merely MOVING that stage up is not enough, and that is
-# measured rather than assumed: run_hard COUNTS a failure and returns 0 (see run_hard below), so
-# the suite would run anyway. This preflight is the refusal; it costs ~0.2 s on a healthy box.
-# The declared stage stays where it is -- that one is the post-gate reading, and the declared-run
-# manifest counts it (gpu-sim-nfxi).
-if ! python3 scripts/check_fs_headroom.py; then
-  abort_early "fs metadata headroom is below the floor: the stage loop is NOT started, so the suite is not run (the suite peaks at ~0.54 GiB of metadata and would die mid-run). Apply the remedy list above, then re-run the gate. gpu-sim-18dj"
-fi
-
-GATE_LOG="$GATE_TMP/gate.$$.out"
-if ! : > "$GATE_LOG" 2>/dev/null; then
-  abort_early "cannot write $GATE_LOG (filesystem full or read-only)"
-fi
 
 snapshot_raw() {
   local raw="$1"
@@ -86,10 +58,25 @@ snapshot_raw() {
 }
 
 snapshot_paths() {
+  # gpu-sim-hkro (reviewer ruling 2026-12-06, the false-positive half of the dirty guard): .lab is NOT
+  # what a gate grades -- snapshot_raw has known that since gpu-sim-4l2s, and a second notion of dirt
+  # here made the guard refuse every gate run with untracked .lab state (the repo root is full of it).
+  # The pathspec is the fix; the negative-control arm creates a non-ignored .lab file and asserts the
+  # gate does not abort and still records a real stage count.
   {
-    git -C "$gate_root" status --porcelain=v1 2>/dev/null | sed 's/^...//' | sed 's/.* -> //'
-    git -C "$gate_root" diff --name-only HEAD 2>/dev/null
+    git -C "$gate_root" status --porcelain=v1 -- . ':!.lab' 2>/dev/null | sed 's/^...//' | sed 's/.* -> //'
+    git -C "$gate_root" diff --name-only HEAD -- . ':!.lab' 2>/dev/null
   } | sort -u | tr '\n' ' ' | sed 's/ $//'
+}
+
+confirmed_dirty_paths() {
+  # gpu-sim-hkro (PI 2026-12-07): the CLASSIFIER lives in scripts/gate_dirty.py, because the
+  # question has three answers and a shell one-liner can only express two. Measured here: five
+  # gate runs aborted at 12:26-12:40Z naming three files whose bytes were identical to HEAD --
+  # `! git diff --quiet` folds "git could not answer" (rc>=2: stale/corrupt index, a concurrent
+  # writer) into "the bytes differ" (rc=1). The module refreshes the stat cache first, keeps the
+  # two answers apart, and prints only the paths; the caller decides.
+  python3 scripts/gate_dirty.py --root "$gate_root"
 }
 
 start_raw="$GATE_TMP/dirty_start_raw.$$"
@@ -121,6 +108,37 @@ end_report() {
     print_summary
     summary_printed=1
   fi
+  # gpu-sim-hkro: write down WHAT THIS RUN WAS on EVERY exit path. This trap is
+  # installed BEFORE any preflight can abort (the trap sits after the record
+  # functions below), so an abort before the stage loop is recorded too. The
+  # first measured defect (verdict on dbb04ed2) was that gate.sh never called the
+  # writer at all; the second (verdict on 7cb0578c) was that the trap was
+  # installed AFTER the two abort_early exits, so the early aborts wrote nothing
+  # -- an arm exercising only the stage-loop exit is the same defect as a
+  # headroom guard after the suite. Without the record, every new gate dir stayed
+  # 'legacy', the citation checker called that UNVERIFIABLE, and a --fast dir with
+  # a red stage could still be cited as if it said nothing had gone wrong.
+  local _suite_ran=false _exec="${EXECUTED[*]:-}"
+  if [ "${FAST:-0}" -eq 0 ] && [[ " $_exec " == *" pytest tests/ "* ]]; then
+    _suite_ran=true
+  fi
+  local _abort_args=() _stage_args=() _expected
+  [ -n "${ABORT_REASON:-}" ] && _abort_args=(--aborted-early "$ABORT_REASON")
+  # how many DECLARED stages this mode runs: the whole list, minus the suite in --fast. Computed at
+  # exit time (the list is assigned later in the file) and 0 when the trap fires before it exists.
+  _expected=${#_DECLARED_ALL[@]}
+  [ "${FAST:-0}" -eq 1 ] && [ "$_expected" -gt 0 ] && _expected=$((_expected-1))
+  if [ ${#STAGE_OUT[@]} -gt 0 ]; then
+    local _one
+    for _one in "${STAGE_OUT[@]}"; do _stage_args+=(--stage "$_one"); done
+  fi
+  [ "$_expected" -gt 0 ] && _stage_args+=(--expected-stages "$_expected")
+  python3 scripts/gate_record.py --dir "$GATE_RUN_LOG_DIR" \
+    --mode "$([ "${FAST:-0}" -eq 1 ] && echo fast || echo full)" \
+    --suite-ran "$_suite_ran" \
+    --passed "${pass:-0}" --failed "${fail:-0}" --advisory "${advisory:-0}" \
+    --tip "$gate_tip" --started "${gate_ts:-}" "${_abort_args[@]}" "${_stage_args[@]}" || \
+    echo "GATE RECORD: could not write RUN.json into $GATE_RUN_LOG_DIR (the gate continues)" >&2
   local end_raw="$GATE_TMP/dirty_end_raw.$$"
   snapshot_raw "$end_raw"
   local end_digest end_paths
@@ -136,18 +154,44 @@ end_report() {
     rc=1
   fi
   echo "gate logs: $GATE_RUN_LOG_DIR"
-  rm -f "$GATE_LOG" "$start_raw" "$end_raw"
+  # gpu-sim-hkro: the EXIT trap can fire BEFORE GATE_LOG is assigned (an abort in the
+  # dirty-at-start guard does exactly that), and set -u turns the cleanup into an
+  # "unbound variable" traceback on the refusal path. Measured in the arm that drives
+  # that refusal: the record was right and the console said the guard had crashed.
+  rm -f "${GATE_LOG:-}" "$start_raw" "$end_raw"
   exit $rc
 }
-trap end_report EXIT
 
 pass=0; fail=0; advisory=0
 declare -a FAILED=() ADVISED=() DEFERRED_STAGES=()
+# NOTE: _DECLARED_ALL must exist BEFORE the EXIT trap is installed -- an abort before the stage loop
+# still records expected_stages, so a 0-stage record says "0 of 19", not "0 of 0".
+# DECLARED: independent, human-maintained list of hard stage names (order irrelevant).
+#
+# gpu-sim-nfxi: this list is written ONCE. It used to be written three times (a base copy
+# plus a per-mode copy for --fast and for the full gate), and gpu-sim-0fr1's new "shard
+# format" stage was added to two of the three -- so --fast was green (13 ran, 13 declared)
+# while the FULL gate went red (14 ran, 13 declared) on main. Adding a stage is now a
+# ONE-place edit, and the mode only decides whether "pytest tests/" is excluded.
+_DECLARED_ALL=("pytest tests/" "docs section 0 vs model" "append-only records"
+  "close_audit unchanged" "close audit (concrete artifacts)"
+  "interposer guard uniqueness" "all shim freshness" "prose-number provenance"
+  "claims register" "radius prose" "no vacuous assertions" "gate citations"
+  "trunk refs agree" "shard format" "fs metadata headroom" "blob size"
+  "metrics staleness (re-measured)"
+    "nccl demo control"
+  "gate citation scope"
+  "deletes landed")
+
 deferred=0
 summary_printed=0
 
 RAN=()
 EXECUTED=()
+# gpu-sim-hkro (reviewer re-measure, 2026-12-06): the record carries the stage LIST, not only the
+# counts -- "3 stages" without names can be a truncated gate or a scoped one, and only the names let
+# a reader (or is_landable) see the subset. STAGE_OUT entries are "name|outcome".
+STAGE_OUT=()
 
 print_summary() {  # gpu-sim-pdvc: the line a human quotes; it MUST appear on every exit path
   if [ "${#RAN[@]}" -eq 0 ]; then
@@ -166,21 +210,73 @@ print_summary() {  # gpu-sim-pdvc: the line a human quotes; it MUST appear on ev
     printf 'advisory (pre-existing, tracked elsewhere): %s\n' "${ADVISED[*]}"
   fi
 }
-# DECLARED: independent, human-maintained list of hard stage names (order irrelevant).
-#
-# gpu-sim-nfxi: this list is written ONCE. It used to be written three times (a base copy
-# plus a per-mode copy for --fast and for the full gate), and gpu-sim-0fr1's new "shard
-# format" stage was added to two of the three -- so --fast was green (13 ran, 13 declared)
-# while the FULL gate went red (14 ran, 13 declared) on main. Adding a stage is now a
-# ONE-place edit, and the mode only decides whether "pytest tests/" is excluded.
-_DECLARED_ALL=("pytest tests/" "docs section 0 vs model" "append-only records"
-  "close_audit unchanged" "close audit (concrete artifacts)"
-  "interposer guard uniqueness" "all shim freshness" "prose-number provenance"
-  "claims register" "radius prose" "no vacuous assertions" "gate citations"
-  "trunk refs agree" "shard format" "fs metadata headroom" "blob size"
-  "metrics staleness (re-measured)"
-    "nccl demo control"
-  "deletes landed")
+
+# gpu-sim-hkro: the EXIT trap is installed HERE -- after end_report/print_summary and the counters
+# are defined, and BEFORE any preflight can call abort_early. Measured defect (reviewer verdict on
+# 7cb0578c): the trap was installed after the shm preflight and the log-creation abort, so an early
+# abort wrote no RUN.json; the arms below force both aborts and assert the record exists.
+trap end_report EXIT
+
+# gpu-sim-hkro (PI 2026-12-06): the cheapest guard that can stop a gate, and the one the 18:48
+# hypothesis named -- refuse a DIRTY worktree, and say so in the record. A gate on a dirty tree is
+# grading a tip the tree does not describe; the digest check at the end catches a tree that changes
+# DURING the run, this catches one that was already changed before it started.
+start_dirty="$(confirmed_dirty_paths)"
+dirty_rc=$?
+if [ "$dirty_rc" -eq 1 ] && [ -n "$start_dirty" ]; then
+  abort_early "worktree is dirty at start (${start_dirty})"
+fi
+if [ "$dirty_rc" -eq 2 ]; then
+  # reviewer item: rc=2 can coexist with REAL dirt (a dirty path plus a path git could
+  # not answer for). Name both, so the record never hides the dirty half.
+  abort_early "cannot tell whether the worktree is dirty at start: git could not answer (the path, the rc and git's message are printed above; classifier scripts/gate_dirty.py). A git FAILURE is not evidence that the tree changed, so the UNKNOWN half is refused as UNKNOWN, not as dirty -- dirty paths in the same run: ${start_dirty:-none}"
+fi
+if [ "$dirty_rc" -ne 0 ]; then
+  abort_early "the dirty-at-start guard itself failed (scripts/gate_dirty.py exit ${dirty_rc})"
+fi
+if [ -n "${start_paths:-}" ] && [ -z "$start_dirty" ]; then
+  echo "GATE DIRTY-AT-START: git named '${start_paths}' but the CONTENT matches HEAD (stale stat); not gating on it"
+fi
+echo "GATE DIRTY-AT-START CONFIRMED: ${start_dirty:-none}"
+
+# Preflight: /dev/shm utilisation (gpu-sim-e5w2). Reclaim is in shm_preflight.py
+# so it can be exercised directly by tests (behavioural, not a source scan).
+if [ -d /dev/shm ]; then
+  python3 scripts/shm_preflight.py --dir /dev/shm --threshold "${SHM_THRESHOLD_PCT:-80}"
+  rc=$?
+  if [ "$rc" -ne 0 ]; then
+    abort_early "shared-memory preflight refused (see the message above)"
+  fi
+fi
+# Preflight: reap leaked append-only worktrees (gpu-sim-k3gb).
+python3 scripts/reap_appendonly_worktrees.py || \
+  echo "PREFLIGHT: append-only worktree reaper failed (see message above); gate continues with un-reaped worktrees" >&2
+# gpu-sim-c3hd: reclaim leaked scratch under .lab/tmp (pytest basetemp trees, gate
+# scratch, lab-suite-* dirs). The classifier never touches a directory a live
+# process owns -- cwd OR cmdline -- never follows a symlink, and prunes anything
+# inside a checked-out tree; the age floor is 48h. Without this the box refills
+# btrfs METADATA and rename() starts failing with ENOSPC while df reports tens of
+# GiB free (gpu-sim-cywp), which is how a whole session gets lost.
+python3 scripts/reap_scratch_labs.py --apply --older-than-hours 48 || \
+  echo "PREFLIGHT: scratch reaper failed (see message above); gate continues with un-reaped scratch" >&2
+
+GATE_LOG="$GATE_TMP/gate.$$.out"
+if ! : > "$GATE_LOG" 2>/dev/null; then
+  abort_early "cannot write $GATE_LOG (filesystem full or read-only)"
+
+fi
+
+# gpu-sim-18dj: REFUSE before the suite when this box cannot survive it. The suite's peak is
+# ~0.542 GiB of metadata and rename() died at 0.512 GiB free, so a gate started inside that band
+# cannot finish: it spends the suite and only then fails the "fs metadata headroom" stage, which is
+# declared near the END of the stage list. Merely MOVING that stage up is not enough, and that is
+# measured rather than assumed: run_hard COUNTS a failure and returns 0 (see run_hard below), so
+# the suite would run anyway. This preflight is the refusal; it costs ~0.2 s on a healthy box.
+# The declared stage stays where it is -- that one is the post-gate reading, and the declared-run
+# manifest counts it (gpu-sim-nfxi).
+if ! python3 scripts/check_fs_headroom.py; then
+  abort_early "fs metadata headroom is below the floor: the stage loop is NOT started, so the suite is not run (the suite peaks at ~0.54 GiB of metadata and would die mid-run). Apply the remedy list above, then re-run the gate. gpu-sim-18dj"
+fi
 run_hard() {  # name, command...
   local name="$1"; shift
   RAN+=("$name")
@@ -208,6 +304,7 @@ run_hard() {  # name, command...
     cp "$GATE_LOG" "$check_log" 2>/dev/null || true
     cp "$GATE_LOG" "$run_log" 2>/dev/null || true
     echo "DEFERRED"
+    STAGE_OUT+=("$name|deferred")
     deferred=$((deferred+1)); DEFERRED_STAGES+=("$name")
     grep -m1 -E 'DEFERRED \(host memory\)|DEFERRED:' "$GATE_LOG" 2>/dev/null | sed 's/^/    /' || true
     return 0
@@ -216,6 +313,7 @@ run_hard() {  # name, command...
     cp "$GATE_LOG" "$check_log" 2>/dev/null || true
     cp "$GATE_LOG" "$run_log" 2>/dev/null || true
     echo "PASS"; pass=$((pass+1))
+    STAGE_OUT+=("$name|pass")
     # re-print audit lines (BYPASSED, retroactive, exempt, skipped (exempt), grandfather)
     local audit_lines
     audit_lines=$(grep -iE 'BYPASSED|retroactive|exempt|skipped \(exempt\)|grandfather' "$GATE_LOG" 2>/dev/null || true)
@@ -230,6 +328,7 @@ run_hard() {  # name, command...
   else
     cp "$GATE_LOG" "$check_log" 2>/dev/null || true
     echo "FAIL"; fail=$((fail+1)); FAILED+=("$name")
+    STAGE_OUT+=("$name|fail")
     if [ -s "$GATE_LOG" ]; then
       python3 scripts/gate_stage_report.py --stage "$name" --log "$GATE_LOG" --copy-to "$GATE_RUN_LOG_DIR"
     else
@@ -244,9 +343,11 @@ run_advisory() {  # name, command...
   printf '%-42s ' "$name (advisory)"
   if "$@" >"$GATE_LOG" 2>&1; then
     echo "PASS"
+    STAGE_OUT+=("$name|advisory")
   else
     echo "FINDINGS: $(tail -1 "$GATE_LOG")"
     advisory=$((advisory+1)); ADVISED+=("$name")
+    STAGE_OUT+=("$name|advisory")
   fi
 }
 
@@ -295,6 +396,7 @@ run_hard "metrics staleness (re-measured)" python3 scripts/check_metrics_stalene
 # (it needs the queue), so it refuses to let the shim layer change without a recorded demo run after it.
 run_hard "nccl demo control" python3 scripts/check_nccl_demo_control.py
 run_hard "gate citations" python3 scripts/check_gate_citations.py
+run_hard "gate citation scope" python3 scripts/check_gate_citation_scope.py
 run_hard "trunk refs agree" python3 scripts/check_trunk_refs.py
 run_hard "shard format" python3 scripts/check_shard_format.py
 # gpu-sim-cywp: on btrfs, 'df' reports the DATA profile.  A full METADATA block
@@ -307,6 +409,17 @@ run_hard "blob size" python3 scripts/check_blob_size.py
 # ASSERT-LOSS-OK token only covers assertions in tests/, and a wholesale "resolve ours" on
 # a file another bead just changed passed every other guard (measured on gpu-sim-wknt).
 run_hard "deletes landed" python3 scripts/check_deletes_landed.py --strict
+# gpu-sim-hkro: the record of the last post-land suite, so "main was red at tip X"
+# is readable before more work stacks on it. ADVISORY on purpose: an unrecorded
+# suite is a gap, not a branch defect, and the stage prints the remedy on every run.
+# THE READER IS THIS GATE AND A HUMAN, not the land: the LAND does not run gate.sh
+# and lab.py (the harness repo) has no suite_record reference, so no land can
+# refuse on this record (reviewer verdict on 7cb0578c, item 2: "the next land can
+# read it" is an assertion the evidence does not support). The harness-side reader
+# is filed as gpu-sim-viic; until it lands, this comment must not claim a land
+# reader. This stage was in the branch's earlier commits and was dropped by a
+# rebase conflict resolution; its absence is what the reviewer measured as 'no reader'.
+run_advisory "suite record" python3 scripts/record_suite.py --check
 run_advisory "worktree hygiene" python3 scripts/check_worktree_hygiene.py
 run_advisory "byte reconciliation" python3 scripts/reconcile_bytes.py --trace experiments/gpu-sim-wrvw/trace_fixture.jsonl --tp 2 --pp 1 --cp 1 --dp 2 --zero 3 --steps 2 --batch 8
 run_advisory "byte reconciliation cp" python3 scripts/reconcile_bytes.py --trace experiments/gpu-sim-juzb/trace_fixture.jsonl --tp 1 --pp 1 --cp 2 --dp 1 --zero 0 --steps 2 --batch 8 --cp-grad-mode production
@@ -352,3 +465,11 @@ if [ "$deferred" -gt 0 ]; then
   exit 3
 fi
 echo "GATE OK"
+# gpu-sim-hkro: this line is what gets quoted in verdicts. A --fast run is a statement about the STATIC stages
+# ONLY, so it says so on its own line -- 15/15 once meant "suite never ran" and was read as "green". Kept as a
+# suffix rather than a rewritten line so a reader matching the literal still finds it.
+if [ "${FAST:-0}" -eq 1 ]; then
+  echo "  (fast mode: hard stages only, the pytest suite did NOT run -- cite accordingly)"
+else
+  echo "  (full: hard stages + the pytest suite)"
+fi

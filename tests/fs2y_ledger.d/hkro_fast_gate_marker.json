@@ -1,0 +1,12 @@
+{
+  "name": "hkro_fast_gate_marker",
+  "beads": [
+    "gpu-sim-hkro"
+  ],
+  "state": "passing",
+  "test": "tests/test_hkro_gate_scope.py::test_the_production_entry_writes_the_record",
+  "bound_calls": 1,
+  "mutation": "hkro_fast_marker_dropped",
+  "verification": "mutation_plant",
+  "construct": "REBOUND (reviewer verdict on dbb04ed2, item 1) to an arm that drives the PRODUCTION ENTRY (the gate_record.py CLI gate.sh invokes), not write_record on a temp dir: a writer with no production caller passed the old binding. The mutant drops the suite-not-run marker write inside the same module, and the bound arm dies by ASSERTION on 'marker.exists()' -- the property (a gate dir says the suite did not run) and the call path both fail under the plant."
+}

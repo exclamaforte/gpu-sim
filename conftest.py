@@ -93,6 +93,13 @@ PER_TEST_BUDGET_OVERRIDES = {
     # so a genuinely stuck walk is reported by the walk's timeout (which names itself) and not by this
     # alarm (which could only say "budget exceeded").
     "test_stage_fails_on_induced_violation_and_leaves_no_worktree": 1200,
+    # The NEGATIVE-CONTROL arm for the dirty-worktree refusal (hkro, reviewer ruling 2026-12-06) runs
+    # the FULL production fast gate: that is the only way to prove the guard stays silent on a
+    # non-ignored .lab file AND the record keeps its real stage count. Measured in this worktree at
+    # tip 7f33d914 (2026-12-06): gate.sh --fast took 679 s wall (19:27:25 -> 19:38:44, under the lab's
+    # usual load). 1200 s is 1.8x that and stays ABOVE the arm's own 900 s subprocess timeout, so a
+    # genuinely stuck gate is named by that timeout and not by this alarm.
+    "test_a_non_ignored_lab_file_does_not_abort_the_gate": 1200,
 }
 
 

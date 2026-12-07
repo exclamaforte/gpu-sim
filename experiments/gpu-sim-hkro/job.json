@@ -1,0 +1,14 @@
+{
+  "bead": "gpu-sim-hkro",
+  "cpu_only": true,
+  "jobs": [],
+  "why_no_gpu": "the subject is a gate log directory and a JSON record: no device, no CUDA context, no NCCL, so a queue slot would be wasted and the job would be killed for ~0% GPU use",
+  "cpu_runs": [
+    {
+      "command": "bash experiments/gpu-sim-hkro/run.sh",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-hkro/output.log",
+      "what": "the arms run as programs from the production entry, not by importing the writer: the fast/full marker semantics (and a full run that never reached the suite records suite_ran false), the CLI that gate.sh invokes, the source pin that fails if gate.sh stops calling it from its EXIT trap, the citation-scope refusals (fast dir unqualified, qualified, full run, legacy dir) and the stage's stated coverage boundary, the pytest summary parser, and the three record_suite --check refusals plus --from-log. run.sh writes this log from gen_metrics.py at the committed tip (the same command the committed measuring mode runs), so the log is always a transcript of the tree it is cited for."
+    }
+  ]
+}
