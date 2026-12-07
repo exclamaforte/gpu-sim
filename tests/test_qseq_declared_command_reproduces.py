@@ -42,8 +42,18 @@ def _clean_copy(td: Path) -> Path:
 
 def _run(copy: Path):
     cmd, outs = _declared()
+    # The declared command reads the BASE ref's checker. A `git archive` copy has no
+    # object store, so the bytes TRAVEL WITH the copy instead of being re-fetched
+    # inside it (reviewer fix direction at 4502404a: fetching was the bug, not the
+    # premise). Same bytes, same base name in the record -- only the checker differs.
+    base = "main"  # plants.py's default base; the declared command declares no --base
+    old = subprocess.run(["git", "-C", str(ROOT), "show", base + ":scripts/check_gate_citations.py"],
+                         capture_output=True, check=True).stdout
+    old_path = copy.parent / "old_checker_from_base.py"
+    old_path.write_bytes(old)
     env = {"CUDA_VISIBLE_DEVICES": "", "PATH": "/usr/local/bin:/usr/bin:/bin",
-           "QSEQ_OUT": str(copy.parent / "qseq-plant")}
+           "QSEQ_OUT": str(copy.parent / "qseq-plant"),
+           "QSEQ_OLD_CHECKER": str(old_path)}
     r = subprocess.run(cmd, cwd=str(copy), env=env, capture_output=True, text=True, timeout=600)
     assert r.returncode == 0, "declared command failed: %s\n%s" % (cmd, r.stderr[-1000:])
     return {name: (copy / name).read_bytes() for name in outs}

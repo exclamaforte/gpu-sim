@@ -9,6 +9,8 @@ One fixture repo holds the exact citation shape from experiments/gpu-sim-7q3w.4
 while four files changed after the cited tip. The same fixture is then judged by
 
   OLD  `git show <base>:scripts/check_gate_citations.py`  (the checker on main)
+       -- or $QSEQ_OLD_CHECKER, the base ref's BYTES carried into a repo-less
+       `git archive` copy, where the object store does not exist (qseq rework)
   NEW  this worktree's scripts/check_gate_citations.py
 
 The claim is IDENTICAL in both runs; only the checker differs. Old rc=0 is the
@@ -27,6 +29,7 @@ import os
 import pathlib
 import shutil
 import subprocess
+import tempfile
 import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -35,8 +38,39 @@ GATE = ("scripts/gate.sh --fast PASS (tip {tip}); UNVERIFIABLE FOR THIS TIP: han
         "delta metrics.json only (gate citation and A1 map are the only changes after the gate)")
 
 
-def git(repo, *args):
-    return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True)
+# P0 gpu-sim-qnz9 (2026-12-07): every git call's return code is CHECKED. The
+# fixture used to discard all six CompletedProcesses, so a `git init` that did
+# not leave a repository behind was invisible and the NEXT calls -- `branch -f
+# main`, `checkout -b lab/plant` -- acted on whichever repository CONTAINS the
+# fixture directory. Here that is the lab's own repository, whose refs every
+# worktree shares: it force-moved the real `main` to a plant commit.
+#
+# `crash` is for calls whose failure must STOP the run, not be sampled.
+GIT = os.environ.get("QSEQ_GIT", "git")   # the negative-control arm points this at a stub
+def git(repo, *args, env=None):
+    r = subprocess.run([GIT, "-C", str(repo), *args], capture_output=True, text=True, env=env)
+    return r
+
+
+def git_or_die(repo, *args, env=None):
+    r = git(repo, *args, env=env)
+    if r.returncode != 0:
+        sys.exit("REFUSED: git %s failed in %s (rc=%d): %s"
+                 % (" ".join(args), repo, r.returncode, r.stderr.strip()))
+    return r
+
+
+def enclosing_repo(path):
+    """The repository CONTAINING path, or None.
+
+    GIT_CEILING_DIRECTORIES is REMOVED for this probe on purpose: the ceiling is
+    what hides an enclosing repository from git's search, and hiding it is how a
+    fixture comes to believe it is in a sandbox while its refs are the lab's.
+    """
+    env = {k: v for k, v in os.environ.items() if k != "GIT_CEILING_DIRECTORIES"}
+    r = subprocess.run([GIT, "-C", str(path), "rev-parse", "--show-toplevel"],
+                       capture_output=True, text=True, env=env)
+    return r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else None
 
 
 # gpu-sim-qseq: the FIXTURE's commit ids are a committed output (plants.json's fixture
@@ -50,17 +84,36 @@ FIXTURE_ENV = dict(os.environ, GIT_AUTHOR_NAME="plant", GIT_AUTHOR_EMAIL="plant@
 
 
 def git_commit(repo, message):
-    return subprocess.run(["git", "-C", str(repo), "commit", "-q", "-m", message],
+    return subprocess.run([GIT, "-C", str(repo), "commit", "-q", "-m", message],
                           capture_output=True, text=True, env=FIXTURE_ENV)
 
 
 def build_fixture(root):
-    """The 7q3w.4 shape: a branch point, then four files changed after the gate."""
+    """The 7q3w.4 shape: a branch point, then four files changed after the gate.
+
+    THE GUARD THAT MAKES THE P0 CLASS UNREPRESENTABLE (gpu-sim-qnz9): after
+    `git init`, the repository CONTAINING d must BE d. An enclosing repository
+    can never satisfy that -- which is the point: `git -C <subdir> branch -f
+    main` means 'main in whichever repository contains this subdir', and a
+    fixture that silently fell through to the lab's repository force-moved the
+    real trunk. The assertion runs BEFORE any ref operation and before a single
+    fixture file is written.
+    """
     d = root / "fixture"
     d.mkdir(parents=True, exist_ok=True)
-    git(d, "init", "-q")
-    git(d, "config", "user.email", "plant@lab")
-    git(d, "config", "user.name", "plant")
+    init = git(d, "init", "-q")
+    top = enclosing_repo(d)
+    if top is None or pathlib.Path(top).resolve() != d.resolve():
+        sys.exit(
+            "REFUSED: the fixture's repository is not itself after `git init` "
+            "(rc=%d%s): the repository containing %s is %r, not %r -- a ref "
+            "operation here would move THAT repository's branches (gpu-sim-qnz9). "
+            "Nothing is written and no ref is touched."
+            % (init.returncode,
+               (" stderr=%r" % init.stderr.strip()) if init.returncode else "",
+               d, top, str(d)))
+    git_or_die(d, "config", "user.email", "plant@lab")
+    git_or_die(d, "config", "user.name", "plant")
     (d / "experiments" / "x").mkdir(parents=True)
     (d / "specs").mkdir()
     (d / "shim").mkdir()
@@ -71,24 +124,63 @@ def build_fixture(root):
     (d / "scripts" / "gate.sh").write_text("#!/bin/sh\nexit 0\n")
     (d / "experiments" / "x" / "metrics.json").write_text(
         json.dumps({"gate": "none -- fixture base"}) + "\n")
-    git(d, "add", "-A")
-    git_commit(d, "gate ran here")
-    base = git(d, "rev-parse", "HEAD").stdout.strip()
-    git(d, "branch", "-f", "main", base)
-    git(d, "checkout", "-q", "-b", "lab/plant")
+    git_or_die(d, "add", "-A")
+    def commit(message):
+        r = git_commit(d, message)
+        if r.returncode != 0:
+            sys.exit("REFUSED: fixture commit %r failed (rc=%d): %s"
+                     % (message, r.returncode, r.stderr.strip()))
+    commit("gate ran here")
+    base = git_or_die(d, "rev-parse", "HEAD").stdout.strip()
+    # This is the line that moved the lab's trunk: `-C d` does not scope a REF
+    # operation, only the directory git runs in. The toplevel guard above is
+    # what makes it mean "the fixture's main" here.
+    #
+    # ORDER MATTERS and the old code hid a failure here: git refuses to force a
+    # branch that is checked out in this worktree, so `branch -f main` AFTER the
+    # first commit on main always exits 128 -- and every rc was discarded, so the
+    # fixture silently had no main at all. Leave main first, then point it at the
+    # gate commit: same shape, and now a failure stops the run.
+    git_or_die(d, "checkout", "-q", "-b", "lab/plant")
+    git_or_die(d, "branch", "-f", "main", base)
     # the sentence was TRUE at the gate: only the record changes here ...
     (d / "experiments" / "x" / "metrics.json").write_text(
         json.dumps({"gate": GATE.format(tip=base[:8])}) + "\n")
-    git(d, "add", "-A")
-    git_commit(d, "record claims metrics.json only")
+    git_or_die(d, "add", "-A")
+    commit("record claims metrics.json only")
     # ... and the NEXT commit, the one that made the sentence false, is the D1
     # bandwidth rename: specs, shim, fabric and cost all moved.
     for rel, body in (("specs/b300_8x8.json", "{\"d1\": 1}\n"), ("shim/gen_spec.py", "x=2\n"),
                       ("fabric_spec.py", "y=3\n"), ("nccl_cost.py", "z=4\n")):
         (d / rel).write_text(body)
-    git(d, "add", "-A")
-    git_commit(d, "D1 bandwidth rename lands after the gate")
+    git_or_die(d, "add", "-A")
+    commit("D1 bandwidth rename lands after the gate")
     return d, base
+
+
+def old_checker_source(base):
+    """The OLD checker must TRAVEL WITH the tree this command runs in.
+
+    A `git archive` copy of HEAD has no object store, so `git show <base>:...`
+    cannot work there -- measured at 4502404a: the declared command exited 1 in a
+    clean copy with 'cannot read the OLD checker from main: fatal: not a git
+    repository (or any parent up to mount point /)' (reviewer verdict,
+    2026-12-07). QSEQ_OLD_CHECKER carries the base ref's BYTES for exactly that
+    case, written by whoever made the copy from the same ref; in a real checkout
+    nothing sets it and the bytes come from the object store as before. The
+    record's old_checker.ref stays the base NAME either way, so the measurement
+    keeps its meaning: same claim, same bytes, only the checker differs.
+    """
+    carried = os.environ.get("QSEQ_OLD_CHECKER")
+    if carried:
+        src = pathlib.Path(carried)
+        if not src.is_file():
+            sys.exit(f"QSEQ_OLD_CHECKER names no file: {src}")
+        return src.read_text()
+    r = git(REPO, "show", f"{base}:scripts/check_gate_citations.py")
+    if r.returncode != 0:
+        sys.exit(f"cannot read the OLD checker from {base}: {r.stderr.strip()}")
+    return r.stdout
 
 
 def load_checker(path, name):
@@ -117,16 +209,37 @@ def main():
                     help="the measuring mode: write plants.json AND metrics.json, deterministically")
     ap.add_argument("--base", default="main", help="git ref whose checker is the OLD one")
     args = ap.parse_args()
-    out_root = pathlib.Path(os.environ.get("QSEQ_OUT") or (REPO / ".lab" / "tmp" / "qseq-plant"))
+    # NOTE the harness exports TMPDIR=<repo>/.lab/tmp/implementer -- tempfile's
+    # DEFAULT base is therefore INSIDE the repository, and the guard below
+    # refused it on the first run (measured: QSEQ_OUT=.../qseq-plant-tbmnwpbp is
+    # inside the repository at /home/gabe/Documents/gpu-sim). So the base is the
+    # first of these candidates that is outside every repository.
+    out_root = os.environ.get("QSEQ_OUT")
+    owned_root = None
+    if not out_root:
+        for cand in (pathlib.Path(tempfile.gettempdir()),
+                     pathlib.Path(tempfile.gettempdir()).parent,
+                     pathlib.Path.home() / ".cache"):
+            if cand.is_dir() and not enclosing_repo(cand):
+                owned_root = pathlib.Path(tempfile.mkdtemp(prefix="qseq-plant-", dir=cand))
+                out_root = str(owned_root)
+                break
+        if not out_root:
+            sys.exit("REFUSED: no scratch directory outside a repository (tried "
+                     "TMPDIR, its parent, $HOME/.cache); set QSEQ_OUT to one.")
+    out_root = pathlib.Path(out_root)
     if out_root.exists():
         shutil.rmtree(out_root)
     out_root.mkdir(parents=True)
+    containing = enclosing_repo(out_root)
+    if containing:
+        sys.exit("REFUSED: QSEQ_OUT=%s is inside the repository at %s; the fixture "
+                 "builds a git repo and moves branches in it, and a directory inside "
+                 "a repository does not scope that (gpu-sim-qnz9). Pass a path outside "
+                 "every repository." % (out_root, containing))
     fixture, base = build_fixture(out_root)
     old_src = out_root / "old_checker.py"
-    r = git(REPO, "show", f"{args.base}:scripts/check_gate_citations.py")
-    if r.returncode != 0:
-        sys.exit(f"cannot read the OLD checker from {args.base}: {r.stderr.strip()}")
-    old_src.write_text(r.stdout)
+    old_src.write_text(old_checker_source(args.base))
     old = load_checker(old_src, "old_checker")
     new = load_checker(REPO / "scripts" / "check_gate_citations.py", "new_checker")
     old_rc, old_out = judge(old, fixture)
@@ -215,6 +328,8 @@ def main():
         # (gpu-sim-qseq: artifact completeness asked for it; 6ofy's shape).
         (HERE / "output.log").write_text(out)
     print(out, end="")
+    if owned_root:                      # the scratch is ours; a fixture is not a keepsake
+        shutil.rmtree(owned_root, ignore_errors=True)
     return 0 if result["defect_reproduced"] else 1
 
 
