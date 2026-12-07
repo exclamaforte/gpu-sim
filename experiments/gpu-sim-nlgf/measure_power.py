@@ -14,9 +14,10 @@ def _row_grid_capped(grid):
     # Runtime lookup so a monkeypatch of grid_limits.grid_capped is honored.
     return grid_limits.grid_capped(grid)
 
-RESIDUAL = {1024:0.018,16384:0.068,262144:0.078,4194304:0.004,16777216:0.027}
-def nearest_residual(n):
-    ks=sorted(RESIDUAL); return RESIDUAL[min(ks,key=lambda k:abs(k-n))]
+# gpu-sim-gzct: one source. The residual is measured once (gpu-sim-6ofy: 1.184 us launch floor) and
+# lives in experiments/gpu-sim-8zqr/measure.py; a private table here would be a copy that can drift.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "gpu-sim-8zqr"))
+from measure import RESIDUAL_US, nearest_residual  # noqa: E402  (the single source)
 
 def med(xs): return statistics.median(xs) if xs else 0.0
 

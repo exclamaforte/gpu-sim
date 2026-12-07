@@ -1,0 +1,104 @@
+{
+  "bead": "gpu-sim-gzct",
+  "consumers": [
+    {
+      "after": {
+        "n": 807,
+        "usable": 400
+      },
+      "before": {
+        "n": 807,
+        "usable": 673
+      },
+      "file": "experiments/gpu-sim-1jf/compute_metrics.py",
+      "moved": {
+        "usable": -273
+      },
+      "population": "admission rows",
+      "unit": "rows"
+    },
+    {
+      "after": {
+        "n": 25,
+        "usable": 4
+      },
+      "before": {
+        "n": 25,
+        "usable": 8
+      },
+      "file": "experiments/gpu-sim-bk9/compute_metrics.py",
+      "moved": {
+        "usable": -4
+      },
+      "population": "admission cells",
+      "unit": "cells"
+    },
+    {
+      "after": {
+        "n": 539,
+        "usable": 289
+      },
+      "before": {
+        "n": 539,
+        "usable": 430
+      },
+      "file": "experiments/gpu-sim-8zqr/parse_powered.py",
+      "moved": {
+        "usable": -141
+      },
+      "population": "powered rows",
+      "unit": "rows"
+    },
+    {
+      "after": {
+        "n": 168,
+        "usable": 33
+      },
+      "before": {
+        "n": 168,
+        "usable": 39
+      },
+      "file": "experiments/gpu-sim-nlgf/measure_power.py",
+      "moved": {
+        "usable": -6
+      },
+      "population": "powered rows",
+      "rule_reproduced_stored_verdicts": 168,
+      "unit": "rows"
+    }
+  ],
+  "copies_removed": [
+    {
+      "file": "experiments/gpu-sim-1jf/compute_metrics.py",
+      "was": "RESIDUAL_661 table + nearest()"
+    },
+    {
+      "file": "experiments/gpu-sim-8zqr/parse_powered.py",
+      "was": "RESIDUAL table + nearest()"
+    },
+    {
+      "file": "experiments/gpu-sim-bk9/compute_metrics.py",
+      "was": "RESIDUAL_661 table + .get(n, 0.027) fallback, exported into its record"
+    },
+    {
+      "file": "experiments/gpu-sim-nlgf/measure_power.py",
+      "was": "RESIDUAL table + nearest()"
+    }
+  ],
+  "counts": {
+    "files_importing_the_source": 4,
+    "note": "four is the objective count (gpu-sim-6ofy found the fourth, gpu-sim-bk9, by counting rather than reading prose); bk9 stays in the count",
+    "private_copies_after": 0,
+    "private_copies_at_this_branch_point": 4
+  },
+  "gate": "none -- this branch changes four generators and adds this record; the host's fs-metadata headroom guard is red, so no gate run was fired and none is claimed",
+  "no_total": "the consumers do not share a population or a unit -- rows, cells, rows, rows are reported side by side and deliberately not added",
+  "not_regenerated": "the four landed records are NOT rewritten here: their values are the BEFORE column, and rewriting a landed record moves numbers that other beads read (gpu-sim-fl42 exists because 4r9k reads a STORED residual). Regenerating them is a decision with its own bead, not a side effect of removing a copy.",
+  "one_source": {
+    "constant": "RESIDUAL_US",
+    "lookup": "nearest_residual(n=None) -- one value for every size, because the measurement retired the size table",
+    "path": "experiments/gpu-sim-8zqr/measure.py",
+    "provenance": "experiments/gpu-sim-6ofy (gpqueue job 20261206t234955-423de90d)",
+    "value_us": 1.184
+  }
+}

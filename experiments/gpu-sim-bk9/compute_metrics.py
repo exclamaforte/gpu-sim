@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
-import json, statistics, re, pathlib, argparse
+import json, statistics, re, pathlib, argparse, sys
 
 HERE = pathlib.Path(__file__).resolve().parent
 TRACES = HERE / "traces"
 FAMILIES = ["elementwise", "reduction", "matmul", "transpose", "softmax"]
 SIZES = [1024, 16384, 262144, 4194304, 16777216]
-RESIDUAL_661 = {1024: 0.018, 16384: 0.068, 262144: 0.078, 4194304: 0.004, 16777216: 0.027}
+# gpu-sim-gzct: the residual is ONE quantity, measured once (gpu-sim-6ofy: the 1.184 us launch
+# floor) and owned by experiments/gpu-sim-8zqr/measure.py. This file's five-entry table was a
+# private copy of a measurement that has since been deleted; it is imported now, so it cannot drift.
+sys.path.insert(0, str(HERE.parent / "gpu-sim-8zqr"))
+from measure import RESIDUAL_US, RESIDUAL_MEASURED_BY, nearest_residual  # noqa: E402  (the single source)
 
 def parse_trace(path):
     summaries = {"empty": [], "scale": []}
@@ -75,7 +79,7 @@ def main():
             # kernel_us across-invocation std
             kernel_inv = [scale_medians[i]-empty_medians[i] for i in range(len(scale_medians))]
             kernel_us_std = statistics.stdev(kernel_inv) if len(kernel_inv)>1 else 0.0
-            residual = RESIDUAL_661.get(n, 0.027)
+            residual = nearest_residual(n)
             threshold = 5 * max(within_std, residual)
             target_usable = (kernel_us >= threshold) and (not grid_capped)
             cells.append({
@@ -91,7 +95,8 @@ def main():
                 "grid_capped": bool(grid_capped),
                 "queue_state": "single-holder (ts queued job)",
                 "within_process_std_us": within_std,
-                "residual_661_us": residual,
+                "residual_us": residual,
+                "residual_source": RESIDUAL_MEASURED_BY,
                 "threshold_us": threshold,
                 "raw_batched_scale_medians_us": scale_medians,
                 "raw_batched_empty_medians_us": empty_medians,
@@ -119,10 +124,11 @@ def main():
         "cells": cells,
         "instrument_check": instrument_check,
     "instrument_check_note": "Elementwise kernel_us at 1024/16384/262144 is below the noise floor and disagrees with 6.6.1 in both sign and magnitude (expected for sub-us differences); 4194304 agrees within 12.7%. The instrument is therefore validated only where signal exists, which is the point of this bead.",
-        "threshold_rule": "target_usable iff kernel_us >= 5 * max(within_process_std_us, residual_661_us) and not grid_capped",
+        "threshold_rule": "target_usable iff kernel_us >= 5 * max(within_process_std_us, residual_us) and not grid_capped",
         "threshold_inputs": {
             "within_process_std_us": "median across invocations of per-invocation batched-empty spread (conservative proxy)",
-            "residual_661_us": RESIDUAL_661,
+            "residual_us": RESIDUAL_US,
+            "residual_source": RESIDUAL_MEASURED_BY,
             "launches_per_region_K": 40,
             "trials_per_invocation": 100,
             "invocations_per_cell": 3,

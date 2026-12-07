@@ -82,6 +82,18 @@ CLI_INVOKERS = [
     "experiments/gpu-sim-u5r4/measure_v2.sh",
 ]
 
+# KINDS, and what each asserts about the file's authority over the residual. The distinction that
+# matters is PRODUCTION vs VERIFICATION: a file that decides admissions in a published artifact is a
+# production consumer, and a file that re-derives such a rule in order to CHECK it is not -- it must be
+# listed (an inventory with a hole is not an inventory) but must never inflate the production count.
+#   code_under_test       -- the file the measured constant lives in
+#   imports_constant      -- imports the measured constant and uses it (production)
+#   own_table_copy        -- keeps its own copy of the table; NONE LEFT after gpu-sim-gzct
+#   row_column_reader     -- reads a stored residual_us column, never the constant
+#   cli_invoker           -- runs measure.py as a program
+#   verification_replica  -- a VERIFICATION REPLICA: re-derives a consumer's admission rule against
+#                            that consumer's stored rows to prove the consumer agrees with the one
+#                            source. It decides no admission in any published artifact.
 CONSUMERS = [
     {"path": "experiments/gpu-sim-8zqr/measure.py", "kind": "code_under_test",
      "obtains_residual": "RESIDUAL_US (this commit's change)",
@@ -89,30 +101,36 @@ CONSUMERS = [
      "why": "the constant IS this file; every row measure.py writes from now on carries residual_us = "
             "1.184 instead of the deleted table's 0.004-0.078. Its committed rows are not rewritten: "
             "experiments/gpu-sim-8zqr/metrics.json is a closed record of run-time rows."},
-    {"path": "experiments/gpu-sim-1jf/compute_metrics.py", "kind": "own_table_copy",
+    {"path": "experiments/gpu-sim-1jf/compute_metrics.py", "kind": "imports_constant",
      "rows": "experiments/gpu-sim-1jf/metrics.json",
-     "obtains_residual": "its own RESIDUAL_661 + nearest_residual (line 6-14)",
+     "obtains_residual": "`from measure import RESIDUAL_US, nearest_residual` (gpu-sim-gzct); the copy "
+                         "this file used to carry is gone",
      "moves_now": False,
-     "why": "does not import measure.py: its committed rows keep the residual they were computed "
-            "with, and its record stays exactly as its own land produced it. gpu-sim-gzct owns removing "
-            "the copy."},
-    {"path": "experiments/gpu-sim-8zqr/parse_powered.py", "kind": "own_table_copy",
+     "why": "gpu-sim-gzct replaced its own RESIDUAL_661 table with an import of the one source, so a "
+            "future run records 1.184. Its committed rows keep the residual they were computed with "
+            "and its record is not rewritten."},
+    {"path": "experiments/gpu-sim-8zqr/parse_powered.py", "kind": "imports_constant",
      "rows": "experiments/gpu-sim-8zqr/powered_rows.jsonl",
-     "obtains_residual": "its own RESIDUAL + nearest_residual (line 12-14)",
+     "obtains_residual": "`from measure import RESIDUAL_US, nearest_residual`, one file away in the "
+                         "same directory (gpu-sim-gzct)",
      "moves_now": False,
-     "why": "same tree as the deleted table and deliberately a copy: it produces powered_rows.jsonl "
-            "from committed traces, so it keeps producing the old column until gpu-sim-gzct re-points it."},
-    {"path": "experiments/gpu-sim-bk9/compute_metrics.py", "kind": "own_table_copy",
+     "why": "gpu-sim-gzct removed the deliberate copy, so powered_rows.jsonl regenerated today would "
+            "carry 1.184. The committed rows are 4r9k's input and are NOT rewritten: re-deriving that "
+            "stored column is gpu-sim-fl42's subject."},
+    {"path": "experiments/gpu-sim-bk9/compute_metrics.py", "kind": "imports_constant",
      "rows": "experiments/gpu-sim-bk9/metrics.json",
-     "obtains_residual": "RESIDUAL_661.get(n, 0.027) (line 78)",
+     "obtains_residual": "`from measure import RESIDUAL_US, RESIDUAL_MEASURED_BY, nearest_residual`; it "
+                         "now records residual_us + residual_source instead of exporting its own dict",
      "moves_now": False,
-     "why": "own copy; its cells carry residual_661_us as a column, so its record is self-describing."},
-    {"path": "experiments/gpu-sim-nlgf/measure_power.py", "kind": "own_table_copy",
+     "why": "gpu-sim-gzct removed bk9's copy, which is the fourth one the first count missed; its "
+            "record names the measurement instead of carrying a dict, and its committed cells are not "
+            "rewritten."},
+    {"path": "experiments/gpu-sim-nlgf/measure_power.py", "kind": "imports_constant",
      "rows": "experiments/gpu-sim-nlgf/measured_rows_sizescale_power.jsonl",
-     "obtains_residual": "its own RESIDUAL + nearest_residual (line 17-19)",
+     "obtains_residual": "`from measure import RESIDUAL_US, nearest_residual` (gpu-sim-gzct)",
      "moves_now": False,
-     "why": "own copy; a future run of this device script would record the new constant only when "
-            "gpu-sim-gzct re-points it at measure.py."},
+     "why": "gpu-sim-gzct re-pointed it, so a future run of this device script records 1.184; its "
+            "committed rows were measured under the old constant and are not rewritten."},
     {"path": "experiments/gpu-sim-4r9k/gen_ac3.py", "kind": "imports_constant",
      "rows": "experiments/gpu-sim-4r9k/measured_gemm.jsonl",
      "obtains_residual": "`from measure import nearest_residual` (line 12) -- imported and NOT called",
@@ -128,6 +146,14 @@ CONSUMERS = [
      "why": "its assertion (usable == 24) is computed from committed rows whose residual_us is 0.078, "
             "so this commit leaves it true. If the rows are regenerated under 1.184 the assertion "
             "becomes 20: that is gpu-sim-gzct's item, and it is named here so it cannot land silently."},
+    {"path": "experiments/gpu-sim-gzct/gen_metrics.py", "kind": "verification_replica",
+     "obtains_residual": "measure.RESIDUAL_US and measure.RESIDUAL_MEASURED_BY, and `_nlgf_rule(row, "
+                         "residual)` -- a replica of nlgf's admission rule",
+     "moves_now": False,
+     "why": "a VERIFICATION REPLICA, not a production consumer: it re-derives nlgf's admission rule "
+            "against nlgf's stored rows to prove the importer agrees with the one source, and it "
+            "decides no admission in any published artifact. Listed rather than exempted so the "
+            "inventory has no hole; its kind keeps it out of the production count."},
     {"path": "experiments/gpu-sim-21no/gen_metrics.py", "kind": "not_a_residual_consumer",
      "obtains_residual": "nothing -- it PROBES measure.py for a helper named robust_sigma_us and "
                          "records whether that function exists",
