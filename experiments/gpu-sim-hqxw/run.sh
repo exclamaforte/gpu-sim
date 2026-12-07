@@ -130,6 +130,21 @@ job = {
     "why_gpu": ("the WIRE is modelled (m3d.8 net plugin + fabric calendar) but the collective is "
                 "real NCCL on the real device, so every size is a gpqueue submission through "
                 "scripts/gpu_run.sh and the ranks run under run_ranks.py"),
+    # gpu-sim-0bxq, INTERIM: these four ids predate the gpqueue store's retention and CANNOT be
+    # re-verified. The note is a CONSTANT in the generator, not a live probe of the store: a value
+    # that moved with the store's pruning would make this declared output a function of the
+    # environment rather than of the code. The ids stay cited (deleting them would destroy the only
+    # remaining evidence that a queue record once existed), and this artifact is NOT relabelled
+    # verified -- a record that admits what it cannot prove is worth more than one that looks clean.
+    "provenance": {
+        "state": "UNVERIFIABLE",
+        "note": ("UNVERIFIABLE: ids predate the store's retention. The four gpqueue job ids above are "
+                 "from 2026-11-30; ~/.local/state/gpqueue/jobs prunes (208 records, oldest "
+                 "20261205t073615 when this note was written, 2026-12-07), so their records are gone "
+                 "and the ids cannot be re-verified today. Kept as cited, not deleted, and NOT "
+                 "claimed verified. New artifacts embed the job record via gpu_run.sh --job-record "
+                 "so provenance travels with the artifact (gpu-sim-0bxq)."),
+    },
     "jobs": [{"job_id": r.get("gpu_job"), "command": "bash experiments/gpu-sim-hqxw/run.sh --measure",
               "exit_code": 0, "queue_state": "finished",
               "log": "experiments/gpu-sim-hqxw/output.log",

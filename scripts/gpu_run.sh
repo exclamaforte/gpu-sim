@@ -22,6 +22,12 @@
 #   --log FILE   Optional; the job's queue log is copied there after the wait.
 #   --job-file   Optional; the job id is appended to this file (one id per line) so an artifact
 #                can cite the queue record it came from.
+#   --job-record Optional; after the wait, the job's STORE RECORD is embedded here as JSON
+#                ({"job_id", "job_record", "job_record_sha256"}). PROVENANCE TRAVELS WITH THE
+#                ARTIFACT (gpu-sim-0bxq): the store has a retention policy and prunes, so a
+#                permanent record that only cites an id becomes unverifiable with age. Put this
+#                object in job.json's jobs[] entry and the spawn guard verifies it from the
+#                artifact alone -- an empty store changes nothing.
 #   GPU_RUN_JOB_REGISTRY (env, optional): file the job id is ALSO appended to. Set it
 #                to a path OUTSIDE a disposable tree that owns this submission's cwd, so
 #                a teardown can settle/cancel the job before removing the tree
@@ -38,7 +44,7 @@
 set -uo pipefail
 
 usage() {
-    echo "usage: $0 <timeout> [--log FILE] [--job-file FILE] [-L LABEL] -- <command> [args...]" >&2
+    echo "usage: $0 <timeout> [--log FILE] [--job-file FILE] [--job-record FILE] [-L LABEL] -- <command> [args...]" >&2
     exit 2
 }
 
@@ -71,6 +77,7 @@ esac
 TIMEOUT="$1"; shift
 LOGFILE=""
 JOBFILE=""
+JOBRECFILE=""
 LABEL=""
 gpu_run_preflight "."
 gpu_shm_preflight
@@ -78,6 +85,7 @@ while [ $# -gt 0 ]; do
     case "$1" in
         --log) LOGFILE="${2:-}"; shift 2 ;;
         --job-file) JOBFILE="${2:-}"; shift 2 ;;
+        --job-record) JOBRECFILE="${2:-}"; shift 2 ;;
         -L|--description) LABEL="${2:-}"; shift 2 ;;
         --) shift; break ;;
         *) break ;;
@@ -139,6 +147,25 @@ d = json.load(open(sys.argv[1]))
 print(d.get("exit_code"), 1 if d.get("kill_reason") else 0, d.get("log") or "")
 PY
 )
+# gpu-sim-0bxq: EMBED the record while it still exists. The store prunes (measured:
+# 208 records, oldest 2026-12-05, so a 2026-11-30 citation can no longer be checked),
+# and a permanent artifact must not depend on a volatile operational log. Written
+# tmp+rename so a crashed run cannot leave a half record, and only when asked for.
+if [ -n "$JOBRECFILE" ]; then
+    python3 - "$REC" "$JOB" "$JOBRECFILE" <<'PY' || echo "gpu_run: warning: could not embed the record at $JOBRECFILE" >&2
+import hashlib, json, os, sys
+rec_path, job_id, out = sys.argv[1], sys.argv[2], sys.argv[3]
+rec = json.load(open(rec_path))
+canon = json.dumps(rec, sort_keys=True, separators=(",", ":"))
+emb = {"job_id": job_id, "job_record": rec,
+       "job_record_sha256": hashlib.sha256(canon.encode()).hexdigest()}
+tmp = out + ".tmp"
+with open(tmp, "w") as f:
+    json.dump(emb, f, indent=2, sort_keys=True)
+    f.write("\n")
+os.replace(tmp, out)
+PY
+fi
 LOG_ABS="${LOGPATH:-$HOME/.local/state/gpqueue/jobs/$JOB.log}"
 if [ -n "$LOGFILE" ]; then
     cp -f "$LOG_ABS" "$LOGFILE" 2>/dev/null || echo "gpu_run: warning: could not copy $LOG_ABS to $LOGFILE" >&2
