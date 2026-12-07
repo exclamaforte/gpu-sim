@@ -1,0 +1,26 @@
+wrote plants.json
+wrote metrics.json
+{
+  "fixture": "the 7q3w.4 citation shape: `delta metrics.json only` while the D1 rename followed",
+  "cited_tip": "2148dd2fcf03c0502a49e4542e146dae2bb852c4",
+  "files_changed_after_gate": 5,
+  "files_changed_after_gate_names": [
+    "experiments/x/metrics.json",
+    "fabric_spec.py",
+    "nccl_cost.py",
+    "shim/gen_spec.py",
+    "specs/b300_8x8.json"
+  ],
+  "old_checker": {
+    "ref": "main",
+    "rc": 0
+  },
+  "new_checker": {
+    "ref": "this branch",
+    "rc": 1
+  },
+  "new_checker_said": [
+    "INVALID: experiments/x/metrics.json: delta claims only experiments/x/metrics.json but the diff also changed: fabric_spec.py, nccl_cost.py, shim/gen_spec.py, specs/b300_8x8.json"
+  ],
+  "defect_reproduced": true
+}

@@ -39,6 +39,21 @@ def git(repo, *args):
     return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True)
 
 
+# gpu-sim-qseq: the FIXTURE's commit ids are a committed output (plants.json's
+# cited_tip), so they must be a function of the code and not of the clock. Without
+# these, every run of --record wrote a different `cited_tip` and plants.json -- a
+# DECLARED output of the measuring mode -- was unreproducible by construction.
+FIXTURE_DATE = "2026-12-06T00:00:00 +0000"
+FIXTURE_ENV = dict(os.environ, GIT_AUTHOR_NAME="plant", GIT_AUTHOR_EMAIL="plant@lab",
+                   GIT_COMMITTER_NAME="plant", GIT_COMMITTER_EMAIL="plant@lab",
+                   GIT_AUTHOR_DATE=FIXTURE_DATE, GIT_COMMITTER_DATE=FIXTURE_DATE)
+
+
+def git_commit(repo, message):
+    return subprocess.run(["git", "-C", str(repo), "commit", "-q", "-m", message],
+                          capture_output=True, text=True, env=FIXTURE_ENV)
+
+
 def build_fixture(root):
     """The 7q3w.4 shape: a branch point, then four files changed after the gate."""
     d = root / "fixture"
@@ -57,7 +72,7 @@ def build_fixture(root):
     (d / "experiments" / "x" / "metrics.json").write_text(
         json.dumps({"gate": "none -- fixture base"}) + "\n")
     git(d, "add", "-A")
-    git(d, "commit", "-q", "-m", "gate ran here")
+    git_commit(d, "gate ran here")
     base = git(d, "rev-parse", "HEAD").stdout.strip()
     git(d, "branch", "-f", "main", base)
     git(d, "checkout", "-q", "-b", "lab/plant")
@@ -65,14 +80,14 @@ def build_fixture(root):
     (d / "experiments" / "x" / "metrics.json").write_text(
         json.dumps({"gate": GATE.format(tip=base[:8])}) + "\n")
     git(d, "add", "-A")
-    git(d, "commit", "-q", "-m", "record claims metrics.json only")
+    git_commit(d, "record claims metrics.json only")
     # ... and the NEXT commit, the one that made the sentence false, is the D1
     # bandwidth rename: specs, shim, fabric and cost all moved.
     for rel, body in (("specs/b300_8x8.json", "{\"d1\": 1}\n"), ("shim/gen_spec.py", "x=2\n"),
                       ("fabric_spec.py", "y=3\n"), ("nccl_cost.py", "z=4\n")):
         (d / rel).write_text(body)
     git(d, "add", "-A")
-    git(d, "commit", "-q", "-m", "D1 bandwidth rename lands after the gate")
+    git_commit(d, "D1 bandwidth rename lands after the gate")
     return d, base
 
 
@@ -128,9 +143,13 @@ def main():
         "defect_reproduced": old_rc == 0 and new_rc != 0,
     }
     text = json.dumps(result, indent=2) + "\n"
+    out_lines = []
     if args.write or args.record:
         (HERE / "plants.json").write_text(text)
-        print(f"wrote {HERE / 'plants.json'}")
+        # RELATIVE names: output.log is a DECLARED output the staleness stage
+        # re-executes and byte-compares, so it must not carry this tree's path
+        # (an absolute path is an environment token, not a function of the code).
+        out_lines.append("wrote plants.json")
     if args.record:
         # metrics.json is byte-compared by check_metrics_staleness, so it carries
         # NO value that can differ between runs (the fixture's commit sha, host
@@ -170,8 +189,14 @@ def main():
         }
         blob = json.dumps(record, indent=2) + "\n"
         (HERE / "metrics.json").write_text(blob)
-        print(f"wrote {HERE / 'metrics.json'}")
-    print(text, end="")
+        out_lines.append("wrote metrics.json")
+    out_lines.append(text)  # the transcript plants.json also carries
+    out = "".join(line if line.endswith("\n") else line + "\n" for line in out_lines)
+    if args.record:
+        # output.log IS the measuring mode's own stdout, declared in measure.json
+        # (gpu-sim-qseq: artifact completeness asked for it; 6ofy's shape).
+        (HERE / "output.log").write_text(out)
+    print(out, end="")
     return 0 if result["defect_reproduced"] else 1
 
 
