@@ -572,8 +572,12 @@ def synthesize(spec: dict, k: int = 1) -> str:
         '        CHECK(cudaEventRecord(stop));',
         '        CHECK(cudaEventSynchronize(stop));',
         '        CHECK(cudaEventElapsedTime(&ms, start, stop));',
-        ('        printf("{\\"trial\\": %d, \\"time_ms\\": %.6f, \\"k\\": %d}\\n", '
-         't, ms / ' + str(k) + ', ' + str(k) + ');') if k > 1 else
+        # gpu-sim-ptr5: time_ms KEEPS its meaning (per-launch when k>1 -- 8yb4 depends on that,
+        # "Kernel-side time is divided by K by the generated program itself"), and time_ms_total is
+        # ADDED beside it because the total is what the event pair actually timed. Naming both is the
+        # difference between "the kernel did X us of work" and "one pass of it did X/K us".
+        ('        printf("{\\"trial\\": %d, \\"time_ms\\": %.6f, \\"k\\": %d, \\"time_ms_total\\": %.6f}\\n", '
+         't, ms / ' + str(k) + ', ' + str(k) + ', ms);') if k > 1 else
         '        printf("{\\"trial\\": %d, \\"time_ms\\": %.6f}\\n", t, ms);',
         '        fflush(stdout);',
         '    }',

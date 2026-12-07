@@ -1,0 +1,20 @@
+{
+  "bead": "gpu-sim-ptr5",
+  "queue": "none yet -- the two device arms are PENDING (see metrics.json:status)",
+  "jobs": [],
+  "cpu_runs": [
+    {
+      "command": "python3 -m pytest tests/test_ptr5_passes_mode.py -q",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-ptr5/tests.log",
+      "what": "the 9 arms that need no device: the K-loop sits inside one event pair, the total is emitted beside the per-pass time, the row gains passes/kernel_us_total/kernel_us_per_pass, the floor and budget are both compared with the TOTAL, and K cannot be relabelled"
+    },
+    {
+      "command": "bash experiments/gpu-sim-ptr5/run.sh --measure",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-ptr5/output.log",
+      "what": "the record itself: metrics.json derived from the code state and the committed constants (21no's 1.298 us/pass, 6ofy's 1.184 us floor), with the arm predictions and the three falsifiers"
+    }
+  ],
+  "note": "No device job yet, and the record says so. The arms need one quiet session so the floor is that session's own; running them on a box carrying a fleet of foreign suites would measure the box, not the kernels."
+}
