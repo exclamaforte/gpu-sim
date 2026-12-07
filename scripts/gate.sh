@@ -57,6 +57,17 @@ python3 scripts/reap_appendonly_worktrees.py || \
 # GiB free (gpu-sim-cywp), which is how a whole session gets lost.
 python3 scripts/reap_scratch_labs.py --apply --older-than-hours 48 || \
   echo "PREFLIGHT: scratch reaper failed (see message above); gate continues with un-reaped scratch" >&2
+# gpu-sim-18dj: REFUSE before the suite when this box cannot survive it. The suite's peak is
+# ~0.542 GiB of metadata and rename() died at 0.512 GiB free, so a gate started inside that band
+# cannot finish: it spends the suite and only then fails the "fs metadata headroom" stage, which is
+# declared near the END of the stage list. Merely MOVING that stage up is not enough, and that is
+# measured rather than assumed: run_hard COUNTS a failure and returns 0 (see run_hard below), so
+# the suite would run anyway. This preflight is the refusal; it costs ~0.2 s on a healthy box.
+# The declared stage stays where it is -- that one is the post-gate reading, and the declared-run
+# manifest counts it (gpu-sim-nfxi).
+if ! python3 scripts/check_fs_headroom.py; then
+  abort_early "fs metadata headroom is below the floor: the stage loop is NOT started, so the suite is not run (the suite peaks at ~0.54 GiB of metadata and would die mid-run). Apply the remedy list above, then re-run the gate. gpu-sim-18dj"
+fi
 
 GATE_LOG="$GATE_TMP/gate.$$.out"
 if ! : > "$GATE_LOG" 2>/dev/null; then
