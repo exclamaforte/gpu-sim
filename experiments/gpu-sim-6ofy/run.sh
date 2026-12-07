@@ -14,7 +14,13 @@ export TMPDIR="$ROOT/.lab/tmp/6ofy-tmp"
 export CUDA_VISIBLE_DEVICES=""
 cd "$HERE"
 case "${1:---verify}" in
-  --measure) python3 ./gen_metrics.py --write ;;
+  --measure)
+      # the record AND its human-readable transcript from ONE run: output.log is the
+      # derivation's own stdout with this tree's absolute prefix redacted, so the log
+      # cannot describe a run that did not happen and names no worktree path
+      { python3 ./gen_metrics.py --write; python3 ./gen_metrics.py --summary; } \
+          | sed "s|$ROOT|<repo>|g" | tee output.log
+      ;;
   --verify)  python3 ./gen_metrics.py --check ;;
   *) echo "usage: run.sh [--measure|--verify]" >&2; exit 2 ;;
 esac

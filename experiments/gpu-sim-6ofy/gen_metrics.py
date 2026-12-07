@@ -501,14 +501,50 @@ def dumps(record):
     return json.dumps(record, indent=2, sort_keys=True) + "\n"
 
 
+def summary_text(record):
+    """The transcript run.sh --measure commits as output.log: every line is read from the record
+    that was just written, so the log cannot say something the artifact does not."""
+    sess = record["session"]
+    adm = record["admission"]
+    out = ["gpu-sim-6ofy: the residual measured at the corpus geometries -- derivation transcript",
+           "",
+           "device run : %s (%s, %d runs, %d trials/geometry)"
+           % (sess["job_id"], sess["device"], sess["n_runs"], sess["n_trials"]),
+           "constant   : RESIDUAL_US = %.3f us, source %s"
+           % (record["ruling"]["constant_us"], record["ruling"]["constant_source"]),
+           "",
+           "drains (empty-kernel launch, warm minimum, us) -- labelled comparison, never a threshold term:"]
+    for size, us in sorted(record["drains"]["floor_us_by_size"].items(), key=lambda kv: int(kv[0])):
+        out.append("  %8d B  %7.3f" % (int(size), us))
+    out += ["",
+            "admission on the %s corpus (budget %.1f us, counted separately):"
+            % (adm["corpus"].split(" (")[0], adm["budget_us"])]
+    for r in adm["rows"]:
+        out.append("  %-46s %2d/%d admitted, %d within budget"
+                   % (r["label"], r["admitted"], r["of"], r["admitted_within_40us_budget"]))
+    moves = [c["path"] for c in record["consumers"]["consumers"] if c.get("moves_now")]
+    out += ["",
+            "consumers  : %d path(s) can see the residual; %d move under this change: %s"
+            % (len(record["consumers"]["consumers"]), len(moves), ", ".join(moves)),
+            ""]
+    return "\n".join(out) + "\n"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--write", action="store_true")
     ap.add_argument("--check", action="store_true")
+    ap.add_argument("--summary", action="store_true",
+                    help="print the derivation this record makes, from the record itself (the "
+                         "measuring mode's human-readable transcript; deterministic)")
     args = ap.parse_args()
-    if args.write == args.check:
-        ap.error("exactly one of --write / --check")
-    fresh = dumps(build_record())
+    if sum([args.write, args.check, args.summary]) != 1:
+        ap.error("exactly one of --write / --check / --summary")
+    record = build_record()
+    if args.summary:
+        print(summary_text(record), end="")
+        return
+    fresh = dumps(record)
     if args.write:
         METRICS.write_text(fresh)
         print(f"wrote {METRICS} ({len(fresh)} bytes)")
