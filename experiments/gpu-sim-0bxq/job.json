@@ -1,0 +1,22 @@
+{
+  "bead": "gpu-sim-0bxq",
+  "ts_jobs": [],
+  "gpu_used": false,
+  "cpu_only": true,
+  "why_no_gpu": "the subject is a provenance classifier over artifact bytes; it calls scripts/check_gpu_spawns.py on synthetic trees with a controlled job store, so a device would measure nothing and holding the queue's only slot for host-side work is what the fair-share rule forbids.",
+  "cpu_runs": [
+    {
+      "command": "bash experiments/gpu-sim-0bxq/run.sh --measure",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-0bxq/output.log",
+      "what": "five cases against a controlled store: resolves=verified; pruned id=UNVERIFIABLE-NOW with the id AND the oldest record named; in-window id with no record=FAILURE; embedded record with the store EMPTIED=verified; embedded record with one edited field=FAILURE"
+    },
+    {
+      "command": "python3 -m pytest tests/test_qlac_gpu_spawn_guard.py -q",
+      "exit_code": 0,
+      "what": "20 suite arms, including the same five cases, the guard's product observation on this tree, and gpu_run.sh --job-record driven with a queue stub"
+    }
+  ],
+  "wall_bound_s": 120,
+  "wall_bound_note": "the five cases run in ~0.3 s (in-process classifiers); the bound exists so a loaded box cannot be misread as a failing arm."
+}
