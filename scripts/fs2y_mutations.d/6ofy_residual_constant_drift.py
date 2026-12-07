@@ -1,4 +1,4 @@
-MUTATIONS = {"6ofy_residual_constant_drift": "RESIDUAL_US is hand-edited to 1.281 us instead of the measured 1.184 (gpu-sim-6ofy)"}
+MUTATIONS = {'6ofy_residual_constant_drift': "RESIDUAL_US hand-edited to 1.281 us instead of the measured 1.184: the edit the ruling's binding catches"}
 
 
 def apply(root):
