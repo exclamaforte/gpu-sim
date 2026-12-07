@@ -20,7 +20,6 @@ import json
 import os
 import pathlib
 import shutil
-import subprocess
 import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -97,9 +96,9 @@ def main(argv):
         print("CASE %-22s violations=%d notes=%d  expected violations=%d notes=%d  %s"
               % (name, len(bad), len(notes), want_bad, want_notes, "OK" if ok else "MISMATCH"))
         for b in bad:
-            print("    VIOLATION: %s" % b)
+            print("    VIOLATION: %s" % b.replace(str(REPO), "<tree>"))
         for n in notes:
-            print("    NOTE: %s" % n)
+            print("    NOTE: %s" % n.replace(str(REPO), "<tree>"))
         if name == "pruned":
             named = bool(notes) and PRUNED in notes[0] and BOUNDARY in notes[0]
             failures += 0 if named else 1

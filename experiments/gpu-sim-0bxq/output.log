@@ -1,12 +1,12 @@
 CASE resolves               violations=0 notes=0  expected violations=0 notes=0  OK
 CASE pruned                 violations=0 notes=1  expected violations=0 notes=1  OK
-    NOTE: experiments/bead: UNVERIFIABLE-NOW: job id(s) ['20261130t182301-1d49dadb'] predate the oldest record in /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-0bxq/.lab/tmp/0bxq-arms/pruned/store (20261205t073615-890b0c70) -- the store's retention has pruned them, so neither their existence nor their absence can be established from it. NOT a pass, NOT a failure; an artifact that embeds its job record does not need this boundary (gpu-sim-0bxq)
+    NOTE: experiments/bead: UNVERIFIABLE-NOW: job id(s) ['20261130t182301-1d49dadb'] predate the oldest record in <tree>/.lab/tmp/0bxq-arms/pruned/store (20261205t073615-890b0c70) -- the store's retention has pruned them, so neither their existence nor their absence can be established from it. NOT a pass, NOT a failure; an artifact that embeds its job record does not need this boundary (gpu-sim-0bxq)
     BOUNDARY NAMED (id AND oldest record): YES
 CASE inside_window_absent   violations=1 notes=0  expected violations=1 notes=0  OK
-    VIOLATION: experiments/bead: artifact cites job id(s) ['20261206t101010-abcdef01'] with no record in /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-0bxq/.lab/tmp/0bxq-arms/inside_window_absent/store and INSIDE its retention window (oldest record 20261205t073615-890b0c70) -- a job id that does not resolve is not provenance (gpu-sim-qlac, gpu-sim-0bxq)
+    VIOLATION: experiments/bead: artifact cites job id(s) ['20261206t101010-abcdef01'] with no record in <tree>/.lab/tmp/0bxq-arms/inside_window_absent/store and INSIDE its retention window (oldest record 20261205t073615-890b0c70) -- a job id that does not resolve is not provenance (gpu-sim-qlac, gpu-sim-0bxq)
 CASE embedded_empty_store   violations=0 notes=0  expected violations=0 notes=0  OK
 CASE embedded_tampered      violations=1 notes=0  expected violations=1 notes=0  OK
-    VIOLATION: experiments/bead: artifact cites job id(s) ['20261130t182301-1d49dadb'] with no record in /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-0bxq/.lab/tmp/0bxq-arms/embedded_tampered/store and INSIDE its retention window (oldest record NONE -- the store holds no records at all) -- a job id that does not resolve is not provenance (gpu-sim-qlac, gpu-sim-0bxq)
+    VIOLATION: experiments/bead: artifact cites job id(s) ['20261130t182301-1d49dadb'] with no record in <tree>/.lab/tmp/0bxq-arms/embedded_tampered/store and INSIDE its retention window (oldest record NONE -- the store holds no records at all) -- a job id that does not resolve is not provenance (gpu-sim-qlac, gpu-sim-0bxq)
 
 RESULT: PASS (0 case(s) mismatched)
 wrote metrics.json
