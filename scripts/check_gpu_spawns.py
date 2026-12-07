@@ -464,8 +464,13 @@ def _routes_through_queue(path, sites, gpu_sites):
     return False
 
 
-def check(root):
+def check(root, notes=None):
     """Return a list of human-readable violations (empty == clean).
+
+    `notes` is the NON-VERDICT channel (gpu-sim-0bxq): facts a reader must see that
+    are neither a pass nor a failure -- today, a cited job id the store's retention
+    has pruned. Pass a list and it is filled; leave it out and only the verdict is
+    returned, which is what the arms that assert `bad == []` want.
 
     RULE A (queue, not a timeout): a GPU binary is reached through scripts/gpu_run.sh, which
     SUBMITS to gpqueue.  Rule B (no orphans): where a helper must spawn for itself -- gpu_run.sh's
@@ -474,6 +479,8 @@ def check(root):
     queue: it bounds one child and records nothing.
     """
     root = os.path.abspath(root)
+    if notes is None:
+        notes = []
     violations = []
     exp = os.path.join(root, "experiments")
     if not os.path.isdir(exp):
@@ -597,20 +604,91 @@ def check(root):
                 violations.append(
                     f"experiments/{bead}: artifact job id(s) {unknown} are not gpqueue ids "
                     f"(gpu-sim-qlac)")
-            store = os.path.expanduser("~/.local/state/gpqueue/jobs")
+            store = _job_store()
+            embedded = _artifact_job_records(d)
             if os.path.isdir(store):
-                missing = [j for j in ids if not os.path.exists(os.path.join(store, j + ".json"))]
-                if missing:
+                missing = [j for j in ids
+                           if not os.path.exists(os.path.join(store, j + ".json"))
+                           and not _embedded_record_verified(embedded.get(j))]
+                # THREE OUTCOMES, not two (gpu-sim-0bxq / PI 2026-12-07): the store PRUNES,
+                # so "no record" means one of two very different things and a check that
+                # reports ABSENT for what it can no longer SEE goes red with the passage
+                # of time (measured: hqxw's 2026-11-30 ids against a store whose oldest
+                # record is 2026-12-05, main red with nobody touching the tree).
+                #   inside the retention window -> a fabrication: FAIL, and stay red;
+                #   older than the store's oldest -> UNVERIFIABLE-NOW: report it, name
+                #                                    the boundary, do NOT fail.
+                # An artifact that EMBEDS its job record is verified from its own bytes
+                # and never consults this boundary at all.
+                oldest = _store_oldest(store)
+                fabricated, pruned = [], []
+                for j in missing:
+                    if oldest is not None and _id_time(j) < _id_time(oldest):
+                        pruned.append(j)
+                    else:
+                        fabricated.append(j)
+                if fabricated:
                     violations.append(
-                        f"experiments/{bead}: artifact cites job id(s) {missing} with no record in "
-                        f"{store} -- a job id that does not resolve is not provenance "
-                        f"(gpu-sim-qlac)")
+                        f"experiments/{bead}: artifact cites job id(s) {fabricated} with no record in "
+                        f"{store} and INSIDE its retention window (oldest record "
+                        f"{oldest or 'NONE -- the store holds no records at all'}) -- a job id "
+                        f"that does not resolve is not provenance (gpu-sim-qlac, gpu-sim-0bxq)")
+                if pruned:
+                    notes.append(
+                        f"experiments/{bead}: UNVERIFIABLE-NOW: job id(s) {pruned} predate the "
+                        f"oldest record in {store} ({oldest}) -- the store's retention has "
+                        f"pruned them, so neither their existence nor their absence can be "
+                        f"established from it. NOT a pass, NOT a failure; an artifact that "
+                        f"embeds its job record does not need this boundary (gpu-sim-0bxq)")
     if vacuous and not violations:
         violations.append(vacuous)
     return violations
 
 
 JOB_ID_RE = re.compile(r"^[0-9]{8}t[0-9]{6}-[0-9a-f]{8}$")
+
+
+def _job_store():
+    """The queue's job store. QGPU_JOB_STORE lets the durability arm point it at an
+    EMPTY directory: 'the embedded record still verifies with no store at all'."""
+    return os.environ.get("QGPU_JOB_STORE") or os.path.expanduser("~/.local/state/gpqueue/jobs")
+
+
+def _id_time(job_id):
+    """A job id's own UTC stamp (YYYYMMDDtHHMMSS). Fixed width, so string order is time order."""
+    return job_id[:15]
+
+
+def _store_oldest(store):
+    """The oldest record name in the store, or None. The store prunes, so this is a
+    moving boundary and every verdict about an older id must name it."""
+    names = sorted(f[:-5] for f in os.listdir(store)
+                   if f.endswith(".json") and JOB_ID_RE.match(f[:-5]))
+    return names[0] if names else None
+
+
+def _canonical_sha(record):
+    import hashlib
+    import json as _json
+    return hashlib.sha256(_json.dumps(record, sort_keys=True,
+                                      separators=(",", ":")).encode()).hexdigest()
+
+
+def _embedded_record_verified(entry):
+    """True when an artifact's jobs[] entry EMBEDS its job record and the digest matches.
+
+    PROVENANCE TRAVELS WITH THE ARTIFACT (gpu-sim-0bxq): the store is an operational
+    log with a retention policy; it cannot be the evidence for a permanent record.
+    The digest makes the embedded record self-consistent -- editing a field after the
+    digest was taken is detected -- which is exactly what 'verify a year later without
+    the store' needs. It is NOT a claim of cryptographic provenance by the queue.
+    """
+    if not isinstance(entry, dict):
+        return False
+    rec, said = entry.get("job_record"), entry.get("job_record_sha256")
+    if not isinstance(rec, dict) or not isinstance(said, str):
+        return False
+    return _canonical_sha(rec) == said
 
 
 def _artifact_job_ids(bead_dir):
@@ -641,11 +719,44 @@ def _artifact_job_ids(bead_dir):
     return sorted(set(ids))
 
 
+def _artifact_job_records(bead_dir):
+    """The job records an artifact EMBEDS, keyed by job id (gpu-sim-0bxq).
+
+    Shape: jobs[] entry {"job_id": ..., "job_record": {...}, "job_record_sha256": ...}.
+    gpu_run.sh --job-record writes exactly this object when the run finishes, so an
+    artifact can carry the store's record instead of depending on it.
+    """
+    import json as _json
+    out = {}
+    for rel in ("job.json", "metrics.json", "rows.json"):
+        path = os.path.join(bead_dir, rel)
+        if not os.path.isfile(path):
+            continue
+        try:
+            d = _json.load(open(path))
+        except (ValueError, OSError):
+            continue
+        stack = [d]
+        while stack:
+            cur = stack.pop()
+            if isinstance(cur, dict):
+                jid = cur.get("job_id")
+                if isinstance(jid, str) and "job_record" in cur:
+                    out.setdefault(jid, cur)
+                stack.extend(cur.values())
+            elif isinstance(cur, list):
+                stack.extend(cur)
+    return out
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", default=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     args = ap.parse_args(argv)
-    bad = check(args.root)
+    notes = []
+    bad = check(args.root, notes)
+    for n in notes:
+        print(f"NOTE: {n}")
     for b in bad:
         print(f"FAIL: {b}")
     if bad:

@@ -46,5 +46,9 @@
       "what": "8388608 bytes, 2 ranks, one gpqueue submission"
     }
   ],
+  "provenance": {
+    "note": "UNVERIFIABLE: ids predate the store's retention. The four gpqueue job ids above are from 2026-11-30; ~/.local/state/gpqueue/jobs prunes (208 records, oldest 20261205t073615 when this note was written, 2026-12-07), so their records are gone and the ids cannot be re-verified today. Kept as cited, not deleted, and NOT claimed verified. New artifacts embed the job record via gpu_run.sh --job-record so provenance travels with the artifact (gpu-sim-0bxq).",
+    "state": "UNVERIFIABLE"
+  },
   "why_gpu": "the WIRE is modelled (m3d.8 net plugin + fabric calendar) but the collective is real NCCL on the real device, so every size is a gpqueue submission through scripts/gpu_run.sh and the ranks run under run_ranks.py"
 }

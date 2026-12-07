@@ -16,6 +16,8 @@ Two ranks ran at 100% GPU, 942 MiB each, for 2.5 minutes after their parent gave
 record; they were killed by hand, twice in one evening. `p.wait(timeout=...)` RAISES on timeout --
 it does not kill anything.
 """
+import hashlib
+import json
 import os
 import subprocess
 import sys
@@ -421,3 +423,156 @@ class TestQlacGpuSpawnGuard:
             assert "SUBMISSION FAILED" in (r.stdout + r.stderr), (r.stdout[-800:], r.stderr[-800:])
             assert not os.path.exists(marker), (
                 "gpu_run.sh ran the command although it could not submit it")
+
+
+# ---------------------------------------------------------------------------------------------------
+# gpu-sim-0bxq: THE STORE PRUNES, so "no record" is not one fact but two.
+#
+# Measured on this box, 2026-12-07: ~/.local/state/gpqueue/jobs holds 208 records, the OLDEST is
+# 20261205t073615, and experiments/gpu-sim-hqxw cites four ids from 2026-11-30. Those ids are not
+# fabricated and they are not verifiable either: the retention policy removed their records. A check
+# that reports ABSENT for what it can no longer SEE turned main red with nobody touching the tree.
+#
+# Three outcomes, and the third is the only one that may be red:
+#   resolves                                  -> verified
+#   older than the store's oldest record      -> UNVERIFIABLE-NOW: reported, boundary named, not failed
+#   inside the window and absent              -> FAIL (the fabrication arm)
+# And the durable fix: an artifact that EMBEDS its job record is verified from its own bytes, with
+# the store EMPTIED (arm (d)).
+# ---------------------------------------------------------------------------------------------------
+
+def _queued_bead(td, job_entry):
+    """A compliant spawned-through-the-queue artifact citing exactly one jobs[] entry."""
+    _write(td, "experiments/bead/measure.py", (
+        "import subprocess, sys\n"
+        "BIN = '/opt/x/allreduce_test_size'\n"
+        "def go():\n"
+        "    return subprocess.run([sys.executable, 'scripts/gpu_run.sh', '180s',\n"
+        "                           '--job-file', 'jobs.txt', '-L', 'bead', '--', BIN])\n"))
+    _write(td, "experiments/bead/job.json", json.dumps({"jobs": [job_entry]}))
+    return td
+
+
+def _store_with(td, ids):
+    """A store holding exactly these records: the retention boundary becomes a controlled fact."""
+    store = Path(td) / "store"
+    store.mkdir()
+    for jid in ids:
+        (store / (jid + ".json")).write_text(json.dumps({"job_id": jid, "exit_code": 0}))
+    return store
+
+
+_IN_WINDOW = "20261206t101010-abcdef01"
+_BOUNDARY = "20261205t073615-890b0c70"
+_PRUNED = "20261130t182301-1d49dadb"
+
+
+def test_a_job_id_that_resolves_is_verified(tmp_path, monkeypatch):
+    store = _store_with(tmp_path, [_BOUNDARY])
+    monkeypatch.setenv("QGPU_JOB_STORE", str(store))
+    notes = []
+    bad = guard.check(str(_queued_bead(tmp_path, {"job_id": _BOUNDARY, "command": "x"})), notes)
+    assert bad == [], bad
+    assert notes == [], notes
+
+
+def test_a_job_id_older_than_the_store_is_unverifiable_now_and_the_boundary_is_named(
+        tmp_path, monkeypatch):
+    """NOT a pass and NOT a failure: the store cannot prove or disprove an id it has pruned."""
+    store = _store_with(tmp_path, [_BOUNDARY])
+    monkeypatch.setenv("QGPU_JOB_STORE", str(store))
+    notes = []
+    bad = guard.check(str(_queued_bead(tmp_path, {"job_id": _PRUNED, "command": "x"})), notes)
+    assert bad == [], "a pruned id is not a violation: %r" % (bad,)
+    assert len(notes) == 1, notes
+    assert "UNVERIFIABLE-NOW" in notes[0], notes
+    assert _PRUNED in notes[0] and _BOUNDARY in notes[0], (
+        "the note must name the id AND the store's oldest record so the reader sees the boundary: %r"
+        % (notes[0],))
+
+
+def test_a_job_id_inside_the_retention_window_with_no_record_is_a_fabrication(tmp_path, monkeypatch):
+    """The negative control, and the only arm that may be red."""
+    store = _store_with(tmp_path, [_BOUNDARY])
+    monkeypatch.setenv("QGPU_JOB_STORE", str(store))
+    notes = []
+    bad = guard.check(str(_queued_bead(tmp_path, {"job_id": _IN_WINDOW, "command": "x"})), notes)
+    assert len(bad) == 1, bad
+    assert "no record" in bad[0] and _IN_WINDOW in bad[0], bad
+    assert "retention window" in bad[0], bad
+    assert notes == [], "a fabrication is a failure, never a note: %r" % (notes,)
+
+
+def test_an_embedded_job_record_verifies_with_the_store_emptied(tmp_path, monkeypatch):
+    """ARM (d): provenance travels with the artifact, so the volatile store stops being the evidence.
+
+    The second half is the discriminating half: editing one field of the embedded record after the
+    digest was taken must FAIL, or the digest is decoration and every embedded record is 'verified'.
+    """
+    store = _store_with(tmp_path, [])                    # EMPTY: pruned down to nothing
+    monkeypatch.setenv("QGPU_JOB_STORE", str(store))
+    record = {"job_id": _PRUNED, "exit_code": 0, "command": "bash experiments/bead/run.sh",
+              "wall_s": 12.5, "log": "experiments/bead/output.log"}
+    canon = json.dumps(record, sort_keys=True, separators=(",", ":"))
+    entry = {"job_id": _PRUNED, "job_record": record,
+             "job_record_sha256": hashlib.sha256(canon.encode()).hexdigest()}
+    notes = []
+    bad = guard.check(str(_queued_bead(tmp_path, entry)), notes)
+    assert bad == [], bad
+    assert notes == [], notes                             # no boundary consulted: verified from bytes
+
+    tampered = dict(entry, job_record=dict(record, wall_s=99.0))
+    bad = guard.check(str(_queued_bead(tmp_path, tampered)), notes=[])
+    assert len(bad) == 1 and "no record" in bad[0], (
+        "an embedded record whose digest does not match its fields must not verify: %r" % (bad,))
+
+
+def test_gpu_run_embeds_the_job_record_at_completion(tmp_path):
+    """The durable half of gpu-sim-0bxq, driven through gpu_run.sh with a queue stub.
+
+    A fake `ts` stands in for the queue so no GPU is touched: it prints an id on submission,
+    exits 0 on `-w`, and writes the store record the wrapper then embeds. The assertion is on
+    the EMBEDDED bytes -- {job_id, job_record, job_record_sha256} -- because that is what a
+    reader has a year later, after the store has pruned the original.
+    """
+    jid = "20261207t120000-abcdef12"
+    home = tmp_path / "home"
+    store = home / ".local" / "state" / "gpqueue" / "jobs"
+    store.mkdir(parents=True)
+    fakebin = tmp_path / "bin"
+    fakebin.mkdir()
+    ts = fakebin / "ts"
+    ts.write_text(
+        "#!/bin/sh\n"
+        "case \"$1\" in\n"
+        "  -w) exit 0 ;;\n"                       # wait: the job is already finished
+        "  -k) exit 0 ;;\n"                       # cancel: never reached here
+        "esac\n"
+        "echo %s\n"                              # submission prints the id
+        "cat > \"$HOME/.local/state/gpqueue/jobs/%s.json\" <<'JSON'\n"
+        "{\"job_id\": \"%s\", \"exit_code\": 0, \"command\": \"stub\", \"wall_s\": 1.5,"
+        " \"log\": \"log.txt\"}\n"
+        "JSON\n" % (jid, jid, jid))
+    ts.chmod(0o755)
+
+    out = tmp_path / "job_record.json"
+    bash = "/bin/bash" if os.path.exists("/bin/bash") else "/usr/bin/bash"
+    r = subprocess.run(
+        [bash, str(REPO / "scripts" / "gpu_run.sh"), "1m", "--job-record", str(out),
+         "-L", "qlac: embed", "--", "/bin/true"],
+        cwd=str(REPO), capture_output=True, text=True, timeout=120,
+        env=dict(os.environ, PATH=str(fakebin) + os.pathsep + os.environ.get("PATH", ""),
+                 HOME=str(home)))
+    assert r.returncode == 0, (r.returncode, r.stdout[-800:], r.stderr[-800:])
+    emb = json.loads(out.read_text())
+    assert emb["job_id"] == jid
+    assert emb["job_record"]["exit_code"] == 0
+    assert guard._embedded_record_verified(emb), "the embedded digest does not verify"
+    # ... and the record is the store's own: same fields, verified by the same rule the check uses
+    import hashlib
+    canon = json.dumps(emb["job_record"], sort_keys=True, separators=(",", ":"))
+    assert emb["job_record_sha256"] == hashlib.sha256(canon.encode()).hexdigest()
+    # tampering with a field after the fact must break it
+    emb["job_record"]["wall_s"] = 99.0
+    assert not guard._embedded_record_verified(emb), (
+        "the digest must detect an edited field, or embedding proves nothing")

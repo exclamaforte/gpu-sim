@@ -163,3 +163,27 @@ The earlier citations remain true and are kept here so the history is not rewrit
 that died with `exit.json: {"signal": "SIGBUS"}` after one progress line, and the pre-submit's
 `unit suite exit -7 CPU-side` with 114 extension modules listed and unparseable failure ids. Both
 were the same exhaustion, not a branch defect -- and neither was ever recorded as a pass.
+
+## Provenance: UNVERIFIABLE (ids predate the store's retention) -- gpu-sim-0bxq, 2026-12-07
+
+The four `jobs[]` ids in `job.json` are from 2026-11-30. The gpqueue job store
+(`~/.local/state/gpqueue/jobs`) PRUNES: measured on 2026-12-07 it held 208 records whose
+oldest was `20261205t073615-890b0c70`, so there is no record for any of them and none can be
+re-derived. **UNVERIFIABLE: ids predate the store's retention.**
+
+What that does and does not mean:
+
+* It is NOT evidence that the ids were fabricated. The store's own retention makes
+  "pruned" the only hypothesis distinguishable from inside.
+* It is NOT a pass either. This artifact is not relabelled verified, and the ids are not
+  deleted: they are the only remaining evidence that a queue record once existed.
+* The check that reads them (`scripts/check_gpu_spawns.py`) now has three outcomes --
+  resolves / pruned (report the boundary, do not fail) / inside-window-and-absent (fail) --
+  so age alone no longer turns the tree red.
+
+**Going forward**, an artifact embeds its job record at submission time:
+`scripts/gpu_run.sh ... --job-record <file>` writes `{job_id, job_record, job_record_sha256}`
+when the run finishes, and that object goes into `job.json`'s `jobs[]`. The spawn guard then
+verifies the artifact from its own bytes, with the store emptied (arm (d) in
+`tests/test_qlac_gpu_spawn_guard.py`). This bead's own ids cannot be retrofitted: the record
+they would embed no longer exists.
