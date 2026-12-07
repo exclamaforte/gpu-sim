@@ -1,0 +1,43 @@
+{
+  "bead": "gpu-sim-qseq",
+  "claim": "a DECLARED gate citation's delta prose is compared with git instead of only being required to exist; the exact 7q3w.4 sentence that passed on main fails on this branch",
+  "plant": {
+    "script": "plants.py",
+    "output": "plants.json",
+    "fixture": "the 7q3w.4 citation shape -- a declared citation saying 'delta metrics.json only' while the D1 rename followed it",
+    "files_changed_after_gate": 5,
+    "code_files_changed_after_gate": 4,
+    "old_checker_ref": "main",
+    "old_checker_rc": 0,
+    "new_checker_rc": 1,
+    "defect_reproduced": true
+  },
+  "tests": {
+    "file": "tests/test_qseq_delta_claim.py",
+    "new_arms": 10,
+    "with_existing_suites": 38,
+    "production_entry_arms": 3
+  },
+  "main_tree": {
+    "delta_claims_machine_checked_here": 0,
+    "contradicted": 0,
+    "not_checkable": 0,
+    "landed_records_not_re_judged": 11
+  },
+  "quoted_incident": {
+    "source": "gpu-sim-qseq bead text: reviewer measurement of 2026-11-22, reproduced by the PI",
+    "tip_from": "3bbae3d0",
+    "tip_to": "d756da92",
+    "files": 7,
+    "insertions": 1146,
+    "deletions": 906,
+    "note": "the sentence 'delta metrics.json only' was true when written and became false with the next commit"
+  },
+  "rule": {
+    "named_paths": "every path named in a delta clause must appear in git diff --name-only tip..HEAD",
+    "only_or_none": "'only'/'none' additionally requires the whole diff (minus the artifact's own metrics.json/job.json) to be claimed",
+    "stated_count": "a 'N files' count must equal the paths it lists, or the files it counts",
+    "scope": "records this branch modifies, with a cited tip that is HEAD or an ancestor; a rebased tip is reported not-checkable rather than passed or failed"
+  },
+  "gate": "none -- this branch changes scripts/ and tests/ only, so no artifact's record needs a gate run; check_metrics_staleness reports 'no artifact is changed'. The host fs-metadata headroom guard is red (649.28 MiB free against a 1.05 GiB floor), so no gate was fired and none is claimed."
+}

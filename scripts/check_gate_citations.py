@@ -58,6 +58,112 @@ def diff_names(a, b):
         return None
     return [x for x in r.stdout.split() if x.strip()]
 
+
+# ---------------------------------------------------------------------------
+# the DELTA CLAIM (gpu-sim-qseq)
+#
+# A declared citation is verified for its TOKEN (a handle, a run.log, a delta
+# listing exists) but the delta PROSE was never compared with git. On
+# gpu-sim-7q3w.4 a record said 'delta metrics.json only (gate citation and A1
+# map are the only changes after the gate)' while git diff --stat tip..HEAD was
+# seven files / 1146 insertions: the sentence was TRUE when written and became
+# false with the next commit, and no stage could see it. The claim is now
+# machine-checked wherever it can be: a delta that names paths must name paths
+# that really changed after the cited tip, a delta that says 'only'/'none' must
+# match the whole diff (minus the artifact's own metrics/job files), and a
+# stated file COUNT must equal the files it counts. A claim whose tip is not an
+# ancestor is reported as not machine-checkable rather than passed or failed:
+# a rebase genuinely makes 'the delta after that tip' uncomputable here.
+DELTA_CLAUSE_RE = re.compile(r"\bdelta\b\s*[:=]?\s*([^;]*)", re.I)
+DELTA_COUNT_RE = re.compile(r"\b(\d+)\s+files?\b", re.I)
+DELTA_NONE_RE = re.compile(r"^(none|zero)\b|\bdelta\s*[:=]?\s*(none|zero)\b", re.I)
+DELTA_ONLY_RE = re.compile(r"\bonly\b|\bexactly\b", re.I)
+# a token is treated as a PATH only when it resolves to a tracked file in THIS
+# tree. 'run.log', 'gate.sh' in prose, an 'ef974a1' short hash and words like
+# 'files' therefore stay prose instead of becoming invented path claims; the
+# alternative (accept anything with a dot) fails records for saying 'run.log'.
+PATHISH_RE = re.compile(r"[`'\"(]?([A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*\.[A-Za-z0-9]+)[`'\")]?")
+
+def _tracked_path(rel):
+    """True if rel names a file this tree knows about (HEAD or working tree)."""
+    if (REPO / rel).is_file():
+        return True
+    return git("cat-file", "-e", f"HEAD:{rel}").returncode == 0
+
+
+def _resolve_declared(tok, artifact_rel):
+    """Resolve a delta-named token the way an author means it: bare names
+    ('metrics.json', 'job.json', 'findings.md') belong to the artifact's own
+    directory, and a repo-relative path is taken as written."""
+    tok = tok.strip().strip('`')
+    if tok.startswith("./"):
+        tok = tok[2:]
+    if not tok or not PATHISH_RE.fullmatch(tok):
+        return None
+    for c in (str(Path(artifact_rel).parent / tok), tok):
+        if _tracked_path(c):
+            return c
+    return None
+
+
+def delta_claim(gate, tip, head, artifact_rel):
+    """Return (checked, problems, note) for a citation's delta prose.
+
+    checked  -- the claim named something a machine can count or look up
+    problems -- claims contradicted by `git diff --name-only tip..HEAD`
+    note     -- a claim that exists but cannot be checked on this tree
+    """
+    m = DELTA_CLAUSE_RE.search(gate)
+    if not m:
+        return False, [], None
+    clause = m.group(1).strip().lstrip(":").strip()
+    if LEGACY_DELTA in gate.lower() or re.search(r"\bunavailable\b", clause, re.I):
+        # 'delta unavailable: predates GATE TIP output' is a claim with its own
+        # dedicated check above (the run.log must really lack GATE TIP).
+        return False, [], None
+    none_claim = bool(DELTA_NONE_RE.search(clause)) or bool(
+        re.match(r"none\b", clause, re.I))
+    declared = []
+    for tok in PATHISH_RE.findall(clause):
+        rel = _resolve_declared(tok, artifact_rel)
+        if rel and rel not in declared:
+            declared.append(rel)
+    count = None
+    cm = DELTA_COUNT_RE.search(clause)
+    if cm:
+        count = int(cm.group(1))
+    if not declared and not none_claim and count is None:
+        return False, [], None
+    if not (tip == head or is_ancestor(tip, head)):
+        return True, [], ("delta claim not machine-checkable: cited tip %s is not an ancestor of HEAD" % tip)
+    actual = set(diff_names(tip, head) or [])
+    # the artifact's own record files are always allowed to be in the diff
+    # without being announced: the citation lives in one of them.
+    allowed = {artifact_rel, str(Path(artifact_rel).parent / "job.json")}
+    equality = none_claim or bool(DELTA_ONLY_RE.search(clause))
+    problems = []
+    if none_claim:
+        declared = []
+    extra = sorted([p for p in declared if p not in actual])
+    if extra:
+        problems.append("delta names path(s) that did not change after cited tip: " + ", ".join(extra))
+    if equality:
+        unclaimed = sorted((actual - allowed) - set(declared))
+        if unclaimed:
+            problems.append("delta claims only %s but the diff also changed: %s" % (
+                ", ".join(declared) or "nothing", ", ".join(unclaimed)))
+    if count is not None:
+        if declared:
+            if count != len(declared):
+                problems.append("delta says %d file(s) and lists %d: %s" % (
+                    count, len(declared), ", ".join(declared)))
+        else:
+            real = len(actual - allowed)
+            if count != real:
+                problems.append("delta says %d file(s); %d changed after cited tip (excluding the record's own files)" % (
+                    count, real))
+    return True, problems, None
+
 def _wait_for_path(path, attempts=RETRY_ATTEMPTS):
     """.lab/runs is intermittently unreadable (observed: a listed, greppable
     handle then 12/12 consecutive -d false with no live process), so a single
@@ -146,10 +252,39 @@ def run_log_has_dirty_end(handle):
     return "GATE DIRTY-AT-END:" in text
 
 
+def _apply_delta(gate, tip, head, rel, metrics, bad, unverifiable, counters, modified):
+    """Run the delta claim and file the result in the caller's lists.
+
+    BRANCH-SCOPED ON PURPOSE: only a record this branch modifies is judged. A
+    landed record's tip is far behind HEAD by construction, so re-judging it
+    would fail every old citation for the crime of having landed -- and would
+    make main red forever. The gate asks about the branch it is gating.
+    """
+    if rel not in modified:
+        counters[3] += 1
+        return
+    checked, problems, note = delta_claim(gate, tip, head, rel)
+    if not checked:
+        return
+    if problems:
+        counters[0] += 1
+        for pr in problems:
+            bad.append((metrics, pr))
+        return
+    if note:
+        counters[1] += 1
+        unverifiable.append((metrics, note))
+        return
+    counters[2] += 1
+
+
 def main() -> int:
     head = git("rev-parse", "HEAD").stdout.strip()
     bad = []
     unverifiable = []
+    # [contradicted, not checkable (rebase/unrelated tip), checked and true,
+    #  landed records this branch did not touch (not re-judged)]
+    delta_counters = [0, 0, 0, 0]
     # grandfathered set: metrics.json paths that lacked a 'gate' key at the
     # time this bead landed. They are exempt UNLESS modified in this branch.
     grand_path = REPO / "scripts" / "gate_citations_grandfathered.txt"
@@ -312,6 +447,11 @@ def main() -> int:
         if r.returncode != 0:
             bad.append((metrics, f"tip {tip} does not exist in this repo"))
             continue
+        # the DELTA claim is checked HERE, before the run-log contract: that
+        # block's continues (a missing run.log, 'handle none') are precisely the
+        # paths that used to carry unchecked delta prose, and gpu-sim-qseq's
+        # false sentence sat behind one of them.
+        _apply_delta(gate, tip, head, rel, metrics, bad, unverifiable, delta_counters, modified)
         # run.log comparison if a handle is cited: accept BOTH the
         # 'handle <id>' token form and the legacy 'run <id>' form, and treat
         # 'handle none' as no record at all rather than a handle named "none"
@@ -388,7 +528,11 @@ def main() -> int:
             print(f"UNVERIFIABLE: {m.relative_to(REPO)}: tip {t} is on an unrelated branch (no run record?)")
     if bad:
         return 1
-    print("check_gate_citations: OK")
+    # the count is printed so a pass over zero delta claims cannot read like a
+    # pass over every delta claim in the tree
+    print("check_gate_citations: OK (%d delta claim(s) in this branch machine-checked and true, "
+          "%d contradicted, %d not checkable on this tree, %d in landed records not re-judged)"
+          % (delta_counters[2], delta_counters[0], delta_counters[1], delta_counters[3]))
     return 0
 
 
