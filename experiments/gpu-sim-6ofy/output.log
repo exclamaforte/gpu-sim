@@ -1,0 +1,21 @@
+wrote <repo>/experiments/gpu-sim-6ofy/metrics.json (36454 bytes)
+gpu-sim-6ofy: the residual measured at the corpus geometries -- derivation transcript
+
+device run : 20261206t234955-423de90d (NVIDIA GeForce RTX 5090, 180 runs, 3600 trials/geometry)
+constant   : RESIDUAL_US = 1.184 us, source experiments/gpu-sim-8zqr/measure.py:RESIDUAL_US (experiments/gpu-sim-6ofy (gpqueue job 20261206t234955-423de90d))
+
+drains (empty-kernel launch, warm minimum, us) -- labelled comparison, never a threshold term:
+   1048576 B    3.040
+   2097152 B    4.928
+   4194304 B    8.768
+   8388608 B   16.384
+  16777216 B   31.616
+
+admission on the experiments/gpu-sim-qfgy/pair_20261206_after.jsonl @ 37142f698dc8 corpus (budget 40.0 us, counted separately):
+  BEFORE (superseded) the deleted size table      0/56 admitted, 0 within budget
+  AFTER THE RULING: measured launch residual (RESIDUAL_US) 11/56 admitted, 0 within budget
+  DRAIN COMPARISON (per-geometry empty floor; NOT the contract)  0/56 admitted, 0 within budget
+  REFERENCE: residual term deleted (5*within_us only) 11/56 admitted, 0 within budget
+
+consumers  : 21 path(s) can see the residual; 1 move under this change: experiments/gpu-sim-8zqr/measure.py
+

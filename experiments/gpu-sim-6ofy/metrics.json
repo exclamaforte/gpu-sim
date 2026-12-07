@@ -1,0 +1,981 @@
+{
+  "admission": {
+    "budget_note": "the 40 us figure is ptr5's cell-cost budget (K=32 x 1.298 us/pass = 39.424 us); a cell above it cannot be afforded whatever its admission says, so every row is counted both ways",
+    "budget_us": 40.0,
+    "corpus": "experiments/gpu-sim-qfgy/pair_20261206_after.jsonl @ 37142f698dc8 (56 cells, copied and pinned in cells.json)",
+    "published_rederivation_reproduced": {
+      "5.0": 19,
+      "5.5": 15,
+      "6.0": 14,
+      "6.405": 11,
+      "7.5": 11,
+      "78.0": 0
+    },
+    "rows": [
+      {
+        "admitted": 0,
+        "admitted_cells": [],
+        "admitted_within_40us_budget": 0,
+        "label": "BEFORE (superseded) the deleted size table",
+        "of": 56,
+        "threshold_us_max": 390.0,
+        "threshold_us_min": 20.0
+      },
+      {
+        "admitted": 11,
+        "admitted_cells": [
+          {
+            "kernel_us": 48.064,
+            "size": 16777216,
+            "threshold_us": 6.405
+          },
+          {
+            "kernel_us": 47.072,
+            "size": 16777216,
+            "threshold_us": 6.405
+          },
+          {
+            "kernel_us": 47.008,
+            "size": 16777216,
+            "threshold_us": 6.405
+          },
+          {
+            "kernel_us": 46.624,
+            "size": 16777216,
+            "threshold_us": 6.405
+          },
+          {
+            "kernel_us": 46.496,
+            "size": 16777216,
+            "threshold_us": 6.405
+          },
+          {
+            "kernel_us": 46.208,
+            "size": 16777216,
+            "threshold_us": 6.405
+          },
+          {
+            "kernel_us": 46.176,
+            "size": 16777216,
+            "threshold_us": 6.405
+          },
+          {
+            "kernel_us": 46.048,
+            "size": 16777216,
+            "threshold_us": 6.405
+          },
+          {
+            "kernel_us": 45.76,
+            "size": 16777216,
+            "threshold_us": 6.405
+          },
+          {
+            "kernel_us": 45.696,
+            "size": 16777216,
+            "threshold_us": 6.405
+          },
+          {
+            "kernel_us": 45.024,
+            "size": 16777216,
+            "threshold_us": 6.405
+          }
+        ],
+        "admitted_within_40us_budget": 0,
+        "label": "AFTER THE RULING: measured launch residual (RESIDUAL_US)",
+        "of": 56,
+        "threshold_us_max": 6.405,
+        "threshold_us_min": 6.405
+      },
+      {
+        "admitted": 0,
+        "admitted_cells": [],
+        "admitted_within_40us_budget": 0,
+        "label": "DRAIN COMPARISON (per-geometry empty floor; NOT the contract)",
+        "of": 56,
+        "threshold_us_max": 158.08,
+        "threshold_us_min": 15.2
+      },
+      {
+        "admitted": 11,
+        "admitted_cells": [
+          {
+            "kernel_us": 48.064,
+            "size": 16777216,
+            "threshold_us": 6.405
+          },
+          {
+            "kernel_us": 47.072,
+            "size": 16777216,
+            "threshold_us": 6.405
+          },
+          {
+            "kernel_us": 47.008,
+            "size": 16777216,
+            "threshold_us": 6.405
+          },
+          {
+            "kernel_us": 46.624,
+            "size": 16777216,
+            "threshold_us": 6.405
+          },
+          {
+            "kernel_us": 46.496,
+            "size": 16777216,
+            "threshold_us": 6.405
+          },
+          {
+            "kernel_us": 46.208,
+            "size": 16777216,
+            "threshold_us": 6.405
+          },
+          {
+            "kernel_us": 46.176,
+            "size": 16777216,
+            "threshold_us": 6.405
+          },
+          {
+            "kernel_us": 46.048,
+            "size": 16777216,
+            "threshold_us": 6.405
+          },
+          {
+            "kernel_us": 45.76,
+            "size": 16777216,
+            "threshold_us": 6.405
+          },
+          {
+            "kernel_us": 45.696,
+            "size": 16777216,
+            "threshold_us": 6.405
+          },
+          {
+            "kernel_us": 45.024,
+            "size": 16777216,
+            "threshold_us": 6.405
+          }
+        ],
+        "admitted_within_40us_budget": 0,
+        "label": "REFERENCE: residual term deleted (5*within_us only)",
+        "of": 56,
+        "threshold_us_max": 6.405,
+        "threshold_us_min": 6.405
+      }
+    ],
+    "rule": "kernel_us > 0 and not grid_capped and kernel_us >= threshold, threshold = 5*max(within_us, residual_us) (compute-bound families: 5*residual_us)"
+  },
+  "bead": "gpu-sim-6ofy",
+  "claims": {
+    "admitted_by_label": {
+      "AFTER THE RULING: measured launch residual (RESIDUAL_US)": 11,
+      "BEFORE (superseded) the deleted size table": 0,
+      "DRAIN COMPARISON (per-geometry empty floor; NOT the contract)": 0,
+      "REFERENCE: residual term deleted (5*within_us only)": 11
+    },
+    "admitted_cells_are_all_the_16MiB_cells": {
+      "AFTER THE RULING: measured launch residual (RESIDUAL_US)": [
+        16777216
+      ],
+      "BEFORE (superseded) the deleted size table": [],
+      "DRAIN COMPARISON (per-geometry empty floor; NOT the contract)": [],
+      "REFERENCE: residual term deleted (5*within_us only)": [
+        16777216
+      ]
+    },
+    "admitted_within_budget_by_label": {
+      "AFTER THE RULING: measured launch residual (RESIDUAL_US)": 0,
+      "BEFORE (superseded) the deleted size table": 0,
+      "DRAIN COMPARISON (per-geometry empty floor; NOT the contract)": 0,
+      "REFERENCE: residual term deleted (5*within_us only)": 0
+    },
+    "binds_to_this_measurement": true,
+    "cells_below_launch_threshold_us": 45,
+    "cells_that_must_cross_to_reach_43_of_56": 32,
+    "crosscheck_agrees_within_10pct": true,
+    "crosscheck_max_rel_diff": 0.0547,
+    "drain_note_is_labelled": true,
+    "grid_floor_is_monotone_increasing_with_grid": true,
+    "largest_grid": 65536,
+    "largest_grid_floor_us": 31.616,
+    "launch_floor_us": 1.184,
+    "measured_floor_us_by_size": {
+      "1048576": 3.04,
+      "16777216": 31.616,
+      "2097152": 4.928,
+      "4194304": 8.768,
+      "8388608": 16.384
+    },
+    "no_measured_floor_reaches_the_table_max": true,
+    "residual_constant_us": 1.184,
+    "table_is_not_monotone_in_size_where_the_floor_is": true,
+    "table_over_measured_by_size": {
+      "1048576": 25.658,
+      "16777216": 0.854,
+      "2097152": 15.828,
+      "4194304": 0.456,
+      "8388608": 0.244
+    },
+    "table_over_or_under_by_size": {
+      "1048576": "over",
+      "16777216": "under",
+      "2097152": "over",
+      "4194304": "under",
+      "8388608": "under"
+    },
+    "table_us_by_corpus_size": {
+      "1048576": 78.0,
+      "16777216": 27.0,
+      "2097152": 78.0,
+      "4194304": 4.0,
+      "8388608": 4.0
+    }
+  },
+  "consumers": {
+    "constant_source": "experiments/gpu-sim-8zqr/measure.py:RESIDUAL_US",
+    "constant_us": 1.184,
+    "consumers": [
+      {
+        "kind": "code_under_test",
+        "moves_now": true,
+        "nearest_residual_call_sites": 4,
+        "obtains_residual": "RESIDUAL_US (this commit's change)",
+        "path": "experiments/gpu-sim-8zqr/measure.py",
+        "residual_reference_lines": 10,
+        "why": "the constant IS this file; every row measure.py writes from now on carries residual_us = 1.184 instead of the deleted table's 0.004-0.078. Its committed rows are not rewritten: experiments/gpu-sim-8zqr/metrics.json is a closed record of run-time rows."
+      },
+      {
+        "kind": "own_table_copy",
+        "moves_now": false,
+        "nearest_residual_call_sites": 2,
+        "obtains_residual": "its own RESIDUAL_661 + nearest_residual (line 6-14)",
+        "path": "experiments/gpu-sim-1jf/compute_metrics.py",
+        "rederived_at_1_184": {
+          "cells_that_flip": 273,
+          "input": "experiments/gpu-sim-1jf/metrics.json",
+          "input_sha256": "1f903ab55cd8b94eeb9b23cecb607ffc2ced9f7bc4d1c6d53662c86a683866ee",
+          "now_from": "the consumer's stored target_usable",
+          "population": "rows",
+          "rows": 807,
+          "rule_reproduces_stored": true,
+          "usable_now": 673,
+          "usable_rederived_at_1_184": 400
+        },
+        "residual_reference_lines": 6,
+        "rows": "experiments/gpu-sim-1jf/metrics.json",
+        "why": "does not import measure.py: its committed rows keep the residual they were computed with, and its record stays exactly as its own land produced it. gpu-sim-gzct owns removing the copy."
+      },
+      {
+        "kind": "own_table_copy",
+        "moves_now": false,
+        "nearest_residual_call_sites": 2,
+        "obtains_residual": "its own RESIDUAL + nearest_residual (line 12-14)",
+        "path": "experiments/gpu-sim-8zqr/parse_powered.py",
+        "rederived_at_1_184": {
+          "cells_that_flip": 141,
+          "input": "experiments/gpu-sim-8zqr/powered_rows.jsonl",
+          "input_sha256": "f33ae2463142006897965d2c365d37e3fde7d20ae8140188ea111a5ff675d7e3",
+          "now_from": "the consumer's stored target_usable",
+          "population": "rows",
+          "rows": 539,
+          "rule_reproduces_stored": true,
+          "usable_now": 430,
+          "usable_rederived_at_1_184": 289
+        },
+        "residual_reference_lines": 5,
+        "rows": "experiments/gpu-sim-8zqr/powered_rows.jsonl",
+        "why": "same tree as the deleted table and deliberately a copy: it produces powered_rows.jsonl from committed traces, so it keeps producing the old column until gpu-sim-gzct re-points it."
+      },
+      {
+        "kind": "own_table_copy",
+        "moves_now": false,
+        "nearest_residual_call_sites": 0,
+        "obtains_residual": "RESIDUAL_661.get(n, 0.027) (line 78)",
+        "path": "experiments/gpu-sim-bk9/compute_metrics.py",
+        "rederived_at_1_184": {
+          "cells_that_flip": 4,
+          "input": "experiments/gpu-sim-bk9/metrics.json",
+          "input_sha256": "eea38f64a7f6298be614d34716d2605c68bd91fc16b16e23917fde4b100da1e7",
+          "now_from": "the consumer's stored target_usable",
+          "population": "cells",
+          "rows": 25,
+          "rule_reproduces_stored": true,
+          "usable_now": 8,
+          "usable_rederived_at_1_184": 4
+        },
+        "residual_reference_lines": 3,
+        "rows": "experiments/gpu-sim-bk9/metrics.json",
+        "why": "own copy; its cells carry residual_661_us as a column, so its record is self-describing."
+      },
+      {
+        "kind": "own_table_copy",
+        "moves_now": false,
+        "nearest_residual_call_sites": 2,
+        "obtains_residual": "its own RESIDUAL + nearest_residual (line 17-19)",
+        "path": "experiments/gpu-sim-nlgf/measure_power.py",
+        "rederived_at_1_184": {
+          "cells_that_flip": 6,
+          "input": "experiments/gpu-sim-nlgf/measured_rows_sizescale_power.jsonl",
+          "input_sha256": "8b3bfe487a5e4fb94f3af23af8929f78721c6fb1df6b30c9f6d87efe87cc00a5",
+          "now_from": "the consumer's stored target_usable",
+          "population": "rows",
+          "rows": 168,
+          "rule_reproduces_stored": true,
+          "usable_now": 39,
+          "usable_rederived_at_1_184": 33
+        },
+        "residual_reference_lines": 6,
+        "rows": "experiments/gpu-sim-nlgf/measured_rows_sizescale_power.jsonl",
+        "why": "own copy; a future run of this device script would record the new constant only when gpu-sim-gzct re-points it at measure.py."
+      },
+      {
+        "kind": "imports_constant",
+        "moves_now": false,
+        "nearest_residual_call_sites": 0,
+        "obtains_residual": "`from measure import nearest_residual` (line 12) -- imported and NOT called",
+        "path": "experiments/gpu-sim-4r9k/gen_ac3.py",
+        "rederived_at_1_184": {
+          "cells_that_flip": 4,
+          "input": "experiments/gpu-sim-4r9k/measured_gemm.jsonl",
+          "input_sha256": "80ca33dc72048f384a938bef6962ee717743558c56e22d9cd0ce3cb42f8861d6",
+          "now_from": "gate_decision applied to the committed rows",
+          "population": "gate_decision calls",
+          "rows": 24,
+          "rule_reproduces_stored": null,
+          "usable_now": 24,
+          "usable_rederived_at_1_184": 20
+        },
+        "residual_reference_lines": 3,
+        "rows": "experiments/gpu-sim-4r9k/measured_gemm.jsonl",
+        "why": "the import is dead: every usable verdict in this file is computed from the row's own residual_us column (old_usable/new_usable), so its numbers are a function of committed rows. A regenerated run WOULD move -- see rederived_at_1_184."
+      },
+      {
+        "kind": "imports_constant",
+        "moves_now": false,
+        "nearest_residual_call_sites": 0,
+        "obtains_residual": "`from measure import gate_decision, nearest_residual` (line 8); gate_decision reads row['residual_us']",
+        "path": "experiments/gpu-sim-4r9k/run.sh",
+        "rederived_at_1_184": {
+          "cells_that_flip": 4,
+          "input": "experiments/gpu-sim-4r9k/measured_gemm.jsonl",
+          "input_sha256": "80ca33dc72048f384a938bef6962ee717743558c56e22d9cd0ce3cb42f8861d6",
+          "now_from": "gate_decision applied to the committed rows",
+          "population": "gate_decision calls",
+          "rows": 24,
+          "rule_reproduces_stored": null,
+          "usable_now": 24,
+          "usable_rederived_at_1_184": 20
+        },
+        "residual_reference_lines": 1,
+        "rows": "experiments/gpu-sim-4r9k/measured_gemm.jsonl",
+        "why": "its assertion (usable == 24) is computed from committed rows whose residual_us is 0.078, so this commit leaves it true. If the rows are regenerated under 1.184 the assertion becomes 20: that is gpu-sim-gzct's item, and it is named here so it cannot land silently."
+      },
+      {
+        "kind": "not_a_residual_consumer",
+        "moves_now": false,
+        "nearest_residual_call_sites": 0,
+        "obtains_residual": "nothing -- it PROBES measure.py for a helper named robust_sigma_us and records whether that function exists",
+        "path": "experiments/gpu-sim-21no/gen_metrics.py",
+        "residual_reference_lines": 3,
+        "why": "the probe is about the session-sigma estimator, not the residual; this commit neither adds nor removes robust_sigma_us, so its recorded 'does not exist in this tree at this commit' string stays true. Listed because the scan found it, not because it reads the constant."
+      },
+      {
+        "kind": "row_column_reader",
+        "moves_now": false,
+        "nearest_residual_call_sites": 0,
+        "obtains_residual": "row['residual_us'] (line 41-47)",
+        "path": "experiments/gpu-sim-u5r4/analyze.py",
+        "rederived_at_1_184": {
+          "measured_rows.jsonl": {
+            "cells_that_flip": 23,
+            "input": "experiments/gpu-sim-u5r4/measured_rows.jsonl",
+            "input_sha256": "701252163fb8e79bf32d7fb6c667b3766ca21f0d8f8446e7f2dddce1a71b3bed",
+            "now_from": "the consumer's stored target_usable",
+            "population": "rows",
+            "rows": 80,
+            "rule_reproduces_stored": true,
+            "usable_now": 23,
+            "usable_rederived_at_1_184": 0
+          },
+          "measured_rows_sizescale.jsonl": {
+            "cells_that_flip": 27,
+            "input": "experiments/gpu-sim-u5r4/measured_rows_sizescale.jsonl",
+            "input_sha256": "cbc26f4da813699893fbe41dd9de05bb92834ed74ffb70a16b3c2b6edf074983",
+            "now_from": "the consumer's stored target_usable",
+            "population": "rows",
+            "rows": 56,
+            "rule_reproduces_stored": true,
+            "usable_now": 43,
+            "usable_rederived_at_1_184": 16
+          },
+          "measured_rows_v2.jsonl": {
+            "cells_that_flip": 5,
+            "input": "experiments/gpu-sim-u5r4/measured_rows_v2.jsonl",
+            "input_sha256": "f60b9a7c3a7c8556cda3b488a545604ee72b5bab3ad382d46ff05735923b2281",
+            "now_from": "the consumer's stored target_usable",
+            "population": "rows",
+            "rows": 80,
+            "rule_reproduces_stored": true,
+            "usable_now": 26,
+            "usable_rederived_at_1_184": 21
+          }
+        },
+        "residual_reference_lines": 1,
+        "rows": "u5r4:all",
+        "why": "reads the column, never the constant; nothing moves until its rows are re-measured."
+      },
+      {
+        "kind": "cli_invoker",
+        "moves_now": false,
+        "nearest_residual_call_sites": 0,
+        "obtains_residual": "runs `python3 experiments/gpu-sim-8zqr/measure.py` as a program",
+        "path": "experiments/gpu-sim-4r9k/measure_gemm.sh",
+        "residual_reference_lines": 0,
+        "why": "not executed by this commit; its NEXT run records residual_us = 1.184 in its rows, which is the intended effect, and its record is then the row file's."
+      },
+      {
+        "kind": "cli_invoker",
+        "moves_now": false,
+        "nearest_residual_call_sites": 0,
+        "obtains_residual": "runs `python3 experiments/gpu-sim-8zqr/measure.py` as a program",
+        "path": "experiments/gpu-sim-5uu9/measure_13th.sh",
+        "residual_reference_lines": 0,
+        "why": "not executed by this commit; its NEXT run records residual_us = 1.184 in its rows, which is the intended effect, and its record is then the row file's."
+      },
+      {
+        "kind": "cli_invoker",
+        "moves_now": false,
+        "nearest_residual_call_sites": 0,
+        "obtains_residual": "runs `python3 experiments/gpu-sim-8zqr/measure.py` as a program",
+        "path": "experiments/gpu-sim-5uu9/measure_power.sh",
+        "residual_reference_lines": 0,
+        "why": "not executed by this commit; its NEXT run records residual_us = 1.184 in its rows, which is the intended effect, and its record is then the row file's."
+      },
+      {
+        "kind": "cli_invoker",
+        "moves_now": false,
+        "nearest_residual_call_sites": 0,
+        "obtains_residual": "runs `python3 experiments/gpu-sim-8zqr/measure.py` as a program",
+        "path": "experiments/gpu-sim-q9zk/run.sh",
+        "residual_reference_lines": 0,
+        "why": "not executed by this commit; its NEXT run records residual_us = 1.184 in its rows, which is the intended effect, and its record is then the row file's."
+      },
+      {
+        "kind": "cli_invoker",
+        "moves_now": false,
+        "nearest_residual_call_sites": 0,
+        "obtains_residual": "runs `python3 experiments/gpu-sim-8zqr/measure.py` as a program",
+        "path": "experiments/gpu-sim-u5r4/measure_all.sh",
+        "residual_reference_lines": 0,
+        "why": "not executed by this commit; its NEXT run records residual_us = 1.184 in its rows, which is the intended effect, and its record is then the row file's."
+      },
+      {
+        "kind": "cli_invoker",
+        "moves_now": false,
+        "nearest_residual_call_sites": 0,
+        "obtains_residual": "runs `python3 experiments/gpu-sim-8zqr/measure.py` as a program",
+        "path": "experiments/gpu-sim-u5r4/measure_holdgrid.sh",
+        "residual_reference_lines": 0,
+        "why": "not executed by this commit; its NEXT run records residual_us = 1.184 in its rows, which is the intended effect, and its record is then the row file's."
+      },
+      {
+        "kind": "cli_invoker",
+        "moves_now": false,
+        "nearest_residual_call_sites": 0,
+        "obtains_residual": "runs `python3 experiments/gpu-sim-8zqr/measure.py` as a program",
+        "path": "experiments/gpu-sim-u5r4/measure_sizescale.sh",
+        "residual_reference_lines": 0,
+        "why": "not executed by this commit; its NEXT run records residual_us = 1.184 in its rows, which is the intended effect, and its record is then the row file's."
+      },
+      {
+        "kind": "cli_invoker",
+        "moves_now": false,
+        "nearest_residual_call_sites": 0,
+        "obtains_residual": "runs `python3 experiments/gpu-sim-8zqr/measure.py` as a program",
+        "path": "experiments/gpu-sim-u5r4/measure_v2.sh",
+        "residual_reference_lines": 0,
+        "why": "not executed by this commit; its NEXT run records residual_us = 1.184 in its rows, which is the intended effect, and its record is then the row file's."
+      },
+      {
+        "kind": "not_a_consumer",
+        "moves_now": false,
+        "nearest_residual_call_sites": 0,
+        "obtains_residual": "nothing -- the PI's grep matched the substring 'import measure' in `import measurement_stats` / `import measure_contention`",
+        "path": "experiments/gpu-sim-u2o.6.1.1/bisect_run_kernel.py",
+        "residual_reference_lines": 0,
+        "why": "never references nearest_residual or a RESIDUAL table; listed so the record answers the PI's list item by item rather than by omission"
+      },
+      {
+        "kind": "not_a_consumer",
+        "moves_now": false,
+        "nearest_residual_call_sites": 0,
+        "obtains_residual": "nothing -- the PI's grep matched the substring 'import measure' in `import measurement_stats` / `import measure_contention`",
+        "path": "experiments/gpu-sim-u2o.6.1.1/verify_harness.py",
+        "residual_reference_lines": 0,
+        "why": "never references nearest_residual or a RESIDUAL table; listed so the record answers the PI's list item by item rather than by omission"
+      },
+      {
+        "kind": "not_a_consumer",
+        "moves_now": false,
+        "nearest_residual_call_sites": 0,
+        "obtains_residual": "nothing -- the PI's grep matched the substring 'import measure' in `import measurement_stats` / `import measure_contention`",
+        "path": "experiments/gpu-sim-u2o.6.6.3/preflight_static.py",
+        "residual_reference_lines": 0,
+        "why": "never references nearest_residual or a RESIDUAL table; listed so the record answers the PI's list item by item rather than by omission"
+      },
+      {
+        "kind": "not_a_consumer",
+        "moves_now": false,
+        "nearest_residual_call_sites": 0,
+        "obtains_residual": "nothing -- the PI's grep matched the substring 'import measure' in `import measurement_stats` / `import measure_contention`",
+        "path": "experiments/gpu-sim-u2o.6.6/dose_analyze.py",
+        "residual_reference_lines": 0,
+        "why": "never references nearest_residual or a RESIDUAL table; listed so the record answers the PI's list item by item rather than by omission"
+      }
+    ],
+    "moves_now_count": 1,
+    "pi_list_check": {
+      "false_positives": [
+        "experiments/gpu-sim-u2o.6.1.1/bisect_run_kernel.py",
+        "experiments/gpu-sim-u2o.6.1.1/verify_harness.py",
+        "experiments/gpu-sim-u2o.6.6.3/preflight_static.py",
+        "experiments/gpu-sim-u2o.6.6/dose_analyze.py"
+      ],
+      "listed_by_pi": 9,
+      "real_consumers_in_that_list": 5,
+      "why_false": "the grep substring 'import measure' also matches 'import measurement_stats' and 'import measure_contention'; none of the four references nearest_residual or a RESIDUAL table"
+    },
+    "regenerate": "python3 experiments/gpu-sim-6ofy/scan_consumers.py --write",
+    "sha256": "554467c13303f3351ae039105bebd830ece2d2d6c1323f14f5639dc3bd2e1efd",
+    "what": "every file that can see the launch residual, and what RESIDUAL_US = 1.184 does to it"
+  },
+  "corpus_shape": {
+    "cells_below_5x_within_us": 45,
+    "cells_with_kernel_above_40us": 11,
+    "within_us": [
+      1.281
+    ]
+  },
+  "corpus_sizes": [
+    {
+      "block": 256,
+      "cells": 12,
+      "corpus_dispatch_us_median": 3.216,
+      "corpus_kernel_us_max": 3.104,
+      "corpus_kernel_us_median": 2.08,
+      "corpus_kernel_us_min": 1.472,
+      "grid": 4096,
+      "launch_threshold_us": 6.405,
+      "measured_floor_median_run_us": 3.136,
+      "measured_floor_us": 3.04,
+      "measured_threshold_us": 15.2,
+      "session_floors_us": {
+        "0": 3.04,
+        "1": 3.072,
+        "2": 3.136,
+        "3": 3.104,
+        "4": 3.072
+      },
+      "size": 1048576,
+      "table_over_measured": 25.658,
+      "table_residual_us": 78.0,
+      "table_threshold_us": 390.0,
+      "within_us": 1.281
+    },
+    {
+      "block": 256,
+      "cells": 11,
+      "corpus_dispatch_us_median": 5.024,
+      "corpus_kernel_us_max": 3.168,
+      "corpus_kernel_us_median": 2.24,
+      "corpus_kernel_us_min": 2.048,
+      "grid": 8192,
+      "launch_threshold_us": 6.405,
+      "measured_floor_median_run_us": 4.992,
+      "measured_floor_us": 4.928,
+      "measured_threshold_us": 24.64,
+      "session_floors_us": {
+        "0": 4.992,
+        "1": 4.928,
+        "2": 4.96,
+        "3": 4.96,
+        "4": 4.928
+      },
+      "size": 2097152,
+      "table_over_measured": 15.828,
+      "table_residual_us": 78.0,
+      "table_threshold_us": 390.0,
+      "within_us": 1.281
+    },
+    {
+      "block": 256,
+      "cells": 11,
+      "corpus_dispatch_us_median": 8.864,
+      "corpus_kernel_us_max": 4.64,
+      "corpus_kernel_us_median": 4.16,
+      "corpus_kernel_us_min": 3.552,
+      "grid": 16384,
+      "launch_threshold_us": 6.405,
+      "measured_floor_median_run_us": 8.944,
+      "measured_floor_us": 8.768,
+      "measured_threshold_us": 43.84,
+      "session_floors_us": {
+        "0": 8.864,
+        "1": 8.768,
+        "2": 8.8,
+        "3": 8.8,
+        "4": 8.8
+      },
+      "size": 4194304,
+      "table_over_measured": 0.456,
+      "table_residual_us": 4.0,
+      "table_threshold_us": 20.0,
+      "within_us": 1.281
+    },
+    {
+      "block": 256,
+      "cells": 11,
+      "corpus_dispatch_us_median": 17.024,
+      "corpus_kernel_us_max": 6.176,
+      "corpus_kernel_us_median": 5.376,
+      "corpus_kernel_us_min": 4.608,
+      "grid": 32768,
+      "launch_threshold_us": 6.405,
+      "measured_floor_median_run_us": 16.88,
+      "measured_floor_us": 16.384,
+      "measured_threshold_us": 81.92,
+      "session_floors_us": {
+        "0": 16.384,
+        "1": 16.928,
+        "2": 16.864,
+        "3": 16.416,
+        "4": 16.416
+      },
+      "size": 8388608,
+      "table_over_measured": 0.244,
+      "table_residual_us": 4.0,
+      "table_threshold_us": 20.0,
+      "within_us": 1.281
+    },
+    {
+      "block": 256,
+      "cells": 11,
+      "corpus_dispatch_us_median": 31.712,
+      "corpus_kernel_us_max": 48.064,
+      "corpus_kernel_us_median": 46.208,
+      "corpus_kernel_us_min": 45.024,
+      "grid": 65536,
+      "launch_threshold_us": 6.405,
+      "measured_floor_median_run_us": 31.824,
+      "measured_floor_us": 31.616,
+      "measured_threshold_us": 158.08,
+      "session_floors_us": {
+        "0": 31.616,
+        "1": 31.648,
+        "2": 31.616,
+        "3": 31.712,
+        "4": 31.648
+      },
+      "size": 16777216,
+      "table_over_measured": 0.854,
+      "table_residual_us": 27.0,
+      "table_threshold_us": 135.0,
+      "within_us": 1.281
+    }
+  ],
+  "crosscheck": {
+    "agrees_within_10pct": true,
+    "max_rel_diff": 0.0547,
+    "per_size": {
+      "1048576": {
+        "corpus_session_us": 3.216,
+        "rel_diff": 0.0547,
+        "this_session_us": 3.04
+      },
+      "16777216": {
+        "corpus_session_us": 31.712,
+        "rel_diff": 0.003,
+        "this_session_us": 31.616
+      },
+      "2097152": {
+        "corpus_session_us": 5.024,
+        "rel_diff": 0.0191,
+        "this_session_us": 4.928
+      },
+      "4194304": {
+        "corpus_session_us": 8.864,
+        "rel_diff": 0.0108,
+        "this_session_us": 8.768
+      },
+      "8388608": {
+        "corpus_session_us": 17.024,
+        "rel_diff": 0.0376,
+        "this_session_us": 16.384
+      }
+    },
+    "what": "the same quantity measured in an INDEPENDENT session: the corpus's own dispatch_us column (per-cell empty floor, gpu-sim-qfgy job 20261206t144146-490d27ec), days of work away from this session"
+  },
+  "definition": "The launch residual of a cell is the empty-kernel launch floor at that cell's own launch geometry -- the warm minimum over 20 event-timed single launches of an empty kernel body on the cell's (grid, block) after 20 warm launches -- which is exactly what experiments/gpu-sim-8zqr/measure.py stores as dispatch_us (:99, floor_ms :34-47) and is the only launch quantity the artifact has ever MEASURED.",
+  "drains": {
+    "floor_us_by_size": {
+      "1048576": 3.04,
+      "16777216": 31.616,
+      "2097152": 4.928,
+      "4194304": 8.768,
+      "8388608": 16.384
+    },
+    "note": "a per-geometry floor is the DRAIN (the empty grid still has to be scheduled and retired) and must NOT be added to a kernel time that already had it subtracted -- it is recorded here as the labelled comparison the ruling keeps, never as a threshold term"
+  },
+  "gate": "none -- declared: no gate run is cited for this record, by explicit PI instruction on this bead. The host's fs-metadata headroom guard is red, so a run there would be DEFERRED at best and an ENOSPC risk mid-suite. Nothing in this record depends on a gate having run; fire lab review-request when the host can hold one.",
+  "grid_curve": [
+    {
+      "floor_us": 1.184,
+      "grid": 1,
+      "max_run_floor_us": 1.888,
+      "median_run_floor_us": 1.232,
+      "n_runs": 20,
+      "n_trials": 300,
+      "p05_trial_us": 1.248,
+      "p95_trial_us": 4.576,
+      "session_floors_us": {
+        "0": 1.216,
+        "1": 1.216,
+        "2": 1.216,
+        "3": 1.216,
+        "4": 1.184
+      }
+    },
+    {
+      "floor_us": 1.216,
+      "grid": 64,
+      "max_run_floor_us": 3.04,
+      "median_run_floor_us": 1.296,
+      "n_runs": 20,
+      "n_trials": 300,
+      "p05_trial_us": 1.248,
+      "p95_trial_us": 6.688,
+      "session_floors_us": {
+        "0": 1.248,
+        "1": 1.216,
+        "2": 1.312,
+        "3": 1.216,
+        "4": 1.216
+      }
+    },
+    {
+      "floor_us": 1.28,
+      "grid": 256,
+      "max_run_floor_us": 2.144,
+      "median_run_floor_us": 1.344,
+      "n_runs": 20,
+      "n_trials": 300,
+      "p05_trial_us": 1.312,
+      "p95_trial_us": 4.576,
+      "session_floors_us": {
+        "0": 1.312,
+        "1": 1.28,
+        "2": 1.344,
+        "3": 1.28,
+        "4": 1.28
+      }
+    },
+    {
+      "floor_us": 1.6,
+      "grid": 1024,
+      "max_run_floor_us": 2.144,
+      "median_run_floor_us": 1.632,
+      "n_runs": 20,
+      "n_trials": 300,
+      "p05_trial_us": 1.632,
+      "p95_trial_us": 4.8,
+      "session_floors_us": {
+        "0": 1.6,
+        "1": 1.6,
+        "2": 1.6,
+        "3": 1.6,
+        "4": 1.6
+      }
+    },
+    {
+      "floor_us": 3.04,
+      "grid": 4096,
+      "max_run_floor_us": 3.68,
+      "median_run_floor_us": 3.136,
+      "n_runs": 20,
+      "n_trials": 300,
+      "p05_trial_us": 3.136,
+      "p95_trial_us": 6.432,
+      "session_floors_us": {
+        "0": 3.04,
+        "1": 3.072,
+        "2": 3.136,
+        "3": 3.104,
+        "4": 3.072
+      }
+    },
+    {
+      "floor_us": 4.928,
+      "grid": 8192,
+      "max_run_floor_us": 5.248,
+      "median_run_floor_us": 4.992,
+      "n_runs": 20,
+      "n_trials": 300,
+      "p05_trial_us": 4.992,
+      "p95_trial_us": 7.968,
+      "session_floors_us": {
+        "0": 4.992,
+        "1": 4.928,
+        "2": 4.96,
+        "3": 4.96,
+        "4": 4.928
+      }
+    },
+    {
+      "floor_us": 8.768,
+      "grid": 16384,
+      "max_run_floor_us": 9.664,
+      "median_run_floor_us": 8.944,
+      "n_runs": 20,
+      "n_trials": 300,
+      "p05_trial_us": 8.928,
+      "p95_trial_us": 11.712,
+      "session_floors_us": {
+        "0": 8.864,
+        "1": 8.768,
+        "2": 8.8,
+        "3": 8.8,
+        "4": 8.8
+      }
+    },
+    {
+      "floor_us": 16.384,
+      "grid": 32768,
+      "max_run_floor_us": 18.08,
+      "median_run_floor_us": 16.88,
+      "n_runs": 20,
+      "n_trials": 300,
+      "p05_trial_us": 16.832,
+      "p95_trial_us": 20.256,
+      "session_floors_us": {
+        "0": 16.384,
+        "1": 16.928,
+        "2": 16.864,
+        "3": 16.416,
+        "4": 16.416
+      }
+    },
+    {
+      "floor_us": 31.616,
+      "grid": 65536,
+      "max_run_floor_us": 32.768,
+      "median_run_floor_us": 31.824,
+      "n_runs": 20,
+      "n_trials": 300,
+      "p05_trial_us": 31.744,
+      "p95_trial_us": 34.816,
+      "session_floors_us": {
+        "0": 31.616,
+        "1": 31.648,
+        "2": 31.616,
+        "3": 31.712,
+        "4": 31.648
+      }
+    }
+  ],
+  "method_citations": [
+    "experiments/gpu-sim-8zqr/measure.py:34-47 (floor_ms: warm minimum of the empty series)",
+    "experiments/gpu-sim-8zqr/measure.py:99 (dispatch_us = that floor, in us)",
+    "experiments/gpu-sim-8zqr/build.py:87-118 (the empty-baseline binary and its 20 warm + 20 timed launches)",
+    "experiments/gpu-sim-8zqr/measure.py:RESIDUAL_US (the constant this record measures; IMPORTED as the AFTER row)",
+    "experiments/gpu-sim-6ofy/superseded_table.json (the DELETED size table, pinned for the BEFORE row)"
+  ],
+  "ptr5_next": {
+    "cheap_cells": {
+      "count": 45,
+      "kernel_us_max": 6.176,
+      "kernel_us_min": 1.472,
+      "sizes": [
+        1048576,
+        2097152,
+        4194304,
+        8388608
+      ]
+    },
+    "floor_threshold_us": 6.405,
+    "projection": {
+      "above_floor": true,
+      "cheap_cell_us": 2.0,
+      "inputs": "us_per_pass 1.298 and K=16 are gpu-sim-21no's measured multiplier and a proposed pass count; 2.0 us is the cheap-cell work scale -- the arithmetic is a PROJECTION, not a measurement of this session",
+      "passes": 16,
+      "projected_cell_total_us": 22.768,
+      "projected_multiplication_us": 20.768,
+      "us_per_pass": 1.298,
+      "within_budget": true
+    },
+    "what": "where the multiplier bead actually lives after the ruling: the 45 cheap cells are UNDER the 40 us budget and BELOW the floor, the 11 expensive ones are OVER the budget and above it, so no multiplier can fix the expensive ones -- the job is to lift the cheap ones"
+  },
+  "question": "what is the launch residual AT the corpus sizes, and does the admission figure follow it",
+  "ruling": {
+    "constant_source": "experiments/gpu-sim-8zqr/measure.py:RESIDUAL_US (experiments/gpu-sim-6ofy (gpqueue job 20261206t234955-423de90d))",
+    "constant_us": 1.184,
+    "what": "PI ruling 2026-12-07: RESIDUAL := the measured launch floor (1.184 us), the size table is DELETED, the per-geometry drains stay in the record as a labelled comparison.",
+    "why_launch": [
+      "the drain double-counts: build_row subtracts the empty floor from kernel_us (measure.py:87), so 5*drain charges the same overhead twice, in the direction that suppresses admission",
+      "the launch ties the independent row: launch residual and the deleted-residual reference both admit 11/56 -- two constructions agreeing on one population",
+      "it is the quantity the name says: 1.184 us measured over 5 sessions with a 2.7% spread"
+    ]
+  },
+  "schema": 1,
+  "session": {
+    "block": 256,
+    "cells_sha256": "ff41c990695b7dbbb4b8dbf3278922d9305c74f7be32dd009a820901d4b7f558",
+    "device": "NVIDIA GeForce RTX 5090",
+    "grids": [
+      1,
+      64,
+      256,
+      1024,
+      4096,
+      8192,
+      16384,
+      32768,
+      65536
+    ],
+    "job_id": "20261206t234955-423de90d",
+    "launch_floor_x5_us": 5.92,
+    "n_runs": 180,
+    "n_trials": 3600,
+    "reps_per_session": 4,
+    "rows_sha256": "881ddcd3d3f0d6419985e9b0e4860d7c2d897f55a712f1f697b11b20057d1a15",
+    "session_floor_spread_pct": 2.7,
+    "session_floor_us_by_session": {
+      "0": 1.216,
+      "1": 1.216,
+      "2": 1.216,
+      "3": 1.216,
+      "4": 1.184
+    },
+    "sessions": 5,
+    "started_utc": "2026-12-06T23:50:06Z",
+    "trials_per_run": 20,
+    "warm_launches": 20
+  },
+  "table_provenance": {
+    "finding": "no measurement record: the table entered main in 7f75f210 with no body text, no job id, no session floor and no fit (PI, gpu-sim-6ofy 19:23); this record therefore does not cite a method for the old five points -- it measures the quantity those points are named after and prints both",
+    "pinned_source": "experiments/gpu-sim-8zqr/measure.py:17 @ main aae46030; git log -S\"RESIDUAL = {\" finds exactly one commit, 7f75f210 (2026-11-01), whose body does not mention the residual, a launch, or how the five numbers were obtained",
+    "status": "DELETED from experiments/gpu-sim-8zqr/measure.py by this bead; the values are pinned in superseded_table.json for the BEFORE row only",
+    "table_raw_ms_as_written": {
+      "1024": 0.018,
+      "16384": 0.068,
+      "16777216": 0.027,
+      "262144": 0.078,
+      "4194304": 0.004
+    },
+    "table_unit_read_as": "values_ms_scaled_to_us (the contract read ms as us: gpu-sim-qfgy's unit fix)",
+    "table_us": {
+      "1024": 18.0,
+      "16384": 68.0,
+      "16777216": 27.0,
+      "262144": 78.0,
+      "4194304": 4.0
+    }
+  }
+}
