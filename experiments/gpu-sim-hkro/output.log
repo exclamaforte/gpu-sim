@@ -7,25 +7,15 @@ hkro: arm full_run_citation_needs_no_qualification -> ok (test_a_full_run_citati
 hkro: arm legacy_gate_dir_is_unverifiable -> ok (test_a_legacy_gate_dir_is_unknown_not_failed)
 hkro: arm pytest_summary_parsed -> ok (test_pytest_summary_is_parsed)
 hkro: arm absent_summary_records_nothing -> ok (test_pytest_summary_that_is_absent_records_nothing)
-suite record: MISSING -- no post-land suite has been recorded (docs/suite_record.json).
-  a --fast gate says nothing about the suite; after landing, run
-  'python3 scripts/record_suite.py --write' (or --from-log <pytest log>) and commit it
 hkro: arm check_refuses_missing_record -> ok (test_check_refuses_a_missing_record)
-suite record: names tip a5080267, which is NOT in this branch's history (a rewritten tip is not evidence)
 hkro: arm check_refuses_rewritten_tip -> ok (test_check_refuses_a_record_from_a_tip_not_in_this_history)
-suite record: tip a73a1637 rc=1, 1333 passed / 4 failed / 21 skipped, recorded ? (0 commit(s) back)
-suite record: that run FAILED -- main was red at that tip; fix forward before stacking
 hkro: arm check_refuses_red_record -> ok (test_check_refuses_a_record_of_a_failing_suite)
-suite record: tip a73a1637 rc=0, 1500 passed / 0 failed / 21 skipped, recorded 2026-12-02T00:00:00Z (0 commit(s) back)
 hkro: arm check_accepts_green_record -> ok (test_check_accepts_a_green_record_on_this_history)
-record_suite: wrote docs/suite_record.json from /home/gabe/Documents/gpu-sim/.lab/tmp/implementer/tmpom5rasu9/suite.log (tip a73a1637, rc 0, 1500 passed / 0 failed)
 hkro: arm from_log_records_existing_run -> ok (test_from_log_records_a_run_that_already_happened)
 hkro: arm production_entry_writes_record -> ok (test_the_production_entry_writes_the_record)
 hkro: arm gate_sh_call_site_pinned -> ok (test_gate_sh_writes_the_record_on_every_exit_path)
 hkro: arm citation_scope_boundary_stated -> ok (test_the_citation_scope_states_its_boundary_on_every_run)
-hkro: arm early_abort_writes_record -> ok (test_an_abort_before_the_stage_loop_still_writes_the_record)
-hkro: arm unwritable_log_abort_writes_record -> ok (test_an_unwritable_gate_log_still_writes_the_record)
-hkro: pytest test_hkro_gate_scope.py -> 25 passed in 1.66s
+hkro: pytest test_hkro_gate_scope.py -> rc 0, 23 passed (fast lane, 3 arms deselected here)
 hkro: scope | OK (VACUOUS): gate citation scope: 0 citation(s) in scope -- nothing was checked
 hkro: scope | scope: artifact metrics.json 'gate' fields only; bead comments and verdicts are NOT read by this stage (they are post-gate and are the land/harness's surface)
-hkro: metrics.json written; bytes CHANGED
+hkro: metrics.json written; bytes unchanged

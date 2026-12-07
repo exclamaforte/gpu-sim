@@ -11,6 +11,14 @@ raises here too; pytest's count for that module is measured separately.  `--writ
 metrics.json and run.sh byte-compares it on re-execution, so a hand-edited record fails the gate.
 """
 import argparse
+import contextlib
+import importlib.util
+import io
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
 import importlib.util
 import json
 import re
@@ -78,14 +86,21 @@ def pytest_count():
                           "--deselect", rel + "::test_an_abort_before_the_stage_loop_still_writes_the_record",
                           "--deselect", rel + "::test_an_unwritable_gate_log_still_writes_the_record"],
                          cwd=str(ROOT), env=env, capture_output=True, text=True)
-    print("hkro: pytest %s -> %s" % (TESTS.name, (run.stdout or run.stderr).strip().splitlines()[-1]))
+    # hkro rework (reviewer, 2026-12-07): the transcript must be a function of the CODE,
+    # not of the run. pytest's own summary line carries the elapsed seconds ("25 passed
+    # in 1.66s"), and the fixture SHAs / temp paths printed BY the arms carry the run
+    # too, so neither goes into output.log: the count and the rc are the measurement,
+    # and the arms' own stdout is captured (and printed only when an arm FAILS).
+    counts = re.findall(r"(\d+) passed", run.stdout or "")
     if run.returncode != 0:
         print(run.stdout + run.stderr, file=sys.stderr)
         raise SystemExit("hkro: the module's own tests do not pass, so nothing below is measured")
-    counts = re.findall(r"(\d+) passed", run.stdout or "")
     if not counts or int(counts[-1]) == 0:
         raise SystemExit("hkro: pytest reported no passing tests:\n" + run.stdout)
-    return int(counts[-1])
+    passed = int(counts[-1])
+    print("hkro: pytest %s -> rc %d, %d passed (fast lane, 3 arms deselected here)"
+          % (TESTS.name, run.returncode, passed))
+    return passed
 
 
 def main(argv=None):
@@ -98,9 +113,16 @@ def main(argv=None):
     measured = {}
     for key, fn_name in ARMS:
         fn = getattr(tests, fn_name)
+        buf = io.StringIO()
         try:
-            fn()
-        except Exception as exc:  # noqa: BLE001 - the arm's own assertion IS the measurement
+            # The arms drive the real scripts, which PRINT fixture SHAs and absolute
+            # temp paths. Those are properties of the run, not of the code, so the
+            # transcript records only that the arm ran and would show the captured
+            # text if it had failed.
+            with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+                fn()
+        except (Exception, SystemExit) as exc:  # noqa: BLE001 - the arm's assertion IS the measurement
+            sys.stderr.write(buf.getvalue())
             raise SystemExit("hkro: arm %s (%s) failed: %s: %s"
                              % (key, fn_name, type(exc).__name__, exc))
         measured[key] = 1
