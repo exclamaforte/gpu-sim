@@ -25,6 +25,7 @@ Usage:
 import argparse
 import hashlib
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -264,6 +265,13 @@ def build():
         if not path.exists():
             raise SystemExit(f"consumer path does not exist: {c['path']}")
         entry = dict(c)
+        # COUNTABLE, NOT JUDGED: how many lines mention the residual quantity, and how many times the
+        # lookup is actually CALLED. A file that references the module for other helpers scores 0/0
+        # here, and so does an import that is never called -- both are facts a reader can check.
+        text = path.read_text(errors="replace")
+        entry["residual_reference_lines"] = len([ln for ln in text.splitlines()
+                                                 if re.search(r"nearest_residual|RESIDUAL|residual_us", ln)])
+        entry["nearest_residual_call_sites"] = text.count("nearest_residual(")
         rows_key = c.get("rows")
         if rows_key and rows_key in ROW_SOURCES:
             entry["rederived_at_1_184"] = _rederive(rows_key, ROW_SOURCES[rows_key])
@@ -271,7 +279,6 @@ def build():
             entry["rederived_at_1_184"] = _u5r4_rederive()
         consumers.append(entry)
     # every file that can SEE the residual must be classified, or the scan is incomplete
-    import re
     seen = {c["path"] for c in consumers}
     unclassified = []
     for path in sorted(ROOT.glob("experiments/**/*.py")) + sorted(ROOT.glob("experiments/**/*.sh")):

@@ -236,13 +236,16 @@
       {
         "kind": "code_under_test",
         "moves_now": true,
+        "nearest_residual_call_sites": 4,
         "obtains_residual": "RESIDUAL_US (this commit's change)",
         "path": "experiments/gpu-sim-8zqr/measure.py",
+        "residual_reference_lines": 10,
         "why": "the constant IS this file; every row measure.py writes from now on carries residual_us = 1.184 instead of the deleted table's 0.004-0.078. Its committed rows are not rewritten: experiments/gpu-sim-8zqr/metrics.json is a closed record of run-time rows."
       },
       {
         "kind": "own_table_copy",
         "moves_now": false,
+        "nearest_residual_call_sites": 2,
         "obtains_residual": "its own RESIDUAL_661 + nearest_residual (line 6-14)",
         "path": "experiments/gpu-sim-1jf/compute_metrics.py",
         "rederived_at_1_184": {
@@ -255,12 +258,14 @@
           "usable_now": 673,
           "usable_rederived_at_1_184": 400
         },
+        "residual_reference_lines": 6,
         "rows": "experiments/gpu-sim-1jf/metrics.json",
         "why": "does not import measure.py: its committed rows keep the residual they were computed with, and its record stays exactly as its own land produced it. gpu-sim-gzct owns removing the copy."
       },
       {
         "kind": "own_table_copy",
         "moves_now": false,
+        "nearest_residual_call_sites": 2,
         "obtains_residual": "its own RESIDUAL + nearest_residual (line 12-14)",
         "path": "experiments/gpu-sim-8zqr/parse_powered.py",
         "rederived_at_1_184": {
@@ -273,12 +278,14 @@
           "usable_now": 430,
           "usable_rederived_at_1_184": 289
         },
+        "residual_reference_lines": 5,
         "rows": "experiments/gpu-sim-8zqr/powered_rows.jsonl",
         "why": "same tree as the deleted table and deliberately a copy: it produces powered_rows.jsonl from committed traces, so it keeps producing the old column until gpu-sim-gzct re-points it."
       },
       {
         "kind": "own_table_copy",
         "moves_now": false,
+        "nearest_residual_call_sites": 0,
         "obtains_residual": "RESIDUAL_661.get(n, 0.027) (line 78)",
         "path": "experiments/gpu-sim-bk9/compute_metrics.py",
         "rederived_at_1_184": {
@@ -291,12 +298,14 @@
           "usable_now": 8,
           "usable_rederived_at_1_184": 4
         },
+        "residual_reference_lines": 3,
         "rows": "experiments/gpu-sim-bk9/metrics.json",
         "why": "own copy; its cells carry residual_661_us as a column, so its record is self-describing."
       },
       {
         "kind": "own_table_copy",
         "moves_now": false,
+        "nearest_residual_call_sites": 2,
         "obtains_residual": "its own RESIDUAL + nearest_residual (line 17-19)",
         "path": "experiments/gpu-sim-nlgf/measure_power.py",
         "rederived_at_1_184": {
@@ -309,12 +318,14 @@
           "usable_now": 39,
           "usable_rederived_at_1_184": 33
         },
+        "residual_reference_lines": 6,
         "rows": "experiments/gpu-sim-nlgf/measured_rows_sizescale_power.jsonl",
         "why": "own copy; a future run of this device script would record the new constant only when gpu-sim-gzct re-points it at measure.py."
       },
       {
         "kind": "imports_constant",
         "moves_now": false,
+        "nearest_residual_call_sites": 0,
         "obtains_residual": "`from measure import nearest_residual` (line 12) -- imported and NOT called",
         "path": "experiments/gpu-sim-4r9k/gen_ac3.py",
         "rederived_at_1_184": {
@@ -327,12 +338,14 @@
           "usable_now": 24,
           "usable_rederived_at_1_184": 20
         },
+        "residual_reference_lines": 3,
         "rows": "experiments/gpu-sim-4r9k/measured_gemm.jsonl",
         "why": "the import is dead: every usable verdict in this file is computed from the row's own residual_us column (old_usable/new_usable), so its numbers are a function of committed rows. A regenerated run WOULD move -- see rederived_at_1_184."
       },
       {
         "kind": "imports_constant",
         "moves_now": false,
+        "nearest_residual_call_sites": 0,
         "obtains_residual": "`from measure import gate_decision, nearest_residual` (line 8); gate_decision reads row['residual_us']",
         "path": "experiments/gpu-sim-4r9k/run.sh",
         "rederived_at_1_184": {
@@ -345,19 +358,23 @@
           "usable_now": 24,
           "usable_rederived_at_1_184": 20
         },
+        "residual_reference_lines": 1,
         "rows": "experiments/gpu-sim-4r9k/measured_gemm.jsonl",
         "why": "its assertion (usable == 24) is computed from committed rows whose residual_us is 0.078, so this commit leaves it true. If the rows are regenerated under 1.184 the assertion becomes 20: that is gpu-sim-gzct's item, and it is named here so it cannot land silently."
       },
       {
         "kind": "not_a_residual_consumer",
         "moves_now": false,
+        "nearest_residual_call_sites": 0,
         "obtains_residual": "nothing -- it PROBES measure.py for a helper named robust_sigma_us and records whether that function exists",
         "path": "experiments/gpu-sim-21no/gen_metrics.py",
+        "residual_reference_lines": 3,
         "why": "the probe is about the session-sigma estimator, not the residual; this commit neither adds nor removes robust_sigma_us, so its recorded 'does not exist in this tree at this commit' string stays true. Listed because the scan found it, not because it reads the constant."
       },
       {
         "kind": "row_column_reader",
         "moves_now": false,
+        "nearest_residual_call_sites": 0,
         "obtains_residual": "row['residual_us'] (line 41-47)",
         "path": "experiments/gpu-sim-u5r4/analyze.py",
         "rederived_at_1_184": {
@@ -392,91 +409,116 @@
             "usable_rederived_at_1_184": 21
           }
         },
+        "residual_reference_lines": 1,
         "rows": "u5r4:all",
         "why": "reads the column, never the constant; nothing moves until its rows are re-measured."
       },
       {
         "kind": "cli_invoker",
         "moves_now": false,
+        "nearest_residual_call_sites": 0,
         "obtains_residual": "runs `python3 experiments/gpu-sim-8zqr/measure.py` as a program",
         "path": "experiments/gpu-sim-4r9k/measure_gemm.sh",
+        "residual_reference_lines": 0,
         "why": "not executed by this commit; its NEXT run records residual_us = 1.184 in its rows, which is the intended effect, and its record is then the row file's."
       },
       {
         "kind": "cli_invoker",
         "moves_now": false,
+        "nearest_residual_call_sites": 0,
         "obtains_residual": "runs `python3 experiments/gpu-sim-8zqr/measure.py` as a program",
         "path": "experiments/gpu-sim-5uu9/measure_13th.sh",
+        "residual_reference_lines": 0,
         "why": "not executed by this commit; its NEXT run records residual_us = 1.184 in its rows, which is the intended effect, and its record is then the row file's."
       },
       {
         "kind": "cli_invoker",
         "moves_now": false,
+        "nearest_residual_call_sites": 0,
         "obtains_residual": "runs `python3 experiments/gpu-sim-8zqr/measure.py` as a program",
         "path": "experiments/gpu-sim-5uu9/measure_power.sh",
+        "residual_reference_lines": 0,
         "why": "not executed by this commit; its NEXT run records residual_us = 1.184 in its rows, which is the intended effect, and its record is then the row file's."
       },
       {
         "kind": "cli_invoker",
         "moves_now": false,
+        "nearest_residual_call_sites": 0,
         "obtains_residual": "runs `python3 experiments/gpu-sim-8zqr/measure.py` as a program",
         "path": "experiments/gpu-sim-q9zk/run.sh",
+        "residual_reference_lines": 0,
         "why": "not executed by this commit; its NEXT run records residual_us = 1.184 in its rows, which is the intended effect, and its record is then the row file's."
       },
       {
         "kind": "cli_invoker",
         "moves_now": false,
+        "nearest_residual_call_sites": 0,
         "obtains_residual": "runs `python3 experiments/gpu-sim-8zqr/measure.py` as a program",
         "path": "experiments/gpu-sim-u5r4/measure_all.sh",
+        "residual_reference_lines": 0,
         "why": "not executed by this commit; its NEXT run records residual_us = 1.184 in its rows, which is the intended effect, and its record is then the row file's."
       },
       {
         "kind": "cli_invoker",
         "moves_now": false,
+        "nearest_residual_call_sites": 0,
         "obtains_residual": "runs `python3 experiments/gpu-sim-8zqr/measure.py` as a program",
         "path": "experiments/gpu-sim-u5r4/measure_holdgrid.sh",
+        "residual_reference_lines": 0,
         "why": "not executed by this commit; its NEXT run records residual_us = 1.184 in its rows, which is the intended effect, and its record is then the row file's."
       },
       {
         "kind": "cli_invoker",
         "moves_now": false,
+        "nearest_residual_call_sites": 0,
         "obtains_residual": "runs `python3 experiments/gpu-sim-8zqr/measure.py` as a program",
         "path": "experiments/gpu-sim-u5r4/measure_sizescale.sh",
+        "residual_reference_lines": 0,
         "why": "not executed by this commit; its NEXT run records residual_us = 1.184 in its rows, which is the intended effect, and its record is then the row file's."
       },
       {
         "kind": "cli_invoker",
         "moves_now": false,
+        "nearest_residual_call_sites": 0,
         "obtains_residual": "runs `python3 experiments/gpu-sim-8zqr/measure.py` as a program",
         "path": "experiments/gpu-sim-u5r4/measure_v2.sh",
+        "residual_reference_lines": 0,
         "why": "not executed by this commit; its NEXT run records residual_us = 1.184 in its rows, which is the intended effect, and its record is then the row file's."
       },
       {
         "kind": "not_a_consumer",
         "moves_now": false,
+        "nearest_residual_call_sites": 0,
         "obtains_residual": "nothing -- the PI's grep matched the substring 'import measure' in `import measurement_stats` / `import measure_contention`",
         "path": "experiments/gpu-sim-u2o.6.1.1/bisect_run_kernel.py",
+        "residual_reference_lines": 0,
         "why": "never references nearest_residual or a RESIDUAL table; listed so the record answers the PI's list item by item rather than by omission"
       },
       {
         "kind": "not_a_consumer",
         "moves_now": false,
+        "nearest_residual_call_sites": 0,
         "obtains_residual": "nothing -- the PI's grep matched the substring 'import measure' in `import measurement_stats` / `import measure_contention`",
         "path": "experiments/gpu-sim-u2o.6.1.1/verify_harness.py",
+        "residual_reference_lines": 0,
         "why": "never references nearest_residual or a RESIDUAL table; listed so the record answers the PI's list item by item rather than by omission"
       },
       {
         "kind": "not_a_consumer",
         "moves_now": false,
+        "nearest_residual_call_sites": 0,
         "obtains_residual": "nothing -- the PI's grep matched the substring 'import measure' in `import measurement_stats` / `import measure_contention`",
         "path": "experiments/gpu-sim-u2o.6.6.3/preflight_static.py",
+        "residual_reference_lines": 0,
         "why": "never references nearest_residual or a RESIDUAL table; listed so the record answers the PI's list item by item rather than by omission"
       },
       {
         "kind": "not_a_consumer",
         "moves_now": false,
+        "nearest_residual_call_sites": 0,
         "obtains_residual": "nothing -- the PI's grep matched the substring 'import measure' in `import measurement_stats` / `import measure_contention`",
         "path": "experiments/gpu-sim-u2o.6.6/dose_analyze.py",
+        "residual_reference_lines": 0,
         "why": "never references nearest_residual or a RESIDUAL table; listed so the record answers the PI's list item by item rather than by omission"
       }
     ],
@@ -493,7 +535,7 @@
       "why_false": "the grep substring 'import measure' also matches 'import measurement_stats' and 'import measure_contention'; none of the four references nearest_residual or a RESIDUAL table"
     },
     "regenerate": "python3 experiments/gpu-sim-6ofy/scan_consumers.py --write",
-    "sha256": "a9a36abd00d578a4b3b6497d4a9fe58ff7e8f6d3529ada514b2b89407252a956",
+    "sha256": "54c245b1ecb8dddc297d9532b12be321a6d7106e53447ac55046450e4f7d95bc",
     "what": "every file that can see the launch residual, and what RESIDUAL_US = 1.184 does to it"
   },
   "corpus_shape": {
