@@ -108,7 +108,10 @@ def test_untracked_outside_lab_is_dirty(tmp_path):
     d = _fixture(tmp_path)
     (d / "stray.txt").write_text("x\n")
     rc, payload, _ = _classify(d)
-    assert rc == 1 and payload["dirty"] == ["stray.txt"], (rc, payload)
+    # Split on purpose: the vacuity lint reads a BoolOp as NO assertion (each conjunct is
+    # strong, the `and` is not something it can rate), and a failing half should name itself.
+    assert rc == 1, (rc, payload)
+    assert payload["dirty"] == ["stray.txt"], payload
 
 
 def test_lab_state_is_not_what_a_gate_grades(tmp_path):
@@ -116,7 +119,8 @@ def test_lab_state_is_not_what_a_gate_grades(tmp_path):
     (d / ".lab" / "tmp").mkdir(parents=True)
     (d / ".lab" / "tmp" / "noise").write_text("x\n")
     rc, payload, err = _classify(d)
-    assert rc == 0 and payload["dirty"] == [], (rc, payload, err)
+    assert rc == 0, (rc, payload, err)
+    assert payload["dirty"] == [], payload
 
 
 def _load_classifier():

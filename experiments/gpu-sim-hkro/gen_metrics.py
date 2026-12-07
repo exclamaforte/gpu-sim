@@ -19,12 +19,6 @@ import re
 import subprocess
 import sys
 from pathlib import Path
-import importlib.util
-import json
-import re
-import subprocess
-import sys
-from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 ART = ROOT / "experiments" / "gpu-sim-hkro"
