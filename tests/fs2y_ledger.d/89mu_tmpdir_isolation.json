@@ -1,0 +1,11 @@
+{
+  "name": "89mu_tmpdir_isolation",
+  "beads": [
+    "gpu-sim-89mu"
+  ],
+  "state": "passing",
+  "test": "test_89mu_tmpdir_isolation.test_the_gate_scratch_dir_is_outside_every_work_tree_and_says_so",
+  "bound_calls": 1,
+  "mutation": "89mu_scratch_inside_repo",
+  "verification": "mutation_plant"
+}
