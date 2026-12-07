@@ -12,7 +12,10 @@ These arms pin the fix from both ends:
  1. the gate's scratch directory is outside every work tree, and it says so;
  2. the borrow is DEMONSTRATED when isolation is removed (the negative control -- without it
     nobody can tell the guard is doing anything);
- 3. the suite REFUSES to run at all when TMPDIR resolves to a repository.
+ 3. the suite REFUSES TO RUN when TMPDIR resolves to a repository, while --collect-only
+    (which executes nothing) is allowed to collect -- the pre-submit collects a branch's new
+    test file with the daemon's inherited TMPDIR, so a refusal there is reported as a fact
+    about the BRANCH ("collected 0 tests: not evidence").
 """
 import os
 import shutil
@@ -21,6 +24,14 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
+MODULE = "tests/test_89mu_tmpdir_isolation.py"
+# The three arms, by function name: the collection half asserts every one is listed, so a
+# module that silently stopped collecting an arm cannot pass this file.
+ARM_TESTS = (
+    "test_the_gate_scratch_dir_is_outside_every_work_tree_and_says_so",
+    "test_a_copy_inside_the_repo_borrows_the_real_refs_and_outside_it_cannot",
+    "test_the_suite_refuses_to_run_when_tmpdir_is_inside_the_repo",
+)
 
 
 def _git(cwd, *args):
@@ -68,15 +79,36 @@ def test_a_copy_inside_the_repo_borrows_the_real_refs_and_outside_it_cannot(tmp_
         shutil.rmtree(inside, ignore_errors=True)
 
 
-def test_the_suite_refuses_to_run_when_tmpdir_is_inside_the_repo(tmp_path):
-    """The property is checked at session start, so no fixture can be built under a borrowed
-    TMPDIR -- and the refusal names the reason and the remedy."""
+def test_the_suite_refuses_to_run_when_tmpdir_is_inside_the_repo():
+    """TWO HALVES OF ONE CONTRACT (gpu-sim-89mu):
+
+      * --collect-only EXECUTES NOTHING -- no test body, no fixture -- so it must be ALLOWED
+        under an in-repo TMPDIR. The pre-submit collects a branch's new test file with the
+        daemon's inherited TMPDIR to decide whether it has tests at all; refusing there was
+        reported as "collected 0 tests in ...: not evidence", a claim about the BRANCH made
+        by the checker's environment.
+      * RUNNING a test must still refuse before setup: that is where a fixture could build its
+        "clean copy" under a borrowed TMPDIR, and the refusal names the reason and the remedy.
+    """
     inside = REPO / ".lab" / "tmp" / "89mu-inside"
     inside.mkdir(parents=True, exist_ok=True)
     try:
         env = dict(os.environ, TMPDIR=str(inside), TEMP=str(inside), TMP=str(inside))
-        r = subprocess.run([sys.executable, "-m", "pytest", "tests/test_89mu_tmpdir_isolation.py",
-                            "--collect-only", "-q"],
+        collect = subprocess.run([sys.executable, "-m", "pytest", MODULE,
+                                  "--collect-only", "-q"],
+                                 cwd=str(REPO), env=env, capture_output=True, text=True,
+                                 timeout=300)
+        cboth = collect.stdout + collect.stderr
+        assert collect.returncode == 0, (
+            "collection was REFUSED -- but --collect-only executes nothing, so there is no "
+            "scratch to protect: " + cboth[-1500:])
+        assert "INSIDE the repository" not in cboth, cboth[-1500:]
+        for name in ARM_TESTS:
+            assert name in cboth, (
+                "the collection did not list %s (so the pre-submit would read this file as "
+                "empty): %r" % (name, cboth[-1500:]))
+        r = subprocess.run([sys.executable, "-m", "pytest", "%s::%s" % (MODULE, ARM_TESTS[0]),
+                            "-q", "-p", "no:cacheprovider"],
                            cwd=str(REPO), env=env, capture_output=True, text=True, timeout=300)
         both = r.stdout + r.stderr
         assert r.returncode != 0, (

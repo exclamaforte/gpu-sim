@@ -71,6 +71,9 @@ def _refuse_tempdir_inside_a_repo():
     Refusing here makes the class unrepresentable for EVERY fixture that uses tmp_path, in one
     place, and it checks the PROPERTY rather than trusting the environment. The remedy is in
     the message: scripts/gate_tmpdir.py picks and proves a directory outside every work tree.
+
+    CALLED FOR AN EXECUTING SESSION ONLY (gpu-sim-89mu): --collect-only runs no test and no
+    fixture, so there is no scratch to protect and nothing to borrow. See pytest_configure.
     """
     import tempfile
     td = Path(tempfile.gettempdir()).resolve()
@@ -87,7 +90,15 @@ def _refuse_tempdir_inside_a_repo():
 
 def pytest_configure(config):
     assert_fresh()
-    _refuse_tempdir_inside_a_repo()
+    # gpu-sim-89mu: --collect-only EXECUTES NOTHING (no test body, no fixture), so it cannot
+    # build a scratch tree under the ambient TMPDIR and cannot borrow the repository. The
+    # pre-submit asks pytest to COLLECT a branch's new test file with the daemon's inherited
+    # TMPDIR (which is inside the repo), and a refusal here was read as a fact about the
+    # BRANCH: "collected 0 tests in tests/test_89mu_tmpdir_isolation.py: not evidence".
+    # Exemption limited to collection; pytest_runtest_setup keeps enforcing the property for
+    # every test that actually runs.
+    if not getattr(config.option, "collectonly", False):
+        _refuse_tempdir_inside_a_repo()
     # gpu-sim-ztree: a test once ran `git checkout -b` + `git commit` in the MAIN tree and
     # left the whole repository checked out on a test branch (taking master's HEAD with
     # it). Record which branch/commit the suite started on so the session can be checked
