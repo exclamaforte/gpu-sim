@@ -83,9 +83,13 @@ def test_row_shaping_keeps_kernel_us_and_adds_the_total_and_the_per_pass():
 
 
 def test_a_non_positive_or_missing_passes_value_is_refused():
+    """The refusal must NAME the reason: `pytest.raises(SystemExit)` alone passes on any exit at all,
+    including an unrelated crash, and this arm exists to pin a launch-count refusal, not an exit."""
     d = dict(SPEC, family="x", build_idx=0, passes=0)
-    with pytest.raises(SystemExit):
+    with pytest.raises(SystemExit) as exc:
         measure.build_row(d, [0.001] * 20, [0.0] * 20)
+    assert "passes" in str(exc.value)
+    assert "not a launch count" in str(exc.value)
 
 
 # ---------------------------------------------------------------- the two comparisons
@@ -151,12 +155,20 @@ def test_harness_telemetry_is_not_a_trial():
 
 
 def test_a_k_mismatch_in_a_real_trial_still_refuses():
-    with pytest.raises(SystemExit):
+    """Each refusal must name the K it saw and the manifest's K: "exited" is not the finding."""
+    with pytest.raises(SystemExit) as exc:
         measure.parse_trials('{"mem": {}}\n{"trial": 0, "time_ms": 0.004, "k": 1}\n', 2)
-    with pytest.raises(SystemExit):
+    assert "k=1" in str(exc.value), str(exc.value)
+    assert "manifest says" in str(exc.value), str(exc.value)
+    with pytest.raises(SystemExit) as exc:
         measure.parse_trials('{"trial": 0, "time_ms": 0.004, "k": 3, "time_ms_total": 0.012}\n', 2)
+    assert "k=3" in str(exc.value), str(exc.value)
+    assert "manifest says" in str(exc.value), str(exc.value)
 
 
 def test_a_k_row_without_the_total_still_refuses():
-    with pytest.raises(SystemExit):
+    """The refusal must say WHICH field is missing: a K row without time_ms_total cannot be compared
+    with the floor, and that is the fact the arm protects."""
+    with pytest.raises(SystemExit) as exc:
         measure.parse_trials('{"trial": 0, "time_ms": 0.004, "k": 2}\n', 2)
+    assert "no time_ms_total" in str(exc.value), str(exc.value)
