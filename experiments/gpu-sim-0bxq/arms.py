@@ -112,6 +112,13 @@ def main(argv):
     print("RESULT: %s (%d case(s) mismatched)" % ("PASS" if failures == 0 else "FAIL", failures))
     if measure:
         metrics = {"bead": "gpu-sim-0bxq", "gpu_used": False, "cpu_only": True,
+                   # The gate citation is DECLARED, not claimed: this record is a CPU-only
+                   # measurement of scripts/check_gpu_spawns.py against a synthetic store, and
+                   # the gate that would cite a tip is requested separately by the pre-submit
+                   # path. A record that named a gate run it did not have would be the defect
+                   # this bead exists to fix, one level over (gpu-sim-ptr5's convention).
+                   "gate": "none -- CPU-only change to the provenance checker; no gate run is "
+                           "claimed by this record (the pre-submit gate is requested separately)",
                    "retention_boundary": BOUNDARY, "cases": results,
                    "mismatches": failures}
         (HERE / "metrics.json").write_text(json.dumps(metrics, indent=2, sort_keys=True) + "\n")
