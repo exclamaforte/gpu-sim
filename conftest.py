@@ -51,6 +51,13 @@ def _enclosing_repo(path):
     return top if r.returncode == 0 and top else None
 
 
+def _refnames():
+    """The repository's ref names as a set: what a leaked fixture changes (it CREATES a branch
+    such as lab/plant) without any legitimate land touching it."""
+    out = _git("for-each-ref", "--format=%(refname)").stdout
+    return {ln.strip() for ln in out.splitlines() if ln.strip()}
+
+
 def _refuse_tempdir_inside_a_repo():
     """gpu-sim-89mu: a temp dir inside a work tree is NOT isolated.
 
@@ -93,6 +100,12 @@ def pytest_configure(config):
         config._dirty_at_start = _dirty_paths()
         config._start_branch = _git("rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
         config._start_commit = _git("rev-parse", "HEAD").stdout.strip()
+        # gpu-sim-89mu: the refs are SHARED by every worktree, so a fixture that resolves to
+        # this repository can move the trunk for all of them (it did: qseq's plant force-moved
+        # main on 2026-12-07). Snapshot the ref NAME SET and main's tip; session end enforces
+        # that no ref appeared or disappeared and that main only moved FORWARD (a land).
+        config._start_refnames = _refnames()
+        config._start_main = _git("rev-parse", "refs/heads/main").stdout.strip()
         if config._start_branch == "HEAD":
             print("\n[conftest] WARNING: pytest is running on a DETACHED HEAD. If the suite "
                   "finishes on a different branch than it started, a test mutated the shared "
@@ -318,6 +331,26 @@ def pytest_sessionfinish(session, exitstatus):
         print(f"\n[conftest] ERROR: the suite moved HEAD from {start_branch!r} to "
               f"{now_branch!r}. Tests must not mutate the shared repository; use a scratch "
               f"git worktree (see tests/test_verify_committed_run.py).", file=sys.stderr)
+    if start_branch and hasattr(session.config, "_start_refnames"):
+        started_names = session.config._start_refnames
+        now_names = _refnames()
+        added, removed = sorted(now_names - started_names), sorted(started_names - now_names)
+        if added or removed:
+            session.exitstatus = 1
+            print(f"\n[conftest] ERROR: the suite changed the repository's REF SET "
+                  f"(added {added}, removed {removed}). Refs are shared with every worktree; a "
+                  f"fixture that resolves to this repository must build its own (gpu-sim-89mu, "
+                  f"gpu-sim-qnz9).", file=sys.stderr)
+        start_main = session.config._start_main
+        now_main = _git("rev-parse", "refs/heads/main").stdout.strip()
+        if start_main and now_main and now_main != start_main:
+            fwd = _git("merge-base", "--is-ancestor", start_main, now_main)
+            if fwd.returncode != 0:
+                session.exitstatus = 1
+                print(f"\n[conftest] ERROR: refs/heads/main moved from {start_main[:8]} to "
+                      f"{now_main[:8]} but the old tip is NOT an ancestor of the new one: that is "
+                      f"a forced ref move, not a land (gpu-sim-89mu, gpu-sim-qnz9).",
+                      file=sys.stderr)
     _report_session_pollution(session)
 
 
