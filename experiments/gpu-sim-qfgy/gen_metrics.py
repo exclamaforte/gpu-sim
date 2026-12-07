@@ -220,6 +220,26 @@ def threshold_stats(rows_, unit_correct=True, residual_us=None):
     }
 
 
+def session_sigma_us(rows_, what):
+    """The ONE session sigma a limb was measured at, in MICROSECONDS.
+
+    A "floor" is not a quantity: this record had one name, session_floor_us, on a SIGMA (1.04375 us) and
+    on a THRESHOLD (6.404832 us = LAUNCH_FACTOR * a DIFFERENT session's sigma), and the PI read the first
+    as the second's floor and concluded the record contradicted itself. This helper returns the sigma
+    only, and refuses a limb that was not measured in one session -- the two numbers cannot be conflated
+    again because they are not the same field.
+    """
+    vals = sorted({round(float(r["session_within_us"]), 6) for r in rows_ if r.get("session_within_us")})
+    if len(vals) != 1:
+        raise SystemExit("%s: expected ONE session sigma, saw %r" % (what, vals))
+    return vals[0]
+
+
+def threshold_median_us(rows_, unit_correct=True):
+    """The threshold a limb actually ran with: median of LAUNCH_FACTOR * max(within, residual), unrounded."""
+    return round(statistics.median([threshold_us(r, unit_correct) for r in rows_]), 6)
+
+
 def budget_admission(rows_, budget_us=BUDGET_US):
     """The rework's headline quantity: admitted cells that are ALSO inside the budget.
 
@@ -289,12 +309,20 @@ def build():
     old_div = [r for r in old if r.get("family") == "divergent_branch"]
     pair_before = rows(PAIR_BEFORE)
     pair_after = rows(PAIR_AFTER)
-    pair = json.loads(PAIR_JSON.read_text())
 
     floors = sorted({round(float(r["session_within_us"]), 6) for r in new if r.get("session_within_us")})
     if len(floors) != 1:
         raise SystemExit("expected ONE session floor across the run, saw %r" % floors)
-    floor = floors[0]
+    floor = floors[0]                     # a SIGMA: the artifact corpus's single session
+    pair_after_sigma = session_sigma_us(pair_after, "the pair's AFTER limb")
+    # the BEFORE limb was measured by the PER-CELL p95 estimator: it has no pooled session sigma at all,
+    # which is the estimator this bead replaced. None here, not a borrowed number.
+    pair_before_sigma = None
+    pair_after_threshold = threshold_median_us(pair_after)
+    pair_before_mixed_threshold = threshold_median_us(pair_before, unit_correct=False)
+    pair_after_mixed_threshold = threshold_median_us(pair_after, unit_correct=False)
+    new_mixed_threshold = threshold_median_us(new, unit_correct=False)
+    new_live_threshold = threshold_median_us(new)
 
     # the PRE-FIX instrument, on the quoted table: the estimator comparison, never admission
     old_mixed = admission(old_div, unit_correct=False)
@@ -360,11 +388,18 @@ def build():
                     "label": "INSTRUMENT COMPARISON -- SUPERSEDED table, mixed unit common to both limbs (NOT admission)",
                     "contract": "pre-fix: the deleted table's ms value used as us",
                     "before": {"estimator": "warm_min_floor", "admitted": pair_before_mixed["admitted"],
-                               "of": pair_before_mixed["of"], "threshold_us_median": 10.2128,
+                               "of": pair_before_mixed["of"],
+                               "threshold_us_median": pair_before_mixed_threshold,
+                               "session_sigma_us": pair_before_sigma,
+                               "session_sigma_note": ("NONE: this limb is PER-CELL p95, so no pooled "
+                                                      "session sigma exists; its thresholds are its own "
+                                                      "per-cell sigmas times the factor"),
                                "within_sigma_spread_pct": 841.9},
                     "after": {"estimator": "session_mad_floor", "admitted": pair_after_mixed["admitted"],
-                              "of": pair_after_mixed["of"], "threshold_us_median": 6.4048,
-                              "session_floor_us": pair.get("session_floor_us"),
+                              "of": pair_after_mixed["of"],
+                              "threshold_us_median": pair_after_mixed_threshold,
+                              # SIGMA, not a threshold: the threshold beside it is LAUNCH_FACTOR * this
+                              "session_sigma_us": pair_after_sigma,
                               "within_sigma_spread_pct": 0.0},
                     "valid_finding": ("the p95-at-n=20 estimator's 842%-spread instrument admitted four extra "
                                       "cells BY ACCIDENT; the 15-vs-11 difference is the estimator's effect, "
@@ -418,9 +453,13 @@ def build():
             "population": ("56 divergent_branch cells of build_div_v2, PER-CELL p95 estimator, sizes 1M-16M, "
                            "one session's rows in experiments/gpu-sim-u5r4/measured_rows_v2_sessionfloor.jsonl"),
             "job_id": JOB_SESSIONFLOOR,
-            "session_floor_us": floor,
+            "session_sigma_us": floor,
+            "session_sigma_note": ("SIGMA of that corpus's ONE session (PER-CELL p95 estimator). Its "
+                                   "threshold is LAUNCH_FACTOR * sigma, quoted in pre_fix below; this "
+                                   "field is never the threshold"),
             "pre_fix": {"admitted": new_mixed["admitted"], "of": new_mixed["of"],
-                        "threshold_us": 5.219, "contract": "mixed unit (the deleted table's 0.078 us)"},
+                        "threshold_us": new_mixed_threshold,
+                        "contract": "mixed unit (the deleted table's 0.078 us)"},
             "unit_correct": {"admitted": new_correct["admitted"], "of": new_correct["of"],
                              "threshold_stats": threshold_stats(new, unit_correct=True)},
         },
@@ -429,7 +468,9 @@ def build():
             "population": ("56 divergent_branch cells of build_div_v2, PER-CELL p95 estimator, the pre-fix rows "
                            "in experiments/gpu-sim-u5r4/measured_rows_v2.jsonl"),
             "job_id": JOB_OLD_CORPUS,
-            "session_floor_us": None,
+            "session_sigma_us": None,
+            "session_sigma_note": ("PER-CELL p95 rows: this corpus has no pooled session sigma at all, "
+                                   "which is exactly the estimator this bead replaced"),
             "pre_fix": {"admitted": old_mixed["admitted"], "of": old_mixed["of"],
                         "threshold_stats": threshold_stats(old_div, unit_correct=False)},
             "unit_correct": {"admitted": old_correct["admitted"], "of": old_correct["of"],
@@ -437,17 +478,24 @@ def build():
         },
 
         "stability_statement": (
-            "the estimator is stable: within-sigma spread across cells %.1f%% (pre-fix per-cell p95) -> 0.0%% "
-            "(one session floor, %.4f us). WITH THE MEASURED FLOOR THE THRESHOLD IS SHARED TOO inside the "
-            "session-estimator limb (%.1f%% across the AFTER limb at %.3f us; %.1f%% across the artifact's own "
-            "corpus at %.3f us), because 1.184 us is SMALLER than every session sigma here and therefore does "
-            "not bind. The per-cell p95 limb keeps %.1f%% / %.1f%%. The 16:46 retraction of the 0.0%% claim was "
-            "TRUE OF THE TABLE'S FLOOR (4-78 us, which bound in every cell) and is itself retracted by the "
-            "measured floor."
+            "the estimator is stable: within-sigma spread across cells %.1f%% (pre-fix per-cell p95) -> "
+            "0.0%% (one session sigma, %.6f us). The THRESHOLD's spread is 0.0%% in BOTH session-estimator "
+            "populations, but not for the same reason, and the identity the PI asked to be named once is "
+            "threshold = LAUNCH_FACTOR * max(sigma, residual):"
+            " (a) the pair's AFTER limb has sigma %.6f us, which is ABOVE the measured residual 1.184 us, "
+            "so max() is the sigma, the residual cannot bind, and the threshold (%.6f us) shares the "
+            "sigma's spread (%.1f%%);"
+            " (b) the artifact's own corpus has sigma %.6f us, which is BELOW 1.184 us, so THERE THE "
+            "RESIDUAL BINDS: its live-contract threshold is 5 * 1.184 = %.6f us, constant because the "
+            "residual is a constant, not because the sigma is (%.1f%%); in the mixed-unit limb of the same "
+            "corpus the residual is 0.078 us and does not bind, so that limb's threshold is 5 * sigma."
+            " The same identity is why the 16:46 retraction was right AT THE TABLE'S FLOOR (there 4-78 us "
+            "bound in every cell, so the threshold spread was the table's spread) and why 0.0%% is right "
+            "at the measured floor: the two claims are about two different floors, not two readings of "
+            "one number. The per-cell p95 limb keeps %.1f%% / %.1f%%."
             % (spread_pct([within_us(r) for r in old_div]), floor,
-               threshold_stats(pair_after, unit_correct=True)["threshold_spread_pct"], 6.404832,
-               threshold_stats(new, unit_correct=True)["threshold_spread_pct"],
-               threshold_stats(new, unit_correct=True)["threshold_median_us"],
+               pair_after_sigma, pair_after_threshold, threshold_stats(pair_after)["threshold_spread_pct"],
+               floor, new_live_threshold, threshold_stats(new)["threshold_spread_pct"],
                threshold_stats(pair_before, unit_correct=False)["threshold_spread_pct"],
                threshold_stats(old_div, unit_correct=False)["threshold_spread_pct"])),
 
@@ -463,7 +511,13 @@ def build():
             "78 us is the EVIDENCE that the deleted table was wrong (rows[2]). The pre-fix mixed-unit counts "
             "(3/56, 2/56) are labelled as such and none of them is the current admission."),
 
-        "session_floor_us": floor,
+        "session_sigma_us": floor,
+        "session_sigma_population": (
+            "SIGMA, not a threshold: the artifact's own 56-cell corpus, job " + JOB_SESSIONFLOOR + ", ONE "
+            "session under the PER-CELL p95 estimator. Its mixed-unit threshold is %.6f us and its "
+            "live-contract threshold is %.6f us -- both named threshold_* elsewhere in this record, "
+            "neither equal to this field" % (new_mixed_threshold, new_live_threshold)),
+        "threshold_us_new": new_live_threshold,
         "threshold_spread_pct_new": threshold_stats(new, unit_correct=True)["threshold_spread_pct"],
         "estimators_new": estimators,
         "cells_new": len(new),
@@ -506,9 +560,14 @@ def main(argv):
         % (metrics["contract"]["measure_py"], metrics["contract"]["measure_py_sha256_12"],
            metrics["contract"]["residual_us"], metrics["contract"]["residual_job_id"],
            metrics["contract"]["launch_factor"]),
-        "session floor (the estimator's measured sigma): %.6f us (%s); the AFTER limb's threshold is "
-        "5 * sigma = 6.404832 us, and the measured residual (1.184 us) does NOT bind"
-        % (metrics["session_floor_us"], ", ".join(metrics["estimators_new"])),
+        "session SIGMA (a sigma, never a threshold) -- artifact corpus job %s: %.6f us under %s, which is "
+        "BELOW the 1.184 us residual, so the residual BINDS there and the live-contract THRESHOLD is 5 * "
+        "1.184 = %.6f us. The pair's AFTER limb is a DIFFERENT session: sigma %.6f us, ABOVE the residual, "
+        "so there the sigma binds and the threshold is %.6f us"
+        % (JOB_SESSIONFLOOR, metrics["session_sigma_us"], ", ".join(metrics["estimators_new"]),
+           metrics["threshold_us_new"],
+           metrics["arm_of_record"]["rows"][0]["after"]["session_sigma_us"],
+           metrics["arm_of_record"]["rows"][0]["after"]["threshold_us_median"]),
         "",
         "ARM OF RECORD (job %s):" % metrics["arm_of_record"]["job_id"],
         "  (i)   INSTRUMENT COMPARISON, superseded table: %d/56 -> %d/56  (NOT admission)"

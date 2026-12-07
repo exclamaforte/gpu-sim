@@ -16,7 +16,7 @@ launch, not a property of the cell.
 
 ## The fix (`experiments/gpu-sim-8zqr/measure.py`)
 
-Measure **one session floor** before the sweep and give it to every cell:
+Measure **one session sigma** before the sweep (the estimator's floor estimate) and give it to every cell:
 
 * 60 empty launches, pooled from the first spec's empty binary, **the first 5 discarded** (the cold launch
   is the one that inflates the tail);
@@ -24,7 +24,7 @@ Measure **one session floor** before the sweep and give it to every cell:
   deviation for a normal sample), so `5 * sigma` keeps the contract's meaning, but a single outlier cannot
   move it;
 * every row records the estimator it used (`session_mad_floor`, or `warm_min_floor` for callers that measure
-  no session floor — the per-cell formula survives only as that documented fallback).
+  no session sigma — the per-cell formula survives only as that documented fallback).
 
 ## The residual is now a MEASURED floor, not a table
 
@@ -41,8 +41,12 @@ That measurement moved the conclusion a second time, and the record below is the
   generous;
 * table-or-table, read honestly as **78 µs**, it bound as `5 × 78 = 390 µs` (too large) and the count was
   0/56 — the number the PI's 16:46 ruling used;
-* at the **measured** floor (1.184 µs) the residual does **not** bind (every session sigma here is larger),
-  the threshold is `5 × session sigma` (6.404832 µs for the pair's AFTER limb), and **11/56** cells clear it.
+* at the **measured** floor (1.184 µs) the residual does **not** bind **on the pair's AFTER limb**, whose
+  session sigma is 1.280966 µs — larger than 1.184 — so there the threshold is `5 × session sigma` =
+  6.404832 µs and **11/56** cells clear it. On the artifact's OWN corpus the sigma is 1.04375 µs, which is
+  **below** the residual, so the residual binds there and the live threshold is 5 × 1.184 = 5.92 µs (the
+  count is 1/56 either way). Which term binds is a property of the POPULATION, not of the contract — that
+  is the sentence this record used to get wrong.
 
 ## What is ESTABLISHED (this bead)
 
@@ -56,7 +60,7 @@ Matched-pair measurement on the device, one session per estimator, gpqueue job
 | admitted, **superseded table** (mixed unit) | 15/56 | 11/56 | INSTRUMENT COMPARISON, never admission |
 | admitted, **live contract** (1.184 µs) | 13/56 | **11/56** | ADMISSION |
 | admitted, the deleted table's 78 µs | 0/56 | 0/56 | EVIDENCE the table was wrong |
-| threshold spread, live contract | 813.9% | **0.0%** (6.405 µs) | shared within the session limb |
+| threshold spread, live contract | 813.9% | **0.0%** (6.405 µs) | shared within the session limb (residual below the sigma there) |
 
 **THE HEADLINE IS THE DISJUNCTION: 11 of 56 cells admit, and NONE of those 11 is within the 40 µs budget.**
 The admitted cells run at **45.02–48.06 µs**, so admission and budget are **disjoint** at these work levels:
@@ -77,12 +81,38 @@ accident**, so the 15-vs-11 difference is the estimator's effect and not a regre
    other. Keeping this retraction visible is the point: the 14:54 number came back, for the right reason
    this time.
 
-**The "0.0% threshold spread" story, third state.** It was retracted at 16:46 because the table's floor
-(4–78 µs) bound in every cell. With the measured floor it does **not** bind, so inside the
-session-estimator limb the threshold **is** shared: 0.0% across the AFTER limb at 6.405 µs and 0.0% across
-the artifact's own corpus at 5.92 µs. The per-cell p95 limb keeps 813.9% / 993.4%. The session estimator
-therefore stabilises **both** the within-sigma and the threshold; the table's floor was what made the two
-differ. This is measured here, not asserted: `gen_metrics.py` computes it and the arms pin the counts.
+**The "0.0% threshold spread" story, third state — stated as the identity it is.** The threshold is
+`LAUNCH_FACTOR × max(session sigma, residual)`. At the deleted table's floor the residual was 4–78 µs and
+bound in every cell, so the threshold spread was the table's spread, and the 16:46 retraction of the 0.0%
+claim was right *at that floor*. At the measured floor, 1.184 µs, which term binds depends on the
+population: the pair's AFTER limb (sigma 1.280966 µs) has the residual below its sigma, so `max` is the
+sigma and the threshold's 0.0% spread **equals the sigma's**; the artifact's own corpus (sigma 1.04375 µs)
+has the residual **above** its sigma, so the threshold is the constant 5 × 1.184 = 5.92 µs and the spread is
+0.0% because the residual is constant. The two claims were about two different floors, not two readings of
+one number; the per-cell p95 limb keeps 813.9% / 993.4%.
+
+## Naming: one name per quantity
+
+`session_floor_us` used to name **two different quantities** in this record's own files — a SIGMA (1.04375 µs,
+the artifact corpus's one session) in `metrics.json` and a THRESHOLD (6.404832 µs = 5 × a *different*
+session's sigma) in `pair_20261206.json`. Both numbers were arithmetically right; the name was not, and the
+PI read the first as the second's floor and concluded the record contradicted itself. The fields are now
+named for the quantity and carry their population:
+
+| field | value | what it is |
+|---|---|---|
+| `session_sigma_us` (top level) | 1.04375 µs | SIGMA, artifact corpus job `20261202t122702-990b9d47`, one session |
+| `threshold_us_new` | 5.92 µs | THRESHOLD for that corpus, `= 5 × max(1.04375, 1.184)`; the residual binds |
+| row (i) `after.session_sigma_us` | 1.280966 µs | SIGMA, pair AFTER limb job `20261206t144146-490d27ec` |
+| row (i) `after.threshold_us_median` | 6.404832 µs | THRESHOLD for that limb, `= 5 × sigma`; the residual does not bind |
+| row (i) `before.session_sigma_us` | `null` | the BEFORE limb is per-cell p95: **no pooled sigma exists** |
+| `superseded_corpus.session_sigma_us` | 1.04375 µs | SIGMA; its mixed-unit threshold is `pre_fix.threshold_us` = 5.218752 µs |
+
+The same loose name was used in the PI's own edit list ("11/56 at the 6.404832 us session floor"), where
+6.404832 is the threshold and 11/56 is right — so this is a naming fix, not a correction of anyone's
+arithmetic. One place this record does NOT fix: `gpu-sim-6ofy`'s landed record still carries
+`session_floor_us_by_session` for a dict of per-session SIGMAS; that is another bead's record and is
+reported to the PI rather than edited here.
 
 ## Admission, with populations
 

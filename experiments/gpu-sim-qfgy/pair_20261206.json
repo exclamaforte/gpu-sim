@@ -23,7 +23,6 @@
   },
   "statement": "INSTRUMENT COMPARISON ON THE PRE-FIX FLOOR (mixed unit common to both limbs): BEFORE admits 15/56, AFTER admits 11/56. This is the valid estimator finding -- the before estimator's p95 at n=20 IS the maximum sample, so one slow launch set each cell's threshold and admitted four extra cells BY ACCIDENT; the after estimator pools one warm series per session and cannot be moved by a single sample. A 15-vs-11 difference produced by an 842%-spread instrument is not a measurement of anything.",
   "job_id": "20261206t144146-490d27ec",
-  "session_floor_us": 6.404832,
   "unit_correct_admission": {
     "label": "ADMISSION UNDER THE LIVE CONTRACT (gpu-sim-6ofy's measured launch floor, RESIDUAL_US = 1.184 us)",
     "before": {
@@ -87,5 +86,20 @@
       "status": "RETRACTED by this rework (2026-12-07): 27 us was the DELETED TABLE's 16 MiB value. At the measured floor (1.184 us) the same kernels clear the noise floor and the AFTER limb admits 11/56. The same 78 us constant was wrong in BOTH directions, so a ruling computed with it inherited one error or the other."
     }
   ],
-  "headline": "11 of 56 cells admit under the live contract; NONE of those 11 is within the 40 us budget (45.02-48.06 us). Admission and budget are disjoint at these work levels."
+  "headline": "11 of 56 cells admit under the live contract; NONE of those 11 is within the 40 us budget (45.02-48.06 us). Admission and budget are disjoint at these work levels.",
+  "quantities": {
+    "what the two numbers are, named separately (the PI's field-naming ruling)": {
+      "after_session_sigma_us": {
+        "value": 1.280966,
+        "population": "AFTER limb, 56 cells, ONE session, session_mad_floor estimator",
+        "kind": "SIGMA (robust_sigma_us over the pooled warm empty launches)"
+      },
+      "after_threshold_us": {
+        "value": 6.404832,
+        "population": "AFTER limb, 56 cells, ONE session",
+        "kind": "THRESHOLD = LAUNCH_FACTOR * max(sigma, residual) = 5 * 1.280966; the residual (1.184 us) does not bind"
+      },
+      "note": "The field this file used to carry, session_floor_us = 6.404832, was the THRESHOLD, not the floor: gpu-sim-qfgy's metrics.json used the SAME name for a SIGMA (1.04375, the artifact corpus's session). Both arithmetically right, one name for two quantities -- renamed here and there in ONE commit so no reader has to guess which is which."
+    }
+  }
 }
