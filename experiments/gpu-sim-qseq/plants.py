@@ -183,6 +183,29 @@ def old_checker_source(base, args_old=None):
     return r.stdout
 
 
+def install_fixture_trunk_resolver(fixture):
+    """Both checkers do `from resolve_trunk import resolve_trunk`, and that helper's DEFAULT
+    repo is derived from the HELPER's own __file__ -- a repo-less copy in a clean run, so it
+    resolves no trunk there and the OLD checker returns 1 for a reason that has nothing to do
+    with the defect. Install a resolver bound to the FIXTURE before loading either checker:
+    the repository being judged is the only one they may consult, and in a real checkout that
+    is exactly what the helper resolves anyway.
+    """
+    import types
+    mod = types.ModuleType("resolve_trunk")
+
+    def resolve_trunk(repo=None):
+        return "main" if git(repo or fixture, "rev-parse", "--verify", "main").returncode == 0 else None
+
+    def trunk_sha(repo=None):
+        r = git(repo or fixture, "rev-parse", "main")
+        return r.stdout.strip() if r.returncode == 0 else None
+
+    mod.resolve_trunk = resolve_trunk
+    mod.trunk_sha = trunk_sha
+    sys.modules["resolve_trunk"] = mod
+
+
 def load_checker(path, name):
     # the checker imports resolve_trunk from scripts/; it does not need to sit there
     sys.path.insert(0, str(REPO / "scripts"))
@@ -249,6 +272,7 @@ def main():
     # ids and the record's fixture digest do not move.
     old_src = fixture / "scripts" / "check_gate_citations.py"
     old_src.write_text(old_checker_source(args.base, args.old_checker))
+    install_fixture_trunk_resolver(fixture)
     old = load_checker(old_src, "old_checker")
     new = load_checker(REPO / "scripts" / "check_gate_citations.py", "new_checker")
     old_rc, old_out = judge(old, fixture)
