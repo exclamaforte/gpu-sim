@@ -17,6 +17,7 @@ import shutil
 import subprocess
 import tarfile
 import tempfile
+import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -257,3 +258,48 @@ def test_old_checker_source_ignores_the_live_trunk_in_a_real_checkout():
     assert live and got != live, (
         "the OLD side came back byte-identical to main's checker: the baseline is the "
         "trunk this branch lands into, which is the gpu-sim-narz defect")
+
+def _tracked_dirt():
+    """The set of tracked paths this checkout reports as modified, or None outside one.
+
+    gpu-sim-zsd3's guard is right and stays: a test that leaves tracked files modified
+    poisons every measurement after it. This file's arms run the declared command in a
+    COPY, so nothing here should write into the real tree -- but "should" is what the
+    guard exists to check, so the arms assert it themselves: snapshot before, compare
+    after, and a GROWN set fails naming the added paths. A pre-existing dirty file is
+    tolerated (this lab almost never has a clean tree); the arm is about what the TEST
+    added.
+    """
+    top = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--show-toplevel"],
+                         capture_output=True, text=True)
+    if top.returncode != 0:
+        return None          # a gate copy has no repository: nothing to assert there
+    out = subprocess.run(["git", "-C", str(ROOT), "status", "--porcelain"],
+                         capture_output=True, text=True).stdout
+    return {ln[3:].strip() for ln in out.splitlines() if ln.strip()}
+
+
+class TreeCleanlinessTest(unittest.TestCase):
+    """The declared-command arms may not write into the tree under test."""
+
+    def test_the_declared_command_arms_leave_the_real_tree_clean(self):
+        before = _tracked_dirt()
+        if before is None:
+            self.skipTest("not a git checkout: nothing to assert")
+        with _tempdir_outside_every_repository() as td:
+            copy = _clean_copy(Path(td))
+            _run(copy)
+            after_same_copy = _tracked_dirt()
+        self.assertEqual(before, after_same_copy,
+                         "tracked file(s) became modified during the arm: %r"
+                         % sorted(after_same_copy - before))
+
+    def test_the_pinned_checker_arm_does_not_write_into_the_tree(self):
+        before = _tracked_dirt()
+        if before is None:
+            self.skipTest("not a git checkout: nothing to assert")
+        test_old_checker_source_ignores_the_live_trunk_in_a_real_checkout()
+        after = _tracked_dirt()
+        self.assertEqual(before, after,
+                         "tracked file(s) became modified during the pinned-checker arm: %r"
+                         % sorted(after - before))
