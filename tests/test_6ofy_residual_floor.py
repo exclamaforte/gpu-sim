@@ -6,9 +6,10 @@ failure modes this is aimed at, all seen in this repo:
 
   * an admission count read back out of the file that is supposed to justify it (21no's ASK 4);
   * a residual borrowed from a NEAREST KEY for a size nobody measured -- the defect the bead exists
-    to remove -- which is why the per-size check below pins each size to its OWN grid;
-  * a record that cannot fail: the BEFORE row must follow the table in the code under test, so a
-    table that changes without a re-measurement fails here.
+    to remove -- which is why the per-size check below pins each size to its OWN grid, and why the
+    code under test must not carry a size table at all any more;
+  * a record that cannot fail: the AFTER row's constant must be THIS measurement, so a hand edit to
+    RESIDUAL_US, or a re-measurement that moves the launch floor, fails here.
 """
 import importlib.util
 import json
@@ -20,14 +21,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 ART = ROOT / "experiments" / "gpu-sim-6ofy"
-WARM_LAUNCHES = 5                     # measure.py:26 -- the estimator's own discard
+WARM_LAUNCHES = 5                     # the estimator's own discard (measure.py:26)
 BUDGET_US = 40.0                      # ptr5's cell-cost budget
 SIZES = (1048576, 2097152, 4194304, 8388608, 16777216)
 ROW_LABELS = {
-    "before": "BEFORE table residual (unit-correct)",
-    "after": "AFTER measured empty floor at the cell's own geometry",
-    "launch": "LAUNCH measured pure-launch floor (grid 1x1; no double count)",
-    "none": "NONE residual term removed (5*within_us only)",
+    "before": "BEFORE (superseded) the deleted size table",
+    "after": "AFTER THE RULING: measured launch residual (RESIDUAL_US)",
+    "drain": "DRAIN COMPARISON (per-geometry empty floor; NOT the contract)",
+    "none": "REFERENCE: residual term deleted (5*within_us only)",
 }
 
 
@@ -66,12 +67,9 @@ def _measure_mod():
     return mod
 
 
-def _table_us():
-    """The table in the code under test, unit-corrected by magnitude (main: ms raw; qfgy: us)."""
-    mod = _measure_mod()
-    probe = mod.nearest_residual(262144)
-    scale = 1000.0 if probe < 1.0 else 1.0
-    return {s: mod.nearest_residual(s) * scale for s in (1024, 16384, 262144, 4194304, 16777216)}
+def _superseded_table_us():
+    doc = json.loads((ART / "superseded_table.json").read_text())
+    return {int(k): float(v) * 1000.0 for k, v in doc["values_ms"].items()}
 
 
 def _threshold(cell, residual_us):
@@ -120,7 +118,7 @@ def test_measured_floors_recompute_from_the_rows():
 
 
 def test_each_corpus_size_is_measured_at_its_own_geometry():
-    """No nearest-key borrowing: the residual for a size comes from THAT size's (grid, block)."""
+    """No nearest-key borrowing: the drain for a size comes from THAT size's (grid, block)."""
     cells = _cells()
     rec = _metrics()
     geom = {int(k): v for k, v in cells["geometries"].items()}
@@ -135,13 +133,36 @@ def test_each_corpus_size_is_measured_at_its_own_geometry():
         assert curve[row["grid"]] == row["measured_floor_us"], row
 
 
-def test_the_before_row_follows_the_table_in_the_code_under_test():
-    table = _table_us()
+# --------------------------------------------------------------------------- the ruling
+
+def test_the_code_carries_no_size_table_and_the_constant_is_this_measurement():
+    """RESIDUAL := the launch floor: no table, no lookup, and the constant EQUALS the measured floor.
+
+    The third assertion is the binding: edit RESIDUAL_US by hand and this fails; re-measure and get a
+    different launch floor and this fails until the record is regenerated.
+    """
+    mod = _measure_mod()
+    assert not hasattr(mod, "RESIDUAL"), "the size table is back in measure.py"
+    assert not hasattr(mod, "RESIDUAL_MS"), "a size table came back under qfgy's name"
+    probes = {mod.nearest_residual(n) for n in (1024, 16384, 262144, 4194304, 16777216)}
+    assert probes == {mod.RESIDUAL_US}, f"nearest_residual still selects on size: {probes}"
+    _, runs = _rows()
+    launch = _floor_us(runs, 1)
+    assert abs(mod.RESIDUAL_US - launch) < 1e-3, (
+        f"measure.py says {mod.RESIDUAL_US} us, the committed rows measured {launch} us")
+    assert _metrics()["ruling"]["constant_us"] == mod.RESIDUAL_US
+
+
+def test_the_before_row_reproduces_the_deleted_table_from_its_pinned_copy():
+    table = _superseded_table_us()
+    doc = json.loads((ART / "superseded_table.json").read_text())
+    assert doc["values_ms"] and "aae46030" in doc["source"], doc["source"]
     rec = _metrics()
     assert rec["table_provenance"]["table_us"] == {str(k): round(v, 4) for k, v in sorted(table.items())}
     for row in rec["corpus_sizes"]:
         nearest = min(table, key=lambda k: abs(k - row["size"]))
         assert row["table_residual_us"] == round(table[nearest], 4), row
+    assert rec["table_provenance"]["status"].startswith("DELETED")
 
 
 def test_table_is_falsified_by_the_measurement_at_1_and_2_mib():
@@ -150,7 +171,7 @@ def test_table_is_falsified_by_the_measurement_at_1_and_2_mib():
     for size in (1048576, 2097152):
         ratio = by_size[size]["table_over_measured"]
         assert ratio > 2.0, f"{size}: table/measured = {ratio} is not beyond the 2x the bead names"
-    # and it is not merely "too big": at 4 and 8 MiB the table UNDER-measures the floor
+    # and it is not merely "too big": at 4 and 8 MiB the table UNDER-measures the drain
     for size in (4194304, 8388608):
         assert by_size[size]["table_over_measured"] < 1.0, by_size[size]
     assert rec["claims"]["no_measured_floor_reaches_the_table_max"] is True
@@ -165,7 +186,7 @@ def test_launch_control_is_a_launch_and_not_a_drain():
     biggest = _floor_us(runs, 65536)
     assert abs(rec["claims"]["launch_floor_us"] - launch) < 1e-3
     assert launch < 5.0, f"grid 1x1 floor {launch} is not a launch"
-    assert biggest > 10.0 * launch, f"16 MiB floor {biggest} does not separate from the launch {launch}"
+    assert biggest > 10.0 * launch, f"16 MiB drain {biggest} does not separate from the launch {launch}"
 
 
 def test_crosscheck_against_the_corpus_sessions_own_dispatch():
@@ -194,13 +215,13 @@ def test_admission_rows_recompute_from_rows_and_cells():
     cells = _cells()["cells"]
     rec = _metrics()
     rows = {r["label"]: r for r in rec["admission"]["rows"]}
-    table = _table_us()
+    table = _superseded_table_us()
     measured = {s: _floor_us(runs, int(_cells()["geometries"][str(s)]["grid"][0])) for s in SIZES}
-    launch = _floor_us(runs, 1)
+    constant = _measure_mod().RESIDUAL_US
     sources = {
         "before": lambda c: table[min(table, key=lambda k: abs(k - c["size"]))],
-        "after": lambda c: measured[c["size"]],
-        "launch": lambda c: launch,
+        "after": lambda c: constant,
+        "drain": lambda c: measured[c["size"]],
         "none": lambda c: 0.0,
     }
     for key, label in ROW_LABELS.items():
@@ -212,20 +233,33 @@ def test_admission_rows_recompute_from_rows_and_cells():
         assert rows[label]["admitted_within_40us_budget"] == len(in_budget), label
 
 
-def test_the_answer_is_zero_against_the_measured_floor_and_eleven_only_without_it():
-    """The bead's central claim, as a value: measuring the residual does NOT restore the 11/56."""
+def test_the_ruling_admits_eleven_and_none_of_them_fits_the_budget():
+    """The headline the PI ordered: 11/56 under the launch residual, ZERO of 56 both admitted and
+    within the 40 us budget -- admission and budget are disjoint on this corpus."""
     rec = _metrics()
     rows = {r["label"]: r for r in rec["admission"]["rows"]}
     assert rows[ROW_LABELS["before"]]["admitted"] == 0
-    assert rows[ROW_LABELS["after"]]["admitted"] == 0
-    assert rows[ROW_LABELS["launch"]]["admitted"] == 11
+    assert rows[ROW_LABELS["after"]]["admitted"] == 11
+    assert rows[ROW_LABELS["drain"]]["admitted"] == 0
     assert rows[ROW_LABELS["none"]]["admitted"] == 11
-    # the 11 that admit at a launch-scale threshold are the 16 MiB cells, and every one of them
-    # is over the 40 us budget, so no row admits a cell that fits the budget
     for label, row in rows.items():
         assert {c["size"] for c in row["admitted_cells"]} <= {16777216}, (label, row["admitted_cells"])
         assert row["admitted_within_40us_budget"] == 0, label
+    # every admitted cell is over the budget, on its own number
+    for c in rows[ROW_LABELS["after"]]["admitted_cells"]:
+        assert float(c["kernel_us"]) > BUDGET_US, c
     assert rec["claims"]["cells_that_must_cross_to_reach_43_of_56"] == 32
+
+
+def test_the_ptr5_projection_is_arithmetic_on_named_inputs():
+    """The 'where ptr5 lives' sentence must be the stated arithmetic, not a rounded claim."""
+    proj = _metrics()["ptr5_next"]
+    p = proj["projection"]
+    assert abs(p["us_per_pass"] * p["passes"] - p["projected_multiplication_us"]) < 1e-6
+    assert abs(p["projected_multiplication_us"] + p["cheap_cell_us"] - p["projected_cell_total_us"]) < 1e-6
+    assert p["projected_multiplication_us"] >= proj["floor_threshold_us"], p
+    assert p["projected_cell_total_us"] <= BUDGET_US, p
+    assert proj["cheap_cells"]["count"] == 45
 
 
 def test_record_is_reproducible_on_cpu():
@@ -240,7 +274,6 @@ def test_record_is_reproducible_on_cpu():
 def test_every_decimal_in_the_writeup_is_a_value_in_the_record():
     """Prose-number provenance, applied by hand: FINDINGS.md may not carry a number the record does
     not contain. The gate's lint only scans results.md/report.md, so nothing else would catch it."""
-    import re
     metrics_text = (ART / "metrics.json").read_text()
     prose = (ART / "FINDINGS.md").read_text()
     decimals = sorted(set(re.findall(r"\d+\.\d+", prose)))

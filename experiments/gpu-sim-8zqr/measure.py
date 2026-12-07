@@ -14,9 +14,37 @@ def _row_grid_capped(grid):
     # Runtime lookup so a monkeypatch of grid_limits.grid_capped is honored.
     return grid_limits.grid_capped(grid)
 
-RESIDUAL = {1024:0.018,16384:0.068,262144:0.078,4194304:0.004,16777216:0.027}
-def nearest_residual(n):
-    ks=sorted(RESIDUAL); return RESIDUAL[min(ks,key=lambda k:abs(k-n))]
+# gpu-sim-6ofy: THE RESIDUAL IS THE MEASURED LAUNCH FLOOR, NOT A SIZE TABLE.
+#
+# The five-point table that stood here (1024:0.018, 16384:0.068, 262144:0.078, 4194304:0.004,
+# 16777216:0.027 ms) had no derivation on record anywhere in the repo: it entered main in 7f75f210
+# with no body text, no job id, no session floor and no fit. Measured against the empty-kernel floor
+# at the corpus's own launch geometries (experiments/gpu-sim-6ofy/, job 20261206t234955-423de90d) it
+# was 25.658x and 15.828x too big at 1 MiB and 2 MiB, 0.456x and 0.244x too SMALL at 4 MiB and 8 MiB,
+# and non-monotone where the measured floor is monotone. It is DELETED.
+#
+# What replaces it: the LAUNCH -- grid 1x1, block 256, empty body, no grid drain -- measured as an
+# empty-kernel floor (20 warm launches, then 20 event-timed single launches; warm minimum) over 5
+# sessions x 4 reps: 1.184, 1.216, 1.216, 1.216, 1.216 us, a 2.7% spread. RESIDUAL_US = 1.184.
+#
+# WHY THE LAUNCH AND NOT THE PER-GEOMETRY EMPTY FLOOR (the DRAIN, 3.04 / 4.928 / 8.768 / 16.384 /
+# 31.616 us at the corpus geometries): build_row() below SUBTRACTS the drain from kernel_us
+# (`scale_med_ms - empty_med_ms`), so a threshold of 5*drain charges the same overhead a second time,
+# in the direction that suppresses admission. The drains stay in the record as a labelled comparison
+# (experiments/gpu-sim-6ofy/metrics.json: drains), never as this constant.
+RESIDUAL_US = 1.184
+RESIDUAL_MEASURED_BY = "experiments/gpu-sim-6ofy (gpqueue job 20261206t234955-423de90d)"
+
+
+def nearest_residual(n=None):
+    """The launch residual, in us. `n` is accepted and IGNORED: there is no size lookup.
+
+    The name and signature are kept because artifacts import them (experiments/gpu-sim-4r9k/
+    gen_ac3.py, experiments/gpu-sim-8zqr/parse_powered.py's own copy), and tests/test_6ofy_
+    residual_floor.py pins `nearest_residual(a) == nearest_residual(b)` for a != b: the old
+    nearest-KEY lookup cited a size nobody had measured, which is the defect, not the name.
+    """
+    return RESIDUAL_US
 
 def med(xs): return statistics.median(xs) if xs else 0.0
 
@@ -68,6 +96,8 @@ def build_row(d, scale_trials, empty_trials):
         within_us = (p95 - p05) / 3.29 * 1000.0
     else:
         within_us = 0.0
+    # gpu-sim-6ofy: the launch floor, already in us, so both terms of the max() below are us. The
+    # argument is kept at the call site only so a reader can see that NOTHING selects on it.
     residual = nearest_residual(d["problem_size"])
     threshold = 5 * max(within_us, residual) if (within_us > 0 or residual > 0) else 0.0
     md = d.get("metadata", {})

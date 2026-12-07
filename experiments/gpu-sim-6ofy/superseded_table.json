@@ -1,0 +1,14 @@
+{
+  "what": "the size-indexed RESIDUAL table that stood in experiments/gpu-sim-8zqr/measure.py, pinned here because gpu-sim-6ofy DELETES it from the code (PI ruling 2026-12-07: RESIDUAL := the measured launch floor)",
+  "unit": "ms as written in the source; the contract used those values as us, which is the mixed-unit defect gpu-sim-qfgy fixed on its own branch",
+  "values_ms": {
+    "1024": 0.018,
+    "16384": 0.068,
+    "262144": 0.078,
+    "4194304": 0.004,
+    "16777216": 0.027
+  },
+  "source": "experiments/gpu-sim-8zqr/measure.py:17 @ main aae46030; git log -S\"RESIDUAL = {\" finds exactly one commit, 7f75f210 (2026-11-01), whose body does not mention the residual, a launch, or how the five numbers were obtained",
+  "used_for": "the BEFORE admission row ONLY -- the historical comparison that shows what the deleted table produced. It is not a threshold, not a fallback, and nothing else may read it",
+  "superseded_by": "RESIDUAL_US = 1.184 in experiments/gpu-sim-8zqr/measure.py, measured in experiments/gpu-sim-6ofy (gpqueue job 20261206t234955-423de90d, 5 sessions, 2.7% spread)"
+}

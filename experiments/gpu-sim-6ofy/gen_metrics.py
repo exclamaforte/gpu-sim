@@ -76,7 +76,7 @@ def load_job_id():
 
 
 def measure_module():
-    """The code under test: the table and its lookup live there, so they are IMPORTED."""
+    """The code under test: the residual constant lives there, so it is IMPORTED, never copied."""
     path = ROOT / "experiments" / "gpu-sim-8zqr" / "measure.py"
     spec = importlib.util.spec_from_file_location("sixofy_measure_under_test", path)
     mod = importlib.util.module_from_spec(spec)
@@ -85,25 +85,49 @@ def measure_module():
     return mod
 
 
-def table_residual_us(mod):
-    """The BEFORE quantity: the table's value at a size, in us, unit-corrected with an assertion.
+def residual_constant_us(mod, launch_us):
+    """The AFTER quantity, and the ruling gpu-sim-6ofy implements: RESIDUAL := the measured launch floor.
 
-    main's table is MILLISECONDS under the name RESIDUAL and nearest_residual() returns it raw;
-    after gpu-sim-qfgy's fix it is RESIDUAL_MS and nearest_residual() returns US. The two are told
-    apart by magnitude at the 256 KiB point (0.078 ms vs 78.0 us), which is what makes this a
-    derivation rather than a copy -- and a table that is neither fails here instead of silently
-    scaling the threshold by 1000.
+    Three properties are asserted here rather than trusted, because each one is a defect this bead
+    exists to remove:
+
+      * the size TABLE is gone (`RESIDUAL` / `RESIDUAL_MS` must not exist) -- a size lookup cannot come
+        back without this record failing;
+      * the lookup is not a lookup: nearest_residual() returns the same value for every size;
+      * the constant IS this measurement: it must equal the launch floor the committed rows produced,
+        so a hand edit to the constant, or a re-measurement that moves the floor, fails here until the
+        record and the code agree.
     """
-    probe = mod.nearest_residual(262144)
-    if probe < 1.0:
-        scale, unit = 1000.0, "ms_in_table_scaled_to_us"
-    else:
-        scale, unit = 1.0, "us_in_table"
-    return {s: round(mod.nearest_residual(s) * scale, 6)
-            for s in (1024, 16384, 262144, 4194304, 16777216)}, unit
+    for dead in ("RESIDUAL", "RESIDUAL_MS"):
+        if hasattr(mod, dead):
+            raise SystemExit(
+                f"measure.py still defines {dead}: the ruling deletes the size table (RESIDUAL := the "
+                f"measured launch floor). If it was reinstated deliberately, this record's BEFORE row "
+                f"and its provenance paragraph have to be rewritten with it.")
+    const = float(mod.RESIDUAL_US)
+    probes = {float(mod.nearest_residual(n)) for n in (1024, 16384, 262144, 4194304, 16777216)}
+    if probes != {const}:
+        raise SystemExit(f"nearest_residual() is still selecting on size: {sorted(probes)} for a "
+                         f"constant of {const}")
+    if abs(const - launch_us) > 1e-3:
+        raise SystemExit(
+            f"RESIDUAL_US is {const} us but the committed rows measured a launch floor of {launch_us} us: "
+            f"the constant is supposed to BE this measurement, so one of the two is stale")
+    return const
 
 
-# ----------------------------------------------------------------------------- estimators
+def superseded_table_us():
+    """The BEFORE quantity: the DELETED table, pinned in this artifact so the comparison survives it.
+
+    The old constant is not in the code any more (that is the ruling), so the historical row reads it
+    from `superseded_table.json`, which carries the commit it stood at and the one commit that put it
+    into main. The values are MILLISECONDS as written -- the unit the contract misread as us -- so the
+    comparison above is done in the units the contract meant, not the ones it used.
+    """
+    doc = json.loads((HERE / "superseded_table.json").read_text())
+    raw = {int(k): float(v) for k, v in doc["values_ms"].items()}
+    return {k: v * 1000.0 for k, v in raw.items()}, doc
+
 
 def warm_min_us(trials_ms):
     """measure.py floor_ms (:34-47): drop the cold launches, take the fastest warm one."""
@@ -184,7 +208,7 @@ def build_record():
     cells = cells_in["cells"]
     job_id = load_job_id()
     mod = measure_module()
-    table, table_unit = table_residual_us(mod)
+    table, table_doc = superseded_table_us()          # BEFORE: the DELETED table, pinned
 
     grids = sorted({r["grid"] for r in runs})
     if grids != sorted(meta["grids"]):
@@ -193,6 +217,7 @@ def build_record():
     by_grid = {c["grid"]: c for c in curve}
     launch = by_grid[min(grids)]
     launch_x5_us = round(5.0 * launch["floor_us"], 3)
+    residual_const = residual_constant_us(mod, launch["floor_us"])   # AFTER: RESIDUAL_US
 
     geoms = {int(k): v for k, v in cells_in["geometries"].items()}
     sizes = sorted(geoms)
@@ -230,10 +255,10 @@ def build_record():
     budget = 40.0
     measured_by_size = {r["size"]: r["measured_floor_us"] for r in corpus_rows}
     rows = [
-        admission_row("BEFORE table residual (unit-correct)", lambda c: table[min(table, key=lambda k: abs(k - c["size"]))], cells, budget),
-        admission_row("AFTER measured empty floor at the cell's own geometry", lambda c: measured_by_size[c["size"]], cells, budget),
-        admission_row("LAUNCH measured pure-launch floor (grid 1x1; no double count)", lambda c: launch["floor_us"], cells, budget),
-        admission_row("NONE residual term removed (5*within_us only)", lambda c: 0.0, cells, budget),
+        admission_row("BEFORE (superseded) the deleted size table", lambda c: table[min(table, key=lambda k: abs(k - c["size"]))], cells, budget),
+        admission_row("AFTER THE RULING: measured launch residual (RESIDUAL_US)", lambda c: residual_const, cells, budget),
+        admission_row("DRAIN COMPARISON (per-geometry empty floor; NOT the contract)", lambda c: measured_by_size[c["size"]], cells, budget),
+        admission_row("REFERENCE: residual term deleted (5*within_us only)", lambda c: 0.0, cells, budget),
     ]
 
     # The PI's published re-derivation (bd gpu-sim-6ofy, 2026-12-06 23:36), reproduced from cells.json.
@@ -276,6 +301,8 @@ def build_record():
     for r in runs:
         session_floors.setdefault(r["session"], []).append(warm_min_us(r["trials_ms"]))
     session_floors = {str(k): round(min(v), 4) for k, v in sorted(session_floors.items())}
+    _sf = list(session_floors.values())
+    session_spread_pct = round((max(_sf) - min(_sf)) / min(_sf) * 100.0, 1)
     record = {
         "bead": "gpu-sim-6ofy",
         "schema": 1,
@@ -291,18 +318,34 @@ def build_record():
             "experiments/gpu-sim-8zqr/measure.py:34-47 (floor_ms: warm minimum of the empty series)",
             "experiments/gpu-sim-8zqr/measure.py:99 (dispatch_us = that floor, in us)",
             "experiments/gpu-sim-8zqr/build.py:87-118 (the empty-baseline binary and its 20 warm + 20 timed launches)",
-            "experiments/gpu-sim-8zqr/measure.py:17-19 (the RESIDUAL table and nearest_residual, IMPORTED as the BEFORE row)",
+            "experiments/gpu-sim-8zqr/measure.py:RESIDUAL_US (the constant this record measures; IMPORTED as the AFTER row)",
+            "experiments/gpu-sim-6ofy/superseded_table.json (the DELETED size table, pinned for the BEFORE row)",
         ],
+        "ruling": {
+            "what": "PI ruling 2026-12-07: RESIDUAL := the measured launch floor (1.184 us), the size table is "
+                    "DELETED, the per-geometry drains stay in the record as a labelled comparison.",
+            "constant_us": residual_const,
+            "constant_source": "experiments/gpu-sim-8zqr/measure.py:RESIDUAL_US (%s)" % getattr(mod, "RESIDUAL_MEASURED_BY", "n/a"),
+            "why_launch": [
+                "the drain double-counts: build_row subtracts the empty floor from kernel_us (measure.py:87), so 5*drain charges the same overhead twice, in the direction that suppresses admission",
+                "the launch ties the independent row: launch residual and the deleted-residual reference both admit 11/56 -- two constructions agreeing on one population",
+                "it is the quantity the name says: 1.184 us measured over 5 sessions with a 2.7% spread",
+            ],
+        },
+        "drains": {
+            "note": "a per-geometry floor is the DRAIN (the empty grid still has to be scheduled and retired) and must NOT be added to a kernel time that already had it subtracted -- it is recorded here as the labelled comparison the ruling keeps, never as a threshold term",
+            "floor_us_by_size": {str(r["size"]): r["measured_floor_us"] for r in corpus_rows},
+        },
         "table_provenance": {
             "finding": "no measurement record: the table entered main in 7f75f210 with no body text, "
                        "no job id, no session floor and no fit (PI, gpu-sim-6ofy 19:23); this record "
                        "therefore does not cite a method for the old five points -- it measures the "
                        "quantity those points are named after and prints both",
-            "table_unit_read_as": table_unit,
+            "status": "DELETED from experiments/gpu-sim-8zqr/measure.py by this bead; the values are pinned in superseded_table.json for the BEFORE row only",
+            "pinned_source": table_doc.get("source"),
+            "table_unit_read_as": "values_ms_scaled_to_us (the contract read ms as us: gpu-sim-qfgy's unit fix)",
             "table_us": {str(k): round(v, 4) for k, v in sorted(table.items())},
-            "table_raw_as_written": ({str(k): round(v / 1000.0, 6) for k, v in sorted(table.items())}
-                                     if table_unit.startswith("ms") else
-                                     {str(k): round(v, 6) for k, v in sorted(table.items())}),
+            "table_raw_ms_as_written": {k: float(v) for k, v in table_doc["values_ms"].items()},
         },
         "session": {
             "job_id": job_id,
@@ -320,6 +363,7 @@ def build_record():
             "launch_floor_x5_us": launch_x5_us,
             "started_utc": meta.get("started_utc"),
             "session_floor_us_by_session": session_floors,
+            "session_floor_spread_pct": session_spread_pct,
         },
         "grid_curve": curve,
         "corpus_sizes": corpus_rows,
@@ -338,6 +382,29 @@ def build_record():
             "cells_with_kernel_above_40us": sum(1 for c in cells if c["kernel_us"] > budget),
             "within_us": sorted({round(c["within_std_us"], 4) for c in cells}),
         },
+        "ptr5_next": {
+            "what": ("where the multiplier bead actually lives after the ruling: the 45 cheap cells are "
+                     "UNDER the 40 us budget and BELOW the floor, the 11 expensive ones are OVER the "
+                     "budget and above it, so no multiplier can fix the expensive ones -- the job is to "
+                     "lift the cheap ones"),
+            "cheap_cells": {"sizes": [1048576, 2097152, 4194304, 8388608],
+                            "kernel_us_min": round(min(c["kernel_us"] for c in cells if c["size"] != 16777216), 3),
+                            "kernel_us_max": round(max(c["kernel_us"] for c in cells if c["size"] != 16777216), 3),
+                            "count": sum(1 for c in cells if c["size"] != 16777216)},
+            "floor_threshold_us": None,   # filled below, from the AFTER row's own thresholds
+            "projection": {
+                "inputs": ("us_per_pass 1.298 and K=16 are gpu-sim-21no's measured multiplier and a proposed "
+                           "pass count; 2.0 us is the cheap-cell work scale -- the arithmetic is a PROJECTION, "
+                           "not a measurement of this session"),
+                "us_per_pass": 1.298,
+                "passes": 16,
+                "cheap_cell_us": 2.0,
+                "projected_multiplication_us": round(1.298 * 16, 3),
+                "projected_cell_total_us": round(1.298 * 16 + 2.0, 3),
+                "above_floor": round(1.298 * 16, 3) >= round(5.0 * 1.281, 3),
+                "within_budget": round(1.298 * 16 + 2.0, 3) <= budget,
+            },
+        },
         "crosscheck": {
             "what": ("the same quantity measured in an INDEPENDENT session: the corpus's own "
                      "dispatch_us column (per-cell empty floor, gpu-sim-qfgy job "
@@ -347,6 +414,7 @@ def build_record():
             "agrees_within_10pct": worst <= 0.10,
         },
     }
+    record["ptr5_next"]["floor_threshold_us"] = rows[1]["threshold_us_min"]
     record["claims"] = claims(record)
     return record
 
@@ -377,7 +445,10 @@ def claims(rec):
         "admitted_cells_are_all_the_16MiB_cells": {
             k: sorted({c["size"] for c in v["admitted_cells"]}) for k, v in rows.items()},
         "cells_below_launch_threshold_us": rec["corpus_shape"]["cells_below_5x_within_us"],
-        "cells_that_must_cross_to_reach_43_of_56": 43 - rows["LAUNCH measured pure-launch floor (grid 1x1; no double count)"]["admitted"],
+        "cells_that_must_cross_to_reach_43_of_56": 43 - rows["AFTER THE RULING: measured launch residual (RESIDUAL_US)"]["admitted"],
+        "residual_constant_us": rec["ruling"]["constant_us"],
+        "binds_to_this_measurement": abs(rec["ruling"]["constant_us"] - launch["floor_us"]) < 1e-3,
+        "drain_note_is_labelled": bool(rec["drains"]["note"]),
         "grid_floor_is_monotone_increasing_with_grid": _floor_monotone(rec),
         "crosscheck_max_rel_diff": rec["crosscheck"]["max_rel_diff"],
         "crosscheck_agrees_within_10pct": rec["crosscheck"]["agrees_within_10pct"],

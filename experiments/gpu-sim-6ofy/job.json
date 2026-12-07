@@ -8,7 +8,7 @@
       "command": "bash experiments/gpu-sim-6ofy/device_run.sh (submitted with scripts/gpu_run.sh 600s --job-file .lab/tmp/6ofy-jobids.txt -L 'gpu-sim-6ofy: empty-kernel launch floor vs geometry (9 grids, 5 sessions x 4 reps)')",
       "exit_code": 0,
       "max_runtime": "600s",
-      "what": "the ONLY device run: builds 9 empty-kernel binaries with nvcc -arch=sm_120 -O2 and runs 5 sessions x 4 reps x 9 grids = 180 process runs, 300 trials per geometry, interleaved geometry-major; writes rows_residual.jsonl",
+      "what": "the ONLY device run: builds 9 empty-kernel binaries with nvcc -arch=sm_120 -O2 and runs 5 sessions x 4 reps x 9 grids = 180 process runs, 300 trials per geometry, interleaved geometry-major; writes rows_residual.jsonl; the same rows now also justify RESIDUAL_US = 1.184 in experiments/gpu-sim-8zqr/measure.py",
       "log": "/home/gabe/.local/state/gpqueue/jobs/20261206t234955-423de90d.log",
       "log_copy": "experiments/gpu-sim-6ofy/device_run.log",
       "device": "NVIDIA GeForce RTX 5090"
@@ -24,7 +24,7 @@
     {
       "command": "python3 -m pytest tests/test_6ofy_residual_floor.py -q",
       "exit_code": 0,
-      "log": "11 passed: the per-size floors, the admission rows, the 40 us budget counts and the published re-derivation are each recomputed from the committed rows by a second path",
+      "log": "14 passed: the per-size floors, the four admission rows, the 40 us budget counts, the deleted-table provenance, the constant-to-measurement binding and the published re-derivation are each recomputed from the committed rows by a second path",
       "what": "the record's own falsification tests"
     }
   ],

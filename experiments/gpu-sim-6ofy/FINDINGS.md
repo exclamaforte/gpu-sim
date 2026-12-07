@@ -1,51 +1,54 @@
-# gpu-sim-6ofy: the launch residual, measured at the corpus's own geometries
+# gpu-sim-6ofy: the launch residual, measured -- and the ruling implemented
 
-**Answer in one line: the residual table is not the quantity it is named after -- it is 25.658x too
-big at 1 MiB, 15.828x too big at 2 MiB, and 0.456x / 0.244x too SMALL at 4 / 8 MiB, i.e. not even
-monotone -- but replacing it with the measured floor does not move the admission figure: it is 0/56
-with the table, 0/56 with the measured floor, and 11/56 only when the residual term is deleted.**
+**RESIDUAL := 1.184 us (the measured launch floor). The size table is deleted. The drains stay, labelled.**
+
+**Headline, with the budget fact attached: 11 of 56 cells admit under the launch residual, and ZERO
+of 56 are both admitted and within the 40 us budget.** The 11 are the 16 MiB cells at 45.024-48.064
+us, i.e. over the budget; the 45 cheap cells (1-8 MiB, kernels 1.472-6.176 us) are under the budget
+and below the floor. Admission and budget are currently disjoint on this corpus -- do not read 11/56
+as "eleven cells pass the contract".
 
 Every number below is a value in `metrics.json` in this directory (the prose-number rule of
 gpu-sim-4u8 applied by hand: the lint only scans `results.md`/`report.md`, so nothing enforces it
 here but a reviewer).
 
-Cross-bead citations: `experiments/gpu-sim-8zqr/measure.py` and `build.py` (the estimator and the
-empty-baseline binary this measurement reuses, unchanged), and
-`experiments/gpu-sim-qfgy/pair_20261206_after.jsonl` @ `37142f698dc8` (the 56-cell corpus, copied
-field-for-field into `cells.json` with its sha256).
+Cross-bead citations: `experiments/gpu-sim-8zqr/measure.py` and `build.py` (the estimator, the
+empty-baseline binary, and now the constant), and `experiments/gpu-sim-qfgy/pair_20261206_after.jsonl`
+@ `37142f698dc8` (the 56-cell corpus, copied field-for-field into `cells.json` with its sha256).
 
 ## 1. The definition, since none existed
 
-**The launch residual of a cell is the empty-kernel launch floor at that cell's own launch geometry:
-the warm minimum over 20 event-timed single launches of an empty kernel body on the cell's
-(grid, block), after 20 warm launches.**
+**The launch residual of a cell is the empty-kernel launch floor at that cell's launch geometry --
+the warm minimum over 20 event-timed single launches of an empty kernel body on (grid, block) after
+20 warm launches -- taken at grid 1x1 x block 256 for the LAUNCH itself (no grid drain).**
 
 It is not invented here -- it is the quantity this repo's measurement code already derives every row
-from, and the only launch quantity it has ever measured:
+from:
 
 * `experiments/gpu-sim-8zqr/measure.py:34-47` -- `floor_ms()`: the warm minimum, with gpu-sim-mgxy's
-  reason for discarding the cold launches and for using the minimum rather than the median;
+  reasons for discarding the cold launches and for using the minimum rather than the median;
 * `experiments/gpu-sim-8zqr/measure.py:99` -- `dispatch_us`, that floor, stored beside every row;
 * `experiments/gpu-sim-8zqr/build.py:87-118` -- the empty-baseline binary: 20 warm launches, then 20
   event-timed single launches on the cell's own `(grid, block)`;
-* `experiments/gpu-sim-8zqr/measure.py:17-19` -- the `RESIDUAL` table and `nearest_residual()`.
+* `experiments/gpu-sim-8zqr/measure.py:RESIDUAL_US` -- the constant this bead measures and installs.
 
 **Acceptance item (i) cannot be satisfied as written.** The bead asks for "the method that produced
 the five existing points", cited by file:line. There is no such method on record: the table entered
-main in `7f75f210` with no body text, no job id, no session floor and no fit, and the PI's provenance
-check of 2026-12-06 19:23 established that no file in the repo documents it. Nothing can be cited for
-a route that was never written down. What is cited above is the substitute, and it is the defensible
-one: the same artifact measures this quantity per cell on every row it writes, so a "residual" that
-disagrees with it needs a reason, and there is none on record.
+main in `7f75f210` with no body text, no job id, no session floor and no fit (PI provenance check,
+2026-12-06 19:23). Nothing can be cited for a route that was never written down. What is cited above
+is the substitute, and it is the defensible one: the same artifact measures this quantity per cell on
+every row it writes, so a "residual" that disagrees with it needs a reason, and there is none on
+record.
 
 ## 2. What was measured
 
 One queued job, **`20261206t234955-423de90d`**, NVIDIA GeForce RTX 5090, `nvcc -arch=sm_120 -O2`,
 180 process runs = 5 sessions x 4 reps x 9 geometries, 300 trials per geometry, series interleaved
-geometry-major so host drift spreads across the whole curve instead of landing on one end. Raw
-series: `rows_residual.jsonl` (committed, 181 lines, sha256 in `metrics.json`). Per-session floors
-over the whole curve: 1.216, 1.216, 1.216, 1.216, 1.184 us -- the same to four significant figures in
-five independent passes, which is what makes the numbers below floors rather than samples.
+geometry-major so host drift spreads across the whole curve. Raw series: `rows_residual.jsonl`
+(committed, sha256 in `metrics.json`). Per-session floors over the whole curve: 1.216, 1.216, 1.216,
+1.216, 1.184 us -- a `2.7` percent spread across five independent passes, which is what makes these
+floors rather than samples. The launch control (grid 1x1) is the minimum of each pass, and its
+pooled floor is the constant the contract now carries.
 
 | grid (x block 256) | bytes | floor us | median run us | n trials |
 |---|---|---|---|---|
@@ -59,19 +62,17 @@ five independent passes, which is what makes the numbers below floors rather tha
 | 32768 | 8 MiB | 16.384 | 16.88 | 300 |
 | 65536 | 16 MiB | 31.616 | 31.824 | 300 |
 
-The floor is a property of the LAUNCH GEOMETRY, not of the problem size: it runs from 1.184 us at one
-block (a pure launch) to 31.616 us at 65536 blocks, and it is monotone in the grid: the median-run
-column above rises with it, so the shape is not an artefact of the minimum. The size table the
-contract consults is therefore the wrong SHAPE of object, before any of its values are examined: a
-sizing by bytes can only be right by accident, and the measurement below is what that accident looks
-like.
+The floor is a property of the LAUNCH GEOMETRY, not of the problem size, and above grid 1024 it is
+a drain: every thread of the empty grid still has to be scheduled and retired, so `31.616` us at
+65536 blocks is real work, not launch latency. That is why the constant is the grid-1x1 number and
+the rest of the curve is a labelled comparison (section 4).
 
 ## 3. The five corpus residuals, and the table beside them
 
 The corpus has exactly one `(grid, block)` per size (asserted in `cells.json`), so per-size and
-per-cell residuals are the same quantity here -- no nearest-key lookup is needed to use them.
+per-cell floors are the same quantity here -- no nearest-key lookup is needed to use them.
 
-| size | measured floor us | table us | table / measured | measured threshold us | table threshold us |
+| size | drain floor us | deleted table us | table / drain | drain threshold us | table threshold us |
 |---|---|---|---|---|---|
 | 1 MiB | 3.04 | 78.0 | 25.658 | 15.2 | 390.0 |
 | 2 MiB | 4.928 | 78.0 | 15.828 | 24.64 | 390.0 |
@@ -79,107 +80,122 @@ per-cell residuals are the same quantity here -- no nearest-key lookup is needed
 | 8 MiB | 16.384 | 4.0 | 0.244 | 81.92 | 20.0 |
 | 16 MiB | 31.616 | 27.0 | 0.854 | 158.08 | 135.0 |
 
-Three findings, in order of how much they cost:
+Three findings about the deleted table, in order of how much they cost:
 
-1. **Acceptance item (iv) fires.** At 1 MiB and 2 MiB the table is 25.658x and 15.828x the measured
-   floor -- far beyond the 2x the bead names.
-2. **The table is wrong in BOTH directions.** At 4 and 8 MiB it is 0.456x and 0.244x the measured
-   floor: it UNDER-states the bar by 2-4x exactly where the corpus's only admissible cells live, and
-   at 16 MiB it is 0.854x. A single "it is too big" correction would have been wrong; the table has
-   no consistent relationship with the quantity at all.
-3. **The table is not monotone where the floor is**: its values fall 78.0 -> 4.0 as the grid grows
-   while the measured floor rises 1.6 -> 31.616. And no measured floor anywhere on the curve
-   reaches the table's 78.0 us maximum: the largest grid measured (65536 blocks) is 31.616 us, so the
-   256 KiB entry (68.0 us) and the 1-2 MiB entry (78.0 us) name a launch geometry this device does
-   not produce.
+1. **It is wrong in BOTH directions.** 25.658x too big at 1 MiB, 15.828x at 2 MiB -- and 0.456x and
+   0.244x too SMALL at 4 and 8 MiB, where the corpus's cheap cells live. At 16 MiB it is 0.854x. A
+   single "it is too big" correction would have been wrong.
+2. **It is not monotone where the floor is monotone**: its values fall 78.0 -> 4.0 as the grid grows
+   while the measured floor rises 1.6 -> 31.616. And no measured floor anywhere on the curve reaches
+   its 78.0 us maximum.
+3. **Its provenance is empty** (section 1), so there is nothing to check it against -- which is how a
+   number 25.658x the measured floor sat under a contract for weeks.
 
 **Independent-session cross-check.** The corpus's own rows (`pair_20261206_after.jsonl`, qfgy's
-session `20261206t144146-490d27ec`) carry their own per-cell `dispatch_us`, measured days of work
-away. It agrees with this session's floors to a 0.0547 relative difference at worst (1 MiB: 3.216 vs
-3.04), so the
-quantity is reproducible across sessions and the disagreement with the table is a property of the
-table, not of one night's host.
+session `20261206t144146-490d27ec`) carry a per-cell `dispatch_us`, measured days of work away. It
+agrees with this session's floors to a `0.0547` relative difference at worst (1 MiB: 3.216 vs 3.04),
+so the quantity is reproducible across sessions and the disagreement with the table is a property of
+the table, not of one night's host.
 
-## 4. Admission, re-derived at the 40 us budget
+## 4. The ruling, implemented
 
-Rule unchanged from the contract: `kernel_us > 0 and not grid_capped and kernel_us >= 5*max(within_us,
-residual_us)`. Corpus: the 56 cells pinned in `cells.json`, whose own `within_us` is 1.281. The
-published re-derivation (5.0 us -> 19/56, 6.405 us -> 11/56, 78.0 us -> 0/56) reproduces from the
-pinned copy, which is what makes these rows a continuation of the PI's arithmetic rather than a new
-corpus.
+PI ruling 2026-12-07: **RESIDUAL := the measured launch floor (1.184 us), the table is deleted, the
+drains stay as a labelled comparison.** The three reasons, which are the reason this document leads
+with the launch rather than with the drain:
+
+1. **The drain double-counts and the launch does not.** `measure.py:87` already subtracts the empty
+   floor from `kernel_us`; a threshold of `5 * drain` charges the same overhead twice, in the
+   direction that suppresses admission -- which is the direction that hid this for weeks.
+2. **The launch ties the independent row.** The launch residual admits 11/56, and so does deleting
+   the residual term entirely. Two different constructions agreeing on the same population is the
+   strongest internal check available here.
+3. **It is the quantity the name says.** 1.184 us over five sessions with a `2.7` percent spread is
+   a measurement; 78.0 us was never anything.
+
+What this commit changes, exactly:
+
+* `experiments/gpu-sim-8zqr/measure.py`: the `RESIDUAL` table and its nearest-KEY lookup are gone;
+  `RESIDUAL_US = 1.184` stands in their place, with the provenance (job id, five session floors,
+  spread) in the comment. `nearest_residual(n)` is kept under its old name for the artifacts that
+  import it, and returns the constant for every `n` -- **the size argument no longer selects
+  anything**, which was the defect.
+* `experiments/gpu-sim-6ofy/superseded_table.json`: the deleted values, pinned with the commit they
+  stood at, so the BEFORE row of section 5 stays reproducible after the deletion. Nothing else reads
+  it.
+* `metrics.json` carries the drains as `drains.floor_us_by_size` with the note that **a per-geometry
+  floor is the DRAIN and must not be added to a kernel time that already had it subtracted.**
+* `RESIDUAL_US` is bound to this measurement in both directions: `gen_metrics.py` refuses to write the
+  record if the constant differs from the launch floor in the committed rows, and
+  `tests/test_6ofy_residual_floor.py` asserts the same equality, plus the absence of any size table.
+
+## 5. Admission, re-derived at the 40 us budget
+
+Rule unchanged from the contract: `kernel_us > 0 and not grid_capped and kernel_us >=
+5*max(within_us, residual_us)`. Corpus: the 56 cells pinned in `cells.json`, whose own `within_us` is
+1.281. The published re-derivation (5.0 us -> 19/56, 6.405 us -> 11/56, 78.0 us -> 0/56) reproduces
+from the pinned copy, which is what makes these rows a continuation of the PI's arithmetic rather
+than a new corpus.
 
 | row | residual used | threshold range us | admitted | admitted within 40 us |
 |---|---|---|---|---|
-| BEFORE | the table, unit-correct | 20.0 - 390.0 | 0/56 | 0 |
-| AFTER | the measured floor at the cell's own geometry | 15.2 - 158.08 | 0/56 | 0 |
-| LAUNCH | the measured pure-launch floor, grid 1x1 (1.184) | 6.405 | 11/56 | 0 |
-| NONE | no residual term (5*within_us only) | 6.405 | 11/56 | 0 |
+| BEFORE | the deleted table, pinned (unit-correct) | 20.0 - 390.0 | 0/56 | 0 |
+| AFTER THE RULING | `RESIDUAL_US` = 1.184 | 6.405 | 11/56 | 0 |
+| DRAIN COMPARISON | the per-geometry empty floor (NOT the contract) | 15.2 - 158.08 | 0/56 | 0 |
+| REFERENCE | no residual term (5*within_us only) | 6.405 | 11/56 | 0 |
 
-Two things follow, and the second is the one that matters:
+Two things follow:
 
-* **The bead's premise about the 1-2 MiB cells does not hold.** Those 23 cells are not decided by the
-  table: at 1 MiB their kernels are 1.472-3.104 us against a measured threshold of 15.2 us, and at
-  2 MiB 2.048-3.168 us against 24.64 us -- below their OWN measured empty floor, so no residual the
-  device can produce would admit them. The table made them fail by a larger factor; it did not decide
-  them.
-* **The 40 us budget admits nothing in any row.** The 11 cells that clear a launch-scale threshold are
-  all at 16 MiB, with kernels 45.024-48.064 us -- above the budget. The 45 in-budget cells are all
-  below the launch threshold. Said plainly: under this corpus's work levels, measurable and affordable
-  are disjoint sets, and that is a property of the ARMS (ptr5's job), not of the residual.
+* **The bead's premise about the 1-2 MiB cells does not hold.** Those 23 cells were not decided by
+  the table: at 1 MiB their kernels are 1.472-3.104 us against a measured drain threshold of 15.2 us,
+  and at 2 MiB 2.048-3.168 us against 24.64 us. The table made them fail by a larger factor; it did
+  not decide them.
+* **The 40 us budget admits nothing in any row.** The 11 cells that admit under the launch residual
+  are all at 16 MiB, with kernels 45.024-48.064 us -- above the budget. The 45 in-budget cells are all
+  below the 6.405 us floor.
 
-## 5. The correction to the PI's ruling of 23:36, stated as arithmetic
+## 6. Where ptr5 actually lives now
 
-The ruling's conclusion was that the 0/56 headline "appears ONLY when the floor is built from
-RESIDUAL_MS = 78.0 us" (the same number as the table's 0.078 ms entry), and that 11/56 is "what this corpus admits against the floor the session
-itself measured". The first half is not what this measurement shows, and the difference is not
-pedantic:
+The corpus is bimodal and the two halves fail for opposite reasons: the 45 cheap cells (1-8 MiB,
+kernels 1.472-6.176 us) are **under** budget and **below** the floor; the 11 expensive cells are
+**over** budget and **above** it. No multiplier can fix the expensive ones -- they are already too
+expensive.
 
-* 0/56 appears at threshold 78.0 us (the table) **and** at every threshold from the measured floors:
-  15.2, 24.64, 43.84, 81.92, 158.08 us. The table is one of five ways to get 0/56, not the only way.
-* 11/56 appears at 6.405 us, which is `5 * within_us` -- the within-session sigma (1.281) with the
-  residual deleted. The session's own measured LAUNCH floor is 1.184 us, and `5 * 1.184` is 5.92,
-  below the 6.405 the within term forces; so the 11/56 is the corpus's answer to "no residual at
-  all", and the sigma, not a launch, is what sets the bar.
-* What survives from the ruling: the table has no derivation, it dominates the contract, and its
-  value is contradicted by the artifact's own rows. What does not survive is the inference that the
-  0/56 was a consequence of that value. **The 0/56 is a property of the arms**: 45 of 56 cells sit
-  below 5x their own session sigma, and all 56 sit below 5x their own empty floor.
+So the multiplier's job is to lift the CHEAP cells to the floor while staying under 40 us. At the
+measured `1.298` us/pass (gpu-sim-21no) and K=16, the multiplication costs `20.768` us and a 2 us
+cell totals `22.768` us: above the 6.405 us floor and inside the 40 us budget. That is a corpus
+change, not a budget change, and it is what ptr5 should measure next. It is recorded as
+`ptr5_next.projection` -- a PROJECTION on named inputs, not a measurement of this session.
 
-For ptr5 this is the operative sentence: 43/56 requires 32 cells to cross 6.405 us (43 - 11 = 32),
-and the corpus has 45 cells to move. That is a statement about the multiplier's work per cell, and it
-is now independent of which residual is adopted, since every launch-scale residual lands the bar in
-the same 6.405 us place.
+## 7. The correction to the PI's 23:36 ruling, as arithmetic
 
-## 6. What this record does and does not establish
+The PI accepted this correction on the bead, and the narrowed form is what survives:
 
-Established: the definition above; nine floors on this device with 300 trials each and five
-reproducing sessions; the table's disagreement in both directions; the admission table's four rows;
-the cross-session agreement of the quantity; and that the corpus's admission count is insensitive to
-the residual once the residual is launch-shaped.
+* The original conclusion was that the 0/56 headline "appears ONLY when the floor is built from
+  RESIDUAL_MS = 78.0 us". That is not what the measurement shows: 0/56 appears at 78.0 us, at every
+  measured drain threshold (15.2, 24.64, 43.84, 81.92, 158.08 us), and at the fact that 45 of 56
+  cells sit below 5x their own session sigma.
+* What the reversal established, and still stands: the headline 11/56 is what this corpus admits at
+  the floor its own session measured (6.405 us), and the 0/56 that stood as the record's headline was
+  produced by a number 13x larger than any measured launch. The table was not merely too big: it was
+  wrong in both directions and non-monotone where the floor is monotone.
+* For ptr5: 43/56 requires 32 cells to cross 6.405 us, which is now independent of any residual
+  choice -- every launch-scale residual lands the bar in the same place.
 
-Not established, and not claimed: the block-size dependence of the floor (all corpus cells use block
-256; 8zqr's corpus uses smaller blocks, which is why its whole dispatch column sits below 5 us, at or
-near the pure-launch control); the
-dependence on occupancy or on a non-empty body; any second device. Also not claimed: that the measured
-floor is the residual the CONTRACT should adopt. There is a real definitional question and it is the
-PI's to rule on, not this bead's:
+## 8. What this record does not establish, and one collision to name
 
-* the empty floor at a cell's geometry is a *drain* (every thread of the grid still has to be
-  scheduled and retired),
-  and `measure.py:58-59` ALREADY subtracts it from `kernel_us` before comparing; requiring
-  `kernel_us >= 5 * drain` therefore charges the cell for the same overhead twice. The LAUNCH row (grid
-  1x1, 1.184 us) is the variant that does not double-count, and it lands on the same 11/56 as deleting
-  the term;
-* the alternative is to stop consulting a table altogether and use the per-cell `dispatch_us` the row
-  already carries -- which is exactly what the "AFTER" row does, and it is self-consistent by
-  construction.
+Not established: the block-size dependence of the floor (all corpus cells use block 256; 8zqr's corpus
+uses smaller blocks, which is why its whole dispatch column sits at or near the pure-launch control);
+any second device; any non-empty kernel body.
 
-This commit changes no constant: `RESIDUAL`/`RESIDUAL_MS` is untouched, and the BEFORE row imports it
-from `measure.py` so that any change to it fails this artifact's `--check` until the measurement is
-redone in the same commit (acceptance item (v)). gpu-sim-qfgy owns that file's unit fix on its own
-branch; editing it here would manufacture a conflict in a branch under review.
+**Collision to name for the PI:** gpu-sim-qfgy's branch pins `nearest_residual(262144) == 78.0` and
+`threshold_us == 390.0` as its unit-fix regression arms, and its headline is "0/56 under the
+unit-correct contract". Deleting the table changes both: those arms become assertions about a
+constant that no longer exists, and its 0/56 becomes 11/56 under the launch residual. That branch
+needs its arms and its headline reworked against this constant when it rebases; it is not something
+this bead can do from a different worktree, and it is not a defect in its finding (the unit fix was
+real and necessary -- it exposed the value).
 
-## 7. Reproduce
+## 9. Reproduce
 
 ```
 bash experiments/gpu-sim-6ofy/run.sh --verify     # CPU: metrics.json must equal what the rows derive

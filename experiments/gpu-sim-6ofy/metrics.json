@@ -16,16 +16,81 @@
         "admitted": 0,
         "admitted_cells": [],
         "admitted_within_40us_budget": 0,
-        "label": "BEFORE table residual (unit-correct)",
+        "label": "BEFORE (superseded) the deleted size table",
         "of": 56,
         "threshold_us_max": 390.0,
         "threshold_us_min": 20.0
       },
       {
+        "admitted": 11,
+        "admitted_cells": [
+          {
+            "kernel_us": 48.064,
+            "size": 16777216,
+            "threshold_us": 6.405
+          },
+          {
+            "kernel_us": 47.072,
+            "size": 16777216,
+            "threshold_us": 6.405
+          },
+          {
+            "kernel_us": 47.008,
+            "size": 16777216,
+            "threshold_us": 6.405
+          },
+          {
+            "kernel_us": 46.624,
+            "size": 16777216,
+            "threshold_us": 6.405
+          },
+          {
+            "kernel_us": 46.496,
+            "size": 16777216,
+            "threshold_us": 6.405
+          },
+          {
+            "kernel_us": 46.208,
+            "size": 16777216,
+            "threshold_us": 6.405
+          },
+          {
+            "kernel_us": 46.176,
+            "size": 16777216,
+            "threshold_us": 6.405
+          },
+          {
+            "kernel_us": 46.048,
+            "size": 16777216,
+            "threshold_us": 6.405
+          },
+          {
+            "kernel_us": 45.76,
+            "size": 16777216,
+            "threshold_us": 6.405
+          },
+          {
+            "kernel_us": 45.696,
+            "size": 16777216,
+            "threshold_us": 6.405
+          },
+          {
+            "kernel_us": 45.024,
+            "size": 16777216,
+            "threshold_us": 6.405
+          }
+        ],
+        "admitted_within_40us_budget": 0,
+        "label": "AFTER THE RULING: measured launch residual (RESIDUAL_US)",
+        "of": 56,
+        "threshold_us_max": 6.405,
+        "threshold_us_min": 6.405
+      },
+      {
         "admitted": 0,
         "admitted_cells": [],
         "admitted_within_40us_budget": 0,
-        "label": "AFTER measured empty floor at the cell's own geometry",
+        "label": "DRAIN COMPARISON (per-geometry empty floor; NOT the contract)",
         "of": 56,
         "threshold_us_max": 158.08,
         "threshold_us_min": 15.2
@@ -90,72 +155,7 @@
           }
         ],
         "admitted_within_40us_budget": 0,
-        "label": "LAUNCH measured pure-launch floor (grid 1x1; no double count)",
-        "of": 56,
-        "threshold_us_max": 6.405,
-        "threshold_us_min": 6.405
-      },
-      {
-        "admitted": 11,
-        "admitted_cells": [
-          {
-            "kernel_us": 48.064,
-            "size": 16777216,
-            "threshold_us": 6.405
-          },
-          {
-            "kernel_us": 47.072,
-            "size": 16777216,
-            "threshold_us": 6.405
-          },
-          {
-            "kernel_us": 47.008,
-            "size": 16777216,
-            "threshold_us": 6.405
-          },
-          {
-            "kernel_us": 46.624,
-            "size": 16777216,
-            "threshold_us": 6.405
-          },
-          {
-            "kernel_us": 46.496,
-            "size": 16777216,
-            "threshold_us": 6.405
-          },
-          {
-            "kernel_us": 46.208,
-            "size": 16777216,
-            "threshold_us": 6.405
-          },
-          {
-            "kernel_us": 46.176,
-            "size": 16777216,
-            "threshold_us": 6.405
-          },
-          {
-            "kernel_us": 46.048,
-            "size": 16777216,
-            "threshold_us": 6.405
-          },
-          {
-            "kernel_us": 45.76,
-            "size": 16777216,
-            "threshold_us": 6.405
-          },
-          {
-            "kernel_us": 45.696,
-            "size": 16777216,
-            "threshold_us": 6.405
-          },
-          {
-            "kernel_us": 45.024,
-            "size": 16777216,
-            "threshold_us": 6.405
-          }
-        ],
-        "admitted_within_40us_budget": 0,
-        "label": "NONE residual term removed (5*within_us only)",
+        "label": "REFERENCE: residual term deleted (5*within_us only)",
         "of": 56,
         "threshold_us_max": 6.405,
         "threshold_us_min": 6.405
@@ -166,31 +166,33 @@
   "bead": "gpu-sim-6ofy",
   "claims": {
     "admitted_by_label": {
-      "AFTER measured empty floor at the cell's own geometry": 0,
-      "BEFORE table residual (unit-correct)": 0,
-      "LAUNCH measured pure-launch floor (grid 1x1; no double count)": 11,
-      "NONE residual term removed (5*within_us only)": 11
+      "AFTER THE RULING: measured launch residual (RESIDUAL_US)": 11,
+      "BEFORE (superseded) the deleted size table": 0,
+      "DRAIN COMPARISON (per-geometry empty floor; NOT the contract)": 0,
+      "REFERENCE: residual term deleted (5*within_us only)": 11
     },
     "admitted_cells_are_all_the_16MiB_cells": {
-      "AFTER measured empty floor at the cell's own geometry": [],
-      "BEFORE table residual (unit-correct)": [],
-      "LAUNCH measured pure-launch floor (grid 1x1; no double count)": [
+      "AFTER THE RULING: measured launch residual (RESIDUAL_US)": [
         16777216
       ],
-      "NONE residual term removed (5*within_us only)": [
+      "BEFORE (superseded) the deleted size table": [],
+      "DRAIN COMPARISON (per-geometry empty floor; NOT the contract)": [],
+      "REFERENCE: residual term deleted (5*within_us only)": [
         16777216
       ]
     },
     "admitted_within_budget_by_label": {
-      "AFTER measured empty floor at the cell's own geometry": 0,
-      "BEFORE table residual (unit-correct)": 0,
-      "LAUNCH measured pure-launch floor (grid 1x1; no double count)": 0,
-      "NONE residual term removed (5*within_us only)": 0
+      "AFTER THE RULING: measured launch residual (RESIDUAL_US)": 0,
+      "BEFORE (superseded) the deleted size table": 0,
+      "DRAIN COMPARISON (per-geometry empty floor; NOT the contract)": 0,
+      "REFERENCE: residual term deleted (5*within_us only)": 0
     },
+    "binds_to_this_measurement": true,
     "cells_below_launch_threshold_us": 45,
     "cells_that_must_cross_to_reach_43_of_56": 32,
     "crosscheck_agrees_within_10pct": true,
     "crosscheck_max_rel_diff": 0.0547,
+    "drain_note_is_labelled": true,
     "grid_floor_is_monotone_increasing_with_grid": true,
     "largest_grid": 65536,
     "largest_grid_floor_us": 31.616,
@@ -203,6 +205,7 @@
       "8388608": 16.384
     },
     "no_measured_floor_reaches_the_table_max": true,
+    "residual_constant_us": 1.184,
     "table_is_not_monotone_in_size_where_the_floor_is": true,
     "table_over_measured_by_size": {
       "1048576": 25.658,
@@ -393,6 +396,16 @@
     "what": "the same quantity measured in an INDEPENDENT session: the corpus's own dispatch_us column (per-cell empty floor, gpu-sim-qfgy job 20261206t144146-490d27ec), days of work away from this session"
   },
   "definition": "The launch residual of a cell is the empty-kernel launch floor at that cell's own launch geometry -- the warm minimum over 20 event-timed single launches of an empty kernel body on the cell's (grid, block) after 20 warm launches -- which is exactly what experiments/gpu-sim-8zqr/measure.py stores as dispatch_us (:99, floor_ms :34-47) and is the only launch quantity the artifact has ever MEASURED.",
+  "drains": {
+    "floor_us_by_size": {
+      "1048576": 3.04,
+      "16777216": 31.616,
+      "2097152": 4.928,
+      "4194304": 8.768,
+      "8388608": 16.384
+    },
+    "note": "a per-geometry floor is the DRAIN (the empty grid still has to be scheduled and retired) and must NOT be added to a kernel time that already had it subtracted -- it is recorded here as the labelled comparison the ruling keeps, never as a threshold term"
+  },
   "grid_curve": [
     {
       "floor_us": 1.184,
@@ -552,9 +565,45 @@
     "experiments/gpu-sim-8zqr/measure.py:34-47 (floor_ms: warm minimum of the empty series)",
     "experiments/gpu-sim-8zqr/measure.py:99 (dispatch_us = that floor, in us)",
     "experiments/gpu-sim-8zqr/build.py:87-118 (the empty-baseline binary and its 20 warm + 20 timed launches)",
-    "experiments/gpu-sim-8zqr/measure.py:17-19 (the RESIDUAL table and nearest_residual, IMPORTED as the BEFORE row)"
+    "experiments/gpu-sim-8zqr/measure.py:RESIDUAL_US (the constant this record measures; IMPORTED as the AFTER row)",
+    "experiments/gpu-sim-6ofy/superseded_table.json (the DELETED size table, pinned for the BEFORE row)"
   ],
+  "ptr5_next": {
+    "cheap_cells": {
+      "count": 45,
+      "kernel_us_max": 6.176,
+      "kernel_us_min": 1.472,
+      "sizes": [
+        1048576,
+        2097152,
+        4194304,
+        8388608
+      ]
+    },
+    "floor_threshold_us": 6.405,
+    "projection": {
+      "above_floor": true,
+      "cheap_cell_us": 2.0,
+      "inputs": "us_per_pass 1.298 and K=16 are gpu-sim-21no's measured multiplier and a proposed pass count; 2.0 us is the cheap-cell work scale -- the arithmetic is a PROJECTION, not a measurement of this session",
+      "passes": 16,
+      "projected_cell_total_us": 22.768,
+      "projected_multiplication_us": 20.768,
+      "us_per_pass": 1.298,
+      "within_budget": true
+    },
+    "what": "where the multiplier bead actually lives after the ruling: the 45 cheap cells are UNDER the 40 us budget and BELOW the floor, the 11 expensive ones are OVER the budget and above it, so no multiplier can fix the expensive ones -- the job is to lift the cheap ones"
+  },
   "question": "what is the launch residual AT the corpus sizes, and does the admission figure follow it",
+  "ruling": {
+    "constant_source": "experiments/gpu-sim-8zqr/measure.py:RESIDUAL_US (experiments/gpu-sim-6ofy (gpqueue job 20261206t234955-423de90d))",
+    "constant_us": 1.184,
+    "what": "PI ruling 2026-12-07: RESIDUAL := the measured launch floor (1.184 us), the size table is DELETED, the per-geometry drains stay in the record as a labelled comparison.",
+    "why_launch": [
+      "the drain double-counts: build_row subtracts the empty floor from kernel_us (measure.py:87), so 5*drain charges the same overhead twice, in the direction that suppresses admission",
+      "the launch ties the independent row: launch residual and the deleted-residual reference both admit 11/56 -- two constructions agreeing on one population",
+      "it is the quantity the name says: 1.184 us measured over 5 sessions with a 2.7% spread"
+    ]
+  },
   "schema": 1,
   "session": {
     "block": 256,
@@ -577,6 +626,7 @@
     "n_trials": 3600,
     "reps_per_session": 4,
     "rows_sha256": "881ddcd3d3f0d6419985e9b0e4860d7c2d897f55a712f1f697b11b20057d1a15",
+    "session_floor_spread_pct": 2.7,
     "session_floor_us_by_session": {
       "0": 1.216,
       "1": 1.216,
@@ -591,14 +641,16 @@
   },
   "table_provenance": {
     "finding": "no measurement record: the table entered main in 7f75f210 with no body text, no job id, no session floor and no fit (PI, gpu-sim-6ofy 19:23); this record therefore does not cite a method for the old five points -- it measures the quantity those points are named after and prints both",
-    "table_raw_as_written": {
+    "pinned_source": "experiments/gpu-sim-8zqr/measure.py:17 @ main aae46030; git log -S\"RESIDUAL = {\" finds exactly one commit, 7f75f210 (2026-11-01), whose body does not mention the residual, a launch, or how the five numbers were obtained",
+    "status": "DELETED from experiments/gpu-sim-8zqr/measure.py by this bead; the values are pinned in superseded_table.json for the BEFORE row only",
+    "table_raw_ms_as_written": {
       "1024": 0.018,
       "16384": 0.068,
       "16777216": 0.027,
       "262144": 0.078,
       "4194304": 0.004
     },
-    "table_unit_read_as": "ms_in_table_scaled_to_us",
+    "table_unit_read_as": "values_ms_scaled_to_us (the contract read ms as us: gpu-sim-qfgy's unit fix)",
     "table_us": {
       "1024": 18.0,
       "16384": 68.0,
