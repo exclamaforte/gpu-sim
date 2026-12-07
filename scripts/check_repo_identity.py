@@ -39,6 +39,34 @@ def git_config(root, key, scope="--local"):
     return None, r
 
 
+def main_checkout_name(root):
+    """The MAIN checkout's directory name, or None.
+
+    2z4x rework, measured: this checker derived the identity prefix from `root.resolve().name`,
+    so running it with --root .lab/wt/2z4x demanded "2z4x-" and refused the CORRECT identity
+    gpu-sim-agent (rc=1), while the main tree passed with the same config. Every worktree of a
+    repository is a different directory and the SAME repository, so the prefix is a property of
+    the repository, not of wherever HEAD happens to be checked out -- and a name looked for in
+    the path you are standing in is looked for in the wrong place.
+
+    The main checkout is the parent of the common git dir: <main>/.git for the main tree, and
+    the same directory for every linked worktree.
+    """
+    common = ""
+    for argv in (["rev-parse", "--path-format=absolute", "--git-common-dir"],
+                 ["rev-parse", "--git-common-dir"]):
+        r = subprocess.run(["git", "-C", str(root), *argv], capture_output=True, text=True)
+        if r.returncode == 0 and (r.stdout or "").strip():
+            common = (r.stdout or "").strip()
+            break
+    if not common:
+        return None
+    p = Path(common)
+    if not p.is_absolute():
+        p = (Path(root) / p).resolve()
+    return (p.parent.name or "").lower() or None
+
+
 def classify(root, require_local=False):
     """(state, message) where state is 'ok' | 'fail' | 'unknown'."""
     root = Path(root)
@@ -68,7 +96,8 @@ def classify(root, require_local=False):
             "real main. Fix: git -C %s config --local user.name gpu-sim-<role> && "
             "git -C %s config --local user.email gpu-sim-<role>@lab.invalid"
             % (name, email, root, root))
-    prefix = root.resolve().name.lower() + "-"
+    repo_name = main_checkout_name(root) or root.resolve().name.lower()
+    prefix = repo_name + "-"
     if not name.startswith(prefix):
         return "fail", (
             "repo-local identity %r <%s> does not start with %r, and the land REFUSES "
