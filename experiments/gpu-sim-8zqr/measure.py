@@ -200,6 +200,41 @@ def gate_decision(row, compute_bound_families=("gemm_naive", "matmul")):
     return usable, threshold, gc, reason
 
 
+def parse_trials(stdout, passes, name="binary"):
+    """Trial series from one run's stdout, in the row's own unit (the TIMED TOTAL for K>1).
+
+    gpu-sim-ptr5 SMOKE FINDING (job 20261207t051348-451a6b61): the harness prepends its own JSON
+    telemetry to a run's stdout -- `{"mem": {...}}` -- so "a JSON line" is NOT "a trial". The first
+    cut of the K check read the mem line, saw no "k" field, defaulted it to 1 and refused a perfectly
+    good K=2 binary ("binary launched k=1 but the manifest says passes=2"). Only a line carrying
+    time_ms is a trial; everything else is telemetry and is skipped.
+    """
+    trials = []
+    for line in stdout.splitlines():
+        line = line.strip()
+        if not line.startswith("{"):
+            continue
+        try:
+            o = json.loads(line)
+        except Exception:
+            continue
+        if "time_ms" not in o:
+            continue                       # harness telemetry (mem/counters), not a trial
+        k_seen = int(o.get("k", 1))
+        if k_seen != passes:
+            raise SystemExit(f"{name}: binary launched k={k_seen} but the manifest says "
+                             f"passes={passes}; refusing to label the row")
+        if k_seen > 1:
+            if "time_ms_total" not in o:
+                raise SystemExit(f"{name}: k={k_seen} but no time_ms_total in the trial line; the "
+                                 f"binary predates the total field, so the total cannot be recovered "
+                                 f"without inventing a factor -- rebuild it")
+            trials.append(o["time_ms_total"])
+        else:
+            trials.append(o["time_ms"])
+    return trials
+
+
 def within_budget(row, budget_us=40.0):
     """gpu-sim-ptr5: the budget is checked against the TIMED TOTAL, the same quantity the floor is
     compared with. A K-pass cell costs what its timed region costs; dividing by K here would be the
@@ -298,30 +333,7 @@ def main():
                     fh = open(out, "a")
                 fh.write(json.dumps(row) + "\n"); fh.flush()
                 continue
-            scale_trials = []
-            for line in res.stdout.splitlines():
-                line = line.strip()
-                if line.startswith("{"):
-                    try:
-                        o = json.loads(line)
-                        k_seen = int(o.get("k", 1))
-                        if k_seen != passes:
-                            raise SystemExit(
-                                f"{exe.name}: binary launched k={k_seen} but the manifest says "
-                                f"passes={passes}; refusing to label the row")
-                        if k_seen > 1:
-                            if "time_ms_total" not in o:
-                                raise SystemExit(
-                                    f"{exe.name}: k={k_seen} but no time_ms_total in the trial line; "
-                                    f"the binary predates the total field, so the total cannot be "
-                                    f"recovered without inventing a factor -- rebuild it")
-                            scale_trials.append(o["time_ms_total"])
-                        elif "time_ms" in o:
-                            scale_trials.append(o["time_ms"])
-                    except SystemExit:
-                        raise
-                    except Exception:
-                        pass
+            scale_trials = parse_trials(res.stdout, passes, exe.name)
             if len(scale_trials) < 10:
                 n_failed += 1
                 row = {"family": d["family"], "build_idx": d["build_idx"], "error": f"few_trials {len(scale_trials)}", "target_usable": False}

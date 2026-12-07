@@ -134,3 +134,29 @@ def test_a_passes_flag_that_disagrees_with_the_manifest_is_refused():
         measure.resolve_passes([{"passes": 16}, {"passes": 30}], None)
     # a pre-ptr5 manifest has no passes key and means K=1
     assert measure.resolve_passes([{"family": "x"}], None) == 1
+
+
+# ---------------------------------------------------------------- the smoke's finding
+def test_harness_telemetry_is_not_a_trial():
+    """FOUND BY THE SMOKE (gpqueue job 20261207t051348-451a6b61), not by reasoning: the harness
+    prepends its own JSON telemetry to a run's stdout, so "a JSON line" is not "a trial". The first
+    cut of the K check read `{"mem": ...}`, found no "k" field, defaulted it to 1 and refused a
+    perfectly good K=2 binary."""
+    stdout = ('{"mem": {"delta_mb": 2.0, "free_after_mb": 30690.2}}\n'
+              '{"trial": 0, "time_ms": 0.004032, "k": 2, "time_ms_total": 0.008064}\n'
+              '{"trial": 1, "time_ms": 0.003504, "k": 2, "time_ms_total": 0.007008}\n')
+    assert measure.parse_trials(stdout, 2) == [0.008064, 0.007008]
+    # and the K=1 path is equally unaffected by telemetry
+    assert measure.parse_trials('{"mem": {}}\n{"trial": 0, "time_ms": 0.5}\n', 1) == [0.5]
+
+
+def test_a_k_mismatch_in_a_real_trial_still_refuses():
+    with pytest.raises(SystemExit):
+        measure.parse_trials('{"mem": {}}\n{"trial": 0, "time_ms": 0.004, "k": 1}\n', 2)
+    with pytest.raises(SystemExit):
+        measure.parse_trials('{"trial": 0, "time_ms": 0.004, "k": 3, "time_ms_total": 0.012}\n', 2)
+
+
+def test_a_k_row_without_the_total_still_refuses():
+    with pytest.raises(SystemExit):
+        measure.parse_trials('{"trial": 0, "time_ms": 0.004, "k": 2}\n', 2)
