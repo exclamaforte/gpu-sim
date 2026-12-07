@@ -1,0 +1,39 @@
+{
+  "all_passed": true,
+  "arms_passed": 5,
+  "arms_run": 5,
+  "bead": "gpu-sim-eedx",
+  "cases": [
+    {
+      "case": "defect_concurrent_append_erased",
+      "exit_code": 0,
+      "node": "tests/test_eedx_registry_lost_update.py::LockTest::test_the_defect_a_concurrent_append_is_erased_by_a_whole_file_rewrite",
+      "ok": true
+    },
+    {
+      "case": "record_waits_for_lock",
+      "exit_code": 0,
+      "node": "tests/test_eedx_registry_lost_update.py::LockTest::test_a_record_waits_for_the_lock_too",
+      "ok": true
+    },
+    {
+      "case": "unrecord_waits_for_writer",
+      "exit_code": 0,
+      "node": "tests/test_eedx_registry_lost_update.py::LockTest::test_unrecord_waits_for_a_writer_that_holds_the_lock",
+      "ok": true
+    },
+    {
+      "case": "concurrent_records_all_survive",
+      "exit_code": 0,
+      "node": "tests/test_eedx_registry_lost_update.py::LockTest::test_many_concurrent_records_all_survive",
+      "ok": true
+    },
+    {
+      "case": "rewrite_atomic_no_temp_files",
+      "exit_code": 0,
+      "node": "tests/test_eedx_registry_lost_update.py::LockTest::test_the_rewrite_is_atomic_and_leaves_no_temp_files",
+      "ok": true
+    }
+  ],
+  "gate": "none -- this bead fixes the append-only worktree REGISTRY (a lost update between concurrent agents); it changes no gate stage and no suite, so its own arms are the measurement"
+}
