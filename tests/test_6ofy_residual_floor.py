@@ -280,3 +280,69 @@ def test_every_decimal_in_the_writeup_is_a_value_in_the_record():
     assert decimals, "FINDINGS.md carries no numbers at all: the extraction is broken, not the prose"
     missing = [d for d in decimals if d not in metrics_text]
     assert not missing, f"FINDINGS.md states numbers absent from metrics.json: {missing}"
+
+
+# --------------------------------------------------------------------------- the CONSUMERS section
+
+def _consumers():
+    return json.loads((ART / "consumers.json").read_text())
+
+
+def test_the_consumers_section_lists_only_paths_that_exist():
+    """A record that names a file that no longer exists is a stale claim, not an announcement."""
+    doc = _consumers()
+    assert doc["consumers"], "the CONSUMERS section is empty"
+    missing = [c["path"] for c in doc["consumers"] if not (ROOT / c["path"]).exists()]
+    assert not missing, f"consumers.json names paths that do not exist: {missing}"
+
+
+def test_the_consumers_section_is_reproducible_from_the_tree():
+    """Its verdicts are computed, so the tree can disagree with them -- and then it must be refreshed.
+
+    Imported by subprocess on purpose: the scanner's own `--check` is the production path, and this
+    arm must fail when a consumer's code or committed rows change, not re-derive around it.
+    """
+    r = subprocess.run([sys.executable, str(ART / "scan_consumers.py"), "--check"],
+                       capture_output=True, text=True, timeout=300, cwd=str(ROOT))
+    assert r.returncode == 0, (
+        "the CONSUMERS section is stale (a consumer's code or rows changed):\n%s\n%s"
+        % (r.stdout, r.stderr))
+
+
+def test_only_the_code_under_test_moves_now_and_the_pi_list_is_answered_item_by_item():
+    doc = _consumers()
+    movers = [c["path"] for c in doc["consumers"] if c["moves_now"]]
+    assert movers == ["experiments/gpu-sim-8zqr/measure.py"], movers
+    check = doc["pi_list_check"]
+    assert check["listed_by_pi"] == 9
+    # four of the PI's nine are grep artefacts of 'import measure' in 'import measurement_stats'
+    assert len(check["false_positives"]) == 4
+    kinds = {c["path"]: c["kind"] for c in doc["consumers"]}
+    for p in check["false_positives"]:
+        assert kinds[p] == "not_a_consumer", (p, kinds.get(p))
+    assert check["real_consumers_in_that_list"] == 5
+
+
+def test_every_consumer_that_can_recompute_reports_whether_its_rule_reproduces_its_own_record():
+    """The 'now' side is the consumer's stored verdict where it has one; a rule that cannot reproduce
+    it is a finding about the consumer and must be visible, not smoothed over by a friendlier rule."""
+    doc = _consumers()
+    recomputed = []
+    for c in doc["consumers"]:
+        r = c.get("rederived_at_1_184")
+        if isinstance(r, dict) and "rows" in r:
+            recomputed.append((c["path"], r))
+        elif isinstance(r, dict):
+            for name, rr in r.items():
+                recomputed.append((c["path"] + ":" + name, rr))
+    assert len(recomputed) >= 6, recomputed
+    for name, r in recomputed:
+        if r["now_from"].startswith("gate_decision"):
+            # no stored verdict in that row file: the consumer's own function computes both sides
+            assert r["rule_reproduces_stored"] is None, (name, r)
+        else:
+            assert r["rule_reproduces_stored"] is True, (name, r)
+        assert 0 <= r["usable_rederived_at_1_184"] <= r["rows"], (name, r)
+    # the cross-bead consequence has to be somewhere, and it is in these numbers
+    moved = [name for name, r in recomputed if r["cells_that_flip"] > 0]
+    assert moved, "no consumer would move under the new constant: that claim needs a reason, not silence"

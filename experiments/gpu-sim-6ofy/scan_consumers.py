@@ -1,0 +1,332 @@
+#!/usr/bin/env python3
+"""gpu-sim-6ofy CONSUMERS: who reads the residual, and what `RESIDUAL_US = 1.184` does to them.
+
+WHY THIS EXISTS (PI ruling 2026-12-07): a change to a shared constant that moves other artifacts'
+numbers without saying so is the offence this bead was filed against. So every file in this tree that
+can see the residual is listed here with a verdict, and the verdicts that are arithmetic are COMPUTED
+from the consumer's own committed rows rather than asserted:
+
+  * `moves_now`: does THIS COMMIT change the consumer's committed numbers? (Almost always no: they
+    either carry their own table or read the residual out of row columns that were written before
+    this commit.)
+  * `rederived_at_1_184`: if the consumer's derived columns are re-derived under the new constant,
+    how many cells change verdict? This is the number the consumer's owner has to look at -- it is
+    the cross-bead consequence, not a prediction about this commit.
+
+The file list is not hand-guessed: the scanner greps the tree for the two ways to see the residual
+(`nearest_residual` / a `RESIDUAL` table / importing measure.py) and every hit must be classified, or
+the scan fails. The PI's own grep list is in here too, including the four files whose match is the
+substring `import measurement_stats` rather than an import of `measure`.
+
+Usage:
+    python3 scan_consumers.py --write    # rewrite consumers.json from the tree
+    python3 scan_consumers.py --check    # recompute and compare with the committed bytes
+"""
+import argparse
+import hashlib
+import json
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+sys.path.insert(0, str(ROOT))
+NEW_RESIDUAL_US = 1.184
+
+# The PI's measured list, in full, with what it actually is. Four of the nine are grep artefacts:
+# `import measurement_stats` / `import measure_contention` contain the substring "import measure".
+PI_LIST = [
+    "experiments/gpu-sim-u2o.6.1.1/bisect_run_kernel.py",
+    "experiments/gpu-sim-u2o.6.1.1/verify_harness.py",
+    "experiments/gpu-sim-u2o.6.6.3/preflight_static.py",
+    "experiments/gpu-sim-u2o.6.6/dose_analyze.py",
+    "experiments/gpu-sim-1jf/compute_metrics.py",
+    "experiments/gpu-sim-8zqr/parse_powered.py",
+    "experiments/gpu-sim-8zqr/measure.py",
+    "experiments/gpu-sim-4r9k/gen_ac3.py",
+    "experiments/gpu-sim-nlgf/measure_power.py",
+]
+
+# How to read each consumer's committed rows. Every entry names the columns the consumer itself
+# stores, so the recomputation is the consumer's rule and not a house rule imposed on it.
+ROW_SOURCES = {
+    "experiments/gpu-sim-1jf/metrics.json": {
+        "kind": "dict_list", "list_key": "rows", "within": "within_std_us",
+        "residual": "residual_us", "family": "family", "grid_capped": "grid_capped",
+        # 1jf's rule has no compute-bound branch (compute_metrics.py:47)
+        "compute_bound": False},
+    "experiments/gpu-sim-8zqr/powered_rows.jsonl": {
+        "kind": "jsonl", "within": "within_std_us", "residual": "residual_us",
+        "family": "family", "grid_capped": "grid_capped", "compute_bound": True},
+    "experiments/gpu-sim-bk9/metrics.json": {
+        "kind": "dict_list", "list_key": "cells", "within": "within_process_std_us",
+        "residual": "residual_661_us", "family": "family", "grid_capped": "grid_capped",
+        # bk9's stated rule (metrics.json:threshold_rule) has no compute-bound branch
+        "compute_bound": False},
+    "experiments/gpu-sim-nlgf/measured_rows_sizescale_power.jsonl": {
+        "kind": "jsonl", "within": "within_std_us", "residual": "residual_us",
+        "family": "family", "grid_capped": "grid_capped", "compute_bound": True},
+    "experiments/gpu-sim-4r9k/measured_gemm.jsonl": {
+        "kind": "gate_decision_jsonl"},
+}
+
+CLI_INVOKERS = [
+    "experiments/gpu-sim-4r9k/measure_gemm.sh",
+    "experiments/gpu-sim-5uu9/measure_13th.sh",
+    "experiments/gpu-sim-5uu9/measure_power.sh",
+    "experiments/gpu-sim-q9zk/run.sh",
+    "experiments/gpu-sim-u5r4/measure_all.sh",
+    "experiments/gpu-sim-u5r4/measure_holdgrid.sh",
+    "experiments/gpu-sim-u5r4/measure_sizescale.sh",
+    "experiments/gpu-sim-u5r4/measure_v2.sh",
+]
+
+CONSUMERS = [
+    {"path": "experiments/gpu-sim-8zqr/measure.py", "kind": "code_under_test",
+     "obtains_residual": "RESIDUAL_US (this commit's change)",
+     "moves_now": True,
+     "why": "the constant IS this file; every row measure.py writes from now on carries residual_us = "
+            "1.184 instead of the deleted table's 0.004-0.078. Its committed rows are not rewritten: "
+            "experiments/gpu-sim-8zqr/metrics.json is a closed record of run-time rows."},
+    {"path": "experiments/gpu-sim-1jf/compute_metrics.py", "kind": "own_table_copy",
+     "rows": "experiments/gpu-sim-1jf/metrics.json",
+     "obtains_residual": "its own RESIDUAL_661 + nearest_residual (line 6-14)",
+     "moves_now": False,
+     "why": "does not import measure.py: its committed rows keep the residual they were computed "
+            "with, and its record stays exactly as its own land produced it. gpu-sim-gzct owns removing "
+            "the copy."},
+    {"path": "experiments/gpu-sim-8zqr/parse_powered.py", "kind": "own_table_copy",
+     "rows": "experiments/gpu-sim-8zqr/powered_rows.jsonl",
+     "obtains_residual": "its own RESIDUAL + nearest_residual (line 12-14)",
+     "moves_now": False,
+     "why": "same tree as the deleted table and deliberately a copy: it produces powered_rows.jsonl "
+            "from committed traces, so it keeps producing the old column until gpu-sim-gzct re-points it."},
+    {"path": "experiments/gpu-sim-bk9/compute_metrics.py", "kind": "own_table_copy",
+     "rows": "experiments/gpu-sim-bk9/metrics.json",
+     "obtains_residual": "RESIDUAL_661.get(n, 0.027) (line 78)",
+     "moves_now": False,
+     "why": "own copy; its cells carry residual_661_us as a column, so its record is self-describing."},
+    {"path": "experiments/gpu-sim-nlgf/measure_power.py", "kind": "own_table_copy",
+     "rows": "experiments/gpu-sim-nlgf/measured_rows_sizescale_power.jsonl",
+     "obtains_residual": "its own RESIDUAL + nearest_residual (line 17-19)",
+     "moves_now": False,
+     "why": "own copy; a future run of this device script would record the new constant only when "
+            "gpu-sim-gzct re-points it at measure.py."},
+    {"path": "experiments/gpu-sim-4r9k/gen_ac3.py", "kind": "imports_constant",
+     "rows": "experiments/gpu-sim-4r9k/measured_gemm.jsonl",
+     "obtains_residual": "`from measure import nearest_residual` (line 12) -- imported and NOT called",
+     "moves_now": False,
+     "why": "the import is dead: every usable verdict in this file is computed from the row's own "
+            "residual_us column (old_usable/new_usable), so its numbers are a function of committed "
+            "rows. A regenerated run WOULD move -- see rederived_at_1_184."},
+    {"path": "experiments/gpu-sim-4r9k/run.sh", "kind": "imports_constant",
+     "rows": "experiments/gpu-sim-4r9k/measured_gemm.jsonl",
+     "obtains_residual": "`from measure import gate_decision, nearest_residual` (line 8); gate_decision "
+                         "reads row['residual_us']",
+     "moves_now": False,
+     "why": "its assertion (usable == 24) is computed from committed rows whose residual_us is 0.078, "
+            "so this commit leaves it true. If the rows are regenerated under 1.184 the assertion "
+            "becomes 20: that is gpu-sim-gzct's item, and it is named here so it cannot land silently."},
+    {"path": "experiments/gpu-sim-21no/gen_metrics.py", "kind": "not_a_residual_consumer",
+     "obtains_residual": "nothing -- it PROBES measure.py for a helper named robust_sigma_us and "
+                         "records whether that function exists",
+     "moves_now": False,
+     "why": "the probe is about the session-sigma estimator, not the residual; this commit neither adds "
+            "nor removes robust_sigma_us, so its recorded 'does not exist in this tree at this commit' "
+            "string stays true. Listed because the scan found it, not because it reads the constant."},
+    {"path": "experiments/gpu-sim-u5r4/analyze.py", "kind": "row_column_reader",
+     "rows": "u5r4:all",
+     "obtains_residual": "row['residual_us'] (line 41-47)",
+     "moves_now": False,
+     "why": "reads the column, never the constant; nothing moves until its rows are re-measured."},
+] + [
+    {"path": p, "kind": "cli_invoker", "moves_now": False,
+     "obtains_residual": "runs `python3 experiments/gpu-sim-8zqr/measure.py` as a program",
+     "why": "not executed by this commit; its NEXT run records residual_us = 1.184 in its rows, which "
+            "is the intended effect, and its record is then the row file's."}
+    for p in CLI_INVOKERS
+] + [
+    {"path": p, "kind": "not_a_consumer", "moves_now": False,
+     "obtains_residual": "nothing -- the PI's grep matched the substring 'import measure' in "
+                         "`import measurement_stats` / `import measure_contention`",
+     "why": "never references nearest_residual or a RESIDUAL table; listed so the record answers the "
+            "PI's list item by item rather than by omission"}
+    for p in PI_LIST[:4]
+]
+
+
+def _sha(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _load_rows(spec_path, spec):
+    path = ROOT / spec_path
+    if not path.exists():
+        raise SystemExit(f"consumer row file missing: {spec_path}")
+    if spec["kind"] == "gate_decision_jsonl":
+        sys.path.insert(0, str(ROOT / "experiments" / "gpu-sim-8zqr"))
+        sys.path.insert(0, str(ROOT))
+        mod = _measure_module()
+        return [json.loads(l) for l in path.read_text().splitlines() if l.strip()], mod
+    if spec["kind"] == "jsonl":
+        return [json.loads(l) for l in path.read_text().splitlines() if l.strip()], None
+    if spec["kind"] == "dict_list":
+        return json.loads(path.read_text())[spec["list_key"]], None
+    raise SystemExit(f"unknown row source kind {spec['kind']} for {spec_path}")
+
+
+def _measure_module():
+    import importlib.util
+    path = ROOT / "experiments" / "gpu-sim-8zqr" / "measure.py"
+    spec = importlib.util.spec_from_file_location("sixofy_consumers_measure", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _usable(row, spec, residual_us):
+    """The consumer's own rule, applied to the consumer's own columns."""
+    from scripts.grid_limits import grid_capped as grid_capped_fn
+    kernel = row.get("kernel_us")
+    within = row.get(spec["within"], 0.0) or 0.0
+    family = row.get(spec.get("family", "family"), "") or ""
+    if kernel is None:
+        return None
+    compute_bound = bool(spec.get("compute_bound", False)) and family in ("gemm_naive", "matmul")
+    if compute_bound and residual_us > 0:
+        threshold = 5.0 * residual_us
+    else:
+        threshold = 5.0 * max(within, residual_us) if (within > 0 or residual_us > 0) else 0.0
+    gc = row.get(spec.get("grid_capped", "grid_capped"))
+    if gc is None:
+        gc = bool(grid_capped_fn(row.get("grid", [0, 0, 0])))
+    return bool(kernel > 0 and not gc and kernel >= threshold)
+
+
+def _rederive(spec_path, spec):
+    rows, mod = _load_rows(spec_path, spec)
+    if spec["kind"] == "gate_decision_jsonl":
+        now = sum(1 for r in rows if mod.gate_decision(r)[0])
+        then = 0
+        for r in rows:
+            r2 = dict(r)
+            r2["residual_us"] = NEW_RESIDUAL_US
+            then += bool(mod.gate_decision(r2)[0])
+        flips = sum(1 for r in rows
+                    if mod.gate_decision(r)[0] != mod.gate_decision(dict(r, residual_us=NEW_RESIDUAL_US))[0])
+    else:
+        # The consumer's OWN committed verdict is the 'now' side wherever it stored one: re-deriving
+        # it would let this scanner's reading of the rule stand in for the consumer's, and the point of
+        # the section is what the CONSUMER says. `rule_reproduces_stored` then reports whether the
+        # stored verdicts are reachable from the columns at all -- a False there is a finding about the
+        # consumer, not something to hide by choosing a friendlier rule.
+        has_stored = all("target_usable" in r for r in rows)
+        now = then = flips = old_rederived = 0
+        for r in rows:
+            old_res = r.get(spec["residual"], 0.0) or 0.0
+            a = _usable(r, spec, old_res)
+            b = _usable(r, spec, NEW_RESIDUAL_US)
+            if a is None or b is None:
+                continue
+            old_rederived += a
+            then += b
+            now += bool(r["target_usable"]) if has_stored else a
+            flips += ((bool(r["target_usable"]) if has_stored else a) != b)
+        out = {"input": spec_path, "input_sha256": _sha(ROOT / spec_path),
+               "rows": len(rows), "usable_now": now, "usable_rederived_at_1_184": then,
+               "cells_that_flip": flips,
+               "now_from": "the consumer's stored target_usable" if has_stored
+                           else "re-derived from the consumer's columns (no stored verdict)",
+               "rule_reproduces_stored": (old_rederived == now) if has_stored else None}
+        return out
+    return {"input": spec_path, "input_sha256": _sha(ROOT / spec_path),
+            "rows": len(rows), "usable_now": now, "usable_rederived_at_1_184": then,
+            "cells_that_flip": flips, "now_from": "gate_decision applied to the committed rows",
+            "rule_reproduces_stored": None}
+
+
+def _u5r4_rederive():
+    """u5r4's analyze.py reads three row files; report each rather than one aggregate."""
+    out = {}
+    for name in ("measured_rows.jsonl", "measured_rows_v2.jsonl", "measured_rows_sizescale.jsonl"):
+        p = ROOT / "experiments" / "gpu-sim-u5r4" / name
+        if p.exists():
+            spec = {"kind": "jsonl", "within": "within_std_us", "residual": "residual_us",
+                    "family": "family", "grid_capped": "grid_capped", "compute_bound": True}
+            out[name] = _rederive(str(p.relative_to(ROOT)), spec)
+    return out
+
+
+def build():
+    consumers = []
+    for c in CONSUMERS:
+        path = ROOT / c["path"]
+        if not path.exists():
+            raise SystemExit(f"consumer path does not exist: {c['path']}")
+        entry = dict(c)
+        rows_key = c.get("rows")
+        if rows_key and rows_key in ROW_SOURCES:
+            entry["rederived_at_1_184"] = _rederive(rows_key, ROW_SOURCES[rows_key])
+        if c.get("rows") == "u5r4:all":
+            entry["rederived_at_1_184"] = _u5r4_rederive()
+        consumers.append(entry)
+    # every file that can SEE the residual must be classified, or the scan is incomplete
+    import re
+    seen = {c["path"] for c in consumers}
+    unclassified = []
+    for path in sorted(ROOT.glob("experiments/**/*.py")) + sorted(ROOT.glob("experiments/**/*.sh")):
+        rel = str(path.relative_to(ROOT))
+        if rel.startswith("experiments/gpu-sim-6ofy/"):
+            continue
+        try:
+            text = path.read_text(errors="replace")
+        except OSError:
+            continue
+        if re.search(r"nearest_residual|RESIDUAL_661|RESIDUAL\s*=|gpu-sim-8zqr/measure\.py|from measure import", text):
+            if rel not in seen:
+                unclassified.append(rel)
+    if unclassified:
+        raise SystemExit(f"UNCLASSIFIED residual consumers (add them to CONSUMERS): {unclassified}")
+    return {
+        "what": "every file that can see the launch residual, and what RESIDUAL_US = 1.184 does to it",
+        "constant_us": NEW_RESIDUAL_US,
+        "constant_source": "experiments/gpu-sim-8zqr/measure.py:RESIDUAL_US",
+        "pi_list_check": {
+            "listed_by_pi": len(PI_LIST),
+            "real_consumers_in_that_list": len([p for p in PI_LIST if p not in PI_LIST[:4]]),
+            "false_positives": PI_LIST[:4],
+            "why_false": "the grep substring 'import measure' also matches 'import measurement_stats' "
+                         "and 'import measure_contention'; none of the four references nearest_residual "
+                         "or a RESIDUAL table",
+        },
+        "consumers": consumers,
+        "moves_now_count": sum(1 for c in consumers if c["moves_now"]),
+        "regenerate": "python3 experiments/gpu-sim-6ofy/scan_consumers.py --write",
+    }
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--write", action="store_true")
+    ap.add_argument("--check", action="store_true")
+    a = ap.parse_args()
+    if a.write == a.check:
+        ap.error("exactly one of --write / --check")
+    fresh = json.dumps(build(), indent=2, sort_keys=True) + "\n"
+    out = HERE / "consumers.json"
+    if a.write:
+        out.write_text(fresh)
+        print(f"wrote {out}")
+        return
+    committed = out.read_text() if out.exists() else ""
+    if committed != fresh:
+        raise SystemExit(
+            "consumers.json is not what the tree says: a consumer's code or rows changed. Re-run "
+            "`python3 experiments/gpu-sim-6ofy/scan_consumers.py --write`, read the diff, and update "
+            "FINDINGS.md if a verdict changed (gpu-sim-6ofy's CONSUMERS section exists so that a change "
+            "to this constant cannot move another artifact's numbers unannounced).")
+    print("consumers.json matches the tree")
+
+
+if __name__ == "__main__":
+    main()

@@ -24,8 +24,14 @@
     {
       "command": "python3 -m pytest tests/test_6ofy_residual_floor.py -q",
       "exit_code": 0,
-      "log": "14 passed: the per-size floors, the four admission rows, the 40 us budget counts, the deleted-table provenance, the constant-to-measurement binding and the published re-derivation are each recomputed from the committed rows by a second path",
+      "log": "18 passed: the per-size floors, the four admission rows, the 40 us budget counts, the deleted-table provenance, the constant-to-measurement binding, the published re-derivation, and the CONSUMERS section (regenerated from the tree, with each consumer's own stored verdicts reproduced) are each checked by a second path",
       "what": "the record's own falsification tests"
+    },
+    {
+      "command": "python3 experiments/gpu-sim-6ofy/scan_consumers.py --check",
+      "exit_code": 0,
+      "log": "consumers.json matches the tree (21 entries: 1 code-under-test, 4 private-table copies, 2 importers, 1 row-column reader, 8 CLI invokers, 4 grep artefacts, 1 probe)",
+      "what": "the CONSUMERS announcement: every file that can see the constant, with what it moves now and what a re-derivation at 1.184 would move"
     }
   ],
   "note": "No queue job produced any committed number except rows_residual.jsonl; metrics.json is a function of that file, of cells.json (pinned corpus copy, provenance inside it) and of queue_jobs.txt. Nothing was measured on a CPU: the floor is a device quantity and the empty binaries are built (nvcc) inside the same queued job that runs them."
