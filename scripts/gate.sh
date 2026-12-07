@@ -239,6 +239,18 @@ if [ -n "${start_paths:-}" ] && [ -z "$start_dirty" ]; then
 fi
 echo "GATE DIRTY-AT-START CONFIRMED: ${start_dirty:-none}"
 
+# gpu-sim-89mu: TMPDIR MUST BE OUTSIDE EVERY WORK TREE, and the gate says which one it used.
+# A temp dir inside the repository is not isolated: `git -C <subdir>` resolves to the repo that
+# CONTAINS it, so every tempfile-based "clean copy" the suite builds is a window onto the real
+# repo's refs -- measured: the same arm FAILED with TMPDIR=/tmp and PASSED with an in-repo
+# TMPDIR, i.e. it was BORROWING the repository it claims to be independent of. The value is
+# chosen and PROVEN by scripts/gate_tmpdir.py (it refuses any path that resolves to a repo)
+# and printed here, so a reader can tell which isolation a measurement was taken under.
+GATE_TMPDIR="$(python3 scripts/gate_tmpdir.py 2>&1)" || abort_early "no scratch directory outside a work tree: $GATE_TMPDIR"
+export TMPDIR="$GATE_TMPDIR" TEMP="$GATE_TMPDIR" TMP="$GATE_TMPDIR"
+trap 'rm -rf "$GATE_TMPDIR"' EXIT
+echo "gate: $(python3 scripts/gate_tmpdir.py --describe "$TMPDIR") -- replacing the inherited TMPDIR for the whole gate"
+
 # Preflight: /dev/shm utilisation (gpu-sim-e5w2). Reclaim is in shm_preflight.py
 # so it can be exercised directly by tests (behavioural, not a source scan).
 if [ -d /dev/shm ]; then

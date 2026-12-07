@@ -40,8 +40,47 @@ def _git(*args):
                           capture_output=True, text=True)
 
 
+def _enclosing_repo(path):
+    """The repository containing `path`, or None (GIT_CEILING_DIRECTORIES removed: a ceiling
+    HIDES an enclosing repository, and hiding is how a fixture comes to think it is alone)."""
+    r = subprocess.run(["git", "-C", str(path), "rev-parse", "--show-toplevel"],
+                       capture_output=True, text=True,
+                       env={k: v for k, v in os.environ.items()
+                            if k != "GIT_CEILING_DIRECTORIES"})
+    top = r.stdout.strip()
+    return top if r.returncode == 0 and top else None
+
+
+def _refuse_tempdir_inside_a_repo():
+    """gpu-sim-89mu: a temp dir inside a work tree is NOT isolated.
+
+    `git -C <subdir>` resolves to the repository that CONTAINS it, so every tempfile-based
+    "clean copy" the suite builds under an in-repo TMPDIR is a window onto the real repo:
+    `git show main:path` there reads the LAB's main. Measured both directions (2026-12-07):
+    the same arm FAILED with TMPDIR=/tmp and PASSED with TMPDIR=<tree>/.lab/tmp -- the green
+    was BORROWED. The daemon sets TMPDIR to <repo>/.lab/tmp/<role>, so this is the default
+    environment, not an exotic one.
+
+    Refusing here makes the class unrepresentable for EVERY fixture that uses tmp_path, in one
+    place, and it checks the PROPERTY rather than trusting the environment. The remedy is in
+    the message: scripts/gate_tmpdir.py picks and proves a directory outside every work tree.
+    """
+    import tempfile
+    td = Path(tempfile.gettempdir()).resolve()
+    enc = _enclosing_repo(td)
+    if enc:
+        raise pytest.UsageError(
+            "gpu-sim-89mu: TMPDIR=%s is INSIDE the repository at %s. A temp dir there is not "
+            "isolated -- `git -C <subdir>` resolves to the repo that contains it, so a fixture "
+            "that builds a 'clean copy' under it can read and MOVE the real refs (that is how "
+            "qseq moved main on 2026-12-07, and how an arm passed by borrowing). Re-run with a "
+            "temp dir outside every work tree: `export TMPDIR=$(python3 scripts/gate_tmpdir.py)`."
+            % (td, enc))
+
+
 def pytest_configure(config):
     assert_fresh()
+    _refuse_tempdir_inside_a_repo()
     # gpu-sim-ztree: a test once ran `git checkout -b` + `git commit` in the MAIN tree and
     # left the whole repository checked out on a test branch (taking master's HEAD with
     # it). Record which branch/commit the suite started on so the session can be checked
@@ -60,6 +99,30 @@ def pytest_configure(config):
                   "repository (see gpu-sim-ztree).", file=sys.stderr)
     config.addinivalue_line("markers", "slow: marks tests as slow (deselect with -m 'not slow')")
     config.addinivalue_line("markers", "multiproc: marks tests that spawn multiple processes (skip under contention)")
+
+
+_CHECKED_TMPDIRS = set()
+
+
+def pytest_runtest_setup(item):
+    """Re-check the property for EVERY test, not only at session start (gpu-sim-89mu).
+
+    A test may override TMPDIR in-process before creating its tmp trees, and pytest's own
+    basetemp is realpath'd once. Re-checking here (once per distinct value: the call is a
+    ~2 ms `git rev-parse`) means no fixture can be built under a borrowed TMPDIR even if the
+    environment changed after configure.
+    """
+    import tempfile
+    td = str(Path(tempfile.gettempdir()).resolve())
+    if td in _CHECKED_TMPDIRS:
+        return
+    enc = _enclosing_repo(td)
+    if enc:
+        raise pytest.UsageError(
+            "gpu-sim-89mu: TMPDIR=%s is INSIDE the repository at %s -- a fixture built there "
+            "can read and move the real refs (qseq moved main this way on 2026-12-07). "
+            "Remedy: export TMPDIR=$(python3 scripts/gate_tmpdir.py)" % (td, enc))
+    _CHECKED_TMPDIRS.add(td)
 
 
 def pytest_collection_modifyitems(config, items):

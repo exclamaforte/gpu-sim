@@ -1,0 +1,86 @@
+"""gpu-sim-89mu: a temp dir inside the repo is NOT isolated, and the suite must not pretend it is.
+
+MEASURED BOTH DIRECTIONS (reviewer, 2026-12-07T12:53Z, gpu-sim-qseq at 4502404a):
+    TMPDIR=/tmp            -> the declared-set arm FAILED 3/3 ("not a git repository")
+    TMPDIR=<tree>/.lab/tmp -> the same arm PASSED 3/3
+The passing direction passed because the copy was inside the repository and `git -C <copy> show
+main:` walked up to the LAB's main. The daemon sets TMPDIR to <repo>/.lab/tmp/<role>, so that
+was the default environment: a gate there would have been GREEN on an arm that is RED on a clean
+box. The green was BORROWED.
+
+These arms pin the fix from both ends:
+ 1. the gate's scratch directory is outside every work tree, and it says so;
+ 2. the borrow is DEMONSTRATED when isolation is removed (the negative control -- without it
+    nobody can tell the guard is doing anything);
+ 3. the suite REFUSES to run at all when TMPDIR resolves to a repository.
+"""
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+
+
+def _git(cwd, *args):
+    return subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True)
+
+
+def test_the_gate_scratch_dir_is_outside_every_work_tree_and_says_so():
+    out = subprocess.run([sys.executable, "scripts/gate_tmpdir.py"], cwd=str(REPO),
+                         capture_output=True, text=True, timeout=120)
+    assert out.returncode == 0, out.stderr[-800:]
+    d = Path(out.stdout.strip())
+    try:
+        assert d.is_dir()
+        r = _git(d, "rev-parse", "--show-toplevel")
+        assert r.returncode != 0 and not r.stdout.strip(), (
+            "the gate's scratch dir resolves to a repository (%r): every tempfile copy made "
+            "there can read the real refs" % (r.stdout.strip() or r.stderr.strip()))
+        desc = subprocess.run([sys.executable, "scripts/gate_tmpdir.py", "--describe", str(d)],
+                              cwd=str(REPO), capture_output=True, text=True, timeout=120)
+        assert "outside every work tree" in desc.stdout, desc.stdout
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def test_a_copy_inside_the_repo_borrows_the_real_refs_and_outside_it_cannot(tmp_path):
+    """THE NEGATIVE CONTROL: the borrow is real, and removing the isolation demonstrates it.
+
+    With a temp dir inside the repo, `git -C <dir> show main:...` reads the LAB's main -- the
+    exact operation qseq's arm used and the one that moved the trunk. Outside the repo the same
+    command must fail. If this arm ever stops borrowing, the guard is not doing anything.
+    """
+    inside = REPO / ".lab" / "tmp" / "89mu-borrow"
+    inside.mkdir(parents=True, exist_ok=True)
+    try:
+        borrowed = _git(inside, "show", "main:scripts/gate.sh")
+        assert borrowed.returncode == 0 and borrowed.stdout.strip(), (
+            "the in-repo copy did NOT borrow main -- then where is this test's control?")
+        outside = tmp_path / "copy"
+        outside.mkdir()
+        isolated = _git(outside, "show", "main:scripts/gate.sh")
+        assert isolated.returncode != 0, (
+            "the same command SUCCEEDED outside the repo, so this tmp dir is not isolated "
+            "either (TMPDIR inside the repo?) -- check tempfile.gettempdir()")
+    finally:
+        shutil.rmtree(inside, ignore_errors=True)
+
+
+def test_the_suite_refuses_to_run_when_tmpdir_is_inside_the_repo(tmp_path):
+    """The property is checked at session start, so no fixture can be built under a borrowed
+    TMPDIR -- and the refusal names the reason and the remedy."""
+    inside = REPO / ".lab" / "tmp" / "89mu-inside"
+    inside.mkdir(parents=True, exist_ok=True)
+    try:
+        env = dict(os.environ, TMPDIR=str(inside), TEMP=str(inside), TMP=str(inside))
+        r = subprocess.run([sys.executable, "-m", "pytest", "tests/test_89mu_tmpdir_isolation.py",
+                            "--collect-only", "-q"],
+                           cwd=str(REPO), env=env, capture_output=True, text=True, timeout=300)
+        both = r.stdout + r.stderr
+        assert r.returncode != 0, (
+            "pytest RAN with TMPDIR inside the repository; the session guard did not fire")
+        assert "gpu-sim-89mu" in both and "INSIDE the repository" in both, both[-1500:]
+    finally:
+        shutil.rmtree(inside, ignore_errors=True)
