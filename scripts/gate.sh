@@ -70,27 +70,13 @@ snapshot_paths() {
 }
 
 confirmed_dirty_paths() {
-  # gpu-sim-hkro (PI 2026-12-06, the fourth false positive): refuse ONLY on CONTENT, never on a
-  # stat cache. Measured at 22:18:31: the guard named .agents/skills/beads/SKILL.md "dirty" while
-  # that file's mtime was EIGHT HOURS old and git status in the same worktree showed only untracked
-  # .lab/ -- a stale index stat (or a race with a concurrent process), i.e. a refusal naming a
-  # reason that is not the reason. For every path git names: an UNTRACKED path outside .lab is dirt
-  # by definition; a tracked path is dirt only if git diff --quiet HEAD says the CONTENT differs.
-  # Stale-stat entries are reported by the caller and NOT gated on.
-  local out="" line st rest p
-  while IFS= read -r line; do
-    [ -n "$line" ] || continue
-    st="${line:0:2}"; rest="${line:3}"
-    case "$rest" in *" -> "*) p="${rest##* -> }";; *) p="$rest";; esac
-    [ -n "$p" ] || continue
-    case "$st" in
-      '??'|'!!') out="$out${out:+ }$p";;
-      *) if ! git -C "$gate_root" diff --quiet HEAD -- "$p" 2>/dev/null; then
-           out="$out${out:+ }$p"
-         fi;;
-    esac
-  done < <(git -C "$gate_root" status --porcelain=v1 -- . ':!.lab' 2>/dev/null)
-  printf '%s' "$out"
+  # gpu-sim-hkro (PI 2026-12-07): the CLASSIFIER lives in scripts/gate_dirty.py, because the
+  # question has three answers and a shell one-liner can only express two. Measured here: five
+  # gate runs aborted at 12:26-12:40Z naming three files whose bytes were identical to HEAD --
+  # `! git diff --quiet` folds "git could not answer" (rc>=2: stale/corrupt index, a concurrent
+  # writer) into "the bytes differ" (rc=1). The module refreshes the stat cache first, keeps the
+  # two answers apart, and prints only the paths; the caller decides.
+  python3 scripts/gate_dirty.py --root "$gate_root"
 }
 
 start_raw="$GATE_TMP/dirty_start_raw.$$"
@@ -168,7 +154,11 @@ end_report() {
     rc=1
   fi
   echo "gate logs: $GATE_RUN_LOG_DIR"
-  rm -f "$GATE_LOG" "$start_raw" "$end_raw"
+  # gpu-sim-hkro: the EXIT trap can fire BEFORE GATE_LOG is assigned (an abort in the
+  # dirty-at-start guard does exactly that), and set -u turns the cleanup into an
+  # "unbound variable" traceback on the refusal path. Measured in the arm that drives
+  # that refusal: the record was right and the console said the guard had crashed.
+  rm -f "${GATE_LOG:-}" "$start_raw" "$end_raw"
   exit $rc
 }
 
@@ -232,8 +222,15 @@ trap end_report EXIT
 # grading a tip the tree does not describe; the digest check at the end catches a tree that changes
 # DURING the run, this catches one that was already changed before it started.
 start_dirty="$(confirmed_dirty_paths)"
-if [ -n "$start_dirty" ]; then
+dirty_rc=$?
+if [ "$dirty_rc" -eq 1 ] && [ -n "$start_dirty" ]; then
   abort_early "worktree is dirty at start (${start_dirty})"
+fi
+if [ "$dirty_rc" -eq 2 ]; then
+  abort_early "cannot tell whether the worktree is dirty at start: git could not answer (the path, the rc and git's message are printed above; classifier scripts/gate_dirty.py). A git FAILURE is not evidence that the tree changed, so this is refused as UNKNOWN, not as dirty"
+fi
+if [ "$dirty_rc" -ne 0 ]; then
+  abort_early "the dirty-at-start guard itself failed (scripts/gate_dirty.py exit ${dirty_rc})"
 fi
 if [ -n "${start_paths:-}" ] && [ -z "$start_dirty" ]; then
   echo "GATE DIRTY-AT-START: git named '${start_paths}' but the CONTENT matches HEAD (stale stat); not gating on it"
