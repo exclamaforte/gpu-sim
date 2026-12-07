@@ -5,6 +5,8 @@
   "cpu_runs": [
     {
       "command": "python3 experiments/gpu-sim-narz/run.sh",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-narz/output.log",
       "what": "the P0 reproduction: tests/test_qseq_declared_command_reproduces.py (7 arms) plus measure.py, which names the sha256 of the pinned OLD checker and of this tree's checker and refuses if they are the same bytes. The arms need a repository; measure.py deliberately does not, so the declared artifacts are reproducible from bytes alone."
     }
   ],
