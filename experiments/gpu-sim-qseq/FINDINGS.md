@@ -56,8 +56,8 @@ tip..HEAD` is the branch's own post-gate delta:
    so the claim is reported `not machine-checkable` rather than passed silently or
    failed for the crime of having been rebased.
 5. **landed records are not re-judged,** and the OK line says so in numbers:
-   `OK (0 delta claim(s) in this branch machine-checked and true, 0 contradicted,
-   0 not checkable on this tree, 11 in landed records not re-judged)`. A landed
+   `delta claims: 0 checked and true in this branch, 0 contradicted, 0 not
+   checkable on this tree, <n> in landed records not re-judged`. A landed
    record's tip is far behind HEAD by construction; re-judging it would fail every
    old citation for the crime of having landed and would turn main red forever.
    The gate asks about the branch it is gating.
@@ -86,9 +86,8 @@ internal function can agree with a bug about which tree it is looking at
 (gpu-sim-hkro's lesson, applied again). The offender fails through the
 subprocess, the truth passes through it, and the OK line prints its counts.
 
-Existing suites are unchanged: 28 tests in `tests/test_check_gate_citations.py`
-and `tests/test_dliz_gate_citations.py` still pass, 38 in total with the new
-file.
+Existing suites are unchanged: the 28 arms in `tests/test_check_gate_citations.py`
+and `tests/test_dliz_gate_citations.py` still pass, 38 in total with the new file.
 
 ## What this does NOT claim
 
@@ -100,3 +99,11 @@ self-contradicting shape (`delta 2 files` followed by a three-path list) and it
 is left as the evidence it is; the rule would name it the moment that file is
 touched again. No gate run is claimed; the host's fs-metadata headroom guard is
 red, and `metrics.json` says `gate: none` with the reason.
+
+## Reproducing it
+
+`bash experiments/gpu-sim-qseq/run.sh` re-derives the plant, writes
+`plants.json`/`metrics.json` byte-identically (`plants.py --record` is the
+artifact's declared measuring mode in `measure.json`), runs the 38 arms, and
+prints the stage's own line. Everything it writes goes under `.lab/tmp` (or
+`$QSEQ_OUT`), never `/tmp`.

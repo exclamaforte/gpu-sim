@@ -530,8 +530,11 @@ def main() -> int:
         return 1
     # the count is printed so a pass over zero delta claims cannot read like a
     # pass over every delta claim in the tree
-    print("check_gate_citations: OK (%d delta claim(s) in this branch machine-checked and true, "
-          "%d contradicted, %d not checkable on this tree, %d in landed records not re-judged)"
+    print("check_gate_citations: OK")
+    # the count is printed so a pass over zero delta claims cannot read like a
+    # pass over every delta claim in the tree
+    print("  delta claims: %d checked and true in this branch, %d contradicted, "
+          "%d not checkable on this tree, %d in landed records not re-judged"
           % (delta_counters[2], delta_counters[0], delta_counters[1], delta_counters[3]))
     return 0
 

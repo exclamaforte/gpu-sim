@@ -118,7 +118,7 @@ class TestDeltaClaimIsMachineChecked(unittest.TestCase):
         self._commit_record("delta metrics.json only (the record is the change)")
         rc, out = self._run()
         self.assertEqual(rc, 0, out)
-        self.assertIn("1 delta claim(s) in this branch machine-checked and true", out)
+        self.assertIn("1 checked and true in this branch", out)
 
     def test_the_count_must_match_the_paths_it_lists(self):
         """i5ze's shape: 'delta 2 files (a, b, c)' -- a stated count contradicted by its own list."""
@@ -211,14 +211,14 @@ class TestProductionEntry(unittest.TestCase):
                 "delta metrics.json only (the record is the change)")}) + "\n"})
         r = self._run()
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn("1 delta claim(s) in this branch machine-checked and true", r.stdout)
+        self.assertIn("1 checked and true in this branch", r.stdout)
 
     def test_the_ok_line_names_how_many_claims_it_checked(self):
         """A pass over zero claims must not read like a pass over every claim:
         this branch claims nothing, and the OK line has to say so in numbers."""
         r = self._run()
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn("0 delta claim(s) in this branch machine-checked and true", r.stdout)
+        self.assertIn("0 checked and true in this branch", r.stdout)
         self.assertIn("0 in landed records not re-judged", r.stdout)
 
 

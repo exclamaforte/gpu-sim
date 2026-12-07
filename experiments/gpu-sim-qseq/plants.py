@@ -98,6 +98,8 @@ def judge(mod, repo):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--write", action="store_true", help="write plants.json beside this file")
+    ap.add_argument("--record", action="store_true",
+                    help="the measuring mode: write plants.json AND metrics.json, deterministically")
     ap.add_argument("--base", default="main", help="git ref whose checker is the OLD one")
     args = ap.parse_args()
     out_root = pathlib.Path(os.environ.get("QSEQ_OUT") or (REPO / ".lab" / "tmp" / "qseq-plant"))
@@ -126,9 +128,49 @@ def main():
         "defect_reproduced": old_rc == 0 and new_rc != 0,
     }
     text = json.dumps(result, indent=2) + "\n"
-    if args.write:
+    if args.write or args.record:
         (HERE / "plants.json").write_text(text)
         print(f"wrote {HERE / 'plants.json'}")
+    if args.record:
+        # metrics.json is byte-compared by check_metrics_staleness, so it carries
+        # NO value that can differ between runs (the fixture's commit sha, host
+        # headroom, counts that move when other beads land). Those live in
+        # plants.json (a transcript) and in the record's prose, not here.
+        record = {
+            "bead": "gpu-sim-qseq",
+            "claim": ("a DECLARED gate citation's delta prose is compared with git instead of only "
+                      "being required to exist; the exact 7q3w.4 sentence that passed on main fails "
+                      "on this branch"),
+            "plant": {
+                "script": "plants.py",
+                "transcript": "plants.json",
+                "fixture": ("the 7q3w.4 citation shape -- a declared citation saying "
+                            "'delta metrics.json only' while the D1 rename followed it"),
+                "files_changed_after_gate": result["files_changed_after_gate"],
+                "code_files_changed_after_gate": len([n for n in diff if n.startswith((
+                    "specs/", "shim/", "fabric_spec", "nccl_cost", "make_b300"))]),
+                "old_checker_ref": args.base,
+                "old_checker_rc": old_rc,
+                "new_checker_rc": new_rc,
+                "defect_reproduced": result["defect_reproduced"],
+            },
+            "rule": {
+                "named_paths": ("every path named in a delta clause must appear in "
+                                "git diff --name-only tip..HEAD"),
+                "only_or_none": ("'only'/'none' additionally requires the whole diff (minus the "
+                                 "artifact's own metrics.json/job.json) to be claimed"),
+                "stated_count": "a 'N files' count must equal the paths it lists, or the files it counts",
+                "scope": ("records this branch modifies, with a cited tip that is HEAD or an "
+                          "ancestor; a rebased tip is reported not-checkable rather than passed "
+                          "or failed; landed records are not re-judged"),
+            },
+            "gate": ("none -- this branch changes scripts/ and tests/ plus this record; the host's "
+                     "fs-metadata headroom guard is red, so no gate run was fired and none is claimed. "
+                     "The plant reproduces the before/after on both checkers with no gate."),
+        }
+        blob = json.dumps(record, indent=2) + "\n"
+        (HERE / "metrics.json").write_text(blob)
+        print(f"wrote {HERE / 'metrics.json'}")
     print(text, end="")
     return 0 if result["defect_reproduced"] else 1
 
