@@ -3,5 +3,8 @@ row kk5b_dirty_state_travels_to_the_worktree: single_object=True name='kk5b_dirt
 arms: rc=0 passed=5
   | [conftest] per-test wall total 0.1s over 5 tests; fast-lane budget 1100s
   | 
-  | 5 passed in 0.17s
-replay: rc=2 plant_bit=False restored_clean=False
+  | 5 passed in 0.18s
+replay: rc=0 plant_bit=True restored_clean=True
+  | row kk5b_dirty_state_travels_to_the_worktree: test_append_only.py 31296 -> 31313 bytes (delta +17)
+  | plant kk5b_dirty_state_travels_to_the_worktree (kk5b_sync_returns_nothing) bit; replaced span:
+  | OK: append-only check passed (no unretired losses)
