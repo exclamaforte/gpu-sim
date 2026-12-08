@@ -39,7 +39,7 @@ the identity that force-moved real main and deleted 6126 files of it for the dur
   NOTE into a FAILURE so a **restore procedure** can assert the config came back with the
   refs.
 
-## Arms (`tests/test_2z4x_repo_identity.py`, 7)
+## Arms (`tests/test_2z4x_repo_identity.py`, 9 measured)
 
 1. `plant`/`plant@lab` → FAIL, message names the trunk-corruption residue; CLI exit 1.
 2. `gpu-sim-agent` name but `plant@lab` email → FAIL (the email alone is the tell).
@@ -48,7 +48,10 @@ the identity that force-moved real main and deleted 6126 files of it for the dur
 5. absent local identity → OK with a NOTE; `--require-local` → FAIL ("a restore must bring
    the CONFIG back").
 6. a non-repository → UNKNOWN, CLI exit 2 (uncertainty is not a verdict).
-7. behavioural: a commit with **no explicit identity** is authored `gpu-sim-agent`, not
+7. a REAL linked worktree (built with `git worktree add`) with the lab identity → OK: the
+   expected prefix comes from the git COMMON DIR's parent, not the worktree's own basename.
+8. the same real worktree with a WRONG identity → FAIL (the other direction of arm 7).
+9. behavioural: a commit with **no explicit identity** is authored `gpu-sim-agent`, not
    `plant`.
 
 Fixtures are real repositories outside every enclosing repo, with `HOME` and
@@ -57,6 +60,9 @@ the wrong reason, and each asserts it is its own repository before any ref opera
 
 ## What is NOT here
 
-The qnz9 restore procedure itself is not on main (its experiment dir lives on the
-qseq/qnz9 branch), so the `--require-local` hook cannot be wired into it from this branch.
-The flag exists and is tested; wiring it into the restore sequence belongs with that branch.
+The qnz9 restore is not yet a SCRIPT on main -- it was done by hand, and the script is filed
+in the harness as pi-research-lab-rkv1i (compare-and-swap update-ref, checkout, verify the
+embedded Dolt, then this checker with --require-local). qseq's own experiment directory IS on
+main (it landed), but that is the plant for a different bead, not the restore procedure, so the
+`--require-local` hook cannot be wired into a restore from this branch. The flag exists and is
+tested (arms 5 and 7-8); wiring it into the restore belongs with rkv1i.

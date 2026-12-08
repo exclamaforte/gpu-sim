@@ -50,8 +50,10 @@ def main():
         cases.append({"case": name, "node": node, "exit_code": proc.returncode, "ok": ok})
     doc = {"bead": "gpu-sim-2z4x", "arms_run": len(ARMS), "arms_passed": passed,
            "all_passed": passed == len(ARMS), "cases": cases,
-           "gate": "none -- this bead fixes the repository IDENTITY checker and the three-answer rule; "
-                   "it changes no gate stage, no suite and no artifact, so its own arms are the measurement"}
+           "gate": "none -- this bead fixes the repository IDENTITY checker and the three-answer rule. "
+                   "It adds NINE tests of its own (tests/test_2z4x_repo_identity.py), one ledger row "
+                   "and its mutation, and this artifact; it changes no GATE STAGE and no existing "
+                   "suite, so its own nine arms are the measurement it offers."}
     if args.measure:
         (EXP / "metrics.json").write_text(json.dumps(doc, indent=2, sort_keys=True) + "\n")
     print(json.dumps({k: doc[k] for k in ("arms_run", "arms_passed", "all_passed")}))
