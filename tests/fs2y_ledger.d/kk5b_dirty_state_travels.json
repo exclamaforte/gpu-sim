@@ -1,15 +1,12 @@
 {
-  "entries": [
-    {
-      "name": "kk5b_dirty_state_travels_to_the_worktree",
-      "beads": [
-        "gpu-sim-kk5b"
-      ],
-      "state": "passing",
-      "test": "test_kk5b_dirty_sync.SyncDirtyIntoTest.test_modified_untracked_and_deleted_all_travel",
-      "bound_calls": 1,
-      "mutation": "kk5b_sync_returns_nothing",
-      "construct": "gpu-sim-kk5b: a disposable worktree carries ROOT's UNCOMMITTED mutations (modified, untracked, deleted, symlinks), so a mutation the applier leaves uncommitted in ROOT is what the bound test inspects instead of being invisible behind HEAD"
-    }
-  ]
+  "name": "kk5b_dirty_state_travels_to_the_worktree",
+  "beads": [
+    "gpu-sim-kk5b"
+  ],
+  "state": "passing",
+  "test": "test_kk5b_dirty_sync.SyncDirtyIntoTest.test_modified_untracked_and_deleted_all_travel",
+  "bound_calls": 1,
+  "mutation": "kk5b_sync_returns_nothing",
+  "verification": "mutation_plant",
+  "construct": "gpu-sim-kk5b: a disposable worktree carries ROOT's UNCOMMITTED mutations (modified, untracked, deleted, symlinks), so a mutation the applier leaves uncommitted in ROOT is what the bound test inspects instead of being invisible behind HEAD"
 }
