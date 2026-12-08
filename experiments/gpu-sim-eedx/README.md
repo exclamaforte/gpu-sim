@@ -57,8 +57,9 @@ must fail) and are handed to the script via `APPENDONLY_MAIN_ROOT`.
 ## Deletion audit of `scripts/appendonly_worktrees.py` (gate attempt 1 refusal)
 
 Attempt 1 refused the branch with `deletions in tests/ or scripts/ (13): DELETION
-scripts/appendonly_worktrees.py:...`. Measured against main (`git diff --numstat
-main..7228ba48 -- scripts/appendonly_worktrees.py`): **13 removed / 52 added**, and
+scripts/appendonly_worktrees.py:...`. Measured against the trunk (`git diff --numstat
+main -- scripts/appendonly_worktrees.py`, re-measured at whatever the branch tip is, since a
+rebase rewrites shas): **13 removed / 52 added**, and
 **11 of the 13 are re-added verbatim** (stripped-text compare of every `-` line against
 every `+` line) — they moved *inside* `registry_lock()`/the atomic writer, they did not
 disappear:

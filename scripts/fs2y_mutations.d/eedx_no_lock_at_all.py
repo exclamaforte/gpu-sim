@@ -21,9 +21,12 @@ _OLD = ('    with open(lock, "a+") as lf:\n'
         '            fcntl.flock(lf.fileno(), fcntl.LOCK_UN)')
 _NEW = '    yield  # pre-fix: no lock, so two writers interleave'
 
+# gpu-sim's registry rule (tests/test_fs2y_mutations.py, tests/test_0fr1_shard_format.py):
+# MUTATIONS[key] is the DESCRIPTION and must equal the .json's `description` byte for byte
+# (<= 120 chars). The recipe lives in apply(root) below -- this repo's contract, not the
+# lab applier's (file, symbol, old, new) tuple.
 MUTATIONS = {
-    'eedx_no_lock_at_all': ('scripts/appendonly_worktrees.py', 'registry_lock',
-                            _OLD, _NEW),
+    'eedx_no_lock_at_all': "registry_lock yields without the flock, so two writers interleave and a live record is lost",
 }
 
 
