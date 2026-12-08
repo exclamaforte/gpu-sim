@@ -102,8 +102,9 @@ def main():
     passed = int(m.group(1)) if m else 0
     checks["arms_rc"] = rc
     checks["arms_passed"] = passed
+    # The raw pytest tail carries an elapsed time ("5 passed in 0.17s"), which would make
+    # this transcript differ on every run; the parsed count is the fact, so only it is kept.
     log.append("arms: rc=%d passed=%d" % (rc, passed))
-    log.extend("  | " + ln for ln in out.strip().splitlines()[-3:])
 
     # 4. the repo's own replay: plant must BITE, restore must be clean
     rc, out = run([sys.executable, "scripts/check_append_only.py", "--rows", ROW])
