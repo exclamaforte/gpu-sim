@@ -1,0 +1,63 @@
+{
+  "all_passed": true,
+  "arms_passed": 9,
+  "arms_run": 9,
+  "bead": "gpu-sim-2z4x",
+  "cases": [
+    {
+      "case": "lab_identity_passes",
+      "exit_code": 0,
+      "node": "tests/test_2z4x_repo_identity.py::ClassifyTest::test_a_lab_identity_passes",
+      "ok": true
+    },
+    {
+      "case": "non_lab_identity_refused",
+      "exit_code": 0,
+      "node": "tests/test_2z4x_repo_identity.py::ClassifyTest::test_a_non_lab_identity_is_refused_because_the_land_refuses_it",
+      "ok": true
+    },
+    {
+      "case": "non_repository_is_unknown",
+      "exit_code": 0,
+      "node": "tests/test_2z4x_repo_identity.py::ClassifyTest::test_a_non_repository_is_unknown_not_ok",
+      "ok": true
+    },
+    {
+      "case": "absent_identity_restore_required",
+      "exit_code": 0,
+      "node": "tests/test_2z4x_repo_identity.py::ClassifyTest::test_absent_local_identity_passes_but_a_restore_requires_it",
+      "ok": true
+    },
+    {
+      "case": "plant_email_refused",
+      "exit_code": 0,
+      "node": "tests/test_2z4x_repo_identity.py::ClassifyTest::test_plant_email_alone_is_refused",
+      "ok": true
+    },
+    {
+      "case": "plant_name_refused",
+      "exit_code": 0,
+      "node": "tests/test_2z4x_repo_identity.py::ClassifyTest::test_plant_is_refused_by_name",
+      "ok": true
+    },
+    {
+      "case": "real_worktree_passes",
+      "exit_code": 0,
+      "node": "tests/test_2z4x_repo_identity.py::WorktreePrefixTest::test_a_real_worktree_passes_with_the_lab_identity",
+      "ok": true
+    },
+    {
+      "case": "real_worktree_refuses_wrong_identity",
+      "exit_code": 0,
+      "node": "tests/test_2z4x_repo_identity.py::WorktreePrefixTest::test_a_real_worktree_still_refuses_a_wrong_identity",
+      "ok": true
+    },
+    {
+      "case": "unpinned_commit_is_not_a_verdict",
+      "exit_code": 0,
+      "node": "tests/test_2z4x_repo_identity.py::UnpinnedCommitTest::test_a_commit_with_no_explicit_identity_is_not_plant",
+      "ok": true
+    }
+  ],
+  "gate": "none -- this bead fixes the repository IDENTITY checker and the three-answer rule. It adds NINE tests of its own (tests/test_2z4x_repo_identity.py), one ledger row and its mutation, and this artifact; it changes no GATE STAGE and no existing suite, so its own nine arms are the measurement it offers."
+}
