@@ -18,8 +18,12 @@ _OLD = ('    root, wt = Path(root), Path(wt)\n'
         '    applied = []')
 _NEW = '    return []  # pre-fix: ROOT dirt never reaches the disposable tree'
 
+# gpu-sim's registry rule (tests/test_fs2y_mutations.py, tests/test_0fr1_shard_format.py):
+# MUTATIONS[key] is the DESCRIPTION, and it must equal the .json's `description` byte for
+# byte (<= 120 chars). The recipe itself lives in apply(root) below -- this repo's contract,
+# not the lab applier's (file, symbol, old, new) tuple.
 MUTATIONS = {
-    'kk5b_sync_returns_nothing': (_FILE, _SYMBOL, _OLD, _NEW),
+    'kk5b_sync_returns_nothing': "sync_dirty_into returns early, so a disposable worktree stays HEAD and the plant is invisible",
 }
 
 
