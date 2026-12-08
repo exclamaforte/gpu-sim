@@ -1,0 +1,18 @@
+{
+  "bead": "gpu-sim-kk5b",
+  "gpu_used": false,
+  "cpu_only": true,
+  "why_no_gpu": "the subject is how a mutation_plant row carries DIRTY STATE into a disposable git worktree: file copies, git plumbing, no device and no queue.",
+  "jobs": [],
+  "ts_jobs": [],
+  "cpu_runs": [
+    {
+      "command": "bash experiments/gpu-sim-kk5b/run.sh --measure",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-kk5b/output.log",
+      "what": "five arms, one pytest process each: the DEFECT reproduced (a worktree is checked out at HEAD, so a mutation made against the root is invisible in the copy); a clean root syncs nothing; .lab state is NOT copied; modified/untracked/deleted files all travel; the root is left untouched"
+    }
+  ],
+  "wall_bound_s": 300,
+  "wall_bound_note": "five pytest processes over throwaway worktrees run in ~4 s (measured twice); the bound is 75x that so a hung arm is caught rather than waited on"
+}
