@@ -1,39 +1,19 @@
 {
-  "all_passed": true,
   "arms_passed": 5,
-  "arms_run": 5,
-  "bead": "gpu-sim-kk5b",
-  "cases": [
-    {
-      "case": "defect_worktree_is_head_so_mutation_invisible",
-      "exit_code": 0,
-      "node": "tests/test_kk5b_dirty_sync.py::SyncDirtyIntoTest::test_the_defect_a_worktree_is_HEAD_so_the_mutation_is_invisible",
-      "ok": true
-    },
-    {
-      "case": "clean_root_syncs_nothing",
-      "exit_code": 0,
-      "node": "tests/test_kk5b_dirty_sync.py::SyncDirtyIntoTest::test_a_clean_root_syncs_nothing",
-      "ok": true
-    },
-    {
-      "case": "lab_state_not_copied",
-      "exit_code": 0,
-      "node": "tests/test_kk5b_dirty_sync.py::SyncDirtyIntoTest::test_lab_state_is_not_copied",
-      "ok": true
-    },
-    {
-      "case": "modified_untracked_deleted_all_travel",
-      "exit_code": 0,
-      "node": "tests/test_kk5b_dirty_sync.py::SyncDirtyIntoTest::test_modified_untracked_and_deleted_all_travel",
-      "ok": true
-    },
-    {
-      "case": "root_is_untouched",
-      "exit_code": 0,
-      "node": "tests/test_kk5b_dirty_sync.py::SyncDirtyIntoTest::test_root_is_untouched",
-      "ok": true
-    }
-  ],
-  "gate": "none -- this bead fixes how a mutation_plant row carries DIRTY STATE into a disposable worktree; it changes no gate stage and no suite, so its own arms are the measurement"
+  "arms_rc": 0,
+  "gate": "none -- CPU-only repo check, no gate run",
+  "registry_has_kk5b_apply": 1,
+  "registry_has_kk5b_mutation": 1,
+  "registry_loads": 1,
+  "registry_total_mutations": 184,
+  "replay_plant_bit": 0,
+  "replay_rc": 2,
+  "replay_restored_clean": 0,
+  "row": "kk5b_dirty_state_travels_to_the_worktree",
+  "row_files_scanned": 184,
+  "row_found_exactly_once": 1,
+  "row_has_name_and_test": 1,
+  "row_is_single_object": 1,
+  "row_verification_is_mutation_plant": 1,
+  "shard": "kk5b_sync_returns_nothing"
 }

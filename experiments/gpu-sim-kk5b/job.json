@@ -1,18 +1,14 @@
 {
   "bead": "gpu-sim-kk5b",
-  "gpu_used": false,
   "cpu_only": true,
-  "why_no_gpu": "the subject is how a mutation_plant row carries DIRTY STATE into a disposable git worktree: file copies, git plumbing, no device and no queue.",
   "jobs": [],
-  "ts_jobs": [],
+  "why_no_gpu": "the subject is a ledger row, a mutation shard and the pytest arms bound to them: no device, no CUDA context, no NCCL, so a queue slot would be wasted and the job would be killed for ~0% GPU use",
   "cpu_runs": [
     {
-      "command": "bash experiments/gpu-sim-kk5b/run.sh --measure",
+      "command": "bash experiments/gpu-sim-kk5b/run.sh",
       "exit_code": 0,
       "log": "experiments/gpu-sim-kk5b/output.log",
-      "what": "five arms, one pytest process each: the DEFECT reproduced (a worktree is checked out at HEAD, so a mutation made against the root is invisible in the copy); a clean root syncs nothing; .lab state is NOT copied; modified/untracked/deleted files all travel; the root is left untouched"
+      "what": "three independent measurements of the same claim: (1) the repo's mutation registry DISCOVERS scripts/fs2y_mutations.d/kk5b_sync_returns_nothing.{json,py} and imports apply(root) -- measured before this branch's fix, the registry loaded 183 mutations with no kk5b key; (2) the ledger row file parses as ONE object with name/test and verification=mutation_plant (a {\"entries\": [row]} wrapper is 'ledger row ?: missing test field'); (3) scripts/check_append_only.py --rows kk5b_dirty_state_travels_to_the_worktree applies the shard, requires the bound test to go RED, restores, and requires it GREEN -- 'bit' means the plant was not vacuous. run.sh writes this log from gen_metrics.py at the committed tip, so the log is always a transcript of the tree it is cited for."
     }
-  ],
-  "wall_bound_s": 300,
-  "wall_bound_note": "five pytest processes over throwaway worktrees run in ~4 s (measured twice); the bound is 75x that so a hung arm is caught rather than waited on"
+  ]
 }

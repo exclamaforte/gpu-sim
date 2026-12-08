@@ -1,6 +1,7 @@
-ok   defect_worktree_is_head_so_mutation_invisible  (rc=0)
-ok   clean_root_syncs_nothing  (rc=0)
-ok   lab_state_not_copied  (rc=0)
-ok   modified_untracked_deleted_all_travel  (rc=0)
-ok   root_is_untouched  (rc=0)
-{"arms_run": 5, "arms_passed": 5, "all_passed": true}
+registry: err=None mutations=184 name=True apply=True
+row kk5b_dirty_state_travels_to_the_worktree: single_object=True name='kk5b_dirty_state_travels_to_the_worktree' verification='mutation_plant'
+arms: rc=0 passed=5
+  | [conftest] per-test wall total 0.1s over 5 tests; fast-lane budget 1100s
+  | 
+  | 5 passed in 0.17s
+replay: rc=2 plant_bit=False restored_clean=False
