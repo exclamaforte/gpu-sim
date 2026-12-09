@@ -11,12 +11,12 @@ This bead makes the wire term a measured quantity instead of an inferred residua
 
 `experiments/gpu-sim-7q3w.3/ibverbs_shim.c`: inside the send loop, the accounting accumulates **the very
 `charge_ns` that `model_wire_ns_peer()` returns and that the transfer then waits on**, per rank. There is no
-second copy of the arithmetic: the value added is the value applied (vg7i rule). With
+second copy of the arithmetic (vg7i rule): `charge_ns` (`ibverbs_shim.c:983`) is added to the completion
+readiness at `:998` and accumulated as `wire_charged_ns` at `:990`; `wire_bw_ps`/`wire_lat_ps` (`:989`-`:993`)
+are the UNROUNDED outputs of the same `model_wire_ns_peer_parts` computation and are what the ratio acceptance
+uses -- the two differ only by the two integer truncations (0.5 ps per term; see the bias section). With
 `GPUSIM_WIRE_ACCOUNTING=1` the shim appends `{rank, wire_charge_calls, wire_charged_ns, wire_bw_ps, wire_lat_ps}` to
-`GPUSIM_WIRE_ACCOUNTING_OUT` from its destructor -- its **own** file, never the counters JSON.  `wire_charged_ns` is the
-integer charge the transfer waits on; `wire_bw_ps`/`wire_lat_ps` are the UNROUNDED terms in picoseconds, which
-is what makes the account a pure function of the rate table (see the bias section below) -- so with the
-flag absent every existing output is byte-for-byte unchanged (ffcc/tbc7 rule).
+`GPUSIM_WIRE_ACCOUNTING_OUT` from its destructor -- its **own** file, never the counters JSON.
 
 ## Measured (all declared-ratio arms at DEFAULT scale 1.0)
 
@@ -55,6 +55,44 @@ failed -- at scale 2.0 the ns account exceeded 2x its scale-1.0 value by +2240 a
 [0, 2N] band that only per-charge truncation predicts; a fixed additive cost would have had the opposite sign.
 The BEHAVIOUR keeps the integer charge; the ACCOUNT accumulates the unrounded terms in picoseconds, so the
 residual is 0.5 ps per term (1000x smaller than the 0.5 ns it replaced) and linearity is 0.500000000 exactly.
+
+## The flag-off claim, measured (ffcc/tbc7)
+
+The instrument is flag-gated, so with the flag absent it must not perturb anything that already reads the shim.
+That sentence is now a measurement, not an inspection of the code shape.  `flagoff/report.json` compares FOUR
+runs of the SAME workload -- 9pa0 `ARM=1to1`, 8 ranks, 1 MiB x 10 + 16 MiB x 3, `FAKEIB_DELAY_SCALE=1.0`,
+ASLR off, every run exit 0 -- two on branch tip `577df149` and two on main `a51c42d` in a disposable worktree,
+with `GPUSIM_WIRE_ACCOUNTING` and `GPUSIM_WIRE_ACCOUNTING_OUT` stripped by `env -u`.  Job
+`20261209t222730-f8e85612` (exit 0; log in `job.json`; command `setarch x86_64 -R bash
+experiments/gpu-sim-n7tp/flagoff/run.sh`).
+
+* **Counters JSON: byte-identical, file for file.**  All 16 `FAKEIB_COUNTERS_FILE` files (2 sizes x 8 ranks)
+  match main's; every sha256 pair is in the report (e.g. `counters-large-rank0.json`
+  `d6670f1b58060b9a2675b0b2c73618b18837631403f8ff18ef2ac9aea7c5a29e` on both sides), and the files are
+  committed under `flagoff/counters/`.
+* **Ring files: identical structure and data; only run identities and record order differ.**  Both sides of
+  every pair have 22,848 records, the same framing (`kind`, `len`, `nbytes`, `status`, `tag`, `imm`) and the
+  same **1,352,515,584** bytes written across the 56 rings.  The multiset of all-reduce DATA payloads is
+  identical ring-for-ring, 56/56, in every same-tree and every cross-tree pair.  What differs is `ready_ns`
+  (absolute `CLOCK_MONOTONIC`), `wr_id`/`addr`/`rkey`/`dest_qpn` (per-run NCCL handshake and buffer identities),
+  the 64-byte NCCL control messages, and the ORDER of the data payloads.
+* **Stdout and rank logs: identical as multisets after masking only measured tokens.**  All 17 captured
+  log files (8 small-rank, 8 large-rank, the copied `nccl-debug-rank0.log`) and the harness `stdout.log` are
+  identical between every pair once absolute paths, `host:pid:tid`, `0x` pointers, the proxy socket
+  address:port, CPU core, file mtime and timing floats (`elapsed_s`/`busbw`/`spread`) are masked.
+* **The control that makes this about the flag:**  the two SAME-tree repeat pairs (branch vs branch, main vs
+  main) vary in exactly the same record fields, the same rings' control payloads, and the same data-payload
+  order.  No field, ring or log line varies across trees that did not already vary between two runs of one
+  tree.  `run/id.bin` (NCCL's random unique id) differs in every pair, same-tree included.
+* **The rest of the workload's outputs:**  `spec_1to1.json` and `nccl_topo_dump.xml` are byte-identical;
+  `link_table.json` is byte-identical after redacting its one absolute `spec` path; the two `*-rank0.rc`
+  files are identical.
+
+Every run's own assertions hold: each rank's BW line reports `bad=0`, and the `RESULT`/`BW` facts (rank,
+world, nbytes, iters, bad) are equal in all four runs.  The measured sentence is therefore: with the flag
+absent, every existing output that is a function of the workload is unchanged; the bytes that differ are
+per-run identity/timing fields and the in-flight order of NCCL's own traffic, which vary identically between
+two runs of the same tree.
 
 ## What is NOT claimed
 
