@@ -3,20 +3,44 @@
   "ts_jobs": [],
   "gpu_used": false,
   "cpu_only": true,
-  "why_no_gpu": "the bridge is asked in-process and answered by the fake runtime, the fake driver's memfd and the verbs shim; no device call is made, so a GPU would measure nothing and holding the queue's only slot for host-side work is what the fair-share rule forbids.",
+  "why_no_gpu": "the bridge and the smoke are asked in-process and answered by the fake runtime, the fake driver's memfd and the verbs shim; NCCL's GDR path is exercised through the fake runtime and fake IB ring. No device call is made, so a GPU would measure nothing and holding the queue's only slot for host-side work is what the fair-share rule forbids.",
   "cpu_runs": [
     {
       "command": "bash experiments/gpu-sim-smhb/run.sh --measure",
+      "started_at": "2026-12-09T13:23:01Z",
+      "finished_at": "2026-12-09T13:23:02Z",
       "exit_code": 0,
       "log": "experiments/gpu-sim-smhb/output.log",
-      "what": "arm 1 (forwarding enabled): runtime cuMemAlloc -> cudaGetDriverEntryPoint forwards cuMemGetHandleForAddressRange -> a real memfd -> ibv_reg_dmabuf_mr moves the counter -> byte-identical transfer both ways; arm 2 (NEGATIVE CONTROL, libnogdr.so preloaded): the ask FAILS and the registration/transfer assertions are never reached"
+      "what": "the below-NCCL bridge: arm 1 (forwarding enabled) runtime cuMemAlloc -> cudaGetDriverEntryPoint forwards cuMemGetHandleForAddressRange -> a real memfd -> ibv_reg_dmabuf_mr moves the counter -> byte-identical transfer both ways (8/8 assertions); arm 2 (NEGATIVE CONTROL, libnogdr.so preloaded) the ask FAILS and registration/transfer are never reached"
     },
     {
       "command": "python3 -m pytest tests/test_smhb_gdr_through_runtime.py -q",
+      "started_at": "2026-12-09T13:23:22Z",
+      "finished_at": "2026-12-09T13:23:23Z",
       "exit_code": 0,
-      "what": "the same two arms as suite tests, through the same arm.py build recipe"
+      "log": "experiments/gpu-sim-smhb/suite-arm.log",
+      "what": "the same two arms as suite tests through the same arm.py build recipe (2 passed)"
+    },
+    {
+      "command": "GPUSIM_REAL_EXPORT_TABLE=1 GPUSIM_REAL_CUDA_PATH=/usr/lib/libcuda.so.1 LD_LIBRARY_PATH=<fakecuda>:<tree> FAKEGPU_NUM_DEVICES=2 .lab/tmp/build-smhb/entrypoint_smoke",
+      "started_at": "2026-12-09T13:22:21Z",
+      "finished_at": "2026-12-09T13:22:21Z",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-smhb/entrypoint-smoke.log",
+      "what": "the RUNTIME forwarding surface answers the driver-entry-point asks (11/11 asserts): cuMemGetHandleForAddressRange source=self supported=1, cuInit/cuDriverGetVersion answered, a real fd for pool memory (fstat 268435456 = pool arena), unknown symbol -> NULL/0"
+    },
+    {
+      "command": "bash experiments/gpu-sim-smhb/nccl/run_nccl_gdr_arm.sh",
+      "started_at": "2026-12-09T11:21:12Z",
+      "finished_at": "2026-12-09T11:21:13Z",
+      "exit_code": 1,
+      "log": "experiments/gpu-sim-smhb/nccl/nccl-arm-103.log",
+      "what": "the PINNED NCCL-level arm (v2.32.6-1): UNMET-WITH-CAUSE -- the wheel's embedded cudart 13.0 returns 103 'integrity checks failed' at cudawrap.cc:370 after all seven real export tables; rank0 rc=1 at ncclCommInitRank, registration/transfer never reached. This is the vendor property the bead records, NOT a passing arm."
     }
   ],
   "wall_bound_s": 300,
-  "wall_bound_note": "two builds (six sources + shim + probe + preload) and two probe runs measured ~6 s total; the bound exists so a loaded box cannot be misread as a failing arm."
+  "wall_bound_note": "two builds (six sources + shim + probe + preload) and two probe runs measured ~6 s total; the bound exists so a loaded box cannot be misread as a failing arm.",
+  "branch": "lab/gpu-sim-smhb",
+  "tree": "8d4fc71d83e7c7d85d26442d529cbe2df3070e14",
+  "tree_note": "the code the evidence ran at, by TREE sha (a landing rebase rewrites commit ids; a tree id survives it). The two logs added after the runs are evidence, not code."
 }

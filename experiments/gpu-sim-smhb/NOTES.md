@@ -130,3 +130,13 @@ request log in the same run dir; probe runs in `.lab/tmp/cudartprobe/`.
   (filed with this close), with the falsifier in its description. It must not
   be reported as the pinned stack's NCCL-level arm, and its result may not
   move the v2.32.6-1 pin or the 7q3w.3 shim ABI premise.
+
+## Committed logs (the live runs behind the numbers above)
+
+* `entrypoint-smoke.log` — the runtime forwarding surface, 11/11 asserts, exit 0
+  (per-ask `SMHB_REQ`, `source=self` for the export ask, real fd for pool memory).
+* `nccl/nccl-arm-103.log` — the decisive pinned-wheel run (v2.32.6-1): the nine
+  real-driver export-table handshakes, `NCCL WARN Cuda failure 'integrity checks
+  failed'` at `cudawrap.cc:370`, and the `ncclCommInitRank` failure. Counters are
+  absent because the arm never reached registration — that is the measured wall.
+* `suite-arm.log` — the same two bridge arms as suite tests (`2 passed`).
