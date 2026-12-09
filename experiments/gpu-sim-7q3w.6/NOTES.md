@@ -79,6 +79,32 @@ memory; that is why the arm's registration count stays 0.  This is the concrete
 bridge for a follow-up: implement the driver-entry-point API in the fake runtime
 and answer it with the pool's export, and NCCL's GDR path becomes ours.
 
+## CORRECTION (2026-12-09, gpu-sim-smhb): the mechanism above is WRONG
+
+The section above claims NCCL loads driver functions through the runtime's
+`cudaGetDriverEntryPointByVersion`.  That was measured false for the pinned
+wheel, and leaving it uncorrected would misdirect the next worker:
+
+* `libnccl.so.2` (v2.32.6-1) has **no libcudart dependency** and no undefined
+  `cuda*` symbols; `nm` shows *local* `t cudaGetDriverEntryPointByVersion`,
+  `t cudaMalloc`, `t cudaGetDevice`, and `strings` shows a
+  `libcudart_static_<sha>` table.  **NCCL embeds static cudart**, so its driver
+  entry points are resolved inside libnccl, not on our runtime.
+* The runtime's request log contains **only the arm's own asks** (the
+  `SMHB_REQ` lines), while NCCL's ~30 driver asks arrive at the fake DRIVER's
+  `cuGetProcAddress`.  The runtime forwarding is therefore the **app-facing
+  half**; NCCL's half is the fake-driver surface.
+
+Consequence, also measured: the pinned wheel's embedded cudart (13.0) refuses
+any driver module it cannot verify (`cudaErrorSoftwareValidityNotEstablished`,
+103, "integrity checks failed", at `cudawrap.cc:370`) after all seven real
+export tables are served, even when every resolved pointer is the real
+driver's; the system libcudart 13.3.29 initialises fully against the same fake
+driver.  So the NCCL-level arm is **UNMET-WITH-CAUSE** on the pinned wheel.
+
+Evidence: `experiments/gpu-sim-smhb/NOTES.md`, commit 8171f437 on
+`lab/gpu-sim-smhb`, run logs under `.lab/tmp/build-smhb-nccl/run-*/`.
+
 ## The arm itself is currently red on unmodified main (not this bead)
 
 `bash experiments/gpu-sim-7q3w.3/gpu_arm.sh` fails on **main with no changes**

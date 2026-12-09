@@ -1,0 +1,26 @@
+# entrypoint smoke: the fake RUNTIME answers the driver-entry-point ask
+# command: GPUSIM_REAL_EXPORT_TABLE=1 GPUSIM_REAL_CUDA_PATH=/usr/lib/libcuda.so.1 LD_LIBRARY_PATH=<fakecuda>:<tree> FAKEGPU_NUM_DEVICES=2 .lab/tmp/build-smhb/entrypoint_smoke
+# started: 2026-12-09T13:22:21Z
+SMHB_REQ fn=getver symbol=cuMemGetHandleForAddressRange ver=11070 source=self supported=1
+SMHB_DRIVER dso=libfakecuda.so loaded=1 gep=0x7f4f69055390 gepver=0x7f4f69055450 drvver=0x7f4f690534b0
+fakecuda: AUDIT real-driver-handle path=/usr/lib/libcuda.so.1 open=OK (dlmopen=new-namespace)
+fakecuda: cudaGetDriverEntryPoint cuInit -> 0x7f4f62375a30 supported=1
+SMHB_REQ fn=getver symbol=cuInit ver=12000 source=driver supported=1
+fakecuda: cudaGetDriverEntryPoint cuDriverGetVersion -> 0x7f4f690534b0 supported=1
+SMHB_REQ fn=getver symbol=cuDriverGetVersion ver=12000 source=driver supported=1
+fakecuda: cuDriverGetVersion
+fakecuda: cudaGetDriverEntryPoint cuDefinitelyNotASymbol -> (nil) supported=0
+SMHB_REQ fn=getver symbol=cuDefinitelyNotASymbol ver=12000 source=none supported=0
+ASSERT ok: runtime opened as libcudart.so.13
+ASSERT ok: runtime exports cudaGetDriverEntryPointByVersion
+ASSERT ok: ask cuMemGetHandleForAddressRange -> ptr=0x7f4f6908e7c0 supported=1 rc=0
+ASSERT ok: ask cuInit -> answered (ptr=0x7f4f62375a30 supported=1)
+ASSERT ok: ask cuDriverGetVersion -> answered (ptr=0x7f4f690534b0 supported=1)
+ASSERT ok: cuDriverGetVersion returns 13040 (rc=0)
+ASSERT ok: runtime exports cudaMalloc
+ASSERT ok: cudaMalloc(1048576) -> 0x700000000000 (rc=0)
+ASSERT ok: export runtime memory -> fd=5 (rc=0)
+ASSERT ok: exported fd 5 is a file of 268435456 bytes (fstat rc=0)
+ASSERT ok: unknown symbol -> ptr=NULL supported=0 (rc=0)
+RESULT: PASS (0 failure(s))
+# exit: 0

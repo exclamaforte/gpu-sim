@@ -1,0 +1,34 @@
+# gpu-sim-smhb NCCL-level arm: the pinned wheel's embedded cudart refuses the
+# unsigned fake driver with cudaErrorSoftwareValidityNotEstablished (103).
+# run dir: .lab/tmp/build-smhb-nccl/run-1796815272-normal (2026-12-09T03:21:13-08:00)
+# runner: experiments/gpu-sim-smhb/nccl/run_nccl_gdr_arm.sh, NCCL v2.32.6-1 pinned wheel,
+# fake DRIVER (real export tables via dlmopen) + fake RUNTIME pool + fake IB ring.
+# rank0.rc: rank0 rc=1 (rank1 did not start a transfer: the arm fails at comm init)
+
+# The driver's export-table handshake ran 9 times, every one served by the REAL
+# driver (the fake driver's first 6 and last 2 lines are kept verbatim):
+fakecuda: getProcAddress cuGetExportTable -> 0x7fbaca07fc80
+fakecuda: cuGetExportTable uuid=f8cff951-2146-8b4e-b9e2-fb469e7c0dd9
+fakecuda: cuGetExportTable -> 0 (SUCCESS, served-by=REAL-DRIVER handshake only)
+fakecuda: cuGetExportTable uuid=6bd5fb6c-5bf4-e74a-8987-d93912fd9df9
+fakecuda: cuGetExportTable -> 0 (SUCCESS, served-by=REAL-DRIVER handshake only)
+fakecuda: cuGetExportTable uuid=a094798c-2e74-2e74-93f2-0800200c0a66
+...
+fakecuda: cuGetExportTable uuid=d4082055-bde6-704b-8d34-ba123c66e1f2
+fakecuda: cuGetExportTable -> 0 (SUCCESS, served-by=REAL-DRIVER handshake only)
+
+# NCCL_DEBUG output, and the failure point (verbatim):
+nccl-rank0:894950:894950 [0] NCCL INFO ENV/Plugin: Could not find: libnccl-env.so
+nccl-rank0:894950:894950 [0] NCCL INFO Bootstrap: Using enp14s0:192.168.0.180<0>
+nccl-rank0:894950:895697 [0] NCCL INFO Socket handshake magic 0x564ab9f2fc4b9d6c (built-in default)
+[2026-12-09 03:21:13] nccl-rank0:894950:894950 [0] misc/cudawrap.cc:370 (initOnceFunc) NCCL WARN Cuda failure 'integrity checks failed'
+[2026-12-09 03:21:13] nccl-rank0:894950:894950 [0] init.cc:3072 (ncclCommInitRank) NCCL WARN Cuda failure 'integrity checks failed'
+ARM FAIL <tree>/experiments/gpu-sim-smhb/nccl/nccl_gdr_arm.c:205: ncclCommInitRank(&comm, world, uid, rank) -> unhandled cuda error (run with NCCL_DEBUG=INFO for details)
+
+# The runtime's forwarding log for the arm's own ask (the driver asks above did NOT
+# come through the runtime -- the mechanism correction in NOTES.md):
+# SMHB_REQ fn=getver symbol=cuMemGetHandleForAddressRange ver=11070 source=self supported=1
+# SMHB_REQ fn=getver symbol=cuMemGetHandleForAddressRange ver=11070 source=self supported=1
+
+# counters-rank*.json: absent -- the arm never reached registration, which is the
+# measured wall, not a missing counter.
