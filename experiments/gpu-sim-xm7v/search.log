@@ -1,0 +1,100 @@
+# gpu-sim-xm7v -- TRANSCRIPT of the bounded build search (NOT a compared record)
+#
+# Why this file is a transcript and not a metrics.json: the result of this probe
+# is the ABSENCE of an input -- no NCCL build with a dynamically linked cudart
+# exists in the permitted space. Its evidence is an inventory of what exists on
+# this box at the time of the search, which is host state by construction. The
+# lab's rule keeps such an observation in the transcript and says why; there is
+# no reproducible measuring command to declare, and this bead claims no metrics.
+#
+# All commands below are read-only. Captured 2026-12-09T17:24Z-17:28Z in the
+# gpu-sim-xm7v worktree, during the pre-submission pass ordered by the PI ruling
+# of 2026-12-09T17:19Z (submit 3c485052 as the negative-kept result).
+
+=== WHEN / HOST / INTERPRETER ===
+$ date -u +%Y-%m-%dT%H:%M:%SZ
+2026-12-09T17:24:05Z
+$ uname -srm
+Linux 7.2.8-9-omarchy x86_64
+$ command -v python3; python3 -V
+/home/gabe/pi-research-lab/bin/python3
+Python 3.14.8
+
+=== PACKAGE-REGISTRATION CHECKS (system-wide installers) ===
+$ ldconfig -p | grep -i nccl
+(none)
+$ dpkg -l | grep -i nccl
+(none)
+$ apt-cache policy libnccl2 libnccl-dev
+(no candidate, empty output)
+
+=== FILESYSTEM ENUMERATION (bounded roots; packages, system libs, repo caches) ===
+$ find /usr/lib /usr/local/lib /opt /home/gabe/.local/lib \
+       /home/gabe/pi-research-lab/lib /home/gabe/Documents/gpu-sim/experiments \
+       -name 'libnccl.so*' -not -path '*/.git/*' 2>/dev/null | sort
+/home/gabe/Documents/gpu-sim/experiments/gpu-sim-7q3w.1/libs/cu13/libnccl.so
+/home/gabe/Documents/gpu-sim/experiments/gpu-sim-7q3w.1/libs/cu13/libnccl.so.2
+/home/gabe/Documents/gpu-sim/experiments/gpu-sim-7q3w.1/libs/cu13/nvidia/nccl/lib/libnccl.so.2
+/home/gabe/.local/lib/python3.14/site-packages/nvidia/nccl/lib/libnccl.so.2
+/home/gabe/pi-research-lab/lib/python3.14/site-packages/nvidia/nccl/lib/libnccl.so.2
+(exit 0, 3.2 s)
+Note: a home-wide `find /home/gabe /usr /opt` was also attempted but hit its
+120 s cap without output, so it is not evidence here; the roots above are the
+ones this record stands on. Within the repo, libnccl.so is a symlink to
+libnccl.so.2 and the nvidia/nccl/lib copy is byte-identical to it (same sha256),
+so the five paths are THREE distinct binaries.
+
+=== PIP DISTRIBUTIONS (the two Python environments found) ===
+/home/gabe/.local/lib/python3.14/site-packages:
+  dist-info  nvidia_nccl_cu13-2.30.7.dist-info  -> METADATA Version: 2.30.7
+  library    nvidia/nccl/lib/libnccl.so.2       -> binary says "NCCL version 2.32.3+cuda12.9"
+  (metadata/library version mismatch is recorded as found, not reconciled)
+/home/gabe/pi-research-lab/lib/python3.14/site-packages:
+  dist-info  nvidia_nccl_cu13-2.32.3.dist-info -> METADATA Version: 2.32.3
+  library    nvidia/nccl/lib/libnccl.so.2       -> binary says "NCCL version 2.32.3+cuda13.4"
+$ python3 -m pip show nvidia-nccl-cu13 | head -8
+Name: nvidia-nccl-cu13
+Version: 2.32.3
+Summary: NVIDIA Collective Communication Library (NCCL) Runtime
+Location: /home/gabe/pi-research-lab/lib/python3.14/site-packages
+
+=== LINKAGE OF EVERY DISTINCT BINARY (readelf -d + strings) ===
+The test for the hypothesis is `NEEDED libcudart.so*`: a dynamically linked
+cudart would appear as a NEEDED entry. None of the three has one.
+
+[A] sha256 a23d2e3e47ad7f8987ac73eb04a373d6d40cfbb3a7a5bf41a9e0e8434817559b
+    path   /home/gabe/.local/lib/python3.14/site-packages/nvidia/nccl/lib/libnccl.so.2
+    size   473614536
+    $ readelf -d <A> | grep NEEDED | grep -i cudart   -> (none)
+    $ strings -a <A> | grep -m2 libcudart_static
+      libcudart_static_955d0e854921d49ef397edbaffbaf12e1afbf272
+      libcudart_static_a6f94ab6c0ab06444b7d93049ccab17f47eb1566
+    version string: NCCL version 2.32.3+cuda12.9        => STATIC cudart
+
+[B] sha256 651cf05af28976ca8d996f4e2750e69db1fa427667ee3405b9e576e9d2960eaf
+    path   /home/gabe/pi-research-lab/lib/python3.14/site-packages/nvidia/nccl/lib/libnccl.so.2
+    size   343864936
+    $ readelf -d <B> | grep NEEDED | grep -i cudart   -> (none)
+    $ strings -a <B> | grep -m2 libcudart_static
+      libcudart_static_955d0e854921d49ef397edbaffbaf12e1afbf272
+      libcudart_static_0d44431045325fe134ee30525d1ab088b929e54d
+    version string: NCCL version 2.32.3+cuda13.4        => STATIC cudart
+
+[C] sha256 f567b7aa83bc1ccb123fd873a3a6d838410240763e12e1577c7b77adeea9ac8d
+    paths  experiments/gpu-sim-7q3w.1/libs/cu13/libnccl.so (symlink)
+           experiments/gpu-sim-7q3w.1/libs/cu13/libnccl.so.2
+           experiments/gpu-sim-7q3w.1/libs/cu13/nvidia/nccl/lib/libnccl.so.2
+    size   198676904
+    $ readelf -d <C> | grep NEEDED | grep -i cudart   -> (none)
+    $ strings -a <C> | grep -m2 libcudart_static
+      libcudart_static_955d0e854921d49ef397edbaffbaf12e1afbf272
+      libcudart_static_0d44431045325fe134ee30525d1ab088b929e54d
+    version string: NCCL version 2.32.6+cuda13.5        => STATIC cudart
+
+=== ASSERTED CONCLUSION OF THIS SEARCH ===
+Distinct NCCL binaries found: 3.  Binaries with a dynamic libcudart NEEDED: 0.
+Every build in the permitted space is static-cudart, and a NCCL source build is
+excluded by the ruling. The falsifier ("a dynamically-linked-cudart build of the
+SAME NCCL version also returns 103") therefore has NO BUILD TO RUN: the
+hypothesis is UNTESTED -- neither supported nor refuted. The retest condition is
+an artifact appearing, not more effort: see NOTES.md, "Retest condition".

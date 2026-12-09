@@ -68,3 +68,26 @@ initialises fully against the same hybrid fake driver, while NCCL's embedded
 13.0 gives 103. That is a difference between two cudart versions in different
 host programs, **not** the falsifier's test (same NCCL version, dynamic
 cudart), so it is not reported as the probe's answer.
+
+## Verification at submission (2026-12-09T17:24Z; no new search question)
+
+A bounded re-enumeration for the submission record (`search.log`, committed
+beside this file) found a THIRD distinct binary the first pass did not name:
+the harness venv's `nvidia-nccl-cu13 2.32.3+cuda13.4`
+(`/home/gabe/pi-research-lab/lib/...`). It is also static-cudart
+(`readelf -d`: no `libcudart` NEEDED; `libcudart_static_*` strings present), as
+are the other two: the `.local` environment's binary (`NCCL 2.32.3+cuda12.9`,
+whose dist-info metadata is 2.30.7) and the repo's pinned `2.32.6+cuda13.5`.
+Result unchanged and strengthened: 3 distinct binaries, 0 dynamic-cudart,
+nothing legitimate to build.
+
+## Retest condition (for a future worker -- this is the successor)
+
+The probe is conditional on an ARTIFACT, not on more effort: **a NCCL build
+whose cudart is dynamically linked (or a 13.3-based release) appears in the
+permitted space**. Then re-run this probe unchanged. If it still returns 103
+(`cudaErrorSoftwareValidityNotEstablished`, "integrity checks failed"), the
+hypothesis is falsified: signing is not version-specific and gpu-sim-smhb's
+UNMET-WITH-CAUSE stands alone. If it initialises, the hypothesis survives and
+the version-shaped discriminator is the cause. No follow-up bead is needed
+until that artifact exists; this section is the findable trigger.
