@@ -221,12 +221,22 @@ def main(argv=None) -> int:
     base_ref = a.base or resolve_trunk()
     # PIN the base to a commit (gpu-sim-qf7c): a land during the gate must not change what
     # "recently added on the trunk" means between the start and the end of this run.
-    base = git("rev-parse", "--verify", base_ref + "^{commit}").strip() or base_ref
+    base_commit = git("rev-parse", "--verify", base_ref + "^{commit}").strip()
+    base = base_commit or base_ref
     branch = a.branch
     merge_base = git("merge-base", branch, base).strip()
     if not merge_base:
-        print(f"could not find merge-base between {branch} and {base}")
-        return 0
+        # kv5r: a guard that cannot resolve what it is measuring must REFUSE, not
+        # certify. Exit 2 is the "could not measure" contract, and the message names
+        # both refs and the mode: an unresolvable --base takes this same door, because
+        # the raw-ref fallback lands on the same empty merge-base answer.
+        base_why = ("--base %r does not resolve to a commit (branch %r)"
+                    % (base_ref, branch) if not base_commit else
+                    "no merge-base between branch %r and base %r" % (branch, base_ref))
+        print("REFUSED: cannot measure deletions: %s; a guard that cannot find the "
+              "base has no basis for certifying a deletion" % base_why,
+              file=sys.stderr)
+        return 2  # kv5r: refuse to certify a tree it could not measure
 
     tokens, near_miss = parse_tokens(commit_messages(branch, base, merge_base))
     by_path: dict[str, list[Token]] = {}

@@ -104,12 +104,18 @@ def test_token_naming_a_land_that_is_not_an_ancestor_fails():
 
     This is the shape that let the first cut of this guard print OK for a deletion its own rebase
     had erased: the token was honoured without anyone asking whether the land was still there.
+
+    kv5r: the side land is ADVERSARIAL on purpose -- it touches f.txt and adds the exact
+    protected line, so ancestry is the ONLY check that can refuse it. The earlier arm used an
+    orphan commit on side.txt, which failed "did not add the line" even with the ancestry
+    check removed; it could never flip, so it did not pin the check it named.
     """
     with tempfile.TemporaryDirectory() as td:
         root, land = _setup_repo(td)
         _git(root, "checkout", "-q", "--orphan", "side")
         _git(root, "rm", "-q", "-rf", ".")
-        side = _commit(root, "a land this branch does not contain", file="side.txt", text="x\n")
+        side = _commit(root, "a land this branch does not contain", file="f.txt",
+                       text="line1\nguard_line\nline3\n")
         _git(root, "checkout", "-q", "-b", "lab/t4", "main")
         _commit(root, "delete guard DELETES-LANDED:f.txt:%s:stale token" % side,
                 text="line1\nline3\n")
@@ -117,6 +123,41 @@ def test_token_naming_a_land_that_is_not_an_ancestor_fails():
         assert r.returncode == 1, (r.returncode, r.stdout, r.stderr)
         assert side[:12] in r.stdout, r.stdout
         assert "NOT an ancestor" in r.stdout, r.stdout
+
+
+def test_an_unresolvable_merge_base_exits_2_and_names_both_refs():
+    """kv5r: a guard that cannot find the base has no basis for certifying a deletion.
+
+    Measured on main: the same call printed "could not find merge-base" and returned 0,
+    which is a fail-open at a HARD stage. Exit 2 is the could-not-measure contract.
+    """
+    with tempfile.TemporaryDirectory() as td:
+        root, _land = _setup_repo(td)
+        _git(root, "checkout", "-q", "-b", "lab/kv5r")
+        r = subprocess.run(
+            ["python3", str(SCRIPT), "--strict", "--base", "no-such-base-kv5r",
+             "--branch", "lab/kv5r"],
+            cwd=str(root), capture_output=True, text=True,
+        )
+        assert r.returncode == 2, (r.returncode, r.stdout, r.stderr)
+        named = r.stdout + r.stderr
+        assert "no-such-base-kv5r" in named, named
+        assert "lab/kv5r" in named, named
+        assert "cannot" in named.lower(), named
+
+    # The other door into the same empty answer: two roots with NO common ancestor.
+    with tempfile.TemporaryDirectory() as td:
+        root, _land = _setup_repo(td)
+        _git(root, "checkout", "-q", "--orphan", "disconnected")
+        _git(root, "rm", "-q", "-rf", ".")
+        _commit(root, "disconnected root", file="g.txt", text="g\n")
+        r = subprocess.run(
+            ["python3", str(SCRIPT), "--strict", "--base", "main",
+             "--branch", "disconnected"],
+            cwd=str(root), capture_output=True, text=True,
+        )
+        assert r.returncode == 2, (r.returncode, r.stdout, r.stderr)
+        assert "no merge-base" in (r.stdout + r.stderr), (r.stdout, r.stderr)
 
 
 def test_two_deletions_only_one_covered_fails_on_the_uncovered():
