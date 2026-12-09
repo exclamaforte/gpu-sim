@@ -280,7 +280,13 @@ def run_arms(floor_us=None):
     # record: the measuring mode must reproduce this file byte-for-byte under re-execution (gpu-sim-96l8).
     tail = [re.sub(r" in [0-9.]+s$", "", l) for l in out.stdout.splitlines() if l.strip()][-1:] or [""]
     if out.returncode != 0:
-        raise SystemExit("qfgy arms FAILED:\n%s\n%s" % (tail, out.stdout[-3000:]))
+        # The observation, not just the expectation: the first version printed `tail` (a LIST, hence the
+        # literal "['']") and stdout only, and the whole reason lived on STDERR -- a collection error
+        # (rc=4, empty stdout) reported as "qfgy arms FAILED: ['']" (gpu-sim-qfgy attempt 17).
+        raise SystemExit(
+            "qfgy arms FAILED: pytest rc=%d (a COLLECTION error exits 4: nothing ran, so there is no "
+            "pass/fail to read)\nlast stdout line: %s\nstdout tail:\n%s\nstderr:\n%s"
+            % (out.returncode, tail[0].strip(), out.stdout[-2000:], out.stderr[-2000:]))
     if passed != measured:
         raise SystemExit("qfgy arms: %d collected but %d reported passed" % (measured, passed))
     return measured, passed, tail[0].strip()
