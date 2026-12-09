@@ -48,7 +48,10 @@ def main():
     doc = {"bead": "gpu-sim-eedx", "arms_run": len(ARMS), "arms_passed": passed,
            "all_passed": passed == len(ARMS), "cases": cases,
            "gate": "none -- this bead fixes the append-only worktree REGISTRY (a lost update between "
-                   "concurrent agents); it changes no gate stage and no suite, so its own arms are the measurement"}
+                   "concurrent agents). It ADDS five tests (tests/test_eedx_registry_lost_update.py), "
+                   "one ledger row (eedx_record_waits_for_lock) + its mutation shard, and this "
+                   "artifact, which the gate's append-only stage runs and requires to BITE; it changes "
+                   "no GATE STAGE and no existing suite, so its own five arms are the measurement it offers"}
     if args.measure:
         (EXP / "metrics.json").write_text(json.dumps(doc, indent=2, sort_keys=True) + "\n")
     print(json.dumps({k: doc[k] for k in ("arms_run", "arms_passed", "all_passed")}))

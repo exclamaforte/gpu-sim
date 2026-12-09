@@ -35,5 +35,5 @@
       "ok": true
     }
   ],
-  "gate": "none -- this bead fixes the append-only worktree REGISTRY (a lost update between concurrent agents); it changes no gate stage and no suite, so its own arms are the measurement"
+  "gate": "none -- this bead fixes the append-only worktree REGISTRY (a lost update between concurrent agents). It ADDS five tests (tests/test_eedx_registry_lost_update.py), one ledger row (eedx_record_waits_for_lock) + its mutation shard, and this artifact, which the gate's append-only stage runs and requires to BITE; it changes no GATE STAGE and no existing suite, so its own five arms are the measurement it offers"
 }
