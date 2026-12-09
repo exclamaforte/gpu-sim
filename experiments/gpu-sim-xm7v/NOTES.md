@@ -34,10 +34,10 @@ stop and report the budget as exhausted.
 | `dpkg -l \| grep -i nccl` | nothing |
 | `apt-cache policy libnccl2 libnccl-dev` | nothing (no candidate) |
 | `pip list \| grep -i nccl` | `nvidia-nccl-cu13 2.32.3` only (the pinned family) |
-| bounded `find /home/gabe /usr /opt` for `libnccl.so*` | only the pip package and the repo's pinned copy |
+| bounded find of the six roots named in search.log:31-45 for `libnccl.so*` | five paths, THREE distinct binaries (pip 2.32.3, pi-research-lab 2.32.3, repo pinned 2.32.6); a home-wide `find /home/gabe /usr /opt` hit its 120 s cap and is not evidence |
 | other Python envs / conda pkgs / pip cache | none with a libnccl |
 
-Linkage of every libnccl found on the box (`readelf -d` + `strings`):
+Linkage of the three distinct libnccl binaries found in the permitted search roots (`readelf -d` + `strings`):
 
 * pip `nvidia-nccl-cu13 2.32.3`
   (`/home/gabe/.local/lib/python3.14/site-packages/nvidia/nccl/lib/libnccl.so.2`):
@@ -47,8 +47,9 @@ Linkage of every libnccl found on the box (`readelf -d` + `strings`):
   (`experiments/gpu-sim-7q3w.1/libs/cu13/libnccl.so.2`): **no `libcudart`
   NEEDED**; `libcudart_static_<sha>` strings present -> static cudart.
 
-No dynamically-linked-cudart NCCL of any version is installed or cached on
-this box, and a source build of NCCL is excluded by the ruling. The "one
+No dynamically-linked-cudart NCCL was found in the permitted search roots (the
+scope is that search, not the whole box; the home-wide find was capped and is
+not evidence), and a source build of NCCL is excluded by the ruling. The "one
 build attempt" therefore has nothing legitimate to build: re-linking the
 pinned `.so` is not possible, and building from the 2.32.6 source tree is
 explicitly forbidden.

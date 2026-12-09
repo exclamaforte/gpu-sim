@@ -2,8 +2,8 @@
 #
 # Why this file is a transcript and not a metrics.json: the result of this probe
 # is the ABSENCE of an input -- no NCCL build with a dynamically linked cudart
-# exists in the permitted space. Its evidence is an inventory of what exists on
-# this box at the time of the search, which is host state by construction. The
+# exists in the permitted search roots. Its evidence is an inventory of what
+# exists in those roots at the time of the search, which is host state by
 # lab's rule keeps such an observation in the transcript and says why; there is
 # no reproducible measuring command to declare, and this bead claims no metrics.
 #

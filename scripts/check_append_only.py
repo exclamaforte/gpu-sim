@@ -1081,8 +1081,29 @@ def check_ledger_test_ids(root, only_rows=None, resolve_only=False):
             # tests/test_ledger_node_ids.py already skips this same sentinel. Without
             # this skip the two ledger guards disagree -- the product guard passes the
             # row and this resolver fails it as "unparseable node id 'doc-only'" -- so a
-            # doc-only bead can never land. A doc-only row has no node to resolve, no
-            # registered mutation and nothing to plant; its evidence is the transcript.
+            # doc-only bead can never land.
+            #
+            # The sentinel is a SHAPE, not an escape hatch (gpu-sim-xm7v rework): a
+            # row with no bound test cannot carry a plant, and a row naming a
+            # registered mutation would otherwise skip the 55sb rules below. Enforce
+            # the shape BEFORE skipping, so the bad shape is refused rather than
+            # fail-opened.
+            if mutation not in ("n/a", "doc-only"):
+                errors.append(
+                    f"ledger row {name!r}: test 'doc-only' but mutation {mutation!r}; "
+                    f"a row with no bound test cannot carry a registered mutation")
+                continue
+            if verification != "positive_only":
+                errors.append(
+                    f"ledger row {name!r}: test 'doc-only' requires verification "
+                    f"'positive_only' (got {verification!r}); there is no plant "
+                    f"to run")
+                continue
+            if not str(entry.get("exempt_reason") or "").strip():
+                errors.append(
+                    f"ledger row {name!r}: test 'doc-only' requires a non-empty "
+                    f"exempt_reason saying why no liveness test exists")
+                continue
             continue
         target, err = _normalize_ledger_node(node)
         if err:
