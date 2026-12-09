@@ -1,0 +1,10 @@
+{
+  "name": "xm7v_version_isolation_probe",
+  "beads": ["gpu-sim-xm7v"],
+  "state": "passing",
+  "test": "doc-only",
+  "bound_calls": 1,
+  "mutation": "n/a",
+  "verification": "positive_only",
+  "exempt_reason": "doc-only probe deliverable: the evidence is a host-state search transcript (experiments/gpu-sim-xm7v/search.log plus NOTES.md), not a liveness test -- the outcome is that the falsifier has no build to run in the permitted space, and the retest condition is an artifact appearing. The branch DOES carry one code change, a prerequisite resolver fix: scripts/check_append_only.py learned the harness's 'doc-only' sentinel (the product guard tests/test_ledger_node_ids.py and fs2y_ledger.py already treat it as the no-test form) so a doc-only row can resolve at all. That fix is pinned by tests/test_append_only.py::TestLedgerNodeIds::test_doc_only_row_is_a_valid_target and the negative test_doc_only_row_naming_a_mutation_is_refused; it is not this row's deliverable and cannot be mutated against this row because the row has no bound test to plant. The sentinel remains the ledger's own shape (fs2y_ledger.py validate_ledger; positive_only as in lcnu_spawn_fix)."
+}

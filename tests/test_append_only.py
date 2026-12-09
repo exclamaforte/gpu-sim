@@ -320,6 +320,54 @@ class TestLedgerNodeIds(unittest.TestCase):
         rc, out = run_script(resolve_node_ids=True)
         assert rc == 0, out
 
+    def test_doc_only_row_is_a_valid_target(self):
+        """'doc-only' is the harness sentinel for a row with no liveness test.
+
+        gpu-sim-xm7v's ledger row is that shape. The product guard
+        (tests/test_ledger_node_ids.py) already skips the sentinel; this pins
+        the append-only resolver to the same rule, so the two guards cannot
+        disagree and a doc-only bead can land.
+        """
+        def plant(wt):
+            (wt / "tests" / "fs2y_ledger.d" / "plant_doc_only.json").write_text(
+                json.dumps({
+                    "name": "plant_doc_only",
+                    "beads": ["gpu-sim-xm7v"],
+                    "state": "passing",
+                    "test": "doc-only",
+                    "bound_calls": 1,
+                    "mutation": "n/a",
+                    "verification": "positive_only",
+                    "exempt_reason": "plant: a row with no liveness test",
+                }, indent=2) + "\n")
+        rc, out = run_script(resolve_node_ids=True, plant=plant)
+        assert rc == 0, out
+    def test_doc_only_row_naming_a_mutation_is_refused(self):
+        """A doc-only row cannot carry a plant (gpu-sim-xm7v rework).
+
+        The sentinel is a SHAPE: test 'doc-only', mutation 'n/a' or 'doc-only',
+        verification 'positive_only', and a non-empty exempt_reason. A row that
+        names a registered mutation with mutation_plant would otherwise skip
+        the 55sb rules and be accepted with no bound test -- the fail-open the
+        reviewer planted. It must be refused.
+        """
+        def plant(wt):
+            (wt / "tests" / "fs2y_ledger.d" / "plant_doc_only_bad.json").write_text(
+                json.dumps({
+                    "name": "plant_doc_only_bad",
+                    "beads": ["gpu-sim-xm7v"],
+                    "state": "passing",
+                    "test": "doc-only",
+                    "bound_calls": 1,
+                    "mutation": "5uu9_power_arm",
+                    "verification": "mutation_plant",
+                    "exempt_reason": "plant: the bad shape",
+                }, indent=2) + "\n")
+        rc, out = run_script(resolve_node_ids=True, plant=plant)
+        assert rc != 0, "a doc-only row with a registered mutation must be refused"
+        assert "plant_doc_only_bad" in out
+        assert "cannot carry a registered mutation" in out
+
     def test_plant_class_qualified_module_level_fails(self):
         """Plant (a): class-qualified node for a module-level test must fail."""
         def plant(wt):
