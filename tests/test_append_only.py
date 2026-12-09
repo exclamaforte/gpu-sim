@@ -14,8 +14,86 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "check_append_only.py"
 
+# gpu-sim-kk5b: a disposable worktree is checked out from HEAD, so an UNCOMMITTED
+# change in ROOT is invisible inside it. That made mutation_plant rows unplantable
+# whenever the bound test isolates itself in such a tree: the mutation applier
+# edits ROOT, the test reads HEAD, the arm stays green, and the only alternatives
+# (an 'n/a' row, a self-exemption) are refused. The better the isolation, the less
+# plantable the row -- backwards, because isolation is what we want.
+#
+# Fix: SYNC ROOT's uncommitted state into the disposable tree before yielding it.
+# Read-only with respect to ROOT (git status + reads only), so it cannot
+# reintroduce the dirty-tree class this isolation exists to prevent.
+_SYNC_EXCLUDES = (".lab", ".git")
+
+
+def _dirty_manifest(root):
+    """[(status, relpath)] for ROOT's uncommitted changes, .lab excluded.
+
+    ``-z`` so a path with spaces or a newline cannot be split; ``--untracked-files=all``
+    so a NEW directory's files arrive individually rather than as one ``dir/`` entry
+    that a copytree would then have to filter anyway.
+    """
+    out = subprocess.run(
+        ["git", "-C", str(root), "status", "--porcelain", "-z",
+         "--untracked-files=all", "--", ".",
+         *(":(exclude)%s" % e for e in _SYNC_EXCLUDES)],
+        capture_output=True, text=True)
+    if out.returncode != 0:
+        raise AssertionError("git status failed in %s: %s"
+                             % (root, (out.stderr or "").strip()[-200:]))
+    entries = []
+    fields = [f for f in (out.stdout or "").split("\0") if f]
+    i = 0
+    while i < len(fields):
+        rec = fields[i]
+        status, rel = rec[:2], rec[3:]
+        if status[0] in "RC":          # rename/copy: the ORIGINAL path follows
+            i += 1
+        entries.append((status, rel))
+        i += 1
+    return entries
+
+
+def sync_dirty_into(root, wt):
+    """Make ROOT's uncommitted changes visible in the disposable tree ``wt``.
+
+    Only paths git reports, and never anything under .lab/. Deletions are honoured
+    as deletions: syncing a delete as "absent" is the difference between a plant
+    that exercises a removal and one that leaves HEAD's copy in place.
+    """
+    root, wt = Path(root), Path(wt)
+    applied = []
+    for status, rel in _dirty_manifest(root):
+        if any(rel == e or rel.startswith(e + "/") for e in _SYNC_EXCLUDES):
+            continue
+        src, dst = root / rel, wt / rel
+        if "D" in status:
+            if dst.is_dir() and not dst.is_symlink():
+                shutil.rmtree(dst, ignore_errors=True)
+            else:
+                dst.unlink(missing_ok=True)
+            applied.append(("D", rel))
+            continue
+        if src.is_symlink():
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            if dst.exists() or dst.is_symlink():
+                dst.unlink()
+            dst.symlink_to(os.readlink(src))
+        elif src.is_dir():
+            shutil.copytree(src, dst, dirs_exist_ok=True)
+        elif src.is_file():
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src, dst)
+        else:                          # vanished between status and copy
+            applied.append(("?", rel))
+            continue
+        applied.append((status.strip() or "M", rel))
+    return applied
+
+
 @contextlib.contextmanager
-def _disposable_worktree():
+def _disposable_worktree(sync_dirty=True):
     tmp = tempfile.mkdtemp(prefix="appendonly-wt-")
     wt = str(Path(tmp) / "wt")
     subprocess.run([sys.executable, str(ROOT / "scripts" / "appendonly_worktrees.py"),
@@ -23,6 +101,9 @@ def _disposable_worktree():
                    cwd=str(ROOT), check=True, capture_output=True)
     subprocess.run(["git", "worktree", "add", "--detach", wt, "HEAD"],
                    cwd=str(ROOT), check=True, capture_output=True)
+    if sync_dirty:
+        # kk5b: the caller's uncommitted change IS the thing under test
+        sync_dirty_into(ROOT, wt)
     try:
         yield Path(wt)
     finally:
