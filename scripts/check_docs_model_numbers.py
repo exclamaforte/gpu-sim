@@ -1255,16 +1255,18 @@ def main() -> int:
 
     if full:
         facts = compute_facts()
+        # The append-only retirement list is metadata this script does not compute, but
+        # the write path preserves it (gpu-sim-034x). The CHECK path must preserve it
+        # in the expected bytes too, or a committed retirement can never verify: the
+        # tracked artifact has the list and the freshly built one never would.
+        try:
+            _existing = json.loads(open(FACTS_JSON).read())
+            if isinstance(_existing.get("_retired_fact_blocks"), list):
+                facts["_retired_fact_blocks"] = _existing["_retired_fact_blocks"]
+        except Exception:
+            pass
         jsontext = json.dumps(facts, indent=2) + "\n"
         if args.write:
-            # preserve append-only retirement list across regeneration
-            try:
-                _existing = json.loads(open(FACTS_JSON).read())
-                if isinstance(_existing.get("_retired_fact_blocks"), list):
-                    facts["_retired_fact_blocks"] = _existing["_retired_fact_blocks"]
-                    jsontext = json.dumps(facts, indent=2) + "\n"
-            except Exception:
-                pass
             _tmp = FACTS_JSON + ".tmp"
             with open(_tmp, "w") as fh:
                 fh.write(jsontext)

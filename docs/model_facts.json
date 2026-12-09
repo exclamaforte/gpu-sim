@@ -1,16 +1,16 @@
 {
   "generated_by": "scripts/check_docs_model_numbers.py",
   "scaleout": {
-    "n70b_80gpus_ring_margin": 4.85,
-    "n70b_80gpus_ag_margin": 0.11,
-    "n70b_80gpus_ag_step_ms": 111.0,
-    "n8b_80gpus_ag_margin": 2.05,
-    "worst_margin_8000": 0.61,
-    "best_margin_8000": 5.09,
+    "n70b_80gpus_ring_margin": 5.93,
+    "n70b_80gpus_ag_margin": 0.97,
+    "n70b_80gpus_ag_step_ms": 110.0,
+    "n8b_80gpus_ag_margin": 2.92,
+    "worst_margin_8000": 0.45,
+    "best_margin_8000": 6.11,
     "n405b_80gpus_feasible": false,
     "opt_state_floor_gb_405b_at_80": 71.0,
     "opt_state_floor_gb_405b_at_800": 7.1,
-    "n405b_800gpus_ag_margin": 2.58
+    "n405b_800gpus_ag_margin": 8.59
   },
   "scaleout_opt": {
     "style_bytes": {
@@ -48,9 +48,9 @@
       2,
       2
     ],
-    "bf16_80_best_step_ms": 504,
+    "bf16_80_best_step_ms": 503,
     "bf16_80_best_mem_gb": 75.1,
-    "bf16_80_margin": 3.52,
+    "bf16_80_margin": 2.59,
     "measured_style_bytes": {
       "source": "gpu-sim-37xk",
       "device": "NVIDIA GeForce RTX 5090",
@@ -232,13 +232,13 @@
     "n_rows": 31,
     "all_fit": true,
     "tightest": {
-      "fabric": "10x8",
+      "fabric": "100x8",
       "model": "llama3-70b",
       "convention": "default all_gather",
       "batch": 1,
-      "config": "tp=1 pp=20 cp=1 dp=4 zero=2",
-      "act_gb": 8.03,
-      "headroom_gb": 71.97
+      "config": "tp=1 pp=32 cp=1 dp=25 zero=2",
+      "act_gb": 5.02,
+      "headroom_gb": 74.98
     }
   },
   "micro_batches_sensitivity": {
@@ -3742,31 +3742,31 @@
       "ring all_to_all": {
         "feasible": true,
         "config": "tp=1 pp=100 cp=8 dp=1 zero=0",
-        "step_s": 0.138,
-        "margin_pct": 6.67,
+        "step_s": 0.127,
+        "margin_pct": 12.69,
         "mem_gb": 65.9
       },
       "default all_gather": {
         "feasible": true,
         "config": "tp=1 pp=100 cp=8 dp=1 zero=0",
-        "step_s": 0.18,
-        "margin_pct": 2.42,
+        "step_s": 0.168,
+        "margin_pct": 8.06,
         "mem_gb": 65.9
       }
     },
     "winner_8000_full": {
       "ring all_to_all": {
         "feasible": true,
-        "config": "tp=8 pp=40 cp=25 dp=1 zero=0",
-        "step_s": 0.063,
-        "margin_pct": 1.02,
-        "mem_gb": 20.4
+        "config": "tp=8 pp=25 cp=40 dp=1 zero=0",
+        "step_s": 0.058,
+        "margin_pct": 0.49,
+        "mem_gb": 32.6
       },
       "default all_gather": {
         "feasible": true,
         "config": "tp=8 pp=40 cp=25 dp=1 zero=0",
-        "step_s": 0.092,
-        "margin_pct": 0.6,
+        "step_s": 0.084,
+        "margin_pct": 1.1,
         "mem_gb": 20.4
       }
     }
@@ -4657,9 +4657,9 @@
   },
   "fsdp_mem_16384_gb": 84.5,
   "legacy_path_steps": {
-    "8192": 88.14,
-    "16384": 193.56,
-    "32768": 484.44
+    "8192": 87.98,
+    "16384": 193.4,
+    "32768": 484.28
   },
   "spec_path_steps": {
     "16384": 193.48,
@@ -5093,12 +5093,11 @@
       "block_cyclic": 2.7642269134521484
     }
   },
-  "fabric_band_robustness": {
-    "n_rows": 12,
-    "n_rows_flipping_5": 5,
-    "n_rows_flipping_46": 5,
-    "n_invariant": 7,
-    "worst_regret_pct_max": 8.7891,
-    "margin_separates": false
-  }
+  "_retired_fact_blocks": [
+    {
+      "key": "fabric_band_robustness",
+      "reason": "Hand-appended summary (gpu-sim-bch9 d0f0c6e6) that check_docs_model_numbers.py does not produce, and stale against the reproducible experiment record: it says 5/12 rows flip and 8.7891% worst regret, while experiments/gpu-sim-bch9/run.sh regenerates metrics.json with 6/12 flipping, 6 invariant and 3.3173% worst regret. The live record is experiments/gpu-sim-bch9/metrics.json; this block was its duplicate.",
+      "commit": "65799806"
+    }
+  ]
 }
