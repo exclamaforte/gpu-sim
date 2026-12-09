@@ -211,6 +211,30 @@ EXEMPT_ROWS = {
     "lcnu_spawn_fix": "fork->spawn context change; plant cannot reproduce full-suite flakiness in isolation",
 }
 
+# Self-reference refusals waived for rows whose BOUND NODE is an in-process test OF the
+# checker while the MODULE-level execution detector -- which cannot see which node runs --
+# flags the module anyway (gpu-sim-t108's auditable door).  sxtg's ruling admits an
+# in-process load that calls the checker's functions, and a mutation that edits the
+# checker there is the ordinary mutation-testing pattern.  The detector walks the whole
+# module, so a SIBLING test that spawns the checker (p4dw) or a helper that assembles its
+# path (zw79/6vc1's _checker_path) makes the bound node look like an execution.  The
+# exception is recorded HERE, with the reason and the bead, instead of re-spelling the
+# path -- so the next author is told which door to use rather than inventing a third
+# spelling trick.  Only the refusal is waived: the plant still runs, and the row still
+# has to fail by assertion.  Adding a name is a PI decision, like EXEMPT_ROWS.
+SELF_REFERENCE_EXEMPT = {
+    "p4dw_mutation_safety": (
+        "gpu-sim-p4dw: bound node test_signal_restore has a driver import the checker "
+        "in-process; the exec flag comes from SIBLING dirty-check tests that spawn it"),
+    "zw79_self_service": (
+        "gpu-sim-zw79: bound node test_selfservice_refused loads the checker in-process "
+        "via _checker_path()/_load(); the exec flag is that helper plus the clone's git "
+        "subprocesses"),
+    "6vc1_integration_tree": (
+        "gpu-sim-6vc1: binds the same in-process node as zw79, with a second mutation "
+        "anchor in check_grandfather_self_service"),
+}
+
 # Positive-only rows, grandfathered (gpu-sim-55sb). A row that cannot fail is not
 # evidence: it records that something was checked when nothing was. These six rows
 # landed before the rule existed and bind REAL product tests with mutation 'n/a'.
@@ -1148,6 +1172,14 @@ def check_ledger_test_ids(root, only_rows=None, resolve_only=False):
                 # failure then arrives as the test's own assertion.  Editing the checker
                 # itself is the vacuous case the rule exists for, and it is refused HERE,
                 # where the mutated path is known.
+                if (name in SELF_REFERENCE_EXEMPT and _references_checker
+                        and _is_checker_file(mutated_path, root)):
+                    # t108's auditable door: only the structural refusal is waived, the
+                    # plant below still runs and still has to fail by assertion.
+                    print(f"row {name}: self-reference refusal waived "
+                          f"(gpu-sim-t108 auditable door): "
+                          f"{SELF_REFERENCE_EXEMPT[name]}", flush=True)
+                    _references_checker = False  # keep the refusal block below intact
                 if _references_checker and _is_checker_file(mutated_path, root):
                     errors.append(
                         f"ledger row {name!r}: target {target!r} is self-referential: the "
