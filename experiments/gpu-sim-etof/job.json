@@ -1,0 +1,22 @@
+{
+  "bead": "gpu-sim-etof",
+  "gpu_used": false,
+  "why_no_gpu": "a Python fact recompute and a JSON/prose comparison: no device, no CUDA, no NCCL. A queue slot would be idle for the whole run, so this is CPU-only and never enters the GPU queue.",
+  "cpu_runs": [
+    {
+      "command": "bash experiments/gpu-sim-etof/causal_fabric_revert.sh 65799806",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-etof/causal.log",
+      "ended_utc": "2026-12-09T23:23:40Z",
+      "what": "one reverted-FABRICS regeneration in a disposable worktree: nvlink4_h100 alpha 1.5e-6 and ib_400g 2.5e-6/45.0 (the pre-8a17f45d values) reproduce the base artifact exactly; 768 leaves compared, 0 differences, written to causal.json"
+    },
+    {
+      "command": "bash experiments/gpu-sim-etof/run.sh",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-etof/output.log",
+      "started_utc": "2026-12-09T23:26:29Z",
+      "ended_utc": "2026-12-09T23:35:53Z",
+      "what": "reviewed-regeneration replay in a disposable worktree: --write twice (both 884e3317..., equal to the committed artifact), --full rc=0, then gen_metrics.py --check: 26 drift leaf paths, removed fabric_band_robustness, causal 0/768, 39/39 prose tokens"
+    }
+  ]
+}
