@@ -1,0 +1,18 @@
+{
+  "bead": "gpu-sim-eedx",
+  "gpu_used": false,
+  "cpu_only": true,
+  "why_no_gpu": "the subject is a lost update in a JSONL registry guarded by a file lock: concurrency between agent processes, no device, no kernel, no queue. A GPU would measure nothing.",
+  "jobs": [],
+  "ts_jobs": [],
+  "cpu_runs": [
+    {
+      "command": "bash experiments/gpu-sim-eedx/run.sh --measure",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-eedx/output.log",
+      "what": "five arms, one pytest process each: the DEFECT reproduced (a concurrent append erased by a whole-file rewrite) so the fix can be seen to bite; a record WAITS for the lock; unrecord waits for a writer holding it; many concurrent records all survive; and the rewrite is atomic and leaves no temp files behind"
+    }
+  ],
+  "wall_bound_s": 300,
+  "wall_bound_note": "five pytest processes over throwaway registries run in ~3 s (measured twice); the bound is 100x that so a hung arm is caught rather than waited on"
+}

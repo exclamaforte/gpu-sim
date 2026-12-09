@@ -5,7 +5,7 @@ Registry lives in the MAIN checkout's .lab/tmp/appendonly-worktrees.jsonl so a
 leaked tree cannot take its own record with it. One JSON object per line
 (append-only) so concurrent recorders do not clobber each other.
 """
-import argparse, json, os, subprocess, sys, time
+import argparse, contextlib, fcntl, json, os, subprocess, sys, time
 from pathlib import Path
 
 def main_root():
@@ -34,6 +34,27 @@ def starttime_of(pid):
     except (OSError, ValueError, IndexError):
         return None
 
+@contextlib.contextmanager
+def registry_lock():
+    """Serialize every read-modify-write of the registry (gpu-sim-eedx).
+
+    The registry is SHARED (main checkout's .lab/tmp) and the file is rewritten whole by
+    unrecord/reap, so two agents' suites could interleave: B appends a record between A's
+    read and A's truncating write, and A's write erases B's LIVE line -- measured as
+    ['/a'] from ['/a'] + a concurrent '/b'. Dropping a live record makes a leaked tree
+    invisible to the next reap, which is the exact failure the registry exists to prevent.
+    """
+    rp = registry_path()
+    rp.parent.mkdir(parents=True, exist_ok=True)
+    lock = rp.with_name(rp.name + ".lock")
+    with open(lock, "a+") as lf:
+        fcntl.flock(lf.fileno(), fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(lf.fileno(), fcntl.LOCK_UN)
+
+
 def read_records():
     rp = registry_path()
     if not rp.is_file():
@@ -48,11 +69,20 @@ def read_records():
     return out
 
 def write_records(records):
+    """Rewrite the registry ATOMICALLY (temp file + os.replace).
+
+    Callers hold registry_lock(). The rename means a reader (or a crash) never sees a
+    half-truncated registry, which the old `open(rp, "w")` could leave behind.
+    """
     rp = registry_path()
     rp.parent.mkdir(parents=True, exist_ok=True)
-    with open(rp, "w") as f:
+    tmp = rp.with_name(rp.name + ".tmp.%d" % os.getpid())
+    with open(tmp, "w") as f:
         for r in records:
             f.write(json.dumps(r) + "\n")
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, rp)
 
 def cmd_record(args):
     if getattr(args, "repo", None):
@@ -60,10 +90,13 @@ def cmd_record(args):
     rp = registry_path()
     rp.parent.mkdir(parents=True, exist_ok=True)
     rec = {"path": args.path, "pid": args.pid, "starttime": starttime_of(args.pid)}
-    with open(rp, "a") as f:
-        f.write(json.dumps(rec) + "\n")
-        f.flush()
-        os.fsync(f.fileno())
+    # eedx: the append participates in the same lock, so it cannot land between another
+    # writer's read and its truncating rewrite
+    with registry_lock():
+        with open(rp, "a") as f:
+            f.write(json.dumps(rec) + "\n")
+            f.flush()
+            os.fsync(f.fileno())
     print(f"recorded: {args.path}")
     return 0
 
@@ -73,13 +106,14 @@ def cmd_unrecord(args):
     rp = registry_path()
     if not rp.is_file():
         return 0
-    try:
-        records = read_records()
-    except Exception as e:
-        print(f"appendonly: corrupt registry {rp}: {e}", file=sys.stderr)
-        return 1
-    records = [r for r in records if r.get("path") != args.path]
-    write_records(records)
+    with registry_lock():
+        try:
+            records = read_records()
+        except Exception as e:
+            print(f"appendonly: corrupt registry {rp}: {e}", file=sys.stderr)
+            return 1
+        records = [r for r in records if r.get("path") != args.path]
+        write_records(records)
     return 0
 
 def cmd_reap(args):
@@ -89,6 +123,11 @@ def cmd_reap(args):
     if not rp.is_file():
         print("no recorded append-only worktrees")
         return 0
+    with registry_lock():
+        return _reap_locked(args, rp)
+
+
+def _reap_locked(args, rp):
     try:
         records = read_records()
     except Exception as e:
