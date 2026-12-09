@@ -494,6 +494,38 @@ class TestLedgerNodeIds(unittest.TestCase):
         assert rc == 0, out
         assert "SKIPPED" not in out, out
 
+    def test_t108_prose_only_mention_is_not_coverage(self):
+        """gpu-sim-t108 negative control: a bound test that only NAMES the checker in
+        prose must not count as coverage.
+
+        The widened detector (the t108 fix) also matches the checker's name in prose,
+        a documented latent false positive.  This arm pins the CONSEQUENCE: a
+        prose-only module does not exercise the mutated fold, so the plant cannot
+        bite, and the row is refused for what it is ("mutation ... did not fail")
+        instead of being read as a plant certificate.  Without this arm the widened
+        text rule could silently widen coverage.
+        """
+        def plant(wt):
+            (wt / "tests" / "test_t108_prose_only.py").write_text(
+                '"""This module mentions check_append_only.py in prose only; it never '
+                'imports or runs it."""\n'
+                "\n"
+                "def test_prose_only_mention():\n"
+                "    assert True\n")
+            (wt / "tests" / "fs2y_ledger.d" / "plant_t108_prose_only.json").write_text(
+                json.dumps({
+                    "name": "plant_t108_prose_only",
+                    "beads": ["gpu-sim-t108"],
+                    "state": "passing",
+                    "test": "tests/test_t108_prose_only.py::test_prose_only_mention",
+                    "bound_calls": 1,
+                    "mutation": "t108_string_assembly",
+                    "verification": "mutation_plant",
+                }, indent=2) + "\n")
+        rc, out = run_script(cheap=False, rows="plant_t108_prose_only", plant=plant)
+        assert rc != 0, "a prose-only bound test must not be accepted as coverage"
+        assert "did not fail" in out, out
+
 
 import json as _json
 

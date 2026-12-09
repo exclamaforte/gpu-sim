@@ -211,6 +211,30 @@ EXEMPT_ROWS = {
     "lcnu_spawn_fix": "fork->spawn context change; plant cannot reproduce full-suite flakiness in isolation",
 }
 
+# Self-reference refusals waived for rows whose BOUND NODE is an in-process test OF the
+# checker while the MODULE-level execution detector -- which cannot see which node runs --
+# flags the module anyway (gpu-sim-t108's auditable door).  sxtg's ruling admits an
+# in-process load that calls the checker's functions, and a mutation that edits the
+# checker there is the ordinary mutation-testing pattern.  The detector walks the whole
+# module, so a SIBLING test that spawns the checker (p4dw) or a helper that assembles its
+# path (zw79/6vc1's _checker_path) makes the bound node look like an execution.  The
+# exception is recorded HERE, with the reason and the bead, instead of re-spelling the
+# path -- so the next author is told which door to use rather than inventing a third
+# spelling trick.  Only the refusal is waived: the plant still runs, and the row still
+# has to fail by assertion.  Adding a name is a PI decision, like EXEMPT_ROWS.
+SELF_REFERENCE_EXEMPT = {
+    "p4dw_mutation_safety": (
+        "gpu-sim-p4dw: bound node test_signal_restore has a driver import the checker "
+        "in-process; the exec flag comes from SIBLING dirty-check tests that spawn it"),
+    "zw79_self_service": (
+        "gpu-sim-zw79: bound node test_selfservice_refused loads the checker in-process "
+        "via _checker_path()/_load(); the exec flag is that helper plus the clone's git "
+        "subprocesses"),
+    "6vc1_integration_tree": (
+        "gpu-sim-6vc1: binds the same in-process node as zw79, with a second mutation "
+        "anchor in check_grandfather_self_service"),
+}
+
 # Positive-only rows, grandfathered (gpu-sim-55sb). A row that cannot fail is not
 # evidence: it records that something was checked when nothing was. These six rows
 # landed before the rule existed and bind REAL product tests with mutation 'n/a'.
@@ -621,12 +645,20 @@ def _module_references_checker(root, rel_path):
         src = open(full).read()
     except OSError:
         return False
-    if CHECKER_NAME in src:
+    if CHECKER_NAME in src or "check_append_only" in src:
         return True
     try:
         tree = ast.parse(src)
     except SyntaxError:
         return False
+    # gpu-sim-t108: the FILENAME need not appear as a literal. Two shipped rows build it
+    # at runtime -- ("check_append" + "_only.py"), inside os.path.join(...) -- and the
+    # text rule above cannot see that, so the module looked clean while it loaded the
+    # checker by path. _fold_str() resolves concatenation, constant f-strings and
+    # join/format over constants, so assembly is no longer invisible.
+    for value in (_fold_str(node) for node in ast.walk(tree)):
+        if value is not None and "check_append_only" in value:
+            return True
     for node in ast.walk(tree):
         if isinstance(node, (ast.Import, ast.ImportFrom)):
             names = []
@@ -640,6 +672,50 @@ def _module_references_checker(root, rel_path):
                 if n and "check_append_only" in n:
                     return True
     return False
+
+
+def _fold_str(node):
+    """Fold a string expression to its value, or None when it is not constant.
+
+    gpu-sim-t108: the self-reference rule used to look for the checker's FILENAME as a
+    literal, so `("check_append" + "_only.py")` -- measured in
+    tests/test_94pp_read_only_integration.py and load-bearing for two shipped rows --
+    assembled the name at runtime and the module looked clean. Concatenation, constant
+    f-strings, str.join over constants and os.path.join over constants are all folded
+    here, so assembly is not a spelling the rule cannot see.
+    """
+    if isinstance(node, ast.Constant):
+        return node.value if isinstance(node.value, str) else None
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+        left, right = _fold_str(node.left), _fold_str(node.right)
+        if left is None or right is None:
+            return None
+        return left + right
+    if isinstance(node, ast.JoinedStr):
+        parts = []
+        for value in node.values:
+            if isinstance(value, ast.Constant) and isinstance(value.value, str):
+                parts.append(value.value)
+            else:
+                return None            # an f-string with a substitution is not constant
+        return "".join(parts)
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+        if node.func.attr == "join" and node.args:
+            seq = node.args[0]
+            if isinstance(seq, (ast.List, ast.Tuple)):
+                items = [_fold_str(e) for e in seq.elts]
+                if items and all(i is not None for i in items):
+                    return str(node.func.value.value if isinstance(node.func.value, ast.Constant)
+                               else "").join(items)
+        if node.func.attr == "join":       # os.path.join("a", "b")
+            items = [_fold_str(a) for a in node.args]
+            if items and all(i is not None for i in items):
+                return os.path.join(*items)
+        if node.func.attr == "format" and isinstance(node.func.value, ast.Constant) \
+                and isinstance(node.func.value.value, str) and not node.args \
+                and not node.keywords:
+            return node.func.value.value
+    return None
 
 
 def _module_execs_checker(root, rel_path):
@@ -677,7 +753,6 @@ def _module_execs_checker(root, rel_path):
         # Unparseable: fall back to the conservative text rule.
         return CHECKER_NAME in src
 
-    name_consts, file_consts, loaded, exec_seen, spawns = set(), set(), set(), False, False
     # A DOCSTRING is prose, not a command: the module that documents this rule names
     # the checker in its own docstring, and so do several tests.
     doc_ids = set()
@@ -689,15 +764,45 @@ def _module_execs_checker(root, rel_path):
                     and isinstance(body[0].value, ast.Constant) \
                     and isinstance(body[0].value.value, str):
                 doc_ids.add(id(body[0].value))
+    folded = set()
     for node in ast.walk(tree):
-        if not (isinstance(node, ast.Constant) and isinstance(node.value, str)):
+        if isinstance(node, ast.Constant) and id(node) in doc_ids:
             continue
-        if id(node) in doc_ids:
-            continue
-        if "check_append_only" in node.value:
-            name_consts.add(id(node))
-        if CHECKER_NAME in node.value:
-            file_consts.add(id(node))
+        value = _fold_str(node)
+        if value is not None:
+            folded.add(value)
+    file_consts = {v for v in folded if CHECKER_NAME in v}
+    loaded, loaded_names, exec_seen, spawns = set(), set(), False, False
+    # t108: fold through SIMPLE module-level bindings. tests/test_yy6o_integration_guard.py
+    # writes `SCRIPT = ROOT / "scripts" / ("check_append" + "_only.py")` and passes SCRIPT
+    # to spec_from_file_location, so the load's argument is a NAME and the folded path
+    # would otherwise look like an unexplained filename (i.e. an execution) the moment the
+    # concatenation became visible. One level of constant propagation keeps the
+    # import-vs-execute distinction on the AST instead of on a spelling.
+    # t108: which NAMES denote the checker. `SCRIPT = ROOT / "scripts" / ("check_append"
+    # + "_only.py")` cannot be folded (ROOT is not constant) but it unmistakably denotes
+    # the checker, and yy6o hands that name to spec_from_file_location -- an in-process
+    # load. Tracking names keeps the import-vs-execute distinction on the AST instead of
+    # on a spelling, which is what this rule has always promised.
+    def _mentions_checker(node):
+        for sub in ast.walk(node):
+            value = _fold_str(sub)
+            if value is not None and "check_append_only" in value:
+                return True
+        return False
+    bound, bound_frags = set(), {}
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Assign, ast.AnnAssign)):
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            value = getattr(node, "value", None)
+            if value is None or not _mentions_checker(value):
+                continue
+            frags = {v for sub in ast.walk(value) for v in [_fold_str(sub)]
+                     if v is not None and "check_append_only" in v}
+            for t in targets:
+                if isinstance(t, ast.Name):
+                    bound.add(t.id)
+                    bound_frags.setdefault(t.id, set()).update(frags)
     for node in ast.walk(tree):
         if not isinstance(node, ast.Call):
             continue
@@ -707,16 +812,24 @@ def _module_execs_checker(root, rel_path):
             fname = func.id
         elif isinstance(func, ast.Attribute):
             fname = func.attr
-        inner = [sub for arg in node.args + [kw.value for kw in node.keywords]
-                 for sub in ast.walk(arg)
-                 if isinstance(sub, ast.Constant) and id(sub) in name_consts]
+        args = node.args + [kw.value for kw in node.keywords]
+        pieces = [value for arg in args for sub in ast.walk(arg)
+                  for value in [_fold_str(sub)]
+                  if value is not None and "check_append_only" in value]
+        names = {arg.id for arg in args if isinstance(arg, ast.Name)} & bound
+        inner = pieces
         if fname == "spec_from_file_location":
             # Loading the MODULE OBJECT by path: an import, even with the path written
             # out (tests/test_yy6o_integration_guard.py and the probes in
             # tests/test_append_only.py do exactly this).
-            loaded.update(id(c) for c in inner)
+            loaded.update(inner)
+            # a NAME bound to a checker expression that is handed to the loader is a
+            # load, so the fragments inside its definition are explained, not evidence
+            loaded_names.update(names)
+            for n in names:
+                loaded.update(bound_frags.get(n, ()))
         elif fname in ("exec", "eval", "compile", "system", "run", "Popen",
-                       "check_call", "check_output") and inner:
+                       "check_call", "check_output") and (inner or names):
             exec_seen = True
         if fname in ("run", "Popen", "check_call", "check_output", "system", "call",
                      "spawnl", "spawnv", "execv", "execvp", "execl"):
@@ -729,7 +842,10 @@ def _module_execs_checker(root, rel_path):
     # to the call directly -- tests/test_append_only.py is that shape).  A module with no
     # process API at all cannot run the checker, so a path literal there is an assertion
     # or a fixture (tests/test_sxtg_self_reference_rule.py is that shape).
-    return bool(file_consts - loaded) and spawns
+    # A checker fragment the AST cannot attribute to an in-process load, in a module that
+    # can spawn a process: fail closed (the command's argument is often a variable).
+    unloaded_names = bound - loaded_names
+    return bool((file_consts - loaded) or unloaded_names) and spawns
     loads_in_process = False
 
     def _names_checker(node):
@@ -1056,6 +1172,14 @@ def check_ledger_test_ids(root, only_rows=None, resolve_only=False):
                 # failure then arrives as the test's own assertion.  Editing the checker
                 # itself is the vacuous case the rule exists for, and it is refused HERE,
                 # where the mutated path is known.
+                if (name in SELF_REFERENCE_EXEMPT and _references_checker
+                        and _is_checker_file(mutated_path, root)):
+                    # t108's auditable door: only the structural refusal is waived, the
+                    # plant below still runs and still has to fail by assertion.
+                    print(f"row {name}: self-reference refusal waived "
+                          f"(gpu-sim-t108 auditable door): "
+                          f"{SELF_REFERENCE_EXEMPT[name]}", flush=True)
+                    _references_checker = False  # keep the refusal block below intact
                 if _references_checker and _is_checker_file(mutated_path, root):
                     errors.append(
                         f"ledger row {name!r}: target {target!r} is self-referential: the "

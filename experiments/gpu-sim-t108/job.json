@@ -1,0 +1,40 @@
+{
+  "bead": "gpu-sim-t108",
+  "branch": "lab/gpu-sim-t108",
+  "gpu_jobs": [],
+  "gpu_note": "CPU-only fix (the fs2y ledger's self-reference rule). No phase of this bead submits GPU work, so no gpqueue job id exists to cite; every arm is a source-level predicate or a pytest run, and the plant is replayed by the ledger walker in a disposable worktree.",
+  "cpu_runs": [
+    {
+      "name": "metrics",
+      "command": "bash experiments/gpu-sim-t108/run.sh",
+      "env": {
+        "CUDA_VISIBLE_DEVICES": ""
+      },
+      "started_at": "2026-12-09T12:43:43Z",
+      "finished_at": "2026-12-09T12:43:48Z",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-t108/output.log",
+      "observed": "9 computed metrics; metrics.json reproduced byte-for-byte"
+    },
+    {
+      "name": "ledger row replay (the plants must bite; the three doors are waived, not skipped)",
+      "command": "scripts/disposable_worktree.sh --commit HEAD -- python3 scripts/check_append_only.py --force --rows p4dw_mutation_safety,zw79_self_service,6vc1_integration_tree,t108_string_assembly",
+      "started_at": "2026-12-09T12:43:48Z",
+      "finished_at": "2026-12-09T12:44:05Z",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-t108/ledger-replay.log",
+      "observed": "all four plants bit (+68 t108_string_assembly, +25 zw79_self_service, +25 6vc1_integration_tree, -3 p4dw_mutation_safety); the three waivers printed their reasons; OK: append-only check passed (no unretired losses)"
+    },
+    {
+      "name": "full ledger walk at the submitted tip",
+      "command": "python3 scripts/check_append_only.py --dirty-ok",
+      "started_at": "2026-12-09T12:44:05Z",
+      "finished_at": "2026-12-09T12:52:48Z",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-t108/full-walk.log",
+      "observed": "OK: append-only check passed (no unretired losses); verification tally: plants 173/189, positive 16, collect 0, exempt 3"
+    }
+  ],
+  "tree": "7c250900141ff98761ae5ef4867f7e9c42b67a65",
+  "tree_note": "the code the evidence ran at, identified by TREE sha rather than by a branch commit sha: the landing rebase rewrites commit ids, a tree id survives it. git's own 'Preparing worktree (detached HEAD <sha>)' line is filtered out of ledger-replay.log for the same reason."
+}
