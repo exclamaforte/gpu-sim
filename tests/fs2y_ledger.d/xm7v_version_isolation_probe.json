@@ -1,0 +1,10 @@
+{
+  "name": "xm7v_version_isolation_probe",
+  "beads": ["gpu-sim-xm7v"],
+  "state": "passing",
+  "test": "doc-only",
+  "bound_calls": 1,
+  "mutation": "n/a",
+  "verification": "positive_only",
+  "exempt_reason": "doc-only result: this bead changes no code. Its evidence is a host-state search transcript (experiments/gpu-sim-xm7v/search.log plus NOTES.md), and its outcome is that the falsifier has no build to run in the permitted space; the retest condition is an artifact appearing, not a test that can be mutated. The doc-only sentinel is the ledger's own form for a row with no liveness test (fs2y_ledger.py validate_ledger; positive_only shape as in lcnu_spawn_fix)."
+}
