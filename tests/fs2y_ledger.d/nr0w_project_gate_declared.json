@@ -1,0 +1,12 @@
+{
+  "name": "nr0w_project_gate_declared",
+  "beads": [
+    "gpu-sim-nr0w"
+  ],
+  "state": "passing",
+  "test": "test_nr0w_project_gate_declared.ProjectGateTest.test_the_presubmit_declares_the_repo_deletion_checker",
+  "bound_calls": 1,
+  "mutation": "nr0w_project_gate_declared",
+  "verification": "mutation_plant",
+  "construct": "gpu-sim-nr0w: the presubmit RUNS this repo's own deletion checker because lab.gate.json names it (presubmit.project_gate), so ok is derived from a gate that ran at the submitted tip instead of from the harness's own free-text lint"
+}
