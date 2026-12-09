@@ -1,0 +1,205 @@
+gpu-sim-qfgy: the launch floor's spread, measured once per session
+
+arms: 12 measured, 12 passed (12 passed)
+ledger rows: qfgy_session_floor
+
+contract: experiments/gpu-sim-8zqr/measure.py (sha 69e97da6cb94), residual 1.184 us (20261206t234955-423de90d), factor 5
+session SIGMA (a sigma, never a threshold) -- artifact corpus job 20261202t122702-990b9d47: 1.043750 us under session_mad_floor, which is BELOW the 1.184 us residual, so the residual BINDS there and the live-contract THRESHOLD is 5 * 1.184 = 5.920000 us. The pair's AFTER limb is a DIFFERENT session: sigma 1.280966 us, ABOVE the residual, so there the sigma binds and the threshold is 6.404832 us
+
+ARM OF RECORD (job 20261206t144146-490d27ec):
+  (i)   INSTRUMENT COMPARISON, superseded table: 15/56 -> 11/56  (NOT admission)
+  (ii)  ADMISSION, live contract (1.184 us floor): 13/56 -> 11/56
+  (iii) EVIDENCE, the deleted table's 78 us: 0/56 -> 0/56  (NOT admission)
+  HEADLINE: 11 of 56 cells admit under the live contract, and NONE of those 11 is within the 40 us budget: they run at 45.02-48.06 us. ADMISSION AND BUDGET ARE DISJOINT at these work levels -- a cell here can clear the noise floor or stay inside the budget, not both. gpu-sim-ptr5's m=32/64 arms are the only cells that could be both; that is the critical path, not a refinement.
+
+superseded corpus (job 20261202t122702-990b9d47): 2/56 pre-fix mixed unit -> 1/56 live contract
+old corpus (job 20261103t102403-9457806c): 3/56 pre-fix -> 1/56 live contract
+
+stability: the estimator is stable: within-sigma spread across cells 1023.6% (pre-fix per-cell p95) -> 0.0% (one session sigma, 1.043750 us). The THRESHOLD's spread is 0.0% in BOTH session-estimator populations, but not for the same reason, and the identity the PI asked to be named once is threshold = LAUNCH_FACTOR * max(sigma, residual): (a) the pair's AFTER limb has sigma 1.280966 us, which is ABOVE the measured residual 1.184 us, so max() is the sigma, the residual cannot bind, and the threshold (6.404832 us) shares the sigma's spread (0.0%); (b) the artifact's own corpus has sigma 1.043750 us, which is BELOW 1.184 us, so THERE THE RESIDUAL BINDS: its live-contract threshold is 5 * 1.184 = 5.920000 us, constant because the residual is a constant, not because the sigma is (0.0%); in the mixed-unit limb of the same corpus the residual is 0.078 us and does not bind, so that limb's threshold is 5 * sigma. The same identity is why the 16:46 retraction was right AT THE TABLE'S FLOOR (there 4-78 us bound in every cell, so the threshold spread was the table's spread) and why 0.0% is right at the measured floor: the two claims are about two different floors, not two readings of one number. The per-cell p95 limb keeps 841.9% / 1023.6%.
+
+METRICS JSON:
+{
+  "bead": "gpu-sim-qfgy",
+  "arms_measured": 12,
+  "tests_passed": 12,
+  "arms_summary": "12 passed",
+  "ledger_rows": [
+    "qfgy_session_floor"
+  ],
+  "contract": {
+    "measure_py": "experiments/gpu-sim-8zqr/measure.py",
+    "measure_py_sha256_12": "69e97da6cb94",
+    "launch_factor": 5.0,
+    "residual_us": 1.184,
+    "residual_measured_by": "experiments/gpu-sim-6ofy (gpqueue job 20261206t234955-423de90d)",
+    "residual_job_id": "20261206t234955-423de90d",
+    "residual_size_table": "DELETED (gpu-sim-6ofy): nearest_residual accepts a size and IGNORES it; the five-point ms table it replaced is quoted in this generator as SUPERSEDED_TABLE_MS for the PRE-FIX limb only",
+    "unit_rule": "both operands of max() are MICROSECONDS; the measured floor is 1.184 us and the contract asserts residual >= 1.0 at the comparison, which is the ms-as-us signature this bead filed",
+    "derivation": "every residual_us/threshold_us/admission in this record is recomputed from the committed kernel_us, within_us/session sigma and size through this contract; the corpora's stored derived columns are PRE-FIX (mixed unit) and are not read"
+  },
+  "arm_of_record": {
+    "population": "the BEFORE/AFTER pair on the SAME 56 divergent_branch cells, one session per estimator; the pair's own rows are committed as pair_20261206_{before,after}.jsonl",
+    "job_id": "20261206t144146-490d27ec",
+    "pair_file": "experiments/gpu-sim-qfgy/pair_20261206.json",
+    "rows": [
+      {
+        "label": "INSTRUMENT COMPARISON -- SUPERSEDED table, mixed unit common to both limbs (NOT admission)",
+        "contract": "pre-fix: the deleted table's ms value used as us",
+        "before": {
+          "estimator": "warm_min_floor",
+          "admitted": 15,
+          "of": 56,
+          "threshold_us_median": 10.212766,
+          "session_sigma_us": null,
+          "session_sigma_note": "NONE: this limb is PER-CELL p95, so no pooled session sigma exists; its thresholds are its own per-cell sigmas times the factor",
+          "within_sigma_spread_pct": 841.9
+        },
+        "after": {
+          "estimator": "session_mad_floor",
+          "admitted": 11,
+          "of": 56,
+          "threshold_us_median": 6.404832,
+          "session_sigma_us": 1.280966,
+          "within_sigma_spread_pct": 0.0
+        },
+        "valid_finding": "the p95-at-n=20 estimator's 842%-spread instrument admitted four extra cells BY ACCIDENT; the 15-vs-11 difference is the estimator's effect, not a regression caused by the fix",
+        "population_and_job_id": "56 cells, sizes 1M-16M, one session per estimator, job 20261206t144146-490d27ec"
+      },
+      {
+        "label": "ADMISSION UNDER THE LIVE CONTRACT (measured launch floor, RESIDUAL_US)",
+        "contract": "live: residual_us = RESIDUAL_US = 1.184 (ignores size)",
+        "before": {
+          "estimator": "warm_min_floor",
+          "admitted": 13,
+          "of": 56
+        },
+        "after": {
+          "estimator": "session_mad_floor",
+          "admitted": 11,
+          "of": 56
+        },
+        "why": "with the measured floor the residual does not bind (1.184 us < every session sigma here), so the threshold is the session sigma times the factor: 5 * 1.280966 = 6.405 us for the AFTER limb, and the 11 cells at 45.02-48.06 us clear it. The BEFORE limb's per-cell p95 sigmas do not share a value, so its own admission is 13/56 at the same contract -- the estimator difference, now as admission.",
+        "threshold_stats": {
+          "threshold_min_us": 6.405,
+          "threshold_median_us": 6.405,
+          "threshold_max_us": 6.405,
+          "threshold_spread_pct": 0.0
+        },
+        "budget": {
+          "budget_us": 40.0,
+          "admitted": 11,
+          "of": 56,
+          "within_budget": 0,
+          "admitted_kernel_min_us": 45.024,
+          "admitted_kernel_max_us": 48.064,
+          "admitted_kernel_median_us": 46.208
+        },
+        "population_and_job_id": "56 cells, sizes 1M-16M, job 20261206t144146-490d27ec"
+      },
+      {
+        "label": "EVIDENCE FOR THE TABLE'S DELETION -- its own 0.078 ms read honestly as 78 us (NEVER admission, NEVER the headline)",
+        "contract": "the deleted table's value as a residual override (78.0 us)",
+        "before": {
+          "admitted": 0,
+          "of": 56
+        },
+        "after": {
+          "admitted": 0,
+          "of": 56
+        },
+        "why": "5 * 78 us = 390 us against kernels of 45-48 us: ZERO cells on both limbs. This is the number that refuted the table, and it is kept for exactly that -- the PI's item C. It is produced by RESIDUAL OVERRIDE, not by the live contract, because the live contract no longer contains 78 us anywhere.",
+        "population_and_job_id": "56 cells, sizes 1M-16M, job 20261206t144146-490d27ec"
+      }
+    ],
+    "headline": "11 of 56 cells admit under the live contract, and NONE of those 11 is within the 40 us budget: they run at 45.02-48.06 us. ADMISSION AND BUDGET ARE DISJOINT at these work levels -- a cell here can clear the noise floor or stay inside the budget, not both. gpu-sim-ptr5's m=32/64 arms are the only cells that could be both; that is the critical path, not a refinement.",
+    "withdrawn_claims": [
+      {
+        "quoted": "the 842% spread was the artifact and the 11/56 is a REAL PROPERTY OF THE ARMS (PI ruling, 2026-12-06 14:54)",
+        "status": "RETRACTED by the PI himself (2026-12-06 16:46). What survives from it is the estimator finding: the 842%-spread p95 instrument admitted four extra cells by accident. What does not survive is the CAUSAL reading of the 11: at 14:54 the PI treated 11 as the arms' own property, and at 16:46 he withdrew that and read 11 as an artifact of the mixed unit."
+      },
+      {
+        "quoted": "with the unit corrected, the pair admits 0/56 -- 5 * 27us = 135us against kernels of 45-48us (PI ruling, 2026-12-06 16:46)",
+        "status": "RETRACTED (this rework, 2026-12-07): 27 us was the DELETED TABLE's 16 MiB value (0.027 ms). With gpu-sim-6ofy's MEASURED floor the residual is 1.184 us and 5 * 1.184 = 5.92 us, so the same 45-48 us kernels clear the noise floor and the AFTER limb admits 11/56 -- the number the 14:54 ruling had, for the wrong reason, and denied at 16:46, for a reason that a deleted constant supplied. Both sentences are kept here because the correction is the finding: the same 78 us constant was wrong in BOTH directions (0.078 as microseconds is too small; 0.078 ms as 78 us is too large), so any ruling computed with it inherited one error or the other."
+      }
+    ]
+  },
+  "superseded_corpus": {
+    "label": "SUPERSEDED-WITH-REASON -- pre-contract-fix, mixed unit; it is a different instrument reading, kept labelled, and it does not appear in any sentence that summarises current admission",
+    "population": "56 divergent_branch cells of build_div_v2, PER-CELL p95 estimator, sizes 1M-16M, one session's rows in experiments/gpu-sim-u5r4/measured_rows_v2_sessionfloor.jsonl",
+    "job_id": "20261202t122702-990b9d47",
+    "session_sigma_us": 1.04375,
+    "session_sigma_note": "SIGMA of that corpus's ONE session (PER-CELL p95 estimator). Its threshold is LAUNCH_FACTOR * sigma, quoted in pre_fix below; this field is never the threshold",
+    "pre_fix": {
+      "admitted": 2,
+      "of": 56,
+      "threshold_us": 5.218752,
+      "contract": "mixed unit (the deleted table's 0.078 us)"
+    },
+    "unit_correct": {
+      "admitted": 1,
+      "of": 56,
+      "threshold_stats": {
+        "threshold_min_us": 5.92,
+        "threshold_median_us": 5.92,
+        "threshold_max_us": 5.92,
+        "threshold_spread_pct": 0.0
+      }
+    }
+  },
+  "old_corpus": {
+    "population": "56 divergent_branch cells of build_div_v2, PER-CELL p95 estimator, the pre-fix rows in experiments/gpu-sim-u5r4/measured_rows_v2.jsonl",
+    "job_id": "20261103t102403-9457806c",
+    "session_sigma_us": null,
+    "session_sigma_note": "PER-CELL p95 rows: this corpus has no pooled session sigma at all, which is exactly the estimator this bead replaced",
+    "pre_fix": {
+      "admitted": 3,
+      "of": 56,
+      "threshold_stats": {
+        "threshold_min_us": 2.869,
+        "threshold_median_us": 10.091,
+        "threshold_max_us": 106.164,
+        "threshold_spread_pct": 1023.614
+      }
+    },
+    "unit_correct": {
+      "admitted": 1,
+      "of": 56,
+      "threshold_stats": {
+        "threshold_min_us": 5.92,
+        "threshold_median_us": 10.091,
+        "threshold_max_us": 106.164,
+        "threshold_spread_pct": 993.383
+      }
+    }
+  },
+  "stability_statement": "the estimator is stable: within-sigma spread across cells 1023.6% (pre-fix per-cell p95) -> 0.0% (one session sigma, 1.043750 us). The THRESHOLD's spread is 0.0% in BOTH session-estimator populations, but not for the same reason, and the identity the PI asked to be named once is threshold = LAUNCH_FACTOR * max(sigma, residual): (a) the pair's AFTER limb has sigma 1.280966 us, which is ABOVE the measured residual 1.184 us, so max() is the sigma, the residual cannot bind, and the threshold (6.404832 us) shares the sigma's spread (0.0%); (b) the artifact's own corpus has sigma 1.043750 us, which is BELOW 1.184 us, so THERE THE RESIDUAL BINDS: its live-contract threshold is 5 * 1.184 = 5.920000 us, constant because the residual is a constant, not because the sigma is (0.0%); in the mixed-unit limb of the same corpus the residual is 0.078 us and does not bind, so that limb's threshold is 5 * sigma. The same identity is why the 16:46 retraction was right AT THE TABLE'S FLOOR (there 4-78 us bound in every cell, so the threshold spread was the table's spread) and why 0.0% is right at the measured floor: the two claims are about two different floors, not two readings of one number. The per-cell p95 limb keeps 841.9% / 1023.6%.",
+  "admission_statement": "11 of 56 cells admit under the live contract (AFTER limb; the BEFORE limb at the same contract admits 13) and NONE of the 11 is within the 40 us budget: the admitted cells are 45.02-48.06 us. Admission and budget are disjoint at these work levels; gpu-sim-ptr5 (m=32/64 arms) is the only path to a cell that is both.",
+  "admission_scope_note": "every figure above carries its population, floor and gpqueue job id. THREE counts are in this record and only ONE is admission: 15-vs-11 is the INSTRUMENT COMPARISON on the superseded table (arm_of_record.rows[0]), 13-vs-11 is ADMISSION under the live contract (rows[1]), and 0/56 at 78 us is the EVIDENCE that the deleted table was wrong (rows[2]). The pre-fix mixed-unit counts (3/56, 2/56) are labelled as such and none of them is the current admission.",
+  "session_sigma_us": 1.04375,
+  "session_sigma_population": "SIGMA, not a threshold: the artifact's own 56-cell corpus, job 20261202t122702-990b9d47, ONE session under the PER-CELL p95 estimator. Its mixed-unit threshold is 5.218752 us and its live-contract threshold is 5.920000 us -- both named threshold_* elsewhere in this record, neither equal to this field",
+  "threshold_us_new": 5.92,
+  "threshold_spread_pct_new": 0.0,
+  "estimators_new": [
+    "session_mad_floor"
+  ],
+  "cells_new": 56,
+  "cells_admit_new": 1,
+  "kernel_us_median_new": 1.696,
+  "unit_correction": {
+    "what": "the residual table was milliseconds and was max()'d against microseconds and stored as residual_us, so a 0.078 ms floor bound as 0.078 us -- 1000x too small. gpu-sim-6ofy then DELETED the table: the residual is now the measured launch floor (1.184 us), which is what this record reads",
+    "fix": "RESIDUAL_US = 1.184 (gpu-sim-6ofy, job 20261206t234955-423de90d); nearest_residual(n) accepts n and ignores it; the contract asserts residual >= 1.0 at the comparison, so an ms value used as us fails; the arms pin 1.184 us and 5 * 1.184 = 5.92 us on a tight session",
+    "measured_inputs_untouched": [
+      "kernel_us",
+      "within_std_us",
+      "session_within_us",
+      "size"
+    ],
+    "derived_columns": [
+      "residual_us",
+      "threshold_us",
+      "target_usable"
+    ],
+    "corpus_files": "unchanged; their derived columns are pre-fix and this record does not read them"
+  },
+  "gate": "none -- this record claims no gate result: the gate is run by the PI at the branch head named in the bead's comment. Every field here is recomputed from committed row bytes by gen_metrics.py, so a hash cited in this file would be stale as soon as the record is regenerated; no gate run was made on this branch by the implementer (the PI fires them), and the file carries no host state. Device inputs are cited by gpqueue job id."
+}

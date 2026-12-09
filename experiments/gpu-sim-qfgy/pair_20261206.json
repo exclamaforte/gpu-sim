@@ -1,0 +1,105 @@
+{
+  "before": {
+    "side": "before",
+    "estimator": "warm_min_floor (per-cell p95 at n=20 = the maximum sample)",
+    "rows": 56,
+    "admitted": 15,
+    "of": 56,
+    "threshold_us_median": 10.2128,
+    "threshold_spread_pct": 841.9,
+    "contract": "PRE-FIX MIXED UNIT: the residual table is milliseconds and was compared as if microseconds",
+    "row_file": "experiments/gpu-sim-qfgy/pair_20261206_before.jsonl"
+  },
+  "after": {
+    "side": "after",
+    "estimator": "session_mad_floor (one warm empty series per session, 1.4826*MAD)",
+    "rows": 56,
+    "admitted": 11,
+    "of": 56,
+    "threshold_us_median": 6.4048,
+    "threshold_spread_pct": 0.0,
+    "contract": "PRE-FIX MIXED UNIT: the residual table is milliseconds and was compared as if microseconds",
+    "row_file": "experiments/gpu-sim-qfgy/pair_20261206_after.jsonl"
+  },
+  "statement": "INSTRUMENT COMPARISON ON THE PRE-FIX FLOOR (mixed unit common to both limbs): BEFORE admits 15/56, AFTER admits 11/56. This is the valid estimator finding -- the before estimator's p95 at n=20 IS the maximum sample, so one slow launch set each cell's threshold and admitted four extra cells BY ACCIDENT; the after estimator pools one warm series per session and cannot be moved by a single sample. A 15-vs-11 difference produced by an 842%-spread instrument is not a measurement of anything.",
+  "job_id": "20261206t144146-490d27ec",
+  "unit_correct_admission": {
+    "label": "ADMISSION UNDER THE LIVE CONTRACT (gpu-sim-6ofy's measured launch floor, RESIDUAL_US = 1.184 us)",
+    "before": {
+      "admitted": 13,
+      "of": 56
+    },
+    "after": {
+      "admitted": 11,
+      "of": 56
+    },
+    "why": "with the MEASURED floor the residual does not bind (1.184 us is smaller than every session sigma here), so every cell's threshold is 5 * its own sigma; the AFTER limb's one session sigma (1.280966 us) makes that 6.404832 us for every cell, and the 11 cells at 45.02-48.06 us clear it. The BEFORE limb's per-cell p95 sigmas do not share a value and admit 13.",
+    "threshold_stats": {
+      "min_us": 6.405,
+      "median_us": 6.405,
+      "max_us": 6.405,
+      "spread_pct": 0.0
+    },
+    "budget": {
+      "budget_us": 40.0,
+      "admitted": 11,
+      "of": 56,
+      "within_budget": 0,
+      "admitted_kernel_min_us": 45.024,
+      "admitted_kernel_max_us": 48.064,
+      "reading": "ADMISSION AND BUDGET ARE DISJOINT: none of the 11 admitted cells is inside the 40 us budget"
+    },
+    "derivation": "recomputed from this job's own rows (kernel_us, within_us, size) through the live contract; no device re-run"
+  },
+  "shortfall": {
+    "admitted_median_kernel_us": 46.208,
+    "rejected_median_kernel_us": 3.168,
+    "rejected_reason": "below_threshold (all 45 rejected cells under the live contract)",
+    "families": "divergent_branch (the only family in this corpus)",
+    "why": "the arm's signal is bimodal: 11 cells run at 45.02-48.06 us (above the 6.405 us session threshold), 45 run at ~3.2 us (below the EMPTY KERNEL's own launch floor). The 11 clear the noise floor but exceed the 40 us budget, and the 45 are unmeasurable at any honest threshold: admission and budget are disjoint here. The fix for both is more WORK per cell (gpu-sim-ptr5/21no), not a lower floor."
+  },
+  "before_and_after_are_one_session_each": "BEFORE and AFTER each measured their own empty series in their own process; that is exactly the quantity whose between-process variance the session floor exists to stop propagating into every cell.",
+  "the_15_is_the_luck_inflated_predecessor": "READ THIS BEFORE COMPARING 15 WITH 11: 15 is NOT the better predecessor and 11 is NOT a regression caused by the fix. The before estimator was an 842%-across-cell-spread instrument -- p95 at n=20 is the maximum sample, so one slow launch set each cell's threshold -- and it happened to admit FOUR EXTRA CELLS BY ACCIDENT. A 15-vs-11 difference produced by an 842%-spread instrument is not a measurement of anything; the within-sigma spread of 0.0% under the session estimator is.",
+  "successor": {
+    "bead": "gpu-sim-ptr5",
+    "why": "an unmet acceptance files the successor rather than being absorbed into a lowered bar: the live contract admits 11 cells that are all outside the 40 us budget, so the only path to a cell that is BOTH is MORE WORK per cell (m=32/64 arms). gpu-sim-21no is the same direction."
+  },
+  "evidence_deleted_table_at_78us": {
+    "label": "EVIDENCE FOR THE TABLE'S DELETION -- its own 0.078 ms read honestly as 78 us (NEVER admission)",
+    "before": {
+      "admitted": 0,
+      "of": 56
+    },
+    "after": {
+      "admitted": 0,
+      "of": 56
+    },
+    "why": "5 * 78 us = 390 us against kernels of 45-48 us. This is the number that refuted the table and the number the PI's 16:46 ruling used; it is kept as evidence, never as the headline. It is a RESIDUAL OVERRIDE, because the live contract no longer contains 78 us anywhere."
+  },
+  "withdrawn_claims": [
+    {
+      "quoted": "the 842% spread was the artifact and the 11/56 is a REAL PROPERTY OF THE ARMS (PI ruling, 2026-12-06 14:54)",
+      "status": "RETRACTED by the PI himself (2026-12-06 16:46). The estimator finding survives; the causal reading of 11 at 14:54 does not."
+    },
+    {
+      "quoted": "with the unit corrected, the pair admits 0/56 -- 5 * 27us = 135us against kernels of 45-48us (PI ruling, 2026-12-06 16:46)",
+      "status": "RETRACTED by this rework (2026-12-07): 27 us was the DELETED TABLE's 16 MiB value. At the measured floor (1.184 us) the same kernels clear the noise floor and the AFTER limb admits 11/56. The same 78 us constant was wrong in BOTH directions, so a ruling computed with it inherited one error or the other."
+    }
+  ],
+  "headline": "11 of 56 cells admit under the live contract; NONE of those 11 is within the 40 us budget (45.02-48.06 us). Admission and budget are disjoint at these work levels.",
+  "quantities": {
+    "what the two numbers are, named separately (the PI's field-naming ruling)": {
+      "after_session_sigma_us": {
+        "value": 1.280966,
+        "population": "AFTER limb, 56 cells, ONE session, session_mad_floor estimator",
+        "kind": "SIGMA (robust_sigma_us over the pooled warm empty launches)"
+      },
+      "after_threshold_us": {
+        "value": 6.404832,
+        "population": "AFTER limb, 56 cells, ONE session",
+        "kind": "THRESHOLD = LAUNCH_FACTOR * max(sigma, residual) = 5 * 1.280966; the residual (1.184 us) does not bind"
+      },
+      "note": "The field this file used to carry, session_floor_us = 6.404832, was the THRESHOLD, not the floor: gpu-sim-qfgy's metrics.json used the SAME name for a SIGMA (1.04375, the artifact corpus's session). Both arithmetically right, one name for two quantities -- renamed here and there in ONE commit so no reader has to guess which is which."
+    }
+  }
+}

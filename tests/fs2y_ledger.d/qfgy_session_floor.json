@@ -1,0 +1,11 @@
+{
+  "name": "qfgy_session_floor",
+  "beads": [
+    "gpu-sim-qfgy"
+  ],
+  "state": "passing",
+  "test": "tests/test_qfgy_session_floor.py::QfgySessionFloorTest::test_every_cell_in_a_session_shares_one_threshold",
+  "bound_calls": 1,
+  "mutation": "qfgy_session_floor_dropped",
+  "verification": "mutation_plant"
+}

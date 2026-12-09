@@ -166,6 +166,27 @@ CONSUMERS = [
      "obtains_residual": "row['residual_us'] (line 41-47)",
      "moves_now": False,
      "why": "reads the column, never the constant; nothing moves until its rows are re-measured."},
+    {"path": "experiments/gpu-sim-qfgy/gen_metrics.py", "kind": "imports_constant",
+     "obtains_residual": "loads experiments/gpu-sim-8zqr/measure.py by path and calls "
+                         "nearest_residual(size), and records RESIDUAL_US / RESIDUAL_MEASURED_BY",
+     "moves_now": False,
+     "why": "PRODUCTION: it derives gpu-sim-qfgy's published admission counts. It reads no stored "
+            "residual_us column -- every threshold is recomputed from the rows' within_us and size "
+            "through the imported contract -- so nothing it writes depends on a copy of the table. The "
+            "deleted table appears in it ONLY as SUPERSEDED_TABLE_MS, quoted from measure.py's "
+            "provenance comment and labelled as the superseded instrument for the PRE-FIX limb (row i); "
+            "the unit-correct limbs call the contract. At RESIDUAL_US = 1.184 the residual does not "
+            "bind (every session sigma here is larger), so its counts move only when the ROWS move."},
+    {"path": "experiments/gpu-sim-qfgy/remeasure.sh", "kind": "cli_invoker",
+     "obtains_residual": "runs BOTH limbs as programs: `git show main:.../measure.py` into "
+                         "$QFGY_OUT/measure_before.py (BEFORE) and this tree's measure.py (AFTER)",
+     "moves_now": False,
+     "why": "NEW on this branch, so nothing it does MOVES: it is listed because the scan found it and "
+            "because its output is the one invoker's rows COMMITTED here. "
+            "the pair rows were measured before gpu-sim-6ofy landed, so their residual_us column is the "
+            "deleted table's 0.004-0.078. That is why the record re-derives every derived column through "
+            "the live contract instead of reading it, and why gen_metrics.py refuses the stored column. A "
+            "re-run today would record 1.184 in the AFTER limb and main's copy in the BEFORE limb."},
 ] + [
     {"path": p, "kind": "cli_invoker", "moves_now": False,
      "obtains_residual": "runs `python3 experiments/gpu-sim-8zqr/measure.py` as a program",

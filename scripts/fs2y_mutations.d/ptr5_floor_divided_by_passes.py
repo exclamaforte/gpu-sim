@@ -15,7 +15,7 @@ def apply(root):
     # same verdict line also appears in gate_decision, where `passes` is not in scope and a NameError
     # would fail the test for the wrong reason
     old = ("    if compute_bound:\n"
-           "        threshold = 5 * residual if residual > 0 else threshold\n"
+           "        threshold = LAUNCH_FACTOR * residual if residual > 0 else threshold\n"
            "    usable = (kernel_us >= threshold) and (not gc) and (kernel_us > 0)")
     if text.count(old) != 1:
         raise RuntimeError("ptr5_floor_divided_by_passes: the build_row verdict block is not where it "

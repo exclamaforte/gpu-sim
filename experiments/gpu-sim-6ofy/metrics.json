@@ -239,7 +239,7 @@
         "nearest_residual_call_sites": 4,
         "obtains_residual": "RESIDUAL_US (this commit's change)",
         "path": "experiments/gpu-sim-8zqr/measure.py",
-        "residual_reference_lines": 10,
+        "residual_reference_lines": 12,
         "why": "the constant IS this file; every row measure.py writes from now on carries residual_us = 1.184 instead of the deleted table's 0.004-0.078. Its committed rows are not rewritten: experiments/gpu-sim-8zqr/metrics.json is a closed record of run-time rows."
       },
       {
@@ -432,6 +432,24 @@
         "why": "reads the column, never the constant; nothing moves until its rows are re-measured."
       },
       {
+        "kind": "imports_constant",
+        "moves_now": false,
+        "nearest_residual_call_sites": 3,
+        "obtains_residual": "loads experiments/gpu-sim-8zqr/measure.py by path and calls nearest_residual(size), and records RESIDUAL_US / RESIDUAL_MEASURED_BY",
+        "path": "experiments/gpu-sim-qfgy/gen_metrics.py",
+        "residual_reference_lines": 30,
+        "why": "PRODUCTION: it derives gpu-sim-qfgy's published admission counts. It reads no stored residual_us column -- every threshold is recomputed from the rows' within_us and size through the imported contract -- so nothing it writes depends on a copy of the table. The deleted table appears in it ONLY as SUPERSEDED_TABLE_MS, quoted from measure.py's provenance comment and labelled as the superseded instrument for the PRE-FIX limb (row i); the unit-correct limbs call the contract. At RESIDUAL_US = 1.184 the residual does not bind (every session sigma here is larger), so its counts move only when the ROWS move."
+      },
+      {
+        "kind": "cli_invoker",
+        "moves_now": false,
+        "nearest_residual_call_sites": 0,
+        "obtains_residual": "runs BOTH limbs as programs: `git show main:.../measure.py` into $QFGY_OUT/measure_before.py (BEFORE) and this tree's measure.py (AFTER)",
+        "path": "experiments/gpu-sim-qfgy/remeasure.sh",
+        "residual_reference_lines": 0,
+        "why": "NEW on this branch, so nothing it does MOVES: it is listed because the scan found it and because its output is the one invoker's rows COMMITTED here. the pair rows were measured before gpu-sim-6ofy landed, so their residual_us column is the deleted table's 0.004-0.078. That is why the record re-derives every derived column through the live contract instead of reading it, and why gen_metrics.py refuses the stored column. A re-run today would record 1.184 in the AFTER limb and main's copy in the BEFORE limb."
+      },
+      {
         "kind": "cli_invoker",
         "moves_now": false,
         "nearest_residual_call_sites": 0,
@@ -553,7 +571,7 @@
       "why_false": "the grep substring 'import measure' also matches 'import measurement_stats' and 'import measure_contention'; none of the four references nearest_residual or a RESIDUAL table"
     },
     "regenerate": "python3 experiments/gpu-sim-6ofy/scan_consumers.py --write",
-    "sha256": "788c61903a8872ab2981161f0f2189a7af987058be85e59a66cbea0d12de21ac",
+    "sha256": "72c16c8e99edb5e5630faa58522c0fa12a4614ad6703094c28142834a5349871",
     "what": "every file that can see the launch residual, and what RESIDUAL_US = 1.184 does to it"
   },
   "corpus_shape": {

@@ -1,0 +1,36 @@
+{
+ "bead": "gpu-sim-qfgy",
+ "cpu_runs": [
+  {
+   "command": "bash experiments/gpu-sim-qfgy/run.sh --measure",
+   "exit_code": 0,
+   "log": "experiments/gpu-sim-qfgy/output.log",
+   "what": "the record itself: every number in metrics.json derived from committed rows, with the 11 arms executed inside this mode"
+  }
+ ],
+ "jobs": [
+  {
+   "command": "bash experiments/gpu-sim-qfgy/remeasure.sh (through scripts/gpu_run.sh; rows written to .lab/tmp/qfgy-gpu/)",
+   "exit_code": 0,
+   "job_id": "20261206t144146-490d27ec",
+   "log": "/home/gabe/.local/state/gpqueue/jobs/20261206t144146-490d27ec.log",
+   "what": "BEFORE/AFTER on the SAME 56 cells, one session per estimator; the pair's rows are committed as pair_20261206_before.jsonl and pair_20261206_after.jsonl so the unit-correct admission is re-derivable without a device"
+  }
+ ],
+ "note": "metrics.json is CPU-derived and byte-reproducible with the device hidden; the device runs are cited by queue job id (external state, verified by the pre-submit's gpqueue provenance check) and are not re-derived by the measuring mode. The corpora's stored residual_us/threshold_us/target_usable are PRE-FIX (mixed unit); the record recomputes those columns from kernel_us/within_us/size through the unit-corrected contract in experiments/gpu-sim-8zqr/measure.py.",
+ "superseded_jobs": [
+  {
+   "command": "bash scripts/gpu_run.sh 10m --log .lab/tmp/qfgy_measure.log --job-file .lab/tmp/qfgy_job.txt -L 'qfgy: session-floor sizescale (56 cells)' -- python3 experiments/gpu-sim-8zqr/measure.py --build-dir experiments/gpu-sim-u5r4/build_div_v2 --out experiments/gpu-sim-u5r4/measured_rows_v2_sessionfloor.jsonl",
+   "evidence_paths": [
+    "experiments/gpu-sim-u5r4/measured_rows_v2_sessionfloor.jsonl",
+    "experiments/gpu-sim-qfgy/device_run.log"
+   ],
+   "exit_code": 0,
+   "job_id": "20261202t122702-990b9d47",
+   "log": "experiments/gpu-sim-qfgy/device_run.log",
+   "store_record": "CLEARED -- the gpqueue store has no record for this id (0 files for 20261202t122702-990b9d47.*); the number this entry supports is retained and is re-derivable from the committed rows named in evidence_paths, not from the queue",
+   "superseded_reason": "its gpqueue store record was CLEARED (0 files for this id); the preset does not scan this key, and the number it supports is re-derivable from evidence_paths",
+   "what": "one session of the v2 contract's 56 in-range cells under the session-floor estimator; the rows it wrote are the record's only measured input"
+  }
+ ]
+}
