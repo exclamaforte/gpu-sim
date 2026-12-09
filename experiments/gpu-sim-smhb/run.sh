@@ -21,4 +21,11 @@ export CUDA_VISIBLE_DEVICES=
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
        VECLIB_MAXIMUM_THREADS=1 NUMEXPR_NUM_THREADS=1
 set -o pipefail
-python3 "$EXP/arm.py" "$@" 2>&1 | tee "$EXP/output.log"
+# gfs7m + the land-blocker rule: output.log is TRACKED, so its bytes must be a
+# function of the code, not of this run. The probe prints heap addresses (mr=0x...),
+# which change every execution; they are normalized here, at the only place that
+# writes the transcript (tee), so a re-execution reproduces byte-identical output
+# and a nested gate never sees 'worktree is dirty at start (output.log)'.
+python3 "$EXP/arm.py" "$@" 2>&1 \
+  | sed -E 's/0x[0-9a-fA-F]+/0x<addr>/g' \
+  | tee "$EXP/output.log"

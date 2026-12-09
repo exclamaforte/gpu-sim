@@ -165,8 +165,12 @@ def main(argv):
         ) % (rc, ok, fail, rc2, ok2, fail2)
         (NEW / "metrics.json").write_text(metrics)
         # gfs7m: cite the tree by a STABLE token, never the prunable worktree path.
-        print("wrote %s/experiments/gpu-sim-smhb/metrics.json"
-              % os.environ.get("LAB_TREE", "<tree>"))
+        # The token is a LITERAL, not $LAB_TREE: output.log is tracked, and a byte
+        # that depends on the environment makes the committed record move whenever
+        # the measuring mode is re-executed without that variable (measured: the
+        # hkro gate-scope tests abort on 'worktree is dirty at start
+        # (experiments/gpu-sim-smhb/output.log)').
+        print("wrote <tree>/experiments/gpu-sim-smhb/metrics.json")
     return 0
 
 
