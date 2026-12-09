@@ -5,14 +5,19 @@
  *
  * WHY THIS FILE EXISTS
  * --------------------
- * NCCL v2.32.6 does not dlsym the CUDA driver: every driver function it uses
- * is loaded through the RUNTIME's cudaGetDriverEntryPointByVersion()
- * (src/misc/cudawrap.cc; LOAD_SYM(cuMemGetHandleForAddressRange, 11070, 1) is
- * the one this bead cares about).  libfakegpu.so exported NO such symbol
- * (nm -D: 0 matches), so NCCL's dlsym failed, it fell back to the real
- * libcuda.so.1, and the real driver refused to export a dma-buf for memory
- * the fake runtime had allocated.  That is why 7q3w.3's dmabuf registration
- * counter never moved and 7q3w.6 had to keep the "NOT EXERCISED" predicate.
+ * The bead's words were "fake-runtime cudaGetDriverEntryPoint* forwarding", and
+ * 7q3w.6's note originally claimed NCCL loads its driver functions through the
+ * RUNTIME's cudaGetDriverEntryPointByVersion().  The branch MEASURED that false
+ * for the pinned wheel (NOTES.md "Mechanism correction"; 7q3w.6 NOTES.md:82):
+ * libnccl v2.32.6 embeds a static cudart (no libcudart dependency; local
+ * cudaGetDriverEntryPointByVersion/cudaMalloc symbols), and the runtime request
+ * log carries only the arm's own asks while NCCL's ~30 driver asks arrive at
+ * the fake DRIVER's cuGetProcAddress.  So this file is the APP-facing half of
+ * the surface -- the arm, and any app built against the fake runtime, asks the
+ * runtime for driver entry points -- and NCCL's own asks are answered by the
+ * fake driver's init/proc-address surface (src/fakecuda.c), never by our
+ * runtime.  The request log below is still what the bead's forwarding table is
+ * built from, and the exports are what make the arm's asks arrive here at all.
  *
  * WHAT IT DOES
  * ------------

@@ -14,9 +14,11 @@ copy of the build recipe is how an artifact stops being a function of the code
 under test, so there is exactly one copy.
 
 WHAT THIS MEASURES, and what it does NOT: the arm below stops just below NCCL.
-The NCCL-level arm (NCCL_DEBUG=INFO line) lives in experiments/gpu-sim-smhb/
-nccl_arm/ (see README there) and is a SEPARATE measurement, because the library
-that arm installs as libcudart has no forwarding surface to test yet.
+The NCCL-level arm (the `NCCL_DEBUG=INFO` line) is a SEPARATE measurement in
+experiments/gpu-sim-smhb/nccl/ (`nccl_gdr_arm.c` + `run_nccl_gdr_arm.sh`); its
+forwarding surface is implemented (`src/fakegpu_driverentry.c`) and exercised,
+and the measured wall is the pinned wheel's embedded cudart 13.0 rejecting the
+unsigned fake driver with 103 before registration (`nccl/nccl-arm-103.log`).
 """
 import os
 import re

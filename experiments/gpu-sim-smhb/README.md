@@ -45,23 +45,23 @@ merged unbuffered stream (`stdbuf -o0 ... 2>&1`, `check()` now flushes stdout) t
 order is init (memfd-backed) -> alloc -> ask -> export `base=0x700000000000
 memfd=3` -> a real fd. The pool was never empty.
 
-## What this does NOT measure: the NCCL-level arm
+## The NCCL-level arm: measured, and the wall
 
 The bead's acceptance items are at NCCL level (the `NCCL_DEBUG=INFO` line naming
-the GDR/dmabuf path). That arm is `experiments/gpu-sim-7q3w.3/gpu_arm.sh`: it runs
-two ranks of REAL libnccl with the verbs shim, the sysfs spoof and the repo's fake
-CUDA layer. Measured here with `nm -D --defined-only`:
+the GDR/dmabuf path). The two-rank arm is `experiments/gpu-sim-7q3w.3/gpu_arm.sh`;
+it runs two ranks of REAL libnccl with the verbs shim, the sysfs spoof and the
+repo's fake CUDA layer. The runtime forwarding this bead added is now in the
+SHIPPED `libfakegpu.so` (`src/fakegpu_driverentry.c`, in the `Makefile`'s
+`SRCS`), and the arm itself is `nccl/nccl_gdr_arm.c` run by
+`nccl/run_nccl_gdr_arm.sh`.
 
-    libfakegpu.so   237 exported symbols, 0 matching cudaGetDriverEntryPoint
-    libfakecuda.so   97 exported symbols, exports cudaGetDriverEntryPoint,
-                     cudaGetDriverEntryPointByVersion, cuMemGetHandleForAddressRange
-
-`gpu_arm.sh` installs **libfakegpu.so** as `libcudart.so.13` (that is the
-interposer built from `src/fakegpu_cuda.c`, which has `cudaMalloc` and the
-memfd-backed `fg_pool_*`, but no forwarding surface). So NCCL's dmabuf probe asks
-a library that cannot answer, and falls back -- which is exactly the silent gap
-the bead was filed for, now named at symbol level rather than suspected.
-
-Next step (the PI's enumeration-first rule): log every `cudaGetDriverEntryPoint`
-request BY NAME from the library that arm installs as the runtime, then implement
-the forwarding for the names NCCL actually asks for and re-run the two-rank arm.
+The decisive result is not "the forwarding is missing": the pinned wheel's
+embedded cudart 13.0 rejects the unsigned fake driver with `103` ("integrity
+checks failed") at `cudawrap.cc:370` BEFORE any registration is attempted
+(`nccl/nccl-arm-103.log`). That is UNMET-WITH-CAUSE (`metrics.json`
+`nccl_level_arm`), and the mechanism correction in NOTES.md explains why the
+bridge being ours does not reach the NCCL-level assertion on this wheel: NCCL
+embeds static cudart and its driver asks arrive at the fake driver's
+`cuGetProcAddress`, not at our runtime. The successor probe is `gpu-sim-xm7v`
+(no build with a dynamically-linked cudart is available in the permitted space;
+documented in that bead).
