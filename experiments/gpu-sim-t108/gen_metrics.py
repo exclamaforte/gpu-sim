@@ -88,7 +88,8 @@ def main(argv=None):
     text = json.dumps(metrics, indent=2, sort_keys=True) + "\n"
     if args.write:
         (ART / "metrics.json").write_text(text)
-        print(f"t108: wrote {ART / 'metrics.json'}")
+        # gfs7m: cite the tree by a STABLE token, never the (prunable) worktree path.
+        print(f"t108: wrote {os.environ.get('LAB_TREE', '<tree>')}/experiments/gpu-sim-t108/metrics.json")
     else:
         print(text, end="")
     return 0
