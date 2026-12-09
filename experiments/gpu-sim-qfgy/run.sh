@@ -8,9 +8,11 @@ set -euo pipefail
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 NUMEXPR_NUM_THREADS=1
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
-# scratch inside the repo: /tmp is a quota-limited tmpfs (gpu-sim-u6j5), and the scratch-reaper knows this pile
-mkdir -p "$ROOT/.lab/tmp/qfgy-tmp"
-export TMPDIR="$ROOT/.lab/tmp/qfgy-tmp"
+# scratch OUTSIDE every work tree (gpu-sim-89mu): a temp dir inside the repo is refused by conftest --
+# `git -C <subdir>` resolves to the repo that contains it, so a fixture that builds a "clean copy" under it
+# can read and MOVE the real refs. /tmp itself is a quota-limited tmpfs (gpu-sim-u6j5), so the guard's own
+# resolver is the one thing that knows where a safe scratch dir is on this box.
+export TMPDIR="$(python3 "$ROOT/scripts/gate_tmpdir.py")"
 export CUDA_VISIBLE_DEVICES=""
 case "${1:---verify}" in
   --measure) python3 "$HERE/gen_metrics.py" --write ;;
