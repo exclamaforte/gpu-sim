@@ -1074,6 +1074,16 @@ def check_ledger_test_ids(root, only_rows=None, resolve_only=False):
             continue
         if only_rows is not None and name not in only_rows:
             continue
+        if node == "doc-only":
+            # gpu-sim-xm7v: the harness's sanctioned no-test row (scripts/fs2y_ledger.py:
+            # "doc-only beads (no liveness test) use the sentinel 'doc-only' and skip
+            # module resolution entirely"), and the product guard
+            # tests/test_ledger_node_ids.py already skips this same sentinel. Without
+            # this skip the two ledger guards disagree -- the product guard passes the
+            # row and this resolver fails it as "unparseable node id 'doc-only'" -- so a
+            # doc-only bead can never land. A doc-only row has no node to resolve, no
+            # registered mutation and nothing to plant; its evidence is the transcript.
+            continue
         target, err = _normalize_ledger_node(node)
         if err:
             errors.append(f"ledger row {name!r}: {err}")

@@ -320,6 +320,29 @@ class TestLedgerNodeIds(unittest.TestCase):
         rc, out = run_script(resolve_node_ids=True)
         assert rc == 0, out
 
+    def test_doc_only_row_is_a_valid_target(self):
+        """'doc-only' is the harness sentinel for a row with no liveness test.
+
+        gpu-sim-xm7v's ledger row is that shape. The product guard
+        (tests/test_ledger_node_ids.py) already skips the sentinel; this pins
+        the append-only resolver to the same rule, so the two guards cannot
+        disagree and a doc-only bead can land.
+        """
+        def plant(wt):
+            (wt / "tests" / "fs2y_ledger.d" / "plant_doc_only.json").write_text(
+                json.dumps({
+                    "name": "plant_doc_only",
+                    "beads": ["gpu-sim-xm7v"],
+                    "state": "passing",
+                    "test": "doc-only",
+                    "bound_calls": 1,
+                    "mutation": "n/a",
+                    "verification": "positive_only",
+                    "exempt_reason": "plant: a row with no liveness test",
+                }, indent=2) + "\n")
+        rc, out = run_script(resolve_node_ids=True, plant=plant)
+        assert rc == 0, out
+
     def test_plant_class_qualified_module_level_fails(self):
         """Plant (a): class-qualified node for a module-level test must fail."""
         def plant(wt):
