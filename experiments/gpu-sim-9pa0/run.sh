@@ -66,8 +66,9 @@ note "run dir $RUN"
 case "$ARM" in
     1to1)  SPEC_KEY=1to1;  ARM_LABEL=1to1 ;;
     2to1)  SPEC_KEY=2to1;  ARM_LABEL=2to1 ;;
-    plant) SPEC_KEY=1to1;  ARM_LABEL=2to1 ;;   # THE BITE: table from 1:1, label says 2:1
-    *) fail "ARM must be 1to1|2to1|plant (got $ARM)" ;;
+    4to1)  SPEC_KEY=4to1;  ARM_LABEL=4to1 ;;   # the third point: crosses a 4:1 leaf
+    plant) SPEC_KEY=1to1;  ARM_LABEL=4to1 ;;   # THE BITE: table from 1:1, label says 4:1
+    *) fail "ARM must be 1to1|2to1|4to1|plant (got $ARM)" ;;
 esac
 python3 "$EXP/specs.py" --out "$RUN/specs" >/dev/null
 export GPUSIM_TOPOLOGY="$RUN/specs/spec_$SPEC_KEY.json"

@@ -1,0 +1,105 @@
+{
+ "counters": {
+  "branch1-vs-branch2": [
+   16,
+   16
+  ],
+  "branch1-vs-main1": [
+   16,
+   16
+  ],
+  "branch1-vs-main2": [
+   16,
+   16
+  ],
+  "branch2-vs-main1": [
+   16,
+   16
+  ],
+  "branch2-vs-main2": [
+   16,
+   16
+  ],
+  "main1-vs-main2": [
+   16,
+   16
+  ]
+ },
+ "failures": [],
+ "measured_nondeterminism": {
+  "control_payload_bytes_vary": true,
+  "control_payload_rings": [
+   "ring-0-7.bin",
+   "ring-1-0.bin",
+   "ring-2-1.bin",
+   "ring-3-2.bin",
+   "ring-4-3.bin",
+   "ring-5-4.bin",
+   "ring-6-5.bin",
+   "ring-7-6.bin"
+  ],
+  "data_payload_order_varies": true,
+  "masked_stdout_tokens": [
+   "run/tree absolute paths",
+   "host:pid:tid",
+   "0x pointers",
+   "proxy socket address:port",
+   "CPU core id",
+   "file mtime",
+   "timings floats",
+   "elapsed_s/busbw/spread"
+  ],
+  "note": "measured by the two same-tree repeat pairs; every cross-tree pair is required to stay inside this set, and the all-reduce DATA multiset per ring is required to be identical regardless of pair",
+  "other_files": [
+   "run/id.bin"
+  ],
+  "record_fields": [
+   "addr",
+   "dest_qpn",
+   "ready_ns",
+   "rkey",
+   "wr_id"
+  ]
+ },
+ "ring_data_multiset_mismatch": {
+  "branch1-vs-branch2": [],
+  "branch1-vs-main1": [],
+  "branch1-vs-main2": [],
+  "branch2-vs-main1": [],
+  "branch2-vs-main2": [],
+  "main1-vs-main2": []
+ },
+ "ring_records": {
+  "branch1-vs-branch2": [
+   22848,
+   22848
+  ],
+  "branch1-vs-main1": [
+   22848,
+   22848
+  ],
+  "branch1-vs-main2": [
+   22848,
+   22848
+  ],
+  "branch2-vs-main1": [
+   22848,
+   22848
+  ],
+  "branch2-vs-main2": [
+   22848,
+   22848
+  ],
+  "main1-vs-main2": [
+   22848,
+   22848
+  ]
+ },
+ "verdict": {
+  "counters_byte_identical": true,
+  "ok": true,
+  "ring_data_multiset_identical": true,
+  "ring_framing_identical": true,
+  "stdout_identical_after_mask": true
+ }
+}

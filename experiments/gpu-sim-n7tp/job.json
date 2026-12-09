@@ -1,0 +1,164 @@
+{
+ "bead": "gpu-sim-n7tp",
+ "cpu_only": false,
+ "gpu_used": true,
+ "jobs": [
+  {
+   "artifacts": [
+    "experiments/gpu-sim-n7tp/flagoff/report.json",
+    "experiments/gpu-sim-n7tp/flagoff/compare.log",
+    "experiments/gpu-sim-n7tp/flagoff/counters/"
+   ],
+   "command": "scripts/gpu_run.sh 10m --job-file .lab/tmp/n7tp-flagoff2.jobids --log .lab/tmp/n7tp-flagoff2.queue.log --job-record .lab/tmp/n7tp-flagoff2.jobrecord.json -L 'n7tp flag-off v2: branch 577df149 vs main a51c42d, 2x2 arms' -- setarch x86_64 -R bash experiments/gpu-sim-n7tp/flagoff/run.sh .lab/tmp/n7tp-flagoff2",
+   "exit_code": 0,
+   "job_id": "20261209t222730-f8e85612",
+   "job_record": {
+    "attempts": 1,
+    "canceled": false,
+    "command": [
+     "setarch",
+     "x86_64",
+     "-R",
+     "bash",
+     "experiments/gpu-sim-n7tp/flagoff/run.sh",
+     "/home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-n7tp/.lab/tmp/n7tp-flagoff2"
+    ],
+    "command_pid": 2911188,
+    "created_at": "2026-12-09T22:27:30+00:00",
+    "cwd": "/home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-n7tp",
+    "description": "n7tp flag-off v2: branch 577df149 vs main a51c42d\u2026",
+    "exit_code": 0,
+    "finished_at": "2026-12-09T22:32:52+00:00",
+    "gpu_index": "0",
+    "id": "20261209t222730-f8e85612",
+    "inbox_key": "lab-gpu-sim-implementer",
+    "kill_after_seconds": 30.0,
+    "kill_reason": null,
+    "lab": "gpu-sim",
+    "log": "/home/gabe/.local/state/gpqueue/jobs/20261209t222730-f8e85612.log",
+    "max_memory_bytes": 15449354240,
+    "max_runtime_seconds": 600.0,
+    "mean_gpu_util": 20.384615384615383,
+    "min_gpu_util": 10.0,
+    "min_gpu_util_source": "policy",
+    "oom_killed": false,
+    "peak_gpu_mem_mb": 7637.0,
+    "preempt_count": 0,
+    "preempt_grace_expired": false,
+    "preempt_requested_at": null,
+    "preempt_runtimes": [],
+    "preempt_stall": false,
+    "preemptible": false,
+    "recovery_count": 0,
+    "resume_next": false,
+    "signal": null,
+    "started_at": "2026-12-09T22:31:43+00:00",
+    "starting_at": "2026-12-09T22:31:43+00:00",
+    "state": "finished",
+    "submitter": {
+     "agent": "pi",
+     "agent_key": "lab-gpu-sim-implementer",
+     "cwd": "/home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-n7tp"
+    },
+    "timed_out": false,
+    "tmpdir": "/home/gabe/.local/state/gpqueue/tmp/20261209t222730-f8e85612",
+    "underuse_grace_seconds": 300.0,
+    "worker_pid": 2911184
+   },
+   "job_record_sha256": "edf9cab4d1cd67703ef8a8ccbffa596b83a003f654a4c3c37d9d3bf9b085368c",
+   "log": "/home/gabe/.local/state/gpqueue/jobs/20261209t222730-f8e85612.log",
+   "what": "THE FLAG-OFF MEASUREMENT: FOUR runs of the same 9pa0 ARM=1to1 workload -- branch1/branch2 on 577df149 and main1/main2 on a51c42d in a disposable worktree -- each with GPUSIM_WIRE_ACCOUNTING and GPUSIM_WIRE_ACCOUNTING_OUT removed with env -u, under setarch -R (ASLR off). Comparator experiments/gpu-sim-n7tp/flagoff/compare.py exited 0: 16/16 counters JSON byte-identical; 22,848 ring records on both sides, identical framing (kind/len/nbytes/status/tag) and 1,352,515,584 bytes written, all-reduce DATA payload multiset identical in 56/56 rings in every pair; 17 rank-log files + harness stdout identical as multisets after masking only tokens that vary between the SAME-tree repeat pairs; spec_1to1.json, link_table.json (absolute spec path redacted) and nccl_topo_dump.xml identical.",
+   "workload_exit_codes": {
+    "branch1": 0,
+    "branch2": 0,
+    "main1": 0,
+    "main2": 0
+   }
+  },
+  {
+   "artifacts": [],
+   "command": "scripts/gpu_run.sh 10m --job-file .lab/tmp/n7tp-flagoff.jobids --log .lab/tmp/n7tp-flagoff.queue.log --job-record .lab/tmp/n7tp-flagoff.jobrecord.json -L 'n7tp flag-off: branch 09cf5732 vs main a51c42d, 2x2 arms' -- setarch x86_64 -R bash experiments/gpu-sim-n7tp/flagoff/run.sh .lab/tmp/n7tp-flagoff",
+   "defect": "The FOUR workload arms in this job all exited 0; exit 1 is the COMPARATOR's, and the comparator was wrong: it compared payload bytes as one stream (a ring payload is NCCL's in-flight traffic, whose order and 64-byte control fields vary between two runs of the SAME tree) and compared link_table.json including its absolute spec path. Fixed in 577df149 (payload multisets, control messages separated, spec path redacted); the fixed comparator passed on this job's retained captures before the record run.",
+   "exit_code": 1,
+   "job_id": "20261209t221338-b10f730b",
+   "log": "/home/gabe/.local/state/gpqueue/jobs/20261209t221338-b10f730b.log",
+   "superseded_by": "20261209t222730-f8e85612",
+   "workload_exit_codes": {
+    "branch1": 0,
+    "branch2": 0,
+    "main1": 0,
+    "main2": 0
+   }
+  },
+  {
+   "artifacts": [
+    "raw/wire-1to1.jsonl",
+    "raw/wire-2to1.jsonl",
+    "raw/wire-4to1.jsonl",
+    "raw/wire-1to1-scale0.5.jsonl"
+   ],
+   "command": "scripts/gpu_run.sh 10m -- bash .lab/tmp/n7tp_accept.sh",
+   "exit_code": 0,
+   "job_id": "20261206t054717-9e73af22",
+   "log": "/home/gabe/.local/state/gpqueue/jobs/20261206t054717-9e73af22.log",
+   "what": "THE ACCEPTANCE JOB: four arm-runs in one submission -- 1:1, 2:1 and 4:1 at FAKEIB_DELAY_SCALE=1.0 and 1:1 at 0.5 -- each with GPUSIM_DEVICE_RUN=1 and GPUSIM_WIRE_ACCOUNTING=1, 8 ranks, 22848 charge calls per arm"
+  },
+  {
+   "artifacts": [
+    "raw/wire-plant-4to1.jsonl"
+   ],
+   "command": "scripts/gpu_run.sh 8m -- bash .lab/tmp/n7tp_plant.sh",
+   "exit_code": 0,
+   "job_id": "20261206t054841-fe87c991",
+   "log": "/home/gabe/.local/state/gpqueue/jobs/20261206t054841-fe87c991.log",
+   "log_defect": "this job's own SUMMARY was wrong: the script's bash heredoc was QUOTED (<<'PY'), so the literal '$OUT' path globbed nothing and the summary printed calls=0 ns=0 and 'NO' for both comparisons, then printed the BITE sentence unconditionally. The CAPTURE it wrote is exact (reviewer verified it line-for-line; totals 22848 / 54432896 / 27021066240 equal the 1:1 arm). A log that prints a conclusion unconditionally is the defect -- the numbers it printed were not the numbers it saw.",
+   "superseded_by": "20261206t080507-9feb1fe8",
+   "what": "THE PLANT: ARM=plant keeps the 1:1 rate table while ARM_LABEL says 4to1; the account must reproduce the 1:1 numbers exactly, and it does to the picosecond"
+  },
+  {
+   "artifacts": [
+    ".lab/tmp/n7tp-repeat/summary.txt"
+   ],
+   "command": "scripts/gpu_run.sh 10m -- bash .lab/tmp/n7tp_repeat.sh",
+   "exit_code": 0,
+   "job_id": "20261206t035003-d6e0d569",
+   "log": "/home/gabe/.local/state/gpqueue/jobs/20261206t035003-d6e0d569.log",
+   "note": "scratch, not committed: the RESULT is recorded in metrics.json under reproducibility",
+   "what": "REPRODUCIBILITY: two independent repeats of 1:1 and 2:1 on the committed code -- byte-identical (54432896 / 61187280 ns, ratio 1.124086, spread 0.0000%)"
+  },
+  {
+   "artifacts": [
+    ".lab/tmp/n7tp-scale/summary.txt"
+   ],
+   "command": "scripts/gpu_run.sh 10m -- bash .lab/tmp/n7tp_scale.sh",
+   "exit_code": 0,
+   "job_id": "20261206t042702-61df9129",
+   "log": "/home/gabe/.local/state/gpqueue/jobs/20261206t042702-61df9129.log",
+   "what": "THE BIAS MEASUREMENT: 1:1 and 2:1 at scale 1.0 and 0.5 on the PRE-FIX ns account -- linearity 0.499860 where exact gives 0.500000, and the ratio moved 1.124086 -> 1.124181"
+  },
+  {
+   "artifacts": [
+    ".lab/tmp/n7tp-scale2/summary.txt"
+   ],
+   "command": "scripts/gpu_run.sh 10m -- bash .lab/tmp/n7tp_scale2.sh",
+   "exit_code": 0,
+   "job_id": "20261206t050208-41496e0e",
+   "log": "/home/gabe/.local/state/gpqueue/jobs/20261206t050208-41496e0e.log",
+   "what": "THE DECISIVE TEST OF THE CAUSE: scale 2.0 must exceed 2x its scale-1.0 value by between 0 and 2N ns if per-charge truncation is the mechanism, and must NOT come out below 2T; measured +2240 and +5488 ns -- positive and inside the band"
+  },
+  {
+   "artifacts": [
+    ".lab/tmp/n7tp-plant2/acc_plant.jsonl"
+   ],
+   "command": "scripts/gpu_run.sh 8m -- bash .lab/tmp/n7tp_plant2.sh",
+   "exit_code": 0,
+   "job_id": "20261206t080507-9feb1fe8",
+   "log": "/home/gabe/.local/state/gpqueue/jobs/20261206t080507-9feb1fe8.log",
+   "relationship_to_committed_raw": "this run's capture is IDENTICAL to raw/wire-plant-4to1.jsonl as a sorted set and in every aggregate, differing only in per-rank line ORDER (the processes write concurrently). raw/ keeps the committed bytes so gen_metrics --check stays stable; the re-run is cited for its LOG, which is the artifact that was wrong.",
+   "summary_script": "experiments/gpu-sim-n7tp/plant_summary.py -- COMMITTED so the conditional-BITE property stays checkable after .lab/tmp is reaped; the log alone cannot distinguish a conditional sentence from an unconditional one",
+   "what": "THE PLANT, RE-RUN WITH A CORRECT SUMMARY: the summary path is passed as ARGV instead of being interpolated into a quoted heredoc, and the BITE line is now CONDITIONAL on all four comparisons being equal. It prints calls=22848 ns=54432896 bw_ps=27021066240 lat_ps=27417600000, each equal to the 1:1 arm: YES, and only then the bite sentence."
+  }
+ ],
+ "plant_is_label_only": "the plant keeps the 1:1 RATE TABLE and changes only ARM_LABEL to 4to1, so the key is plant_label_only_4to1 (renamed from plant_declared_share_4to1, which asserted a shape the plant no longer has)",
+ "record_derivation": "raw/ holds the captures these jobs produced; gen_metrics.py derives metrics.json from them and --check re-derives and compares. The PRE-FIX numbers (ns linearity 0.499860, ratio 1.124086 -> 1.124181) come from the two bias jobs and are cited, not re-derived, because they describe the account this bead replaced. The flag-off claim has its own derivation: experiments/gpu-sim-n7tp/flagoff/compare.py makes flagoff/report.json from the four flagoff runs, and the report carries the per-file counter sha256 pairs, the ring record counts and the measured nondeterministic-field set."
+}
