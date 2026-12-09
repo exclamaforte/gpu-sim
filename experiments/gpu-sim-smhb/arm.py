@@ -138,6 +138,9 @@ def main(argv):
             '  "bead": "gpu-sim-smhb",\n'
             '  "gpu_used": false,\n'
             '  "cpu_only": true,\n'
+            # gpu-sim-dliz/s2qj: every experiments/*/metrics.json must cite a gate or
+            # declare none; this record makes no gate claim of its own.
+            '  "gate": "none -- CPU-only bridge record; the pre-submit gate is requested separately and this artifact claims no gate run",\n'
             '  "bridge": "cudaGetDriverEntryPoint(cuMemGetHandleForAddressRange) -> memfd -> ibv_reg_dmabuf_mr -> bytes",\n'
             '  "arms": {\n'
             '    "forwarded": {"exit": %d, "assertions_ok": %d, "assertions_fail": %d, "result": "PASS"},\n'
@@ -154,11 +157,13 @@ def main(argv):
             '    "writes through the runtime pointer are visible through the MR",\n'
             '    "transfer through the MR is byte-identical"\n'
             '  ],\n'
-            '  "not_measured_here": "the NCCL-level arm (NCCL_DEBUG=INFO GDR line) -- the library that arm installs as libcudart (libfakegpu.so) exports no cudaGetDriverEntryPoint at all; see bd comment on the bead"\n'
+            '  "nccl_level_arm": {"result": "UNMET-WITH-CAUSE", "detail": "pinned NCCL v2.32.6-1: embedded cudart 13.0 returns 103 (integrity checks failed) at cudawrap.cc:370 before registration; the fake driver cannot sign itself. See nccl/nccl-arm-103.log. This is a measured vendor property, not a passing arm."}\n'
             '}\n'
         ) % (rc, ok, fail, rc2, ok2, fail2)
         (NEW / "metrics.json").write_text(metrics)
-        print("wrote %s" % (NEW / "metrics.json"))
+        # gfs7m: cite the tree by a STABLE token, never the prunable worktree path.
+        print("wrote %s/experiments/gpu-sim-smhb/metrics.json"
+              % os.environ.get("LAB_TREE", "<tree>"))
     return 0
 
 

@@ -2,6 +2,7 @@
   "bead": "gpu-sim-smhb",
   "gpu_used": false,
   "cpu_only": true,
+  "gate": "none -- CPU-only bridge record; the pre-submit gate is requested separately and this artifact claims no gate run",
   "bridge": "cudaGetDriverEntryPoint(cuMemGetHandleForAddressRange) -> memfd -> ibv_reg_dmabuf_mr -> bytes",
   "arms": {
     "forwarded": {"exit": 0, "assertions_ok": 8, "assertions_fail": 0, "result": "PASS"},
@@ -18,5 +19,5 @@
     "writes through the runtime pointer are visible through the MR",
     "transfer through the MR is byte-identical"
   ],
-  "not_measured_here": "the NCCL-level arm (NCCL_DEBUG=INFO GDR line) -- the library that arm installs as libcudart (libfakegpu.so) exports no cudaGetDriverEntryPoint at all; see bd comment on the bead"
+  "nccl_level_arm": {"result": "UNMET-WITH-CAUSE", "detail": "pinned NCCL v2.32.6-1: embedded cudart 13.0 returns 103 (integrity checks failed) at cudawrap.cc:370 before registration; the fake driver cannot sign itself. See nccl/nccl-arm-103.log. This is a measured vendor property, not a passing arm."}
 }

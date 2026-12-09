@@ -1,5 +1,5 @@
 fakecuda: cuMemAlloc
-fakecuda: cudaGetDriverEntryPoint cuMemGetHandleForAddressRange -> 0x7fbf5b950ea4 supported=1
+fakecuda: cudaGetDriverEntryPoint cuMemGetHandleForAddressRange -> 0x7f30e5572ea4 supported=1
 fakecuda: cuMemGetHandleForAddressRange
 fakecuda: AUDIT export DMA_BUF_FD dptr=700000000000 size=1048576 fd=4 off=0 (pool memfd)
 fakecuda: cuMemGetHandleForAddressRange
@@ -8,10 +8,10 @@ fakecuda: AUDIT export DMA_BUF_FD dptr=700000000000 size=1048576 fd=5 off=0 (poo
 
 === arm 1: forwarding ENABLED ===
 ASSERT ok: the buffer came from the fake RUNTIME's pool (cuMemAlloc) -- rc=0 dptr=0x700000000000 len=1048576
-ASSERT ok: cudaGetDriverEntryPoint forwards cuMemGetHandleForAddressRange -- rc=0 fp=0x7fbf5b950ea4 supported=1
+ASSERT ok: cudaGetDriverEntryPoint forwards cuMemGetHandleForAddressRange -- rc=0 fp=0x7f30e5572ea4 supported=1
 ASSERT ok: the forwarded entry point hands back a REAL fd -- rc=0 fd=4 handleType=0x1
 DIAGNOSTIC: direct driver export on the same pointer -- rc=0 fd=5
-ASSERT ok: registering THAT fd moves the dmabuf counter -- mr=0x562f2adb2190 regs 0->1 errno=0
+ASSERT ok: registering THAT fd moves the dmabuf counter -- mr=0x5591d1e54190 regs 0->1 errno=0
 ASSERT ok: the MR maps the same bytes as the runtime allocation
 ASSERT ok: writes through the MR are visible through the runtime pointer
 ASSERT ok: writes through the runtime pointer are visible through the MR
@@ -27,4 +27,4 @@ RESULT: FAIL (1 failures)
 ARM negative: exit=1 assertions_ok=1 assertions_fail=1
 
 RESULT: forwarded=PASS negative_control=PASS
-wrote /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-smhb/experiments/gpu-sim-smhb/metrics.json
+wrote gpu-sim-smhb/experiments/gpu-sim-smhb/metrics.json
