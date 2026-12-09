@@ -12,6 +12,7 @@ void fg_sleep_ns(long ns);
 #include "cuda.h"
 
 #include <dlfcn.h>
+#include <link.h>
 #include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -77,6 +78,12 @@ static void *fc_export_table(void) {
  * 3-alt-iii: the handle is opened with the REAL dlopen (dlvsym on RTLD_NEXT),
  * never through our interposed dlopen, so the interception does not recurse
  * into itself. Nothing else in the shim forwards to the real driver.
+ *
+ * The path is ABSOLUTE on purpose (smhb): opening "libcuda.so.1" by name
+ * resolves through LD_LIBRARY_PATH, and in an arm whose fakecuda dir maps
+ * libcuda.so.1 -> libfakecuda.so that name is THIS library -- the "real"
+ * handle was the fake, so cuGetExportTable called itself and the process died
+ * in stack overflow (measured: 130k uuid lines, rank rc=139).
  */
 static void *fc_real_cuda_handle(void) {
     static void *h = NULL;
@@ -84,11 +91,65 @@ static void *fc_real_cuda_handle(void) {
     if (!tried) {
         tried = 1;
         void *(*rdlopen)(const char *, int) = dlvsym(RTLD_NEXT, "dlopen", "GLIBC_2.2.5");
-        if (rdlopen) h = rdlopen("libcuda.so.1", RTLD_NOW | RTLD_LOCAL);
-        fprintf(stderr, "fakecuda: AUDIT real-driver-handle open=%s (via real dlopen, bypassing interception)\n",
-                h ? "OK" : "FAILED");
+        void *(*rdlmopen)(Lmid_t, const char *, int) = dlvsym(RTLD_NEXT, "dlmopen", "GLIBC_2.3.4");
+        const char *p = getenv("GPUSIM_REAL_CUDA_PATH");
+        if (!p || !*p) p = "/usr/lib/libcuda.so.1";
+        /* A NEW NAMESPACE, not the global one (smhb): the real driver's export
+         * table is a set of function pointers that call the driver internally
+         * by name, and in the global scope those names bind to THIS fake
+         * driver -- the real tables then see fake devices and cudart reports
+         * CUDA_ERROR_INITIALIZATION_ERROR (measured with a real libcudart).
+         * A private namespace keeps the real driver's internal calls inside
+         * itself.  GPUSIM_REAL_CUDA_NAMESPACE=0 falls back for comparison. */
+        const char *ns = getenv("GPUSIM_REAL_CUDA_NAMESPACE");
+        if (rdlmopen && (!ns || strcmp(ns, "0") != 0)) h = rdlmopen(LM_ID_NEWLM, p, RTLD_NOW | RTLD_LOCAL);
+        else if (rdlopen) h = rdlopen(p, RTLD_NOW | RTLD_LOCAL);
+        fprintf(stderr, "fakecuda: AUDIT real-driver-handle path=%s open=%s (dlmopen=%s)\n",
+                p, h ? "OK" : "FAILED", (rdlmopen && (!ns || strcmp(ns, "0") != 0)) ? "new-namespace" : "global");
     }
     return h;
+}
+
+/* Names whose implementation must be the REAL driver's.  cudart validates the
+ * device and context identities it receives against the real driver's export
+ * tables, so a model-owned CUdevice (an integer ordinal) makes those tables
+ * fail (measured: "initialization error" (3) with 2 model devices, "integrity
+ * checks failed" (103) with 1).  Delegating the identity/init/context surface
+ * keeps cudart's world self-consistent while the POOL still owns memory. */
+static const char *const fc_delegate_names[] = {
+    "cuInit", "cuDeviceGet", "cuDeviceGetCount", "cuDeviceGetName", "cuDeviceGetUuid",
+    "cuDeviceTotalMem", "cuDeviceTotalMem_v2", "cuDeviceGetPCIBusId",
+    "cuDevicePrimaryCtxRetain", "cuDevicePrimaryCtxRelease", "cuDevicePrimaryCtxGetState",
+    "cuDevicePrimaryCtxSetFlags", "cuDevicePrimaryCtxReset",
+    "cuCtxCreate", "cuCtxCreate_v2", "cuCtxDestroy", "cuCtxDestroy_v2",
+    "cuCtxGetCurrent", "cuCtxSetCurrent", "cuCtxGetDevice", "cuCtxGetApiVersion",
+    "cuCtxPushCurrent", "cuCtxPushCurrent_v2", "cuCtxPopCurrent", "cuCtxPopCurrent_v2",
+    "cuCtxSynchronize", "cuCtxSynchronize_v2",
+    NULL
+};
+
+static void *fc_real_sym(const char *symbol) {
+    void *h = fc_real_cuda_handle();
+    if (!h || !symbol) return NULL;
+    void *(*rdsym)(void *, const char *) = dlvsym(RTLD_NEXT, "dlsym", "GLIBC_2.2.5");
+    if (!rdsym) return NULL;
+    void *f = rdsym(h, symbol);
+    if (!f) {                      /* drivers export the _v2 names for many */
+        size_t n = strlen(symbol);
+        if (n < 3 || strcmp(symbol + n - 3, "_v2") != 0) {
+            char v2[256];
+            snprintf(v2, sizeof v2, "%s_v2", symbol);
+            f = rdsym(h, v2);
+        }
+    }
+    return f;
+}
+
+static void *fc_delegate(const char *symbol) {
+    if (!symbol) return NULL;
+    for (int i = 0; fc_delegate_names[i]; i++)
+        if (!strcmp(symbol, fc_delegate_names[i])) return fc_real_sym(symbol);
+    return NULL;
 }
 
 static int fc_real_export_table(const void *uuid, const void **out) {
@@ -98,6 +159,22 @@ static int fc_real_export_table(const void *uuid, const void **out) {
     if (!rdsym) return 0;
     CUresult (*realGetExportTable)(const void **, const CUuuid *) =
         (CUresult (*)(const void **, const CUuuid *))rdsym(h, "cuGetExportTable");
+    if (realGetExportTable) {
+        /* The table's functions are the REAL driver's, and they fail with
+         * CUDA_ERROR_INITIALIZATION_ERROR unless the real driver was cuInit'ed
+         * -- but cudart resolves cuInit BY NAME through this fake driver, so
+         * the real driver never sees it (measured: cudawrap.cc:370 "Cuda
+         * failure 'initialization error'" right after the last table).
+         * Initialise the real driver lazily, once, before serving a table. */
+        static int real_inited = 0;
+        if (!real_inited) {
+            real_inited = 1;
+            CUresult (*realInit)(unsigned int) =
+                (CUresult (*)(unsigned int))rdsym(h, "cuInit");
+            CUresult ir = realInit ? realInit(0) : CUDA_ERROR_NOT_FOUND;
+            fprintf(stderr, "fakecuda: AUDIT real-driver cuInit rc=%d\n", (int)ir);
+        }
+    }
     if (!realGetExportTable) {
         fprintf(stderr, "fakecuda: AUDIT real cuGetExportTable not resolvable\n");
         return 0;
@@ -208,6 +285,47 @@ CUresult cuDriverGetVersion(int *driverVersion) {
     return CUDA_SUCCESS;
 }
 
+/* cuGetErrorString/cuGetErrorName: NCCL's cudaPfnFuncLoader asks for both with
+ * ignore=0 (cudawrap.cc: LOAD_SYM(cuGetErrorString, 6000, 0)), so a driver
+ * surface that cannot NAME its own errors stops NCCL before the transport
+ * choice -- measured here as "Cuda failure 'named symbol not found'" at
+ * cudawrap.cc:370 with getProcAddress cuGetErrorString -> (nil).  The strings
+ * are the driver's real ones because NCCL prints them into its own log. */
+static const struct { CUresult code; const char *name, *str; } fc_errs[] = {
+    { CUDA_SUCCESS,                     "CUDA_SUCCESS",                     "no error" },
+    { CUDA_ERROR_INVALID_VALUE,         "CUDA_ERROR_INVALID_VALUE",         "invalid argument" },
+    { CUDA_ERROR_OUT_OF_MEMORY,         "CUDA_ERROR_OUT_OF_MEMORY",         "out of memory" },
+    { CUDA_ERROR_NOT_INITIALIZED,       "CUDA_ERROR_NOT_INITIALIZED",       "initialization error" },
+    { CUDA_ERROR_DEINITIALIZED,         "CUDA_ERROR_DEINITIALIZED",         "driver shutting down" },
+    { CUDA_ERROR_NO_DEVICE,             "CUDA_ERROR_NO_DEVICE",             "no CUDA-capable device is detected" },
+    { CUDA_ERROR_INVALID_DEVICE,        "CUDA_ERROR_INVALID_DEVICE",        "invalid device ordinal" },
+    { CUDA_ERROR_INVALID_CONTEXT,       "CUDA_ERROR_INVALID_CONTEXT",       "device ordinal is not valid" },
+    { CUDA_ERROR_INVALID_HANDLE,        "CUDA_ERROR_INVALID_HANDLE",        "invalid resource handle" },
+    { CUDA_ERROR_NOT_FOUND,             "CUDA_ERROR_NOT_FOUND",             "named symbol not found" },
+    { CUDA_ERROR_NOT_READY,             "CUDA_ERROR_NOT_READY",             "device not ready" },
+    { CUDA_ERROR_ILLEGAL_ADDRESS,       "CUDA_ERROR_ILLEGAL_ADDRESS",       "an illegal memory access was encountered" },
+    { CUDA_ERROR_LAUNCH_OUT_OF_RESOURCES, "CUDA_ERROR_LAUNCH_OUT_OF_RESOURCES", "too many resources requested for launch" },
+    { CUDA_ERROR_LAUNCH_TIMEOUT,        "CUDA_ERROR_LAUNCH_TIMEOUT",        "the launch timed out and was terminated" },
+    { CUDA_ERROR_LAUNCH_FAILED,         "CUDA_ERROR_LAUNCH_FAILED",         "unspecified launch failure" },
+    { CUDA_ERROR_UNKNOWN,               "CUDA_ERROR_UNKNOWN",               "unknown error" },
+};
+
+CUresult cuGetErrorName(CUresult error, const char **pstr) {
+    if (!pstr) return CUDA_ERROR_INVALID_VALUE;
+    for (size_t i = 0; i < sizeof(fc_errs) / sizeof(fc_errs[0]); i++)
+        if (fc_errs[i].code == error) { *pstr = fc_errs[i].name; return CUDA_SUCCESS; }
+    *pstr = "CUDA_ERROR_UNKNOWN";
+    return CUDA_SUCCESS;
+}
+
+CUresult cuGetErrorString(CUresult error, const char **pstr) {
+    if (!pstr) return CUDA_ERROR_INVALID_VALUE;
+    for (size_t i = 0; i < sizeof(fc_errs) / sizeof(fc_errs[0]); i++)
+        if (fc_errs[i].code == error) { *pstr = fc_errs[i].str; return CUDA_SUCCESS; }
+    *pstr = "unknown error";
+    return CUDA_SUCCESS;
+}
+
 CUresult cuDeviceGetCount(int *count) {
     fprintf(stderr,"fakecuda: %s\n", "cuDeviceGetCount");
     if (!count) return CUDA_ERROR_INVALID_VALUE;
@@ -227,6 +345,28 @@ CUresult cuDeviceGet(CUdevice *device, int ordinal) {
 CUresult cuDeviceGetAttribute(int *pi, CUdevice_attribute attrib, CUdevice dev) {
     fprintf(stderr,"fakecuda: %s\n", "cuDeviceGetAttribute");
     if (!pi) return CUDA_ERROR_INVALID_VALUE;
+    /* The real driver's values when it answers, because cudart validates its
+     * device identity against the real tables; the model's canned values are
+     * the fallback.  Overrides: NCCL arms its DMA-BUF registration path only
+     * when these two say 1, and the pool can export a real memfd
+     * (7q3w.6), so the model claims them -- that claim is the measurement. */
+    {
+        CUresult (*realfn)(int *, CUdevice_attribute, CUdevice) =
+            (CUresult (*)(int *, CUdevice_attribute, CUdevice))fc_real_sym("cuDeviceGetAttribute");
+        if (realfn) {
+            CUresult r = realfn(pi, attrib, dev);
+            if (r == CUDA_SUCCESS) {
+                if (attrib == CU_DEVICE_ATTRIBUTE_DMA_BUF_SUPPORTED ||
+                    attrib == CU_DEVICE_ATTRIBUTE_DMA_BUF_MMAP_SUPPORTED) {
+                    *pi = 1;
+                    fprintf(stderr, "fakecuda: AUDIT attrib=%d forced=1 (model: pool exports a real memfd)\n", (int)attrib);
+                }
+                return CUDA_SUCCESS;
+            }
+            fprintf(stderr, "fakecuda: AUDIT real cuDeviceGetAttribute attrib=%d rc=%d, using model value\n",
+                    (int)attrib, (int)r);
+        }
+    }
     switch (attrib) {
     case CU_DEVICE_ATTRIBUTE_MAX_THREADS_PER_BLOCK: *pi = 1024; break;
     case CU_DEVICE_ATTRIBUTE_MAX_BLOCK_DIM_X: *pi = 1024; break;
@@ -491,13 +631,25 @@ CUresult cuMemGetHandleForAddressRange(void *handle, CUdeviceptr dptr, size_t si
      * now an ERROR (CUDA_ERROR_INVALID_VALUE), and the one we CAN produce is a
      * real memfd dup of the pool arena (see fg_pool_dmabuf_fd). */
     if (!handle) return CUDA_ERROR_INVALID_VALUE;
+    /* The negative control for the arm: the SAME run with the pool export
+     * refused must not reach registration (otherwise "the export is ours" is
+     * not what made it work). */
+    const char *refuse = getenv("GPUSIM_EXPORT_REFUSE");
+    if (refuse && strcmp(refuse, "0") != 0) {
+        fprintf(stderr, "fakecuda: AUDIT cuMemGetHandleForAddressRange REFUSED by GPUSIM_EXPORT_REFUSE\n");
+        return CUDA_ERROR_NOT_SUPPORTED;
+    }
     if (handleType == CU_MEM_RANGE_HANDLE_TYPE_DMA_BUF_FD) {
         int fd = -1;
         uint64_t off = 0;
         if (fg_pool_dmabuf_fd((void *)(uintptr_t)dptr, size, &fd, &off) == 0) {
             *(int *)handle = fd;
+            fprintf(stderr, "fakecuda: AUDIT export DMA_BUF_FD dptr=%llx size=%zu fd=%d off=%llu (pool memfd)\n",
+                    (unsigned long long)dptr, size, fd, (unsigned long long)off);
             return CUDA_SUCCESS;
         }
+        fprintf(stderr, "fakecuda: AUDIT export REFUSED dptr=%llx size=%zu (not pool memory)\n",
+                (unsigned long long)dptr, size);
         return CUDA_ERROR_INVALID_VALUE;
     }
     (void)flags;
@@ -604,6 +756,11 @@ CUresult cudaGetDriverEntryPointByVersion(const char *symbol, void **funcPtr, un
 
 static void *fc_lookup(const char *symbol) {
     if (!symbol) return NULL;
+    /* identity/init/context: the real driver's (see fc_delegate_names) */
+    {
+        void *r = fc_delegate(symbol);
+        if (r) return r;
+    }
     /* init */
     if (!strcmp(symbol, "cuInit")) return (void *)cuInit;
     if (!strcmp(symbol, "cudaGetDriverEntryPoint") || !strcmp(symbol, "cudaGetDriverEntryPoint_ptsz") ||
@@ -616,6 +773,8 @@ static void *fc_lookup(const char *symbol) {
         !strcmp(symbol, "cuGetProcAddress_ptsz") || !strcmp(symbol, "cuGetProcAddress_v2_ptsz"))
         return (void *)cuGetProcAddress;
     if (!strcmp(symbol, "cuDriverGetVersion")) return (void *)cuDriverGetVersion;
+    if (!strcmp(symbol, "cuGetErrorString")) return (void *)cuGetErrorString;
+    if (!strcmp(symbol, "cuGetErrorName")) return (void *)cuGetErrorName;
     if (!strcmp(symbol, "cuDeviceGetCount")) return (void *)cuDeviceGetCount;
     if (!strcmp(symbol, "cuDeviceGet")) return (void *)cuDeviceGet;
     if (!strcmp(symbol, "cuDeviceGetAttribute")) return (void *)cuDeviceGetAttribute;
@@ -682,11 +841,60 @@ static void *fc_lookup(const char *symbol) {
     return NULL;
 }
 
+/* ---- GPUSIM_DELEGATE_ALL: measure what cudart accepts --------------------
+ * NCCL's cudart (static, CUDA 13.0) rejects the hybrid driver with
+ * cudaErrorSoftwareValidityNotEstablished (103) AFTER the real export tables
+ * and BEFORE it calls any device function, while the system's 13.3 cudart
+ * initialises the same driver fully.  That shape is consistent with a check on
+ * the RESOLVED FUNCTION POINTERS (ours live in this DSO, the real ones in the
+ * driver).  This mode delegates every name cudart resolves to the real driver
+ * except the pool set below, so the hypothesis is measured, not assumed. */
+static const char *const fc_keep_names[] = {
+    "cuMemGetHandleForAddressRange", "cuMemGetHandleForAddressRange_v2",
+    "cuMemAlloc", "cuMemAlloc_v2", "cuMemFree", "cuMemFree_v2",
+    "cuMemAllocHost", "cuMemAllocHost_v2", "cuMemFreeHost", "cuMemHostAlloc",
+    "cuMemHostRegister", "cuMemHostRegister_v2", "cuMemHostUnregister",
+    "cuMemcpyHtoD", "cuMemcpyHtoD_v2", "cuMemcpyHtoDAsync", "cuMemcpyDtoH",
+    "cuMemcpyDtoH_v2", "cuMemcpyDtoHAsync", "cuMemcpyDtoD", "cuMemcpyDtoD_v2",
+    "cuMemsetD8", "cuMemsetD8_v2", "cuPointerGetAttribute",
+    "cuDeviceGetAttribute", "cudaGetDriverEntryPoint", "cudaGetDriverEntryPoint_ptsz",
+    "cudaGetDriverEntryPointByVersion", "cudaGetDriverEntryPointByVersion_ptsz",
+    "cuGetProcAddress", "cuGetProcAddress_v2", "cuGetExportTable",
+    NULL
+};
+static int fc_keep(const char *symbol) {
+    for (int i = 0; fc_keep_names[i]; i++) if (!strcmp(symbol, fc_keep_names[i])) return 1;
+    return 0;
+}
+
 CUresult cuGetProcAddress(const char *symbol, void **pfn, int cudaVersion, cuuint64_t flags, CUdriverProcAddressQueryResult *result) {
     fprintf(stderr,"fakecuda: %s\n", "cuGetProcAddress");
-    (void)cudaVersion; (void)flags;
     if (!pfn) return CUDA_ERROR_INVALID_VALUE;
-    void *f = fc_lookup(symbol);
+    const char *da = getenv("GPUSIM_DELEGATE_ALL");
+    void *f = (da && strcmp(da, "0") != 0 && !fc_keep(symbol)) ? NULL : fc_lookup(symbol);
+    if (!f) {
+        /* DELEGATE: cudart (the one NCCL embeds is static) asks the driver for
+         * its complete init surface by name -- cuLibraryLoadData,
+         * cuModuleGetLoadingMode, cuLinkCreate, ... -- and treats a refusal as
+         * a failed initialisation (measured: cudaGetDevice -> "initialization
+         * error").  This fake owns only the pool, so every name it does not
+         * model comes from the real driver, in its private namespace. */
+        void *h = fc_real_cuda_handle();
+        if (h) {
+            static CUresult (*realGPA)(const char *, void **, int, cuuint64_t, CUdriverProcAddressQueryResult *) = NULL;
+            static int asked = 0;
+            if (!asked) {
+                asked = 1;
+                void *(*rdsym)(void *, const char *) = dlvsym(RTLD_NEXT, "dlsym", "GLIBC_2.2.5");
+                if (rdsym) realGPA = (CUresult (*)(const char *, void **, int, cuuint64_t, CUdriverProcAddressQueryResult *))rdsym(h, "cuGetProcAddress");
+            }
+            if (realGPA) {
+                void *rf = NULL;
+                CUresult rr = realGPA(symbol, &rf, cudaVersion, flags, result);
+                if (rr == CUDA_SUCCESS && rf) { f = rf; fprintf(stderr, "fakecuda: delegated procaddress %s -> %p\n", symbol, rf); }
+            }
+        }
+    }
     fprintf(stderr,"fakecuda: getProcAddress %s -> %p\n", symbol, f);
     if (!f) fprintf(stderr,"fakecuda: missing symbol %s\n", symbol);
     *pfn = f;
