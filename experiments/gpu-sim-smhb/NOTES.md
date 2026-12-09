@@ -105,18 +105,28 @@ version-dependent (13.0 strict, 13.3 lenient/absent for this input).
 Logs: `.lab/tmp/build-smhb-nccl/run-*/rank{0,1}.log` (gitignored), driver
 request log in the same run dir; probe runs in `.lab/tmp/cudartprobe/`.
 
-## Verdict (for the PI)
+## Verdict (PI ruling 2026-12-09T11:24Z: option (c) is the record)
 
-* The runtime-forwarding half (the PI's option (a)) is **implemented and
-  measured**: the runtime forwards by name, logs every ask, and the pool
-  export produces a real memfd for fake-runtime memory.
-* The NCCL-level half is **blocked by the NCCL build itself**: libnccl's
-  static cudart 13.0 rejects any driver that is not an NVIDIA-signed module
-  (`cudaErrorSoftwareValidityNotEstablished`), before any pool function runs.
-  That is why the three acceptance assertions are unmet, and why no arm
-  variant on this wheel can meet them without defeating a signature check.
-* Options for the PI: (a) accept a different NCCL build (breaks the
-  v2.32.6-1 pin and the 7q3w.3 shim ABI premise), (b) keep the REAL driver
-  module (it passes the check) and give up the fake-memory export -- the real
-  driver cannot export pool memory (7q3w.6 measured this), or (c) record the
-  NCCL-level half as blocked-by-integrity and split the bead.
+* **(i) The below-NCCL bridge is unchanged and keeps its own claim.** 7q3w.6's
+  model contract (the pool exports a real memfd; the shim registers it
+  byte-identically) is not weakened or strengthened by anything here.
+* **(ii) Measured record produced by this bead.** The runtime forwarding
+  (`cudaGetDriverEntryPoint*`, per-ask `SMHB_REQ` log, pool-owned answers) is
+  implemented and proven at arm level: an ask for
+  `cuMemGetHandleForAddressRange` returns `source=self`, and the export of
+  `cudaMalloc` memory is a real fd (fstat = the pool arena). On the driver
+  side, the system libcudart 13.3.29 initialises FULLY against the hybrid fake
+  driver (device count/attrs/malloc from the pool), the rc=139
+  `cuGetExportTable` self-recursion is closed by `dlmopen(LM_ID_NEWLM)`, and
+  the mechanism claim in 7q3w.6's NOTES was corrected in place.
+* **(iii) The pinned NCCL-level arm is UNMET-WITH-CAUSE.** NCCL v2.32.6-1's
+  embedded cudart 13.0 returns `cudaErrorSoftwareValidityNotEstablished`
+  (103, "integrity checks failed") at `cudawrap.cc:370` after all seven real
+  export tables, even with `GPUSIM_DELEGATE_ALL=1`; the 103 path in the
+  system libcudart is an HMAC-style module verification. A fake driver cannot
+  sign itself, so acceptance 1-3 cannot be met on the pinned wheel -- this is
+  a measured vendor property, not a defect in the harness.
+* **(iv) Successor:** the bounded version-isolation probe is its own bead
+  (filed with this close), with the falsifier in its description. It must not
+  be reported as the pinned stack's NCCL-level arm, and its result may not
+  move the v2.32.6-1 pin or the 7q3w.3 shim ABI premise.
