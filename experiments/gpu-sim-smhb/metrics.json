@@ -5,8 +5,8 @@
   "gate": "none -- CPU-only bridge record; the pre-submit gate is requested separately and this artifact claims no gate run",
   "bridge": "cudaGetDriverEntryPoint(cuMemGetHandleForAddressRange) -> memfd -> ibv_reg_dmabuf_mr -> bytes",
   "arms": {
-    "forwarded": {"exit": 0, "assertions_ok": 8, "assertions_fail": 0, "result": "PASS"},
-    "negative_control": {"exit": 1, "assertions_ok": 1, "assertions_fail": 1, "result": "PASS"}
+    "forwarded": {"exit": 0, "assertions_ok": 8, "assertions_fail": 0, "n_effective": 8, "result": "PASS"},
+    "negative_control": {"exit": 1, "assertions_ok": 1, "assertions_fail": 1, "n_effective": 8, "result": "PASS"}
   },
   "negative_control_expects": {"ask_fails": true, "registration_never_reached": true, "transfer_never_reached": true},
   "measured_assertions": [

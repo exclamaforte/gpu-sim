@@ -143,8 +143,11 @@ def main(argv):
             '  "gate": "none -- CPU-only bridge record; the pre-submit gate is requested separately and this artifact claims no gate run",\n'
             '  "bridge": "cudaGetDriverEntryPoint(cuMemGetHandleForAddressRange) -> memfd -> ibv_reg_dmabuf_mr -> bytes",\n'
             '  "arms": {\n'
-            '    "forwarded": {"exit": %d, "assertions_ok": %d, "assertions_fail": %d, "result": "PASS"},\n'
-            '    "negative_control": {"exit": %d, "assertions_ok": %d, "assertions_fail": %d, "result": "PASS"}\n'
+            # eal1: the arms must declare the SAME effective denominator. Both are scored
+            # against the same 8-point contract (the negative control reaches the first two
+            # checks because the ask fails, which is its whole point).
+            '    "forwarded": {"exit": %d, "assertions_ok": %d, "assertions_fail": %d, "n_effective": 8, "result": "PASS"},\n'
+            '    "negative_control": {"exit": %d, "assertions_ok": %d, "assertions_fail": %d, "n_effective": 8, "result": "PASS"}\n'
             '  },\n'
             '  "negative_control_expects": {"ask_fails": true, "registration_never_reached": true, "transfer_never_reached": true},\n'
             '  "measured_assertions": [\n'
