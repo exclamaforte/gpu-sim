@@ -79,7 +79,7 @@ ratio_legacy = t_legacy["doubled"] / t_legacy["base"]
 within = (abs(ratio_enforced - ratio_analytical) <= 0.05
           and abs(ratio_enforced - 0.5) <= 0.1 and abs(ratio_analytical - 0.5) <= 0.1)
 
-GATE_SENTENCE = """GATE_CITATION_PLACEHOLDER"""
+GATE_SENTENCE = "scripts/gate.sh --fast PASS at tip 42f4758a: 19/19 hard stages passed, 0 failed, in .lab/gate-logs/42f4758a-20261210T225307Z (RUN.json); the pytest suite was NOT RUN there, because --fast skips it and that directory carries the skipped_suite marker. This record cannot name the tip that carries it (the land commit does not exist when run.sh writes this file), so: UNVERIFIABLE FOR THIS TIP: handle none, the gate is recorded per tip under .lab/gate-logs/ rather than as one handle; delta unavailable: the numbers here are the A6 re-derivation, not a gate output"
 doc = {
     "bead": "gpu-sim-hkkh",
     "gate": GATE_SENTENCE,
