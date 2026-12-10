@@ -1,0 +1,55 @@
+=== build ===
+src/fakegpu_nccl.c: In function ‘fg_nccl_predict_p2p’:
+src/fakegpu_nccl.c:330:30: warning: comparison of integer expressions of different signedness: ‘uint32_t’ {aka ‘unsigned int’} and ‘int’ [-Wsign-compare]
+  330 |         if (t->ranks[i].rank == from_rank)
+      |                              ^~
+src/fakegpu_nccl.c:332:30: warning: comparison of integer expressions of different signedness: ‘uint32_t’ {aka ‘unsigned int’} and ‘int’ [-Wsign-compare]
+  332 |         if (t->ranks[i].rank == to_rank)
+      |                              ^~
+src/fakegpu_fabric.c: In function ‘fg_fab_attach’:
+src/fakegpu_fabric.c:435:26: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
+  435 |     if (rank < 0 || rank >= f->hdr->nranks) {
+      |                          ^~
+=== before/after measurement (before is the tracked mutation, rebuilt) ===
+{
+ "rows": [
+  {
+   "phase": "before",
+   "run": "base",
+   "enforced_s": 0.004775064,
+   "delta_pct": 168.966921,
+   "absolute_rel": 1.6896692130855477,
+   "implied_traffic_x_S": 4.733584169948839
+  },
+  {
+   "phase": "before",
+   "run": "doubled",
+   "enforced_s": 0.003892532,
+   "delta_pct": 336.056193,
+   "absolute_rel": 3.3605619256764268,
+   "implied_traffic_x_S": 7.717437025438525
+  },
+  {
+   "phase": "after",
+   "run": "base",
+   "enforced_s": 0.001775334,
+   "delta_pct": 5.85804919e-05,
+   "absolute_rel": 5.85804919493491e-07,
+   "implied_traffic_x_S": 1.759912101444494
+  },
+  {
+   "phase": "after",
+   "run": "doubled",
+   "enforced_s": 0.000892666,
+   "delta_pct": 0.000170276163,
+   "absolute_rel": 1.7027616285471347e-06,
+   "implied_traffic_x_S": 1.7698232512282768
+  }
+ ],
+ "ratios": {
+  "before": 0.8151790216843168,
+  "after": 0.5028158081803199
+ }
+}
+ratios before/after: {'after': 0.5028158081803199, 'before': 0.8151790216843168}
+wrote experiments/gpu-sim-gj6k/{metrics.json,job.json}

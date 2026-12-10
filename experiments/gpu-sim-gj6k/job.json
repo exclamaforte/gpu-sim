@@ -1,0 +1,13 @@
+{
+ "bead": "gpu-sim-gj6k",
+ "gpu_used": false,
+ "why_no_gpu": "the fake driver and the /dev/shm fabric calendar are the clock; no CUDA device, kernel or real NCCL data path is touched.",
+ "cpu_runs": [
+  {
+   "command": "bash experiments/gpu-sim-gj6k/run.sh",
+   "exit_code": 0,
+   "log": "experiments/gpu-sim-gj6k/output.log",
+   "what": "four allreduce runs (before/after x 800/1600 Gb/s) at the DDP gradient payload; before is the tracked per-packet mutation rebuilt; measure.py asserts the ratios and the absolute formula"
+  }
+ ]
+}
