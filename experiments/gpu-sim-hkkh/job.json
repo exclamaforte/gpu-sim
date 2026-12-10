@@ -1,0 +1,18 @@
+{
+  "bead": "gpu-sim-hkkh",
+  "command": [
+    "bash",
+    "experiments/gpu-sim-hkkh/run.sh"
+  ],
+  "cpu_only": true,
+  "gpu": false,
+  "head": "2322cb6c37011e822ec580094d99c2f8b1dcd66c",
+  "outputs": [
+    "metrics.json",
+    "job.json"
+  ],
+  "wall_bound_s": 900,
+  "wall_s": null,
+  "when": "2026-12-10T22:52:20Z",
+  "why_no_gpu": "the arm simulates the collective (libfakenccl.so over /dev/shm fabric); ae2v/run.sh's own header says no CUDA device is touched, and 7q3w.3's provenance records the GPU queue killing a 0.2%-util arm -- queueing it would violate 'CPU-only work never goes through the queue'"
+}
