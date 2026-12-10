@@ -6,7 +6,7 @@ dropped, the check path can never verify a committed retirement (tracked has it,
 expected bytes never would), which is the gpu-sim-etof fix.
 """
 MUTATIONS = {"etof_retirement_check_bytes":
-             "etof: the check path drops _retired_fact_blocks from the expected bytes"}
+             "etof: the check path drops the retirement list from the expected bytes"}
 
 
 def apply(root):
