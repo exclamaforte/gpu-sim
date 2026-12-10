@@ -28,11 +28,32 @@ import tempfile
 import time
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parents[1]
 LIB = REPO / "libfakenccl.so"
 MAGIC = 0x47535043
 COUNTS = 12_609_536  # 12.6M floats = 50,438,144 B, the DDP gradient bucket
 LAT_US = 5.0
+
+
+@pytest.fixture(autouse=True)
+def _restore_environ():
+    """These tests set GPUSIM_* process-wide; they MUST NOT leak (gpu-sim-gj6k).
+
+    os.environ is process-wide, so GPUSIM_ALLOW_EXTRAPOLATE=1 / GPUSIM_NCCL_LEGACY_TABLE=0
+    stayed set for every test collected after this file. The gate's full-suite run then
+    failed tests/test_model_agreement.py::test_agreement_refusal_n3_n4: with extrapolation
+    allowed, the legacy path PREDICTS for n=3 instead of returning FG_NCCL_REFUSED
+    (reproduced: that id passes alone, and fails when this file runs first; the same leak
+    class and remedy are documented in tests/test_3v6d3_nccl_enforce.py's _restore_environ).
+    """
+    saved = dict(os.environ)
+    try:
+        yield
+    finally:
+        os.environ.clear()
+        os.environ.update(saved)
 
 
 def _emit(path, bw_gbs, nranks=8):
