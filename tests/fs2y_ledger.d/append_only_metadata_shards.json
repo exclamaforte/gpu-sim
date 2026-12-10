@@ -1,0 +1,11 @@
+{
+  "name": "append_only_metadata_shards",
+  "beads": [
+    "gpu-sim-xggi"
+  ],
+  "state": "passing",
+  "test": "test_xggi_ledger_metadata_shard.TestLedgerMetadataShard.test_a_tombstone_shard_and_an_entries_bundle_are_not_rows",
+  "bound_calls": 1,
+  "mutation": "append_only_metadata_shards",
+  "verification": "mutation_plant"
+}
