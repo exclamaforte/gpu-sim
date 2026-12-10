@@ -11,6 +11,14 @@ DEAD gate_pid, no gate-logs dir) reads like a hang, so the worker retried blindl
 The skill now states the rule instead of a number.  This test is the plant for
 the ledger row: mutation 7mv0_skill_text restores the fixed-timeout sentence and
 must fail here.
+
+gpu-sim-ox8f corrected three measurable details in that paragraph and moved this
+pin with them, because a pin that guards a false statement is worse than none:
+the floor must equal the formula (1379.81*2 + 300 = 3059.62s, so >= 3060s, not
+3000s), the 1379.81s figure's suite log was overwritten by attempt 10 so the
+paragraph says it cannot be re-read, and the run tool DEFAULTS TO 1h -- the old
+"no tool timeout at all" claim was exactly the silent-death failure mode 7mv0
+documents (3059.62s inside a 3600s default is 540s of unmeasured headroom).
 """
 from pathlib import Path
 
@@ -29,20 +37,26 @@ def test_no_fixed_timeout_instruction():
         "the ~465s figure is back as a sizing instruction; it is the idle-host "
         "case, not a forecast of a paired suite side"
     )
+    assert "no tool timeout at all" not in text, (
+        "the claim that the run tool has no tool timeout is back: it defaults "
+        "to 1h, and a 3059.62s paired gate fits that default by only 540s"
+    )
 
 
-def test_rule_names_run_tool_alive_check_and_silent_death_shape():
-    """The rule's three parts must survive: default, post-launch check, shape."""
+def test_rule_names_timeout_floor_surviving_cite_and_default():
+    """The rule's parts must survive: honest floor, re-read evidence, 1h default."""
     text = SKILL.read_text()
     for needle in (
-        "no tool timeout at all",
+        "defaults to a 1h timeout",
         "MEASURED suite side x2 + 300s",
+        "3059.62s",
+        "OVERWROTE attempt 9's suite log",
         "verify the request is ALIVE",
         ".lab/gate-logs/<tip>-*/",
         "`gate_pid` is DEAD",
     ):
         assert needle in text, (
             "the review-request rule lost its {0!r} clause; a worker without it "
-            "sizes the gate from a guess or mistakes a killed gate for a "
-            "wedge".format(needle)
+            "sizes the gate from a guess, cites evidence nobody can open, or "
+            "mistakes a killed gate for a wedge".format(needle)
         )
