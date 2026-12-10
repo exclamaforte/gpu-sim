@@ -230,25 +230,25 @@ class TestAppendOnly(unittest.TestCase):
         def plant(wt):
             mf = wt / "docs" / "model_facts.json"
             d = json.loads(mf.read_text())
-            assert "fabric_band_robustness" in d
-            del d["fabric_band_robustness"]
+            assert "gpu_sim_8zqr" in d
+            del d["gpu_sim_8zqr"]
             mf.write_text(json.dumps(d, indent=2) + "\n")
         rc, out = run_script(plant=plant)
         assert rc != 0, "expected failure on unretired deletion"
-        assert "fabric_band_robustness" in out, out
+        assert "gpu_sim_8zqr" in out, out
 
     def test_retired_deletion_passes(self):
         def plant(wt):
             mf = wt / "docs" / "model_facts.json"
             d = json.loads(mf.read_text())
-            assert "fabric_band_robustness" in d
-            del d["fabric_band_robustness"]
+            assert "gpu_sim_8zqr" in d
+            del d["gpu_sim_8zqr"]
             import subprocess as sp
             commit = sp.check_output(["git", "-C", str(wt), "rev-parse", "HEAD"],
                                      text=True).strip()
             d.setdefault("_retired_fact_blocks", [])
             d["_retired_fact_blocks"].append({
-                "key": "fabric_band_robustness",
+                "key": "gpu_sim_8zqr",
                 "reason": "test retirement",
                 "commit": commit,
             })
@@ -288,14 +288,14 @@ class TestAppendOnly(unittest.TestCase):
         def plant(wt):
             mf = wt / "docs" / "model_facts.json"
             d = json.loads(mf.read_text())
-            assert "fabric_band_robustness" in d
-            del d["fabric_band_robustness"]
+            assert "gpu_sim_8zqr" in d
+            del d["gpu_sim_8zqr"]
             import subprocess as sp
             commit = sp.check_output(["git", "-C", str(wt), "rev-parse", "HEAD"],
                                      text=True).strip()
             d.setdefault("_retired_fact_blocks", [])
             d["_retired_fact_blocks"].append({
-                "key": "fabric_band_robustness",
+                "key": "gpu_sim_8zqr",
                 "commit": commit,
             })
             mf.write_text(json.dumps(d, indent=2) + "\n")

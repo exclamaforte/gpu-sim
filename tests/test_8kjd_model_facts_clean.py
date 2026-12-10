@@ -102,5 +102,21 @@ class TestRegenerationIsExplicit(unittest.TestCase):
         self.assertNotIn("Traceback", out)
 
 
+class TestRetirementListSurvivesTheCheckPath(unittest.TestCase):
+    """gpu-sim-etof: a committed _retired_fact_blocks list must be in the EXPECTED
+    bytes, not only in the written ones -- otherwise the check path can never verify
+    a retirement (tracked has the list, the freshly built dict never would)."""
+
+    def test_expected_bytes_carry_the_list(self):
+        tracked = json.dumps({"fresh": 1, "_retired_fact_blocks": [
+            {"key": "old_block", "reason": "r", "commit": "c"}]}) + "\n"
+        text = c._jsontext_with_retirement({"fresh": 1}, tracked)
+        self.assertEqual(json.loads(text)["_retired_fact_blocks"][0]["key"], "old_block")
+
+    def test_absent_artifact_is_still_the_generator_bytes(self):
+        self.assertEqual(c._jsontext_with_retirement({"fresh": 1}, None),
+                         json.dumps({"fresh": 1}, indent=2) + "\n")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

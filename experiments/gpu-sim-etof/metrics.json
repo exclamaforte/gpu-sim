@@ -1,0 +1,178 @@
+{
+  "bead": "gpu-sim-etof",
+  "base_commit": "65799806f72522cbdb0977a600155c0df5821d2a",
+  "base_artifact_sha256": "e62f604b711bf2984d73f45ae0c37ad28ec94029bfdb9e81fe04774b4508030e",
+  "regenerated_sha256": "884e331776a79c3de7c13707d1d2d96172024baa88474faec184b5cac16e1fab",
+  "drift": {
+    "counts": {
+      "leaf_paths": 26,
+      "removed_blocks": 1,
+      "added_metadata": 1
+    },
+    "leaves": [
+      {
+        "path": "legacy_path_steps.16384",
+        "old": 193.56,
+        "new": 193.4
+      },
+      {
+        "path": "legacy_path_steps.32768",
+        "old": 484.44,
+        "new": 484.28
+      },
+      {
+        "path": "legacy_path_steps.8192",
+        "old": 88.14,
+        "new": 87.98
+      },
+      {
+        "path": "pp1_act.tightest.act_gb",
+        "old": 8.03,
+        "new": 5.02
+      },
+      {
+        "path": "pp1_act.tightest.config",
+        "old": "tp=1 pp=20 cp=1 dp=4 zero=2",
+        "new": "tp=1 pp=32 cp=1 dp=25 zero=2"
+      },
+      {
+        "path": "pp1_act.tightest.fabric",
+        "old": "10x8",
+        "new": "100x8"
+      },
+      {
+        "path": "pp1_act.tightest.headroom_gb",
+        "old": 71.97,
+        "new": 74.98
+      },
+      {
+        "path": "recompute_sensitivity_405b.winner_8000_full.default all_gather.margin_pct",
+        "old": 0.6,
+        "new": 1.1
+      },
+      {
+        "path": "recompute_sensitivity_405b.winner_8000_full.default all_gather.step_s",
+        "old": 0.092,
+        "new": 0.084
+      },
+      {
+        "path": "recompute_sensitivity_405b.winner_8000_full.ring all_to_all.config",
+        "old": "tp=8 pp=40 cp=25 dp=1 zero=0",
+        "new": "tp=8 pp=25 cp=40 dp=1 zero=0"
+      },
+      {
+        "path": "recompute_sensitivity_405b.winner_8000_full.ring all_to_all.margin_pct",
+        "old": 1.02,
+        "new": 0.49
+      },
+      {
+        "path": "recompute_sensitivity_405b.winner_8000_full.ring all_to_all.mem_gb",
+        "old": 20.4,
+        "new": 32.6
+      },
+      {
+        "path": "recompute_sensitivity_405b.winner_8000_full.ring all_to_all.step_s",
+        "old": 0.063,
+        "new": 0.058
+      },
+      {
+        "path": "recompute_sensitivity_405b.winner_800_full.default all_gather.margin_pct",
+        "old": 2.42,
+        "new": 8.06
+      },
+      {
+        "path": "recompute_sensitivity_405b.winner_800_full.default all_gather.step_s",
+        "old": 0.18,
+        "new": 0.168
+      },
+      {
+        "path": "recompute_sensitivity_405b.winner_800_full.ring all_to_all.margin_pct",
+        "old": 6.67,
+        "new": 12.69
+      },
+      {
+        "path": "recompute_sensitivity_405b.winner_800_full.ring all_to_all.step_s",
+        "old": 0.138,
+        "new": 0.127
+      },
+      {
+        "path": "scaleout.best_margin_8000",
+        "old": 5.09,
+        "new": 6.11
+      },
+      {
+        "path": "scaleout.n405b_800gpus_ag_margin",
+        "old": 2.58,
+        "new": 8.59
+      },
+      {
+        "path": "scaleout.n70b_80gpus_ag_margin",
+        "old": 0.11,
+        "new": 0.97
+      },
+      {
+        "path": "scaleout.n70b_80gpus_ag_step_ms",
+        "old": 111.0,
+        "new": 110.0
+      },
+      {
+        "path": "scaleout.n70b_80gpus_ring_margin",
+        "old": 4.85,
+        "new": 5.93
+      },
+      {
+        "path": "scaleout.n8b_80gpus_ag_margin",
+        "old": 2.05,
+        "new": 2.92
+      },
+      {
+        "path": "scaleout.worst_margin_8000",
+        "old": 0.61,
+        "new": 0.45
+      },
+      {
+        "path": "scaleout_opt.bf16_80_best_step_ms",
+        "old": 504,
+        "new": 503
+      },
+      {
+        "path": "scaleout_opt.bf16_80_margin",
+        "old": 3.52,
+        "new": 2.59
+      }
+    ],
+    "removed_blocks": [
+      "fabric_band_robustness"
+    ],
+    "added_metadata": [
+      "_retired_fact_blocks"
+    ]
+  },
+  "cause": {
+    "commit": "8a17f45d (gpu-sim-3v6d.5): nvlink4_h100 alpha 1.0e-6, ib_400g 5.0e-6/50.0",
+    "reverted": {
+      "nvlink4_h100": {
+        "alpha_s": 1.5e-06,
+        "bw_gbps": 450.0
+      },
+      "ib_400g": {
+        "alpha_s": 2.5e-06,
+        "bw_gbps": 45.0
+      }
+    },
+    "compared_leaves": 768,
+    "differences": 0,
+    "verdict": "ok",
+    "artifact": "experiments/gpu-sim-etof/causal.json"
+  },
+  "regen": {
+    "writes": 2,
+    "sha_equal": true,
+    "sha256": "884e331776a79c3de7c13707d1d2d96172024baa88474faec184b5cac16e1fab"
+  },
+  "doc_checks": {
+    "n": 39,
+    "failed": []
+  },
+  "gate": "n/a (CPU-only docs regeneration; no device, no CUDA)"
+}

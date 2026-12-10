@@ -1236,6 +1236,20 @@ def allowed_decimals(facts):
     return vals
 
 
+def _jsontext_with_retirement(facts, tracked_text):
+    """The generator's exact bytes, plus the append-only retirement list it does not
+    compute and must not drop (gpu-sim-034x). Used by BOTH --write and the CHECK path:
+    a committed retirement can only verify if the expected bytes carry the list too
+    (the tracked artifact has it; a freshly built dict never would)."""
+    try:
+        existing = json.loads(tracked_text) if tracked_text else {}
+        if isinstance(existing.get("_retired_fact_blocks"), list):
+            facts["_retired_fact_blocks"] = existing["_retired_fact_blocks"]
+    except Exception:
+        pass
+    return json.dumps(facts, indent=2) + "\n"
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--write", action="store_true",
@@ -1255,23 +1269,15 @@ def main() -> int:
 
     if full:
         facts = compute_facts()
-        jsontext = json.dumps(facts, indent=2) + "\n"
+        tracked_text = open(FACTS_JSON).read() if os.path.exists(FACTS_JSON) else None
+        jsontext = _jsontext_with_retirement(facts, tracked_text)
         if args.write:
-            # preserve append-only retirement list across regeneration
-            try:
-                _existing = json.loads(open(FACTS_JSON).read())
-                if isinstance(_existing.get("_retired_fact_blocks"), list):
-                    facts["_retired_fact_blocks"] = _existing["_retired_fact_blocks"]
-                    jsontext = json.dumps(facts, indent=2) + "\n"
-            except Exception:
-                pass
             _tmp = FACTS_JSON + ".tmp"
             with open(_tmp, "w") as fh:
                 fh.write(jsontext)
             os.replace(_tmp, FACTS_JSON)
             print(f"wrote {FACTS_JSON}")
         else:
-            tracked_text = open(FACTS_JSON).read() if os.path.exists(FACTS_JSON) else None
             if tracked_text is None:
                 print(f"FAIL: {FACTS_JSON} absent; the committed facts are the artifact "
                       f"every prose check reads. Regenerate with --write and commit.")

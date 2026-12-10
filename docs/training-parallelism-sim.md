@@ -100,10 +100,10 @@ more expensive.
 
 **Beyond one rack (gpu-sim-scaleout).** The same model run on generated fabrics at 10, 100 and 1000 nodes
 of 8x H100 (80 / 800 / 8000 GPUs, NVLink inside a node, one NDR NIC per GPU across) says: 80 GPUs is
-pipeline-dominant, with 70B a real 4.85% verdict under the ring convention (tp=1 pp=40 cp=2 dp=1)
-and a 0.11% tie under the default one (111.0 ms at tp=1 pp=20 cp=1 dp=4 z2); 8B at the same scale
-is a 2.05% near-tie that the default convention breaks toward dp=5; 800 GPUs is decided by efficiency
-and convention rather than by structure; and at 8000 GPUs the margins run 0.61% to 5.09%, so most cells
+pipeline-dominant, with 70B a real 5.93% verdict under the ring convention (tp=1 pp=40 cp=2 dp=1)
+and a 0.97% tie under the default one (110.0 ms at tp=1 pp=40 cp=1 dp=2 z2); 8B at the same scale
+is a 2.92% near-tie that the default convention breaks toward dp=5; 800 GPUs is decided by efficiency
+and convention rather than by structure; and at 8000 GPUs the margins run 0.45% to 6.11%, so most cells
 are ties the model cannot separate. 405B does not fit at 80 GPUs at all under the default fp32_master
 optimizer style, and the reason is NOT activations: that style assumes fp32 master weights plus fp32 Adam m/v
 plus bf16 grads, i.e. 14 B per parameter, and 405B spread over 80 GPUs is 5.07e9 parameters per GPU however
@@ -114,7 +114,7 @@ now an explicit choice, hw['opt_state'] in {bf16_moments, fp32_moments, fp32_mas
 moments at 12.0 steady with a 20.0 default peak and 16.0 fused peak, while fp32_master is the flat legacy 14
 at every peak mode (it approximates fp32_moments steady plus a 2 B margin and underestimates peak). 'none'
 prices steady state only and is optimistic: a scheduler is limited by peak. Under bf16 moments the 80-GPU floor
-is 50.7 GB and 405B FITS: (tp=1 pp=40 cp=1 dp=2 z2) at 504 ms and 75.1 GB, a 3.52% tie, so the feasibility
+is 50.7 GB and 405B FITS: (tp=1 pp=40 cp=1 dp=2 z2) at 503 ms and 75.1 GB, a 2.59% tie, so the feasibility
 verdict belongs to the style, not the model. With fp32 moments the same floor is 60.9 GB steady (which fits,
 but steady is not what OOMs), 81.2 GB fused peak -- 1.5% over the line with no allocator overhead left -- and
 101.5 GB default peak, clearly out. **Measured optimizer bytes (gpu-sim-37xk, RTX 5090, torch 2.13.0+cu132, 184.6M params, 8 steps median).**
@@ -126,7 +126,7 @@ rather than assumption-backed; the bf16 verdict (50.7 GB) and the default-peak v
 in direction. The fused-vs-foreach gap is real (10.36 vs 8.36 B/param for bf16, 20.36 vs 16.36 for fp32): a
 foreach implementation peaks higher, so the fused number is the optimistic (best case) floor. Bytes/param is a
 storage property, so extrapolating this 5090 measurement to 80 H100-class GPUs is legitimate for bytes only --
-it is NOT a claim about 405B speed or throughput. At 800 GPUs the binding term does become activations, which is why the answer there wants pp=100 (2.58%) and why recomputation is
+it is NOT a claim about 405B speed or throughput. At 800 GPUs the binding term does become activations, which is why the answer there wants pp=100 (8.59%) and why recomputation is
 the right next modelling step -- for that regime, not for 80 GPUs. The knob now exists in the model:
 hw['recompute'] is a float 0.0..1.0, default 0.0, keeping (1 - alpha(seq)*recompute) of the stored activations and
 charging 1.25x compute when fully on -- both numbers measured on this host's 5090
@@ -138,13 +138,13 @@ at 2.515 s (0.53%, 56.3 GB) without recompute to (tp=1 pp=1 cp=1 dp=80 z3) at 2.
 full recompute -- no pipeline at all, pure FSDP across all 80 GPUs, above the 2.474 s the chargeless proxy
 reported by the 1.25x charge, and far better separated than the tie it replaces. For 405B the knob changes
 nothing at 80 GPUs (still infeasible with full recompute); at 800 the winners do not move (still pp=100 at
-0.138 s ring / 0.180 s default) and at 8000 the same winners hold at 0.063 s / 0.092 s. Those rows price one
+0.127 s ring / 0.168 s default) and at 8000 the same winners hold at 0.058 s / 0.084 s. Those rows price one
 optimizer style: fp32 master plus fp32 Adam, 16 B/param all-in with the bf16 weights and grads. Plain
 bf16 AdamW keeps no separate master copy and measures 10 B/param on this host (experiments/gpu-sim-recompute/);
 under that style the 80-GPU boundary moves, which belongs to gpu-sim-scup. The knob changes no published
 number: it defaults off, and for 405B the 80-GPU verdict is unchanged. Every published pp>1 row likewise prices full
 activation storage (recompute defaults off even where the spec assumes it on): all 31 fit at recompute=0, the
-tightest being 70B at 80 GPUs under the default convention (tp=1 pp=20 cp=1 dp=4 z2) at 8.03 GB/stage against
+tightest being 70B at 800 GPUs under the default convention (tp=1 pp=32 cp=1 dp=25 z2) at 5.02 GB/stage against
 the 80 GB budget -- so the published steps carry no recompute compute charge by demonstrated feasibility, not
 by omission (gpu-sim-vvty). Full tables, both conventions and batch=1/batch=8 in `experiments/gpu-sim-scaleout/`.
 
@@ -165,7 +165,7 @@ NDR IB "400 Gb/s = 50 GB/s per GPU NIC" is already per-direction. Halving both -
 of this fix -- would have made the IB links half as fast as the hardware.
 
 The correction is validated by the two pricing paths converging: at N=8 the spec path now reads
-**88.49 ms** against the legacy path's **88.14 ms** (0.4% apart; before the fix they were 79.96 vs
+**88.49 ms** against the legacy path's **87.98 ms** (0.6% apart; before the fix they were 79.96 vs
 90.19, 15% apart). Consequences are NOT cosmetic:
 
   * N=8 keeps (tp=4 pp=1 cp=2 dp=1 z0) but 88.49 ms instead of 79.96, and the best dp>1 row is now
@@ -184,8 +184,8 @@ long-sequence cost.
 **CURRENT ANSWER (one screen).** For Llama-3-8B on 8xH100 at seq 8192-32768 the
 recommendation is **(tp=4 pp=1 cp=2 dp=1 zero=0)** -- tensor parallelism 4 by context
 parallelism 2, NO data parallelism and NO ZeRO -- at **88.49 ms/step at 8192**, 193.48 at
-16384 and 484.79 at 32768 on the spec/topology path (legacy single-fabric: 88.14 / 193.56 /
-484.44). Runner-up at 8192 is (tp=1 pp=8 cp=1 dp=1 zero=0) at 93.83 ms; the best dp>1 row is
+16384 and 484.79 at 32768 on the spec/topology path (legacy single-fabric: 87.98 / 193.4 /
+484.28). Runner-up at 8192 is (tp=1 pp=8 cp=1 dp=1 zero=0) at 93.83 ms; the best dp>1 row is
 (tp=1 pp=4 cp=1 dp=2 zero=2) at 99.71 ms; and the best dp=8 rows (zero=2 and zero=3) tie
 on time at 125.7 ms, with zero=2 losing on memory (64.3 vs 50.3 GB).
 
