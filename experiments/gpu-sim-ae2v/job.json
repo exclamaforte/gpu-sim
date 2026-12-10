@@ -1,0 +1,13 @@
+{
+ "bead": "gpu-sim-ae2v",
+ "gpu_used": false,
+ "why_no_gpu": "the fake driver and the /dev/shm fabric calendar are the clock; no CUDA device, kernel or NCCL over InfiniBand is touched. A queue slot would be idle, so this is CPU-only.",
+ "cpu_runs": [
+  {
+   "command": "bash experiments/gpu-sim-ae2v/run.sh",
+   "exit_code": 0,
+   "log": "experiments/gpu-sim-ae2v/output.log",
+   "what": "four allreduce runs (base/doubled x analytical/legacy) at the DDP gradient payload, then check.py assertions and metrics.json"
+  }
+ ]
+}

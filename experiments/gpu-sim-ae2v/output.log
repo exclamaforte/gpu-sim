@@ -1,0 +1,46 @@
+=== build (libfakegpu.so, libfakenccl.so) ===
+=== D1 variants (only the per-NIC line rate differs) ===
+{
+ "d1": "specs/b300_8x8.json",
+ "changed_leaf_count": 128,
+ "changed_leaf_kinds": [
+  "bw_gbs",
+  "line_rate_gbps"
+ ],
+ "base_sha256": "ad94212d17d152c3d5f0bebd555062305ddfab0ce85a250b57f0ad44ac116b84",
+ "doubled_sha256": "f37d0dad484796e3cdcaec8453f21813f9df341821bb7651a5a231b55c81c15d",
+ "nic_base": [
+  800
+ ],
+ "nic_doubled": [
+  1600
+ ],
+ "nic_bw_gbs_base": [
+  100.0
+ ],
+ "nic_bw_gbs_doubled": [
+  200.0
+ ]
+}
+=== allreduce runs (one process, nranks=8, rank 0) ===
+base-analytical    pred=0.001775335 enf=0.004775064 delta= 168.967% regime=analytical_bandwidth
+base-legacy        pred=0.004775335 enf=0.004775064 delta=   0.006% regime=latency
+doubled-analytical pred=0.000892668 enf=0.003892532 delta= 336.056% regime=analytical_bandwidth
+doubled-legacy     pred=0.003892668 enf=0.003892532 delta=   0.003% regime=latency
+=== assertions + metrics ===
+{
+ "ok": true,
+ "problems": [],
+ "ratios": {
+  "analytical_predicted": 0.5028163698047665,
+  "analytical_enforced": 0.8151790216843168,
+  "legacy_enforced": 0.8151790216843168
+ },
+ "a6_status": "suspended",
+ "latency_charges": 602,
+ "cap_gbs_from_latency": 16.7568584717608
+}
+wrote experiments/gpu-sim-ae2v/{metrics.json,job.json}
+A6 status: suspended -- NOT MEASURABLE AS DESIGNED on this code; A6 is suspended, not rescoped
+ratio analytical predicted: 0.5028  enforced: 0.8152
+enforcement latency charges: 602 (cap 16.8 GB/s)
