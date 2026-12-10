@@ -1,0 +1,15 @@
+{
+ "bead": "gpu-sim-ugo9",
+ "gpu_used": false,
+ "why_no_gpu": "the fake driver and the /dev/shm fabric calendar are the clock; no CUDA device, kernel or real NCCL data path is touched.",
+ "checks": 6,
+ "all_checks_pass": true,
+ "cpu_runs": [
+  {
+   "command": "bash experiments/gpu-sim-ugo9/run.sh",
+   "exit_code": 0,
+   "log": "experiments/gpu-sim-ugo9/output.log",
+   "what": "eight allreduce runs (before/after x 1 MiB, 50.4 MB x 100, 200 Gb/s); before is the tracked ugo9_missing_switch mutation rebuilt; measure.py asserts the serialised form at 1 MiB, the gap on the pre-fix side, and the pipelined form at 50.4 MB"
+  }
+ ]
+}

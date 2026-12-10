@@ -934,19 +934,48 @@ ncclResult_t ncclAllReduce(const void *sendbuff, void *recvbuff, size_t count,
                  * allgather) is one contiguous stream on the bottleneck link:
                  * ONE latency + steps*per-step/bw.  fg_fab_transfer_ex has no
                  * 1 MiB cap (the cap is the message-slot size, not the priced
-                 * length), so each phase is reserved as one window. */
+                 * length), so each phase is reserved as one window.
+                 *
+                 * ugo9: that pipelined form is only the bandwidth-dominated
+                 * branch.  fg_nccl_predict switches on hop_s vs alpha_s
+                 * (src/fakegpu_nccl.c, the analytical block): when one hop's
+                 * transfer is SHORTER than the hop latency, hops serialise and
+                 * the phase is steps*(alpha + hop).  A single window priced
+                 * alpha + steps*hop even there, so a small message was charged
+                 * ONE alpha instead of steps and the calendar ran FAST by
+                 * (steps-1)*alpha per phase -- 30 us at n=8 over two phases.
+                 * 1 MB at 100 Gb/s: analytical 2*7*(5+2.62)=106.7 us vs
+                 * enforced 2*(5+18.35)=46.7 us.  Reserve steps windows of
+                 * per_step each in that regime, so the calendar reproduces the
+                 * analytical form in BOTH regimes; the reference is always the
+                 * analytical side, never this one. */
                 int _steps = (nr > 1) ? (nr - 1) : 1;
                 size_t _per_step = (nr > 0) ? (bytes / (size_t)nr) : bytes;
                 if (_per_step == 0) _per_step = bytes;
                 size_t _phase_bytes = _per_step * (size_t)_steps;
+                /* Same ratio and the same units as fg_nccl_predict: bw is GB/s
+                 * here, so a hop's seconds are per_step / (bw * 1e9). */
+                double _hop_s = (bw > 0.0) ? ((double)_per_step / (bw * 1e9)) : 0.0;
+                double _alpha_s = (lat > 0.0) ? (lat * 1e-6) : 0.0;
+                int _windows = 1;
+                size_t _window_bytes = _phase_bytes;
+                if (!(_hop_s > _alpha_s)) {
+                    /* Hops serialise: one window per step, each paying its own
+                     * hop latency (ugo9). */
+                    _windows = _steps;
+                    _window_bytes = _per_step;
+                }
                 int _link = (bl >= 0) ? bl : 0;
                 int _trc = 0;
                 for (int _phase = 0; _phase < 2; _phase++) {
-                    uint64_t _hop_start = 0;
-                    int _r = fg_fab_transfer_ex(f, 0, _phase_bytes, bw, lat, 0.0, 0, 0, 0.0,
-                                             _link, &_hop_start);
-                    if (_phase == 0) _coll_start = _hop_start;
-                    if (_r != 0) { _trc = _r; break; }
+                    for (int _w = 0; _w < _windows; _w++) {
+                        uint64_t _hop_start = 0;
+                        int _r = fg_fab_transfer_ex(f, 0, _window_bytes, bw, lat, 0.0, 0, 0, 0.0,
+                                                 _link, &_hop_start);
+                        if (_phase == 0 && _w == 0) _coll_start = _hop_start;
+                        if (_r != 0) { _trc = _r; break; }
+                    }
+                    if (_trc != 0) break;
                 }
                 if (_trc == 0) {
                     uint64_t _final_busy = fg_fab_link_busy(f, _link);
