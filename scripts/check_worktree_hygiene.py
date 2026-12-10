@@ -15,6 +15,13 @@ does instead is classify them so pruning is mechanical:
   contained_dirty  branch in master, uncommitted edits -> someone's work in progress, KEEP
   diverged_*       commits not in master               -> KEEP
 
+har3: containment is a property of the COMMIT a worktree has checked out, not of a branch
+name. Every disposable maker uses `git worktree add --detach`, where the porcelain block
+carries `HEAD <sha>` and no `branch` line at all -- the old `bool(branch) and ...` read that
+as "diverged" and filed exactly the trees this report exists to reap as KEEP. The check now
+resolves each worktree's ref (its branch, else HEAD) against the trunk; a detached HEAD that
+no ref contains is still not an ancestor, so it stays KEEP.
+
 Exit status is always 0 unless the repo itself is unreadable.
 """
 import os
@@ -46,6 +53,7 @@ def main() -> int:
             fields[key] = value
         path = fields.get("worktree", "")
         branch = (fields.get("branch") or "").replace("refs/heads/", "")
+        head = fields.get("HEAD") or ""     # har3: detached trees carry HEAD and no branch
         if os.path.realpath(path) == here:
             continue
         if not os.path.isdir(path):
@@ -54,8 +62,11 @@ def main() -> int:
         if path.startswith("/tmp"):
             outside.append(path)
         dirty = bool(git("-C", path, "status", "--porcelain").stdout.strip())
-        contained = bool(branch) and git("merge-base", "--is-ancestor", branch, resolve_trunk() or "main",
-                                        cwd=path).returncode == 0
+        # har3: classify by the ref the worktree HAS, not by a branch name it may not have;
+        # see the docstring for why the branch-only form was blind to `worktree add --detach`.
+        ref = branch or head
+        contained = bool(ref) and git("merge-base", "--is-ancestor", ref, resolve_trunk() or "main",
+                                     cwd=path).returncode == 0
         key = ("contained_" if contained else "diverged_") + ("dirty" if dirty else "clean")
         cats[key] = cats.get(key, 0) + 1
         if key == "contained_clean":
@@ -65,7 +76,7 @@ def main() -> int:
     summary = ", ".join(f"{k}={v}" for k, v in sorted(cats.items()))
     print(f"worktrees: {total} (main tree excluded) | {summary or 'none'}")
     if removable:
-        print(f"  removable (branch in master + clean): {len(removable)}")
+        print(f"  removable (ref contained in the trunk + clean): {len(removable)}")
     if outside:
         print(f"  OUTSIDE the repo tree (eats /tmp quota): {len(outside)}")
     if total >= WARN_AT:
