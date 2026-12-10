@@ -1,5 +1,17 @@
 # gpu-sim-gj6k -- the fabric-calendar enforcement is pipelined: the ring can see a doubled line rate
 
+## Editing this record
+
+Every numeric cell in the table below is pinned to
+`experiments/gpu-sim-gj6k/metrics.json` by `tests/test_gj6k_finding_table.py`,
+and `scripts/fs2y_mutations.d/joi8_finding_drift.py` must still FAIL that pin
+after an edit -- re-measure it, do not assume (`gpu-sim-cy5q`). A line that an
+earlier bead landed is deleted only through a `DELETES-LANDED` token naming the
+land that added it (`scripts/check_deletes_landed.py`; the joi8 token named
+5555d8ee, and the ugo9 edit named bb8b994f, 5555d8ee, f9327326 and 1b6defc2),
+because a silent deletion is how this record lost its own numbers the first time
+(`gpu-sim-qf7c`).
+
 ## The bug (established by gpu-sim-ae2v)
 
 The enforcement loop in `src/fakegpu_nccl.c` split a ring phase into
@@ -106,7 +118,8 @@ branches:
 
 The measured table is entirely in the FIRST branch: at
 `S = 50,438,144 B`, `hop_s = (S/8) / 50e9 = 126.1 us > 5 us`.  The
-`5.86e-05%` figure (the after-800 row's `delta_pct`) is therefore an agreement
+`5.86e-05%` figure (the after-800 row's `delta_pct`; the table prints the same
+number as `0.00006%` at five decimals) is therefore an agreement
 between the two models **as written in the bandwidth-dominated regime**; it is
 not evidence that the enforced calendar is right for small messages, and no row
 here licenses a small-message claim.
