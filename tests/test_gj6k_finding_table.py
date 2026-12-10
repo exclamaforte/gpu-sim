@@ -32,6 +32,10 @@ RATIO = re.compile(
     r"Ratio doubled/base: before ([0-9]+(?:\.[0-9]+)?), "
     r"after ([0-9]+(?:\.[0-9]+)?)\b"
 )
+# The latency the RECORD declares for the hop, so a pin cannot keep recomputing
+# with an alpha the artefact no longer uses (gpu-sim-cy5q).  FINDING states the
+# floor as `2 * 5 us = 10 us`.
+FLOOR = re.compile(r"latency\s+floor is `2 \* ([0-9.]+) us")
 
 # The table prints the raw per-NIC line rate; metrics.json keys rows by GB/s
 # (a b300 NIC is 800 Gb/s = 100 GB/s, and the analytical model halves it to the
@@ -62,6 +66,43 @@ def _metrics():
 
 def _artifact():
     return {(r["phase"], int(r["bw_gbs"])): r for r in _metrics()["rows"]}
+
+
+def _recovered_rank_and_latency():
+    """n and the hop latency recovered from the artifact's two AFTER rows.
+
+    absolute_s = 2(n-1)/n*S/eff_bw + 2*lat, so the two after rows at different
+    eff_bw solve the pair.  Nothing is typed in here: if the model's latency or
+    the rank count moves, the pin follows the artifact instead of recomputing
+    with a stale constant (gpu-sim-cy5q).
+    """
+    metrics = _metrics()
+    source = metrics["payload"]["bytes"]
+    rows = _artifact()
+    slow, fast = rows[("after", 100)], rows[("after", 200)]
+    share = (
+        (slow["absolute_s"] - fast["absolute_s"])
+        * fast["eff_bw_gbs"]
+        * 1e9
+        / (2.0 * source)
+    )
+    n = 1.0 / (1.0 - share)
+    lat = (
+        fast["absolute_s"]
+        - 2.0 * share * source / (fast["eff_bw_gbs"] * 1e9)
+    ) / 2.0
+    return n, lat, source, rows
+
+
+def _stated_latency():
+    """The hop latency the RECORD states, or a refusal (gpu-sim-cy5q)."""
+    m = FLOOR.search(FINDING.read_text())
+    assert m, (
+        "FINDING.md no longer states the hop latency as 'latency floor is "
+        "`2 * <n> us`' -- the artifact's recovered alpha cannot be checked "
+        "against the record"
+    )
+    return float(m.group(1)) * 1e-6
 
 
 def _cells():
@@ -129,8 +170,17 @@ def test_derived_columns_follow_the_stated_formulas():
 
 def test_doubling_the_line_rate_halves_only_the_bandwidth_term():
     """The 1600 Gb/s row is the 800 Gb/s row with bw doubled and alpha unchanged."""
-    rows = _artifact()
-    lat = 5e-6
+    n, lat, source, rows = _recovered_rank_and_latency()
+    stated = _stated_latency()
+    assert math.isclose(n, round(n), rel_tol=0, abs_tol=1e-9), (
+        "the artifact's two after rows do not solve to an integer rank count: "
+        "n={0!r}".format(n)
+    )
+    assert abs(lat - stated) <= 1e-6 * stated, (
+        "the artifact's recovered hop latency {0:.6e}s disagrees with the "
+        "latency the record states ({1:.6e}s): the table and the prose were "
+        "not generated from one alpha".format(lat, stated)
+    )
     for phase in ("before", "after"):
         slow, fast = rows[(phase, 100)], rows[(phase, 200)]
         assert abs(fast["eff_bw_gbs"] - 2.0 * slow["eff_bw_gbs"]) <= 1e-12 * (
@@ -178,28 +228,16 @@ def test_the_measured_rows_are_in_the_bandwidth_dominated_regime():
     the other side would make this record's 5.86e-05% agreement the wrong kind.
     n ranks and the hop latency are recovered from the artifact itself -- the
     two "after" rows at different eff_bw solve
-    absolute_s = 2(n-1)/n*S/eff_bw + 2*lat -- so neither is typed in.
+    absolute_s = 2(n-1)/n*S/eff_bw + 2*lat -- so neither is typed in, and the
+    record's own statement of the latency is checked against that recovery
+    (gpu-sim-cy5q).
     """
-    metrics = _metrics()
-    source = metrics["payload"]["bytes"]
-    rows = _artifact()
-    slow, fast = rows[("after", 100)], rows[("after", 200)]
-    share = (
-        (slow["absolute_s"] - fast["absolute_s"])
-        * fast["eff_bw_gbs"]
-        * 1e9
-        / (2.0 * source)
-    )
-    n = 1.0 / (1.0 - share)
+    n, lat, source, rows = _recovered_rank_and_latency()
     assert math.isclose(n, round(n), rel_tol=0, abs_tol=1e-9), (
         "the artifact's two after rows do not solve to an integer rank count: "
         "n={0!r}; the table's absolute column no longer follows "
         "2(n-1)/n*S/bw + 2*lat".format(n)
     )
-    lat = (
-        fast["absolute_s"]
-        - 2.0 * share * source / (fast["eff_bw_gbs"] * 1e9)
-    ) / 2.0
     text = FINDING.read_text()
     assert "bandwidth-dominated" in text and "gpu-sim-ugo9" in text, (
         "the FINDING must state the two regimes and name the bead that owns the "
@@ -208,7 +246,7 @@ def test_the_measured_rows_are_in_the_bandwidth_dominated_regime():
     assert "5.86e-05%" in text, (
         "the 5.86e-05% agreement must be labelled as the bandwidth-dominated one"
     )
-    for row in metrics["rows"]:
+    for row in rows.values():
         hop_s = (source / n) / (row["eff_bw_gbs"] * 1e9)
         assert hop_s > lat, (
             "row {phase} at {bw_gbs:g} GB/s has hop_s={hop_s:.3e}s <= alpha="
