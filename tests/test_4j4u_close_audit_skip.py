@@ -5,6 +5,22 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 
+
+def _child_env(environ):
+    """The env the close script's child gets: no beads pointer of any kind (gpu-sim-89l8).
+
+    close_requires_artifact.py never reads BEADS_DIR -- it shells out to `bd`, which does.
+    With the pointer ambient (as it is under every gate) bd finds the REAL DB, the script
+    correctly reports OK, and a test asserting UNVERIFIABLE fails. So the scrub lives with
+    the harness the test builds, and the assertion here means the test cannot silently
+    depend on the caller's environment (gpu-sim-6cfi's class).
+    """
+    env = {k: v for k, v in environ.items()
+           if k != "BEADS_DIR" and not k.startswith(("BEADS_", "BD_"))}
+    assert not [k for k in env if k == "BEADS_DIR" or k.startswith(("BEADS_", "BD_"))], \
+        "child env still carries a beads pointer: %r" % sorted(env)
+    return env
+
 def test_close_audit_skips_without_db():
     # True DB-less clone (real git clone, .beads removed): uses real bd.
     #
@@ -32,8 +48,19 @@ def test_close_audit_skips_without_db():
     _sh.copy(str(REPO / "scripts" / "close_requires_artifact.py"),
              str(dst / "scripts" / "close_requires_artifact.py"))
     try:
+        # gpu-sim-89l8: a DB-less clone is not DB-less when a beads pointer is
+        # ambient -- and every gate runs with BEADS_DIR set. close_requires_artifact.py
+        # never reads it itself: it shells out to `bd`, which does, finds the REAL DB
+        # and returns rc=0, so the returncode!=0 / UNVERIFIABLE assertions fail and
+        # this row cannot pass in the gate (measured: 18/19 static stages, this row
+        # the third failure). So the SCRUB belongs here, in the harness the test
+        # builds for its child -- not in the close script, whose job is to use the bd
+        # it is given. Strip every pointer the child could reach, then assert the
+        # child env really has none: a test that silently inherits the caller's
+        # environment passes locally and fails in the gate (gpu-sim-6cfi's class).
+        env = _child_env(os.environ)
         r = subprocess.run(["python3", "scripts/close_requires_artifact.py"],
-                           cwd=str(dst), capture_output=True, text=True)
+                           cwd=str(dst), capture_output=True, text=True, env=env)
         assert r.returncode != 0, f"expected UNVERIFIABLE rc!=0, got {r.returncode}: {r.stdout}\n{r.stderr}"
         assert "UNVERIFIABLE" in (r.stdout + r.stderr), f"expected UNVERIFIABLE message: {r.stdout}\n{r.stderr}"
     finally:

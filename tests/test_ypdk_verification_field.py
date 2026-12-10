@@ -1,13 +1,22 @@
 """Guard: ledger shards carry a verification strength field (gpu-sim-ypdk)."""
 import json, os, shutil, tempfile
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+import check_append_only as ca  # noqa: E402
 
 
 def test_all_shards_have_verification():
+    rows = []
     for p in (ROOT / "tests" / "fs2y_ledger.d").glob("*.json"):
         d = json.loads(p.read_text())
+        shard = ca.ledger_shard_rows(d)
+        if shard is None:     # gpu-sim-89l8: metadata shard (tombstones.json), not a row
+            continue
+        rows.extend((p, row) for row in shard)
+    for p, d in rows:
         assert "verification" in d, f"{p.name} missing verification field"
         assert d["verification"] in ("mutation_plant", "positive_only", "collect_only")
 
