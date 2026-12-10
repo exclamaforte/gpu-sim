@@ -1,0 +1,215 @@
+{
+ "bead": "gpu-sim-ugo9",
+ "what": "fabric-calendar enforcement regime switch: the pre-ugo9 calendar (before, the tracked ugo9_missing_switch mutation rebuilt) vs this tree (after), 8-rank ring allreduce, same links, two payloads",
+ "payloads": {
+  "1MiB": {
+   "count": 262144,
+   "bytes": 1048576
+  },
+  "50.4MB": {
+   "count": 12609536,
+   "bytes": 50438144
+  }
+ },
+ "rows": [
+  {
+   "phase": "before",
+   "payload": "1MiB",
+   "bw_gbs": 100.0,
+   "nranks": 8,
+   "eff_bw_gbs": 50.0,
+   "hop_us": 2.6214399999999998,
+   "alpha_us": 5.0,
+   "branch": "serialised",
+   "predicted_s": 0.00010670016,
+   "enforced_s": 4.67e-05,
+   "delta_pct": 56.232493,
+   "model_s": 0.00010670015999999999,
+   "model_rel": 0.5623249299719888,
+   "other_form_s": 4.6700159999999994e-05,
+   "implied_traffic_x_S": 2.2268295288085938
+  },
+  {
+   "phase": "before",
+   "payload": "1MiB",
+   "bw_gbs": 200.0,
+   "nranks": 8,
+   "eff_bw_gbs": 100.0,
+   "hop_us": 1.3107199999999999,
+   "alpha_us": 5.0,
+   "branch": "serialised",
+   "predicted_s": 8.835008e-05,
+   "enforced_s": 2.835e-05,
+   "delta_pct": 67.9117438,
+   "model_s": 8.835007999999998e-05,
+   "model_rel": 0.6791174382637797,
+   "other_form_s": 2.8350079999999997e-05,
+   "implied_traffic_x_S": 2.703666687011719
+  },
+  {
+   "phase": "before",
+   "payload": "50.4MB",
+   "bw_gbs": 100.0,
+   "nranks": 8,
+   "eff_bw_gbs": 50.0,
+   "hop_us": 126.09536,
+   "alpha_us": 5.0,
+   "branch": "pipelined",
+   "predicted_s": 0.00177533504,
+   "enforced_s": 0.001775334,
+   "delta_pct": 5.85804919e-05,
+   "model_s": 0.0017753350400000001,
+   "model_rel": 5.85804919493491e-07,
+   "other_form_s": 0.0018353350399999998,
+   "implied_traffic_x_S": 1.759912101444494
+  },
+  {
+   "phase": "before",
+   "payload": "50.4MB",
+   "bw_gbs": 200.0,
+   "nranks": 8,
+   "eff_bw_gbs": 100.0,
+   "hop_us": 63.04768,
+   "alpha_us": 5.0,
+   "branch": "pipelined",
+   "predicted_s": 0.00089266752,
+   "enforced_s": 0.000892666,
+   "delta_pct": 0.000170276163,
+   "model_s": 0.0008926675200000001,
+   "model_rel": 1.7027616285471347e-06,
+   "other_form_s": 0.00095266752,
+   "implied_traffic_x_S": 1.7698232512282768
+  },
+  {
+   "phase": "after",
+   "payload": "1MiB",
+   "bw_gbs": 100.0,
+   "nranks": 8,
+   "eff_bw_gbs": 50.0,
+   "hop_us": 2.6214399999999998,
+   "alpha_us": 5.0,
+   "branch": "serialised",
+   "predicted_s": 0.00010670016,
+   "enforced_s": 0.000106694,
+   "delta_pct": 0.00577318722,
+   "model_s": 0.00010670015999999999,
+   "model_rel": 5.773187219197883e-05,
+   "other_form_s": 4.6700159999999994e-05,
+   "implied_traffic_x_S": 5.087566375732422
+  },
+  {
+   "phase": "after",
+   "payload": "1MiB",
+   "bw_gbs": 200.0,
+   "nranks": 8,
+   "eff_bw_gbs": 100.0,
+   "hop_us": 1.3107199999999999,
+   "alpha_us": 5.0,
+   "branch": "serialised",
+   "predicted_s": 8.835008e-05,
+   "enforced_s": 8.834e-05,
+   "delta_pct": 0.0114091578,
+   "model_s": 8.835007999999998e-05,
+   "model_rel": 0.000114091577506063,
+   "other_form_s": 2.8350079999999997e-05,
+   "implied_traffic_x_S": 8.424758911132812
+  },
+  {
+   "phase": "after",
+   "payload": "50.4MB",
+   "bw_gbs": 100.0,
+   "nranks": 8,
+   "eff_bw_gbs": 50.0,
+   "hop_us": 126.09536,
+   "alpha_us": 5.0,
+   "branch": "pipelined",
+   "predicted_s": 0.00177533504,
+   "enforced_s": 0.001775334,
+   "delta_pct": 5.85804919e-05,
+   "model_s": 0.0017753350400000001,
+   "model_rel": 5.85804919493491e-07,
+   "other_form_s": 0.0018353350399999998,
+   "implied_traffic_x_S": 1.759912101444494
+  },
+  {
+   "phase": "after",
+   "payload": "50.4MB",
+   "bw_gbs": 200.0,
+   "nranks": 8,
+   "eff_bw_gbs": 100.0,
+   "hop_us": 63.04768,
+   "alpha_us": 5.0,
+   "branch": "pipelined",
+   "predicted_s": 0.00089266752,
+   "enforced_s": 0.000892666,
+   "delta_pct": 0.000170276163,
+   "model_s": 0.0008926675200000001,
+   "model_rel": 1.7027616285471347e-06,
+   "other_form_s": 0.00095266752,
+   "implied_traffic_x_S": 1.7698232512282768
+  }
+ ],
+ "checks": [
+  {
+   "check": "after 1MiB @100 Gb/s matches the serialised form",
+   "enforced_us": 106.694,
+   "model_us": 106.70015999999998,
+   "rel": 5.773187219197883e-05,
+   "pass": true
+  },
+  {
+   "check": "after 1MiB @200 Gb/s matches the serialised form",
+   "enforced_us": 88.34,
+   "model_us": 88.35007999999999,
+   "rel": 0.000114091577506063,
+   "pass": true
+  },
+  {
+   "check": "before 1MiB @100 Gb/s is fast by 2*(steps-1)*alpha",
+   "gap_us": 60.00016000000001,
+   "expected_gap_us": 59.99999999999999,
+   "pass": true
+  },
+  {
+   "check": "before 1MiB @200 Gb/s is fast by 2*(steps-1)*alpha",
+   "gap_us": 60.00008,
+   "expected_gap_us": 59.99999999999999,
+   "pass": true
+  },
+  {
+   "check": "after 50.4MB @100 Gb/s stays pipelined",
+   "branch": "pipelined",
+   "rel": 5.85804919493491e-07,
+   "pass": true
+  },
+  {
+   "check": "after 50.4MB @200 Gb/s stays pipelined",
+   "branch": "pipelined",
+   "rel": 1.7027616285471347e-06,
+   "pass": true
+  }
+ ],
+ "all_checks_pass": true,
+ "regime_rule": "hop_s = (S/n)/eff_bw vs alpha = 5 us: hop_s > alpha charges one alpha + steps*hop (hops overlap); hop_s <= alpha charges steps*(alpha + hop) (hops serialise). ugo9 gives the enforced calendar the second form by reserving steps windows of per_step each; the reference is always the analytical side.",
+ "gate": "scripts/gate.sh --fast runs in the pre-submit at the tip that carries this record, so the two cannot name each other: run.sh writes this file before that tip exists. The result is the RUN.json in .lab/gate-logs/<tip>-<timestamp>/; --fast mode means the pytest suite did NOT run there and the directory carries the skipped_suite marker. UNVERIFIABLE FOR THIS TIP: handle none, because the gate is recorded per tip under .lab/gate-logs/ rather than as one handle; delta unavailable: this record is the measurement, not a gate output",
+ "audit": [
+  {
+   "path": "tests/test_gj6k_pipelined_enforcement.py",
+   "land": "gj6k",
+   "moved": false,
+   "why": "50.4 MB rows are in the hop_s > alpha regime: the switch does not fire there, and the ugo9 test re-asserts the pipelined form as a control arm"
+  },
+  {
+   "path": "tests/test_ugo9_latency_dominated_calendar.py",
+   "land": "ugo9",
+   "moved": true,
+   "why": "new row: 1 MiB at 100 and 200 Gb/s, bound to ugo9_missing_switch so the pre-fix calendar fails by the 60 us/allreduce gap"
+  },
+  {
+   "path": "experiments/gpu-sim-gj6k/FINDING.md",
+   "land": "joi8",
+   "moved": true,
+   "why": "the paragraph that says the enforced calendar has no latency-dominated branch becomes false once ugo9 lands; it now points at this artifact and keeps the 5.86e-05% claim labelled as a bandwidth-dominated-regime result"
+  }
+ ]
+}

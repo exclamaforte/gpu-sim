@@ -95,7 +95,7 @@ is recorded here rather than assumed away.  Whether the NIC should be marked
 that would halve both models; it is not needed to make the enforcement agree
 with its own topology.
 
-## The regime this table measures, and the branch it does not
+## The regime this table measures, and the branch it does not measure
 
 Both models switch on the same ratio: `hop_s = (S/n)/bw` against the 5 us hop
 latency.  The analytical path (`src/fakegpu_nccl.c:648-657`) takes two
@@ -111,16 +111,23 @@ between the two models **as written in the bandwidth-dominated regime**; it is
 not evidence that the enforced calendar is right for small messages, and no row
 here licenses a small-message claim.
 
-The enforced path (`src/fakegpu_nccl.c:939-947`) reserves one
-`_phase_bytes = per_step * steps` window per phase and pays one `lat` per phase
-(`:941`, `:945`), i.e. it implements the first branch unconditionally and has
-no latency-dominated switch.  At `S = 1 MB` the two sides diverge:
-`hop_s = 131,072 / 50e9 = 2.6 us < 5 us` gives the analytical
-`7*(5 + 2.6) = 53.2 us` per phase against the enforced `5 + 17.5 = 22.5 us`, an
-undercharge of `(steps-1)*alpha_s = 30 us` per phase (60 us per all-reduce at
-`n = 8`).  The enforced calendar's missing regime switch is `gpu-sim-ugo9` (a
-`src/` change with its own gate and verdict); this record does not claim it is
-fixed.
+The enforced path (`src/fakegpu_nccl.c`, the calendar block: `_phase_bytes`,
+`_hop_s`, `_windows`, `:938-980`) now switches on the same ratio.  When
+`hop_s > alpha_s` it reserves the whole phase as one
+`_phase_bytes = per_step * steps` window and pays one `lat` (`:973`), the
+pipelined form.  When `hop_s <= alpha_s` it reserves `steps` windows of
+`per_step` each (`:960-967`), one `lat` per hop, which is the analytical
+`steps*(alpha + hop_s)` form.  `gpu-sim-ugo9` added the second branch and
+measured it at `S = 1 MB`: `hop_s = 131,072 / 50e9 = 2.6 us < 5 us`, the
+analytical price is `7*(5 + 2.6) = 53.2 us` per phase, and the enforced calendar
+measures `106.69 us` per all-reduce against the analytical `106.70 us`
+(0.006%), where the pre-fix calendar measured `46.70 us` -- fast by
+`(steps-1)*alpha_s = 30 us` per phase, 60 us per all-reduce at `n = 8`
+(`experiments/gpu-sim-ugo9/metrics.json`, pinned by
+`tests/test_ugo9_latency_dominated_calendar.py`, whose mutation
+`ugo9_missing_switch` removes the branch and fails the row).  The 50.4 MB rows
+above do not move: they are `hop_s > alpha_s` rows and keep the pipelined form
+(1775.34 us before and after).
 
 ## What this moves (acceptance 4)
 

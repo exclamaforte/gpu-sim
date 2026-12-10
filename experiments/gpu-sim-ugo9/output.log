@@ -1,0 +1,43 @@
+=== build ===
+src/fakegpu_nccl.c: In function ‘fg_nccl_predict_p2p’:
+src/fakegpu_nccl.c:330:30: warning: comparison of integer expressions of different signedness: ‘uint32_t’ {aka ‘unsigned int’} and ‘int’ [-Wsign-compare]
+  330 |         if (t->ranks[i].rank == from_rank)
+      |                              ^~
+src/fakegpu_nccl.c:332:30: warning: comparison of integer expressions of different signedness: ‘uint32_t’ {aka ‘unsigned int’} and ‘int’ [-Wsign-compare]
+  332 |         if (t->ranks[i].rank == to_rank)
+      |                              ^~
+src/fakegpu_fabric.c: In function ‘fg_fab_attach’:
+src/fakegpu_fabric.c:435:26: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
+  435 |     if (rank < 0 || rank >= f->hdr->nranks) {
+      |                          ^~
+=== before/after measurement (before is the tracked mutation, rebuilt) ===
+{
+ "checks": 6,
+ "failed": 0,
+ "after_1MiB": [
+  {
+   "bw": 100.0,
+   "enforced_us": 106.69,
+   "model_us": 106.7
+  },
+  {
+   "bw": 200.0,
+   "enforced_us": 88.34,
+   "model_us": 88.35
+  }
+ ],
+ "before_1MiB": [
+  {
+   "bw": 100.0,
+   "enforced_us": 46.7,
+   "predicted_us": 106.7
+  },
+  {
+   "bw": 200.0,
+   "enforced_us": 28.35,
+   "predicted_us": 88.35
+  }
+ ]
+}
+checks: 6 all pass: True
+wrote experiments/gpu-sim-ugo9/{metrics.json,job.json}
