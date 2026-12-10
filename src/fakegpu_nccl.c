@@ -919,31 +919,33 @@ ncclResult_t ncclAllReduce(const void *sendbuff, void *recvbuff, size_t count,
                  * reservation start keeps the queue wait out of THIS collective's
                  * enforced time, which is what fg_nccl_predict prices. */
                 /* baseline is this collective's own first-hop reservation start,
-                 * read back from the fabric after the hop (see the _h==0 branch
-                 * below); using a pre-read here would include queue wait behind
+                 * read back from the fabric after the first phase (see the
+                 * _phase==0 branch below); using a pre-read here would include
+                 * queue wait behind
                  * another rank sharing the run-id calendar. */
                 double bw = 0.0, lat = 0.0;
                 if (bl >= 0 && bl < t->n_links) { bw = t->links[bl].eff_bw_gbs; lat = t->links[bl].latency_us; }
                 else if (t->n_links > 0) { bw = t->links[0].eff_bw_gbs; lat = t->links[0].latency_us; }
                 if (bw <= 0.0) bw = 1.0;
-                int _nhops = (nr > 1) ? 2 * (nr - 1) : 1;
-                /* phase-payload P (mirror model): packets per phase */
-                int _P = 1;
-                if (nr > 1 && bytes > 0 && bw > 0) {
-                    double _chunk = (double)(nr - 1) / (double)nr;
-                    _P = (int)ceil(_chunk * (double)bytes / (double)FG_FAB_MAX_PAYLOAD);
-                    if (_P < 1) _P = 1;
-                }
-                size_t _per = (nr > 0 && _P > 0) ? (bytes / (size_t)nr / (size_t)_P) : bytes;
-                if (_per == 0) _per = bytes;
-                int _total_hops = _nhops * _P;
+                /* gj6k: the ring's packets are PIPELINED.  The old loop charged
+                 * lat once per 1 MiB packet (_nhops * _P times: 602 at 8 ranks
+                 * x 50.4 MB), so the calendar paid P-fold too much latency and
+                 * could not see a doubled line rate.  A phase (reduce-scatter,
+                 * allgather) is one contiguous stream on the bottleneck link:
+                 * ONE latency + steps*per-step/bw.  fg_fab_transfer_ex has no
+                 * 1 MiB cap (the cap is the message-slot size, not the priced
+                 * length), so each phase is reserved as one window. */
+                int _steps = (nr > 1) ? (nr - 1) : 1;
+                size_t _per_step = (nr > 0) ? (bytes / (size_t)nr) : bytes;
+                if (_per_step == 0) _per_step = bytes;
+                size_t _phase_bytes = _per_step * (size_t)_steps;
                 int _link = (bl >= 0) ? bl : 0;
                 int _trc = 0;
-                for (int _h = 0; _h < _total_hops; _h++) {
+                for (int _phase = 0; _phase < 2; _phase++) {
                     uint64_t _hop_start = 0;
-                    int _r = fg_fab_transfer_ex(f, 0, _per, bw, lat, 0.0, 0, 0, 0.0,
-                                             bl >= 0 ? bl : 0, &_hop_start);
-                    if (_h == 0) _coll_start = _hop_start;
+                    int _r = fg_fab_transfer_ex(f, 0, _phase_bytes, bw, lat, 0.0, 0, 0, 0.0,
+                                             _link, &_hop_start);
+                    if (_phase == 0) _coll_start = _hop_start;
                     if (_r != 0) { _trc = _r; break; }
                 }
                 if (_trc == 0) {

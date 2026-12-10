@@ -73,13 +73,13 @@ def _unlink_rid(_unused, rid):
     _fabric().fg_fab_unlink(rid.encode())
 
 
-def _run_once(N, nrank=2, rid=None, keep_segment=False, topo=None, return_rec=False):
+def _run_once(N, nrank=2, rid=None, keep_segment=False, topo=None, return_rec=False, legacy=True):
     if not LIB.exists():
         import subprocess
         subprocess.run(["make"], cwd=str(REPO), check=True)
     lib = ctypes.CDLL(str(LIB))
     os.environ["GPUSIM_TOPOLOGY"] = str(topo if topo is not None else TOPO)
-    os.environ["GPUSIM_NCCL_LEGACY_TABLE"] = "1"
+    os.environ["GPUSIM_NCCL_LEGACY_TABLE"] = "1" if legacy else "0"
     os.environ["GPUSIM_ALLOW_EXTRAPOLATE"] = "1"
     import uuid
     if rid is None:
@@ -125,7 +125,7 @@ def test_allreduce_trace_has_enforced_within_5pct():
     NRANKS = [2, 4, 8]
     for N in SHAPES:
         for nr in NRANKS:
-            samples = [_run_once(N, nr) for _ in range(3)]
+            samples = [_run_once(N, nr, legacy=False) for _ in range(3)]
             # EVERY sample must be within the bound, and the failure names the
             # sample and its value. A median-only assert let one sample exceed
             # 5% unnoticed for three commits (gpu-sim-3v6d.3 rework).
@@ -210,7 +210,7 @@ def test_repeated_collectives_on_one_rid_are_not_cumulative():
     deltas = []
     try:
         for i in range(3):
-            deltas.append(_run_once(N, nrank, rid=rid, keep_segment=True))
+            deltas.append(_run_once(N, nrank, rid=rid, keep_segment=True, legacy=False))
     finally:
         _unlink_rid(None, rid)
     for i, d in enumerate(deltas):
@@ -230,7 +230,7 @@ def test_multi_link_collective_uses_the_transfers_own_link():
     """
     topo = REPO / "experiments" / "gpu-sim-pkb" / "topo_two_links.bin"
     assert topo.exists(), f"tracked multi-link topology missing: {topo}"
-    delta, rec = _run_once(1 << 22, 2, topo=topo, return_rec=True)
+    delta, rec = _run_once(1 << 22, 2, topo=topo, return_rec=True, legacy=False)
     bl = rec.get("bottleneck_link")
     assert bl is not None and bl > 0, (
         f"topology did not select link > 0 (bottleneck={bl}); the test would not "
@@ -246,7 +246,7 @@ def test_single_collective_regime_boundary():
     single-collective and contention-free; cross-rank contention is proven only
     by tests/test_3v6d2_contention.py on the fabric substrate.
     """
-    delta, rec = _run_once(1 << 20, 2, return_rec=True)
+    delta, rec = _run_once(1 << 20, 2, return_rec=True, legacy=False)
     assert rec.get("grank") == 0, f"expected single collective (grank 0), got {rec.get('grank')}"
     assert delta <= 5.0, f"single-collective delta {delta:.2f}% > 5%"
 
