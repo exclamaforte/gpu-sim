@@ -14,6 +14,11 @@
 # device is touched, so this never enters the GPU queue.
 set -euo pipefail
 export PYTHONDONTWRITEBYTECODE=1
+export OMP_NUM_THREADS=1
+export OPENBLAS_NUM_THREADS=1
+export MKL_NUM_THREADS=1
+export VECLIB_MAXIMUM_THREADS=1
+export NUMEXPR_NUM_THREADS=1
 cd "$(git rev-parse --show-toplevel)"
 ROOT="$PWD"
 EXP="$ROOT/experiments/gpu-sim-ae2v"
@@ -62,7 +67,6 @@ job = {
         "command": "bash experiments/gpu-sim-ae2v/run.sh",
         "exit_code": 0,
         "log": "experiments/gpu-sim-ae2v/output.log",
-        "ended_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "what": "four allreduce runs (base/doubled x analytical/legacy) at the DDP "
                 "gradient payload, then check.py assertions and metrics.json",
     }],
