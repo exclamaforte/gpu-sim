@@ -77,9 +77,8 @@ replaced was the per-packet one, `2*(n-1)*lat*npackets + T_bw` (602*lat + T_bw),
 which is what the before rows measure; no branch prices
 `2*(n-1)*(alpha + (S/n)/bw)`.
 
-The model's budget for
-`bw` comes from the topology's `eff_bw_gbs`, and `scripts/cluster_step.py`'s
-`build_topology` writes
+The model's budget for `bw` comes from the topology's `eff_bw_gbs`, and
+`scripts/cluster_step.py`'s `build_topology` writes
 
     eff = bw if l.get("bw_is_bidirectional") else bw / 2.0
 
@@ -88,12 +87,40 @@ sourced "800 Gb/s per GPU, 1:1 GPU-to-NIC") carry **no** `bw_is_bidirectional`,
 so `eff = 50 GB/s`.  At 50 GB/s the analytical 1.775335 ms prices
 `1.775335e-3 * 50e9 = 88.8 MB = 1.7599 * S`, which splits as the ring's 1.75*S
 traffic (2(N-1)/N*S) plus the 2-latency term `10us * 50 GB/s = 500 kB = 0.01*S`
-(1.75 + 0.01 = 1.76).
-at the raw line rate; the factor 2 is the per-direction `/2` convention, and it
+(1.75 + 0.01 = 1.76).  At the raw 100 GB/s the same time would price
+`1.775335e-3 * 100e9 = 177.5 MB = 3.52*S`, which is the arithmetic the question
+did.  The factor 2 is the per-direction `/2` convention, and it
 is recorded here rather than assumed away.  Whether the NIC should be marked
 `bw_is_bidirectional: true` (ConnectX-8 is a full-duplex port) is a D1 decision
 that would halve both models; it is not needed to make the enforcement agree
 with its own topology.
+
+## The regime this table measures, and the branch it does not
+
+Both models switch on the same ratio: `hop_s = (S/n)/bw` against the 5 us hop
+latency.  The analytical path (`src/fakegpu_nccl.c:648-657`) takes two
+branches:
+
+    hop_s >  alpha_s :  phase = alpha_s + steps*hop_s     (hops overlap: ONE alpha)
+    hop_s <= alpha_s :  phase = steps*(alpha_s + hop_s)   (hops serialise: steps alphas)
+
+The measured table is entirely in the FIRST branch: at
+`S = 50,438,144 B`, `hop_s = (S/8) / 50e9 = 126.1 us > 5 us`.  The
+`5.86e-05%` figure (the after-800 row's `delta_pct`) is therefore an agreement
+between the two models **as written in the bandwidth-dominated regime**; it is
+not evidence that the enforced calendar is right for small messages, and no row
+here licenses a small-message claim.
+
+The enforced path (`src/fakegpu_nccl.c:939-947`) reserves one
+`_phase_bytes = per_step * steps` window per phase and pays one `lat` per phase
+(`:941`, `:945`), i.e. it implements the first branch unconditionally and has
+no latency-dominated switch.  At `S = 1 MB` the two sides diverge:
+`hop_s = 131,072 / 50e9 = 2.6 us < 5 us` gives the analytical
+`7*(5 + 2.6) = 53.2 us` per phase against the enforced `5 + 17.5 = 22.5 us`, an
+undercharge of `(steps-1)*alpha_s = 30 us` per phase (60 us per all-reduce at
+`n = 8`).  The enforced calendar's missing regime switch is `gpu-sim-ugo9` (a
+`src/` change with its own gate and verdict); this record does not claim it is
+fixed.
 
 ## What this moves (acceptance 4)
 

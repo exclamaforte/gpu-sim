@@ -165,3 +165,51 @@ def test_finding_ratio_sentence_matches_metrics():
         )
     )
     assert computed_after <= 0.55, "the calendar no longer halves the all-reduce"
+
+
+def test_the_measured_rows_are_in_the_bandwidth_dominated_regime():
+    """The two-regime statement must describe the rows it labels.
+
+    The analytical path switches at hop_s <= alpha_s (src/fakegpu_nccl.c:648-657),
+    and the enforced path implements only the hop_s > alpha_s branch, so a row on
+    the other side would make this record's 5.86e-05% agreement the wrong kind.
+    n ranks and the hop latency are recovered from the artifact itself -- the
+    two "after" rows at different eff_bw solve
+    absolute_s = 2(n-1)/n*S/eff_bw + 2*lat -- so neither is typed in.
+    """
+    metrics = _metrics()
+    source = metrics["payload"]["bytes"]
+    rows = _artifact()
+    slow, fast = rows[("after", 100)], rows[("after", 200)]
+    share = (
+        (slow["absolute_s"] - fast["absolute_s"])
+        * fast["eff_bw_gbs"]
+        * 1e9
+        / (2.0 * source)
+    )
+    n = 1.0 / (1.0 - share)
+    assert math.isclose(n, round(n), rel_tol=0, abs_tol=1e-9), (
+        "the artifact's two after rows do not solve to an integer rank count: "
+        "n={0!r}; the table's absolute column no longer follows "
+        "2(n-1)/n*S/bw + 2*lat".format(n)
+    )
+    lat = (
+        fast["absolute_s"]
+        - 2.0 * share * source / (fast["eff_bw_gbs"] * 1e9)
+    ) / 2.0
+    text = FINDING.read_text()
+    assert "bandwidth-dominated" in text and "gpu-sim-ugo9" in text, (
+        "the FINDING must state the two regimes and name the bead that owns the "
+        "latency-dominated branch the enforced calendar lacks"
+    )
+    assert "5.86e-05%" in text, (
+        "the 5.86e-05% agreement must be labelled as the bandwidth-dominated one"
+    )
+    for row in metrics["rows"]:
+        hop_s = (source / n) / (row["eff_bw_gbs"] * 1e9)
+        assert hop_s > lat, (
+            "row {phase} at {bw_gbs:g} GB/s has hop_s={hop_s:.3e}s <= alpha="
+            "{lat:.1e}s: that is the latency-dominated branch, where the enforced "
+            "path undercharges and this record must not label the agreement "
+            "bandwidth-dominated".format(hop_s=hop_s, lat=lat, **row)
+        )
