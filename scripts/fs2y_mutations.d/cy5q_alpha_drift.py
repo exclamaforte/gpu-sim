@@ -1,8 +1,9 @@
-MUTATIONS = {"cy5q_alpha_drift": "cy5q: move the artifact's hop latency by 0.0001 us while the record still states 5 us (gpu-sim-cy5q)"}
+MUTATIONS = {"cy5q_alpha_drift": "cy5q: shift absolute_s by 4e-11 s (alpha +2e-5 us) while the record states 5 us (gpu-sim-cy5q)"}
 
 
 def apply(root):
-    """The artifact's alpha moves by 0.0001 us; the record still says 5 us.
+    """The artifact's absolute_s moves by 4e-11 s (alpha +2e-5 us, a 4e-6 relative
+    move); the record still states 5 us.
 
     This is the failure mode gpu-sim-cy5q exists for: the doubling arm used to
     hardcode lat = 5e-6, so a table regenerated at a different hop latency would
