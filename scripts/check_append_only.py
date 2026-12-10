@@ -368,6 +368,29 @@ import bytecode_cache  # noqa: E402  (gpu-sim-96uk: cache helpers in their own m
 LEDGER_DIR = os.path.join(ROOT, "tests", "fs2y_ledger.d")
 LEDGER_JSON = os.path.join(ROOT, "tests", "fs2y_ledger.json")
 
+def ledger_shard_rows(d):
+    """The rows one ledger shard declares; None when the file is metadata.
+
+    gpu-sim-89l8: xggi stopped the LOADER parsing metadata shards as rows, but two
+    directory readers (tests/test_ledger_dir.py, tests/test_ypdk_verification_field.py)
+    still glob tests/fs2y_ledger.d/*.json and treat every file as a roster, so
+    tombstones.json made their bound rows unpassable the moment the walk reached them
+    (7xo5_ypdk_verification, and the two MAIN RED ids the xggi gate reported). One
+    predicate for the loader AND the readers, so a third reader cannot re-open the class:
+      - a dict with "name"     -> the bare row itself
+      - {"entries": [...]}     -> its entries (a bundle shard)
+      - any other dict         -> None (metadata: tombstones.json and friends)
+      - a non-dict             -> returned as-is so the caller still reports it
+    """
+    if isinstance(d, dict):
+        if "name" in d:
+            return [d]
+        if isinstance(d.get("entries"), list):
+            return [e for e in d["entries"] if isinstance(e, dict)]
+        return None
+    return [d]
+
+
 def load_ledger_entries(root=None):
     """Load ledger entries from tests/fs2y_ledger.d/*.json (preferred) or the json file."""
     r = root or ROOT
@@ -384,11 +407,10 @@ def load_ledger_entries(root=None):
                 # else is metadata (e.g. tombstones.json, keyed by bead id); parsing
                 # it as a row made every replay fail with "ledger row '?': missing
                 # 'test' field" once 936e7134 added the br1l tombstone here.
-                if isinstance(d, dict) and "name" not in d:
-                    if isinstance(d.get("entries"), list):
-                        entries.extend(d["entries"])
-                    continue
-                entries.append(d)
+                # gpu-sim-89l8: the predicate is shared with the directory readers.
+                rows = ledger_shard_rows(d)
+                if rows is not None:
+                    entries.extend(rows)
         return entries
     lpath = os.path.join(r, "tests", "fs2y_ledger.json")
     if os.path.exists(lpath):
