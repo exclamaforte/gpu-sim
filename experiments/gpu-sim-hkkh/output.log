@@ -1,5 +1,5 @@
 === HEAD ===
-42f4758a81d23b8a93484671cc389d0d1de69986
+de4e2e1fb92978e112d83a9d342fdaff1fd8122e
 === build (libfakegpu.so, libfakenccl.so) ===
 === D1 variants (800 -> 1600 Gb/s per NIC; only the line rate differs) ===
 === allreduce runs (nranks=8, 50.4 MB bucket, both models x both rates) ===
@@ -18,9 +18,14 @@ doubled-legacy     pred=0.003892668 enf=0.000892666 delta=  77.068% regime=laten
 === job record ===
 {
   "bead": "gpu-sim-hkkh",
-  "gpu": false,
-  "why_no_gpu": "the arm simulates the collective (libfakenccl.so over /dev/shm fabric); ae2v/run.sh's own header says no CUDA device is touched, and 7q3w.3's provenance records the GPU queue killing a 0.2%-util arm -- queueing it would violate 'CPU-only work never goes through the queue'",
-  "cpu_only": true,
-  "command": [
-    "bash",
-    "experiments/
+  "gpu_used": false,
+  "ts_jobs": [],
+  "cpu_runs": [
+    {
+      "command": "bash experiments/gpu-sim-hkkh/run.sh",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-hkkh/output.log",
+      "what": "hkkh A6 re-derivation: 8 ranks, 50.4 MB bucket, 800 -> 1600 Gb/s, calendar vs analytical vs legacy table, both rates"
+    }
+  ],
+  "why_no_gpu": "the arm simulates th

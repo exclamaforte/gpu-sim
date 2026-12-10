@@ -126,16 +126,21 @@ import json, sys, subprocess, datetime
 out, exp = sys.argv[1], sys.argv[2]
 job = {
     "bead": "gpu-sim-hkkh",
-    "gpu": False,
+    "gpu_used": False,
+    "ts_jobs": [],
+    "cpu_runs": [{
+        "command": "bash experiments/gpu-sim-hkkh/run.sh",
+        "exit_code": 0,
+        "log": "experiments/gpu-sim-hkkh/output.log",
+        "what": ("hkkh A6 re-derivation: 8 ranks, 50.4 MB bucket, 800 -> 1600 Gb/s, "
+                 "calendar vs analytical vs legacy table, both rates"),
+    }],
     "why_no_gpu": ("the arm simulates the collective (libfakenccl.so over /dev/shm fabric); "
                    "ae2v/run.sh's own header says no CUDA device is touched, and 7q3w.3's "
                    "provenance records the GPU queue killing a 0.2%-util arm -- queueing it "
                    "would violate 'CPU-only work never goes through the queue'"),
     "cpu_only": True,
-    "command": ["bash", "experiments/gpu-sim-hkkh/run.sh"],
     "wall_bound_s": 900,
-    "wall_s": None,
-    "outputs": ["metrics.json", "job.json"],
 }
 json.dump(job, open(exp + "/job.json", "w"), indent=2, sort_keys=True)
 print(json.dumps(job, indent=2)[:400])
