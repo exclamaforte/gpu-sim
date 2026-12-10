@@ -377,9 +377,18 @@ def load_ledger_entries(root=None):
         for fn in sorted(os.listdir(ddir)):
             if fn.endswith(".json"):
                 try:
-                    entries.append(json.load(open(os.path.join(ddir, fn))))
+                    d = json.load(open(os.path.join(ddir, fn)))
                 except (json.JSONDecodeError, OSError):
-                    pass
+                    continue
+                # A shard is a bare row or an {"entries": [...]} bundle. Anything
+                # else is metadata (e.g. tombstones.json, keyed by bead id); parsing
+                # it as a row made every replay fail with "ledger row '?': missing
+                # 'test' field" once 936e7134 added the br1l tombstone here.
+                if isinstance(d, dict) and "name" not in d:
+                    if isinstance(d.get("entries"), list):
+                        entries.extend(d["entries"])
+                    continue
+                entries.append(d)
         return entries
     lpath = os.path.join(r, "tests", "fs2y_ledger.json")
     if os.path.exists(lpath):
