@@ -114,13 +114,15 @@ def test_derived_columns_follow_the_stated_formulas():
     for row in metrics["rows"]:
         rel = abs(row["enforced_s"] - row["absolute_s"]) / row["absolute_s"]
         traffic = row["enforced_s"] * row["eff_bw_gbs"] * 1e9 / source
-        assert math.isclose(rel, row["absolute_rel"], rel_tol=1e-12), (
+        assert abs(rel - row["absolute_rel"]) <= 1e-12 * abs(row["absolute_rel"]), (
             "absolute_rel is not |enforced - price| / price"
         )
-        assert math.isclose(traffic, row["implied_traffic_x_S"], rel_tol=1e-12), (
+        assert abs(traffic - row["implied_traffic_x_S"]) <= 1e-12 * abs(
+            row["implied_traffic_x_S"]
+        ), (
             "implied_traffic_x_S is not enforced_s * eff_bw / S"
         )
-        assert math.isclose(100.0 * rel, row["delta_pct"], rel_tol=1e-6), (
+        assert abs(100.0 * rel - row["delta_pct"]) <= 1e-6 * abs(row["delta_pct"]), (
             "delta_pct is not 100 * rel"
         )
 
@@ -131,12 +133,13 @@ def test_doubling_the_line_rate_halves_only_the_bandwidth_term():
     lat = 5e-6
     for phase in ("before", "after"):
         slow, fast = rows[(phase, 100)], rows[(phase, 200)]
-        assert math.isclose(fast["eff_bw_gbs"], 2.0 * slow["eff_bw_gbs"])
-        assert math.isclose(
-            fast["absolute_s"],
-            (slow["absolute_s"] - 2.0 * lat) / 2.0 + 2.0 * lat,
-            rel_tol=1e-12,
-        ), "the analytical price must halve only its T_bw = 2(n-1)/n*S/bw term"
+        assert abs(fast["eff_bw_gbs"] - 2.0 * slow["eff_bw_gbs"]) <= 1e-12 * (
+            2.0 * slow["eff_bw_gbs"]
+        )
+        expected = (slow["absolute_s"] - 2.0 * lat) / 2.0 + 2.0 * lat
+        assert abs(fast["absolute_s"] - expected) <= 1e-12 * abs(expected), (
+            "the analytical price must halve only its T_bw = 2(n-1)/n*S/bw term"
+        )
 
 
 def test_finding_ratio_sentence_matches_metrics():
