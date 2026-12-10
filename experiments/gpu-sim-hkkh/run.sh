@@ -79,10 +79,10 @@ ratio_legacy = t_legacy["doubled"] / t_legacy["base"]
 within = (abs(ratio_enforced - ratio_analytical) <= 0.05
           and abs(ratio_enforced - 0.5) <= 0.1 and abs(ratio_analytical - 0.5) <= 0.1)
 
+GATE_SENTENCE = """GATE_CITATION_PLACEHOLDER"""
 doc = {
     "bead": "gpu-sim-hkkh",
-    "head": __import__("subprocess").run(["git", "rev-parse", "HEAD"],
-                                         capture_output=True, text=True).stdout.strip(),
+    "gate": GATE_SENTENCE,
     "regime": {"nranks": N, "bytes": S, "alpha_us": ALPHA_US,
                "nic_bw_gbs": bw, "phases": 2, "steps": N - 1},
     "latency_us_per_phase_enforced": v["base"]["phase_lat_us"],    "latency_us_per_phase_analytical": v["base"]["phase_lat_us"],
@@ -135,8 +135,6 @@ job = {
     "command": ["bash", "experiments/gpu-sim-hkkh/run.sh"],
     "wall_bound_s": 900,
     "wall_s": None,
-    "head": subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip(),
-    "when": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
     "outputs": ["metrics.json", "job.json"],
 }
 json.dump(job, open(exp + "/job.json", "w"), indent=2, sort_keys=True)
