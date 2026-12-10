@@ -111,6 +111,9 @@ class TestRetirementListSurvivesTheCheckPath(unittest.TestCase):
         tracked = json.dumps({"fresh": 1, "_retired_fact_blocks": [
             {"key": "old_block", "reason": "r", "commit": "c"}]}) + "\n"
         text = c._jsontext_with_retirement({"fresh": 1}, tracked)
+        # vuoq: if the list is dropped the test must FAIL as an assertion, not
+        # die with a KeyError that certifies nothing about the rule it blinds.
+        self.assertIn("_retired_fact_blocks", json.loads(text))
         self.assertEqual(json.loads(text)["_retired_fact_blocks"][0]["key"], "old_block")
 
     def test_absent_artifact_is_still_the_generator_bytes(self):
