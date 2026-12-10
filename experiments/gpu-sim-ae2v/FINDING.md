@@ -45,7 +45,7 @@ So:
   term.  Agreement between two copies of the same suspect term is not a
   measurement.
 
-## Why: 588 latency charges, stop-and-wait
+## Why: 602 latency charges (14 hops x 43 packets), stop-and-wait
 
 The enforcement loop is `src/fakegpu_nccl.c:929-947`:
 
