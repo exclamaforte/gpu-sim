@@ -1,0 +1,204 @@
+{
+ "a6": {
+  "claim": "NOT MEASURABLE AS DESIGNED on this code; A6 is suspended, not rescoped",
+  "item_1_ratio": {
+   "analytical_ratio_measured": 0.5028163698047665,
+   "asked": "doubling the per-NIC line rate halves the allreduce (ratio 0.5 within a stated tolerance)",
+   "claimed": false,
+   "enforced_ratio_measured": 0.8151790216843168,
+   "note": "the analytical model halves (0.5028); the enforced calendar does not (0.8152)"
+  },
+  "item_2_match": {
+   "asked": "measured time equals the fabric-calendar prediction within tolerance",
+   "delta_pct_base": 168.966921,
+   "delta_pct_doubled": 336.056193,
+   "note": "the legacy model agrees to 0.006% only because it shares the per-packet latency term with the enforcement; agreement between two copies of the same suspect term is not evidence",
+   "passed": false,
+   "tolerance_pct": 5.0
+  },
+  "mechanism": {
+   "cap_gbs_from_latency": 16.7568584717608,
+   "code_cite": "src/fakegpu_nccl.c:929-947",
+   "enforced_s_from_charges": 0.00477533504,
+   "latency_charges": 602,
+   "latency_us": 5.0,
+   "n_hops": 14,
+   "nranks": 8,
+   "packets_per_hop": 43,
+   "payload_bytes": 50438144,
+   "stop_and_wait": true
+  },
+  "status": "suspended",
+  "what_would_be_needed": "pipeline the enforcement so each hop's packets overlap (or reserve one busy window per hop: latency once + bytes/rate); that is gpu-sim-gj6k, together with the absolute reconciliation of the 1.775 ms analytical price and the 3.5*S-vs-1.75*S factor",
+  "why": "the enforcement path charges the hop latency 602 times (2*(nranks-1) hops x 43 packets), and each packet completes its 14 hops before the next packet starts (stop-and-wait, no pipelining): 602 latency charges instead of 14"
+ },
+ "bead": "gpu-sim-ae2v",
+ "d1": {
+  "base_sha256": "ad94212d17d152c3d5f0bebd555062305ddfab0ce85a250b57f0ad44ac116b84",
+  "changed_leaf_count": 128,
+  "changed_leaf_kinds": [
+   "bw_gbs",
+   "line_rate_gbps"
+  ],
+  "d1": "specs/b300_8x8.json",
+  "doubled_sha256": "f37d0dad484796e3cdcaec8453f21813f9df341821bb7651a5a231b55c81c15d",
+  "nic_base": [
+   800
+  ],
+  "nic_bw_gbs_base": [
+   100.0
+  ],
+  "nic_bw_gbs_doubled": [
+   200.0
+  ],
+  "nic_doubled": [
+   1600
+  ]
+ },
+ "host_overhead_s": {
+  "base-analytical": 0.21246592599402486,
+  "base-legacy": 0.22901341800081848,
+  "doubled-analytical": 0.20429784500130138,
+  "doubled-legacy": 0.2072968790130379
+ },
+ "independent_formula": {
+  "base-analytical": {
+   "bw_term_s": 0.00176533504,
+   "formula_s": 0.0017753350400000001,
+   "lat_term_s": 9.999999999999999e-06
+  },
+  "base-legacy": {
+   "bw_term_s": 0.00176533504,
+   "formula_s": 0.0017753350400000001,
+   "lat_term_s": 9.999999999999999e-06
+  },
+  "doubled-analytical": {
+   "bw_term_s": 0.00088266752,
+   "formula_s": 0.0008926675200000001,
+   "lat_term_s": 9.999999999999999e-06
+  },
+  "doubled-legacy": {
+   "bw_term_s": 0.00088266752,
+   "formula_s": 0.0008926675200000001,
+   "lat_term_s": 9.999999999999999e-06
+  }
+ },
+ "kept": true,
+ "ok": true,
+ "payload": {
+  "bytes": 50438144,
+  "count": 12609536,
+  "why": "12.6M-param DDP gradient bucket (float32)"
+ },
+ "problems": [],
+ "ratios": {
+  "analytical_enforced": 0.8151790216843168,
+  "analytical_predicted": 0.5028163698047665,
+  "legacy_enforced": 0.8151790216843168
+ },
+ "result": "NEGATIVE: A6 is not measurable as designed; the enforcement is the suspect",
+ "runs": [
+  {
+   "bottleneck_link": 0,
+   "bytes": 50438144,
+   "count": 12609536,
+   "delta_pct": 168.966921,
+   "enforced_s": 0.004775064,
+   "mode": "analytical",
+   "predicted_s": 0.00177533504,
+   "rc": 0,
+   "rc_init": 0,
+   "regime": "analytical_bandwidth",
+   "tag": "base-analytical",
+   "topology": {
+    "bw_gbs": 100.0,
+    "eff_bw_gbs": 50.0,
+    "latency_us": 5.0,
+    "line_rate_gbps": [
+     800
+    ],
+    "nranks": 8,
+    "topology_sha256": "d176d3dfc7e1660928801f7f1cbac89da13699b70df80b628429470f28eedeeb"
+   },
+   "wall_s": 0.21724098999402486
+  },
+  {
+   "bottleneck_link": 0,
+   "bytes": 50438144,
+   "count": 12609536,
+   "delta_pct": 0.00567583212,
+   "enforced_s": 0.004775064,
+   "mode": "legacy",
+   "predicted_s": 0.00477533504,
+   "rc": 0,
+   "rc_init": 0,
+   "regime": "latency",
+   "tag": "base-legacy",
+   "topology": {
+    "bw_gbs": 100.0,
+    "eff_bw_gbs": 50.0,
+    "latency_us": 5.0,
+    "line_rate_gbps": [
+     800
+    ],
+    "nranks": 8,
+    "topology_sha256": "d176d3dfc7e1660928801f7f1cbac89da13699b70df80b628429470f28eedeeb"
+   },
+   "wall_s": 0.23378848200081848
+  },
+  {
+   "bottleneck_link": 0,
+   "bytes": 50438144,
+   "count": 12609536,
+   "delta_pct": 336.056193,
+   "enforced_s": 0.003892532,
+   "mode": "analytical",
+   "predicted_s": 0.00089266752,
+   "rc": 0,
+   "rc_init": 0,
+   "regime": "analytical_bandwidth",
+   "tag": "doubled-analytical",
+   "topology": {
+    "bw_gbs": 200.0,
+    "eff_bw_gbs": 100.0,
+    "latency_us": 5.0,
+    "line_rate_gbps": [
+     1600
+    ],
+    "nranks": 8,
+    "topology_sha256": "63b4de8eaeb36373bda1fb0a21bb140566228225a2441dc29499bdb2eb470558"
+   },
+   "wall_s": 0.20819037700130139
+  },
+  {
+   "bottleneck_link": 0,
+   "bytes": 50438144,
+   "count": 12609536,
+   "delta_pct": 0.00348141729,
+   "enforced_s": 0.003892532,
+   "mode": "legacy",
+   "predicted_s": 0.00389266752,
+   "rc": 0,
+   "rc_init": 0,
+   "regime": "latency",
+   "tag": "doubled-legacy",
+   "topology": {
+    "bw_gbs": 200.0,
+    "eff_bw_gbs": 100.0,
+    "latency_us": 5.0,
+    "line_rate_gbps": [
+     1600
+    ],
+    "nranks": 8,
+    "topology_sha256": "63b4de8eaeb36373bda1fb0a21bb140566228225a2441dc29499bdb2eb470558"
+   },
+   "wall_s": 0.2111894110130379
+  }
+ ],
+ "split": {
+  "measured_not_modelled": "host_overhead_s = wall_s - enforced_s, the fake data path and process overhead; it is NOT B300 arithmetic and is not claimed as such",
+  "modelled": "the fabric time (predicted_s analytic from D1; enforced_s from the calendar's own busy_until reservations)",
+  "not_modelled": "GPU compute: the real device is one GPU, not B300-like"
+ },
+ "what": "8-rank DDP allreduce over a one-rank-per-node NIC ring from D1, analytical prediction vs fabric-calendar enforcement, base vs doubled per-NIC line rate"
+}
