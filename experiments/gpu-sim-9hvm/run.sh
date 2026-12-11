@@ -33,9 +33,28 @@ mkdir -p "$B"
 fail() { echo "9HVM FAIL: $*"; exit 1; }
 
 # Re-exec once for the tee, so the committed log is this script's own output.
+# The committed output.log is the GPU-HOST record (case B dst_kind=real-device).
+# The pre-submit gate re-runs this script CPU-side in the same worktree and then
+# runs the suite; a CPU log (host-fallback, different addresses) would leave the
+# tracked artifact dirty and the gate-scope tests refuse a dirty worktree.  So a
+# CPU-only execution (CUDA_VISIBLE_DEVICES set and empty) writes its log under
+# .lab/tmp and leaves the committed artifact untouched.  The gate captures this
+# run's stdout anyway, and rc/verdicts are asserted in both environments.
+if [[ -n "${CUDA_VISIBLE_DEVICES+x}" && -z "${CUDA_VISIBLE_DEVICES}" ]]; then
+    artifact_log=0
+else
+    artifact_log=1
+fi
 if [[ -z "${NINEHVM_TEE:-}" ]]; then
-    : > "$EXP/output.log"
-    NINEHVM_TEE=1 bash "$0" "$@" 2>&1 | tee -a "$EXP/output.log"
+    if [[ "$artifact_log" == 1 ]]; then
+        tee_log="$EXP/output.log"
+    else
+        tee_log="$B/output-cpu.log"
+        echo "NOTE: no visible GPU; this CPU-side run logs to .lab/tmp and does NOT"
+        echo "      rewrite the committed GPU-host output.log (see the gate's capture)."
+    fi
+    : > "$tee_log"
+    NINEHVM_TEE=1 bash "$0" "$@" 2>&1 | tee -a "$tee_log"
     exit "${PIPESTATUS[0]}"
 fi
 
