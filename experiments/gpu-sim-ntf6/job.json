@@ -1,6 +1,6 @@
 {
   "bead": "gpu-sim-ntf6",
-  "stage": "S2+S3 (vdev arm) + bytes_written accounting + wire-corruption control + torch.distributed 2 and 8 ranks (S4)",
+  "stage": "S2+S3 (vdev arm, N=20 determinism) + bytes_written accounting + wire-corruption control + torch.distributed 2 and 8 ranks (S4) + old-arm completion status",
   "branch": "lab/gpu-sim-ntf6",
   "queue": "No gpqueue job: the CPU-only sections run directly, and the vdev/torch arms are ~5 s foreground correctness controls on the one real GPU (two aliased B300s). They are recorded below as foreground GPU runs rather than queue jobs: the queue's slot and utilisation floor are for training-scale work, and a job this short cannot hold the slot for a meaningful interval.",
   "jobs": [],
@@ -21,9 +21,17 @@
     {
       "job_id": "n/a (foreground control, not a queue job)",
       "command": "ARM_SHADOW=vdev ARM_TRACE=1 bash experiments/gpu-sim-ntf6/run_arm2.sh",
-      "why": "the 2-rank NCCL all-reduce on two aliased B300s with the verbs shim carrying the wire; ~4 s, prints the WR census used to derive bytes_written",
+      "why": "the 2-rank NCCL all-reduce on two aliased B300s with the verbs shim carrying the wire; runs the committed N=20 determinism loop (~1 min), prints the WR census used to derive bytes_written, and the transport lines the record counts",
       "exit_code": 1,
       "exit_code_note": "the arm's own suite exits 1 only on the known 7q3w.3 'rank1 exited 0' rc-file race (gpu-sim-so38); the collective itself is bad=0 on both ranks (asserted in run.sh 5b)",
+      "log": "experiments/gpu-sim-ntf6/output.log"
+    },
+    {
+      "job_id": "n/a (foreground control, not a queue job)",
+      "command": "FGCUDA_LAUNCH_STATUS=1 ARM_N=1 ARM_INNER=1 bash experiments/gpu-sim-ntf6/run_arm2.sh",
+      "why": "the old arm's last sentence: the NCCL launch is forwarded to the real driver, then the interposer asks the stream/context for completion. Measured both ranks: launch_rc=0, forwarded=1, stream_sync_rc=ctx_sync_rc=700 CUDA_ERROR_ILLEGAL_ADDRESS -- the kernel ran and died on fake pointers",
+      "exit_code": 1,
+      "exit_code_note": "expected: the old arm is the documented negative (bad=1048576, post_send=0); run.sh asserts that failure is unchanged",
       "log": "experiments/gpu-sim-ntf6/output.log"
     },
     {
@@ -44,7 +52,7 @@
     {
       "job_id": "n/a (foreground control, not a queue job)",
       "command": "TORCH_ARM_WORLD=8 bash experiments/gpu-sim-ntf6/run_torch_arm.sh",
-      "why": "S4: the same torch.distributed clause at 8 ranks, spec b300_1x8.json, expected 36.0, exact bad=0 on all eight, NET/IB on every rank, 7 MiB/rank of ring traffic; ~16 s",
+      "why": "S4: the same torch.distributed clause at 8 ranks, spec b300_1x8.json, expected 36.0, exact bad=0 on all eight, NET/IB on every rank, 7 MiB/rank of ring traffic; 1200 s timeout, nproc/load/MemAvailable/RSS recorded next to the counters (22 s at load ~16 on nproc=2)",
       "exit_code": 0,
       "log": "experiments/gpu-sim-ntf6/output.log"
     }

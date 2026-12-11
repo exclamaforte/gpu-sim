@@ -332,6 +332,8 @@ done
 [[ "$(( ${vdev_chan%%,*} + ${vdev_chan##*,} ))" == "8" ]] \
     || fail "the vdev arm printed ${vdev_chan} channel lines, not 8 (2 ranks x 4)"
 log "ASSERT ok: all ${vdev_chan} channel lines (rank0,rank1) are NET/IB; P2P/SHM/IPC count = ${vdev_other}"
+grep -h -oa 'Channel [0-9]*/0 : .* via [^ ]*' "$vdev_run/rank0.log" "$vdev_run/rank1.log" \
+    | sed 's/^/vdev | /' || true
 
 # PI 2026-12-11T12:34Z fix (4): the wrapper used to force ARM_N=1/ARM_INNER=1,
 # skipping the committed arm's own N=20 determinism loop.  Restored for this arm
@@ -610,6 +612,10 @@ done
 t8_rss_max=$(printf '%s\n' "$t8_rss" | tr ',' '\n' | sort -n | tail -1)
 log "torch 8 ranks transport: channel_lines=[$t8_chan] netib=[$t8_net] other=[$t8_other]"
 log "torch 8 ranks RSS: maxrss_kb=[$t8_rss] max=$t8_rss_max"
+for r in $(seq 0 7); do
+    grep -h -oa 'Channel [0-9]*/0 : .* via [^ ]*' "$t8_run/rank$r.log" \
+        | sed "s/^/torch8 rank$r | /" || true
+done
 t8_dev=$(sed -n 's/^TORCH-ARM identity rank=0 devices=\([0-9]*\) name=\(.*\) nccl_build=\([^ ]*\) nccl_loaded=\(.*\)$/\1/p' "$t8_run/rank0.log" | head -1)
 t8_name=$(sed -n 's/^TORCH-ARM identity rank=0 devices=[0-9]* name=\(.*\) nccl_build=[^ ]* nccl_loaded=.*$/\1/p' "$t8_run/rank0.log" | head -1)
 t8_nb=$(sed -n 's/^TORCH-ARM identity rank=0 .* nccl_build=\([^ ]*\) nccl_loaded=.*$/\1/p' "$t8_run/rank0.log" | head -1)
