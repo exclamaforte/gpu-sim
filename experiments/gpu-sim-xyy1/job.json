@@ -1,0 +1,16 @@
+{
+ "bead": "gpu-sim-xyy1",
+ "cpu_only": true,
+ "cpu_runs": [
+  {
+   "command": "bash experiments/gpu-sim-xyy1/run.sh",
+   "exit_code": 0,
+   "log": "experiments/gpu-sim-xyy1/output.log",
+   "what": "xyy1 STEP 0: 8 ranks at alpha=5 us, hop_s in {0.01,1,4.9,5.0,5.1,10,63.05,126} us plus the boundary pair {4.999,5.001}: the code's own predicted phase and allreduce times from one real allreduce per row, then monotone + phase>=steps*alpha assertions"
+  }
+ ],
+ "gpu_used": false,
+ "ts_jobs": [],
+ "wall_bound_s": 900,
+ "why_no_gpu": "the arm simulates the collective (libfakenccl.so over /dev/shm fabric); no CUDA device is touched, and ae2v/run.sh's header says the same -- queueing it would violate 'CPU-only work never goes through the queue'"
+}
