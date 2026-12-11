@@ -73,14 +73,18 @@ def _ring_phase(n: int, size_bytes: int, alpha: float, bw_bps: float,
     per_step = size_bytes / n
     hop_s = per_step / bw_bps
 
-    no_pipe_s = steps * (alpha + hop_s)
-    pipelined_s = alpha + steps * hop_s
-    # Pipelining only helps once a hop outlasts the latency; below that the hops
-    # serialise and the latency term is paid on every one.
-    if hop_s > alpha:
-        total, lat, regime = pipelined_s, alpha, "bandwidth"
-    else:
-        total, lat, regime = no_pipe_s, steps * alpha, "latency"
+    # gpu-sim-xyy1: NCCL's ring cost model is T = steps*(alpha + hop_s) per
+    # phase, in BOTH regimes.  Pipelining overlaps the TRANSFER, never the pipeline
+    # fill: the last chunk still crosses steps hops and each link still carries
+    # steps chunks, so a phase pays steps*alpha of latency whether or not a hop's
+    # transfer outlasts it.  The former two-branch form charged ONE alpha when
+    # hop_s > alpha (alpha + steps*hop_s), which was short by (steps-1)*alpha --
+    # 60 us = 3.27% at A6's regime -- and it JUMPED 75% at hop_s == alpha because
+    # a faster link switched into the cheaper branch.  `regime` survives as a
+    # display label; it no longer selects a price.
+    total = steps * (alpha + hop_s)
+    lat = steps * alpha
+    regime = "bandwidth" if hop_s > alpha else "latency"
 
     return Prediction(
         total_s=total, latency_s=lat, bandwidth_s=total - lat,
