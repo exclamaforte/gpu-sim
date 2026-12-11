@@ -1,22 +1,80 @@
+# gpu-sim-a71c historical-record arms, RECORD-SET revision
+# code under test: 77ffe282319259dc2f6600da8396c1d347601c4c
+# diff base main at run time: a254c5347b64a9577e64db53e4443938ea3113db (the artifact is in scope by its DECLARATION, not by this diff)
+# artifact: experiments/gpu-sim-ae2v, measured_at 3169b308, metrics.json sha256 562b449e3072ced5374848cc756353040feabc77a150a07c8bc35a51ff0121e7
+
+RESTORE ok (start): experiments/gpu-sim-ae2v has no modified/untracked path
+RESTORE ok (start): metrics.json sha256 562b449e3072ced5374848cc756353040feabc77a150a07c8bc35a51ff0121e7
 === ARM 0: untouched
-PASS: gpu-sim-ae2v: HISTORICAL record verified (metrics.json): measured_at 3169b308 exists, record tree identical, bytes unchanged, untouched by this branch; historical negative (PI ruling 2026-12-10 23:24Z): the record is correct as history and must not be re-derived on a later tree (ae2v's checker now reports POST-FIX instead of failing). Re-derivation on the collapsed mirror is gpu-sim-bbx5; how the staleness stage treats pinned historical records is gpu-sim-a71c.
+code-only: experiments/gpu-sim-a71c changes no record (README.md, rework/arms.log, rework/run_arms.sh), so there is nothing to re-measure
+PASS: gpu-sim-ae2v: HISTORICAL record verified (metrics.json): measured_at 3169b308 exists, record set identical, bytes unchanged; historical negative (PI ruling 2026-12-10 23:24Z): the record is correct as history and must not be re-derived on a later tree (ae2v's checker now reports POST-FIX instead of failing). Re-derivation on the collapsed mirror is gpu-sim-bbx5; how the staleness stage treats pinned historical records is gpu-sim-a71c.
 OK: 1 artifact(s) checked, 0 stale (1 historical record(s) verified as unchanged, 0 re-measured)
-rc=0
-=== ARM 1: rewrite metrics.json (one byte of formatting)
-FAIL: gpu-sim-ae2v: historical record NOT verified: experiments/gpu-sim-ae2v/metrics.json differs from measured_at 3169b308 (M): the record TREE is pinned, not only the hashed files (file a NEW record); metrics.json hashes to b37534bb55c7, declared 562b449e3072 (a historical record may not be rewritten; file a NEW record)
+rc=0 (want 0)
+ASSERT ok: ARM 0 rc=0
+ASSERT ok: ARM 0 output contains 'HISTORICAL record verified'
+RESTORE ok (after arm 0): experiments/gpu-sim-ae2v has no modified/untracked path
+RESTORE ok (after arm 0): metrics.json sha256 562b449e3072ced5374848cc756353040feabc77a150a07c8bc35a51ff0121e7
+=== ARM 1: rewrite metrics.json (one appended newline: formatting only, same JSON)
+=== ARM 1a: rewritten metrics.json
+code-only: experiments/gpu-sim-a71c changes no record (README.md, rework/arms.log, rework/run_arms.sh), so there is nothing to re-measure
+FAIL: gpu-sim-ae2v: historical record NOT verified: experiments/gpu-sim-ae2v/metrics.json differs from measured_at 3169b308 (M): it is part of the artifact's RECORD set (file a NEW record); metrics.json hashes to b37534bb55c7, declared 562b449e3072 (a historical record may not be rewritten; file a NEW record)
 metrics staleness: 1 of 1 artifact(s) carry a record this tree does not produce
-rc=1
-=== ARM 2: change job.json
-FAIL: gpu-sim-ae2v: historical record NOT verified: experiments/gpu-sim-ae2v/job.json differs from measured_at 3169b308 (M): the record TREE is pinned, not only the hashed files (file a NEW record)
+rc=1 (want 1)
+ASSERT ok: ARM 1a rc=1
+ASSERT ok: ARM 1a output contains 'metrics.json differs from measured_at'
+ASSERT ok: ARM 1 output contains 'RECORD set'
+RESTORE ok (after arm 1): experiments/gpu-sim-ae2v has no modified/untracked path
+RESTORE ok (after arm 1): metrics.json sha256 562b449e3072ced5374848cc756353040feabc77a150a07c8bc35a51ff0121e7
+=== ARM 2: change job.json (not in record_sha256; a queue record still)
+=== ARM 2: changed job.json
+code-only: experiments/gpu-sim-a71c changes no record (README.md, rework/arms.log, rework/run_arms.sh), so there is nothing to re-measure
+FAIL: gpu-sim-ae2v: historical record NOT verified: experiments/gpu-sim-ae2v/job.json differs from measured_at 3169b308 (M): it is part of the artifact's RECORD set (file a NEW record)
 metrics staleness: 1 of 1 artifact(s) carry a record this tree does not produce
-rc=1
-=== ARM 3: add an untracked .jsonl
-FAIL: gpu-sim-ae2v: historical record NOT verified: experiments/gpu-sim-ae2v/extra.jsonl is new under the artifact since measured_at 3169b308 (untracked; file a NEW record)
+rc=1 (want 1)
+ASSERT ok: ARM 2 rc=1
+ASSERT ok: ARM 2 output contains 'job.json differs from measured_at'
+RESTORE ok (after arm 2): experiments/gpu-sim-ae2v has no modified/untracked path
+RESTORE ok (after arm 2): metrics.json sha256 562b449e3072ced5374848cc756353040feabc77a150a07c8bc35a51ff0121e7
+=== ARM 3: add an untracked extra.jsonl
+=== ARM 3: untracked extra.jsonl
+code-only: experiments/gpu-sim-a71c changes no record (README.md, rework/arms.log, rework/run_arms.sh), so there is nothing to re-measure
+FAIL: gpu-sim-ae2v: historical record NOT verified: experiments/gpu-sim-ae2v/extra.jsonl is new under the artifact since measured_at 3169b308 (untracked RECORD; file a NEW record)
 metrics staleness: 1 of 1 artifact(s) carry a record this tree does not produce
-rc=1
-=== RESTORED: untouched again
-PASS: gpu-sim-ae2v: HISTORICAL record verified (metrics.json): measured_at 3169b308 exists, record tree identical, bytes unchanged, untouched by this branch; historical negative (PI ruling 2026-12-10 23:24Z): the record is correct as history and must not be re-derived on a later tree (ae2v's checker now reports POST-FIX instead of failing). Re-derivation on the collapsed mirror is gpu-sim-bbx5; how the staleness stage treats pinned historical records is gpu-sim-a71c.
+rc=1 (want 1)
+ASSERT ok: ARM 3 rc=1
+ASSERT ok: ARM 3 output contains 'extra.jsonl is new under the artifact'
+RESTORE ok (after arm 3): experiments/gpu-sim-ae2v has no modified/untracked path
+RESTORE ok (after arm 3): metrics.json sha256 562b449e3072ced5374848cc756353040feabc77a150a07c8bc35a51ff0121e7
+=== ARM 4: edit CODE under the artifact (check.py) -- the yc8k shape; MUST PASS and be named
+=== ARM 4: code edit under the artifact
+code-only: experiments/gpu-sim-a71c changes no record (README.md, rework/arms.log, rework/run_arms.sh), so there is nothing to re-measure
+PASS: gpu-sim-ae2v: HISTORICAL record verified (metrics.json): measured_at 3169b308 exists, record set identical, bytes unchanged; code changed under the artifact (allowed, not a record): experiments/gpu-sim-ae2v/check.py (code, M); historical negative (PI ruling 2026-12-10 23:24Z): the record is correct as history and must not be re-derived on a later tree (ae2v's checker now reports POST-FIX instead of failing). Re-derivation on the collapsed mirror is gpu-sim-bbx5; how the staleness stage treats pinned historical records is gpu-sim-a71c.
 OK: 1 artifact(s) checked, 0 stale (1 historical record(s) verified as unchanged, 0 re-measured)
-rc=0
-=== metrics sha256 (want 562b449e3072...):
-562b449e3072ced5374848cc756353040feabc77a150a07c8bc35a51ff0121e7  experiments/gpu-sim-ae2v/metrics.json
+rc=0 (want 0)
+ASSERT ok: ARM 4 rc=0
+ASSERT ok: ARM 4 output contains 'HISTORICAL record verified'
+ASSERT ok: ARM 4 output contains 'code changed under the artifact (allowed, not a record): experiments/gpu-sim-ae2v/check.py'
+ASSERT ok: ARM 4 output omits 'RECORD set'
+RESTORE ok (after arm 4): experiments/gpu-sim-ae2v has no modified/untracked path
+RESTORE ok (after arm 4): metrics.json sha256 562b449e3072ced5374848cc756353040feabc77a150a07c8bc35a51ff0121e7
+=== ARM 5: DELETE job.json -- deleting a record is a record-set change
+=== ARM 5: deleted job.json
+code-only: experiments/gpu-sim-a71c changes no record (README.md, rework/arms.log, rework/run_arms.sh), so there is nothing to re-measure
+FAIL: gpu-sim-ae2v: historical record NOT verified: experiments/gpu-sim-ae2v/job.json differs from measured_at 3169b308 (D): it is part of the artifact's RECORD set (file a NEW record)
+metrics staleness: 1 of 1 artifact(s) carry a record this tree does not produce
+rc=1 (want 1)
+ASSERT ok: ARM 5 rc=1
+ASSERT ok: ARM 5 output contains 'job.json differs from measured_at'
+ASSERT ok: ARM 5 output contains 'RECORD set'
+RESTORE ok (after arm 5): experiments/gpu-sim-ae2v has no modified/untracked path
+RESTORE ok (after arm 5): metrics.json sha256 562b449e3072ced5374848cc756353040feabc77a150a07c8bc35a51ff0121e7
+=== FINAL: untouched again
+code-only: experiments/gpu-sim-a71c changes no record (README.md, rework/arms.log, rework/run_arms.sh), so there is nothing to re-measure
+PASS: gpu-sim-ae2v: HISTORICAL record verified (metrics.json): measured_at 3169b308 exists, record set identical, bytes unchanged; historical negative (PI ruling 2026-12-10 23:24Z): the record is correct as history and must not be re-derived on a later tree (ae2v's checker now reports POST-FIX instead of failing). Re-derivation on the collapsed mirror is gpu-sim-bbx5; how the staleness stage treats pinned historical records is gpu-sim-a71c.
+OK: 1 artifact(s) checked, 0 stale (1 historical record(s) verified as unchanged, 0 re-measured)
+rc=0 (want 0)
+ASSERT ok: final output contains 'HISTORICAL record verified'
+RESTORE ok (end): experiments/gpu-sim-ae2v has no modified/untracked path
+RESTORE ok (end): metrics.json sha256 562b449e3072ced5374848cc756353040feabc77a150a07c8bc35a51ff0121e7
+
+RESULT: all arms and restores asserted
