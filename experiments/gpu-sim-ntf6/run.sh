@@ -449,7 +449,7 @@ torch_log="$B/arm_torch.log"
 timeout 900 bash "$EXP/run_torch_arm.sh" > "$torch_log" 2>&1 || true
 grep -a '^TORCH-ARM\|^rank[01] | TORCH-ARM\|^rank[01] counters\|^run dir' "$torch_log" \
     | sed 's/^/torch | /' || true
-torch_run=$(sed -n 's/^run dir: //p' "$torch_log" | head -1)
+torch_run=$(sed -n 's/^run dir: //p' "$torch_log" | tail -1)
 [[ -n "$torch_run" && -d "$torch_run" ]] || fail "the torch arm did not report a run dir (see $torch_log)"
 grep -q '^TORCH-ARM RESULT: PASS' "$torch_log" \
     || fail "the torch.distributed arm did not PASS (see $torch_log)"

@@ -19,6 +19,14 @@ root="$(git -C "$here" rev-parse --show-toplevel)"
 EXP="$here"
 EXP3="$root/experiments/gpu-sim-7q3w.3"
 build="$root/.lab/tmp/s2-arm"
+mkdir -p "$build"
+# Re-exec once for the tee, BEFORE the run dir and shadows are created: the
+# first invocation must not leave a second, empty run dir behind (it did, and
+# run.sh parsed it).  The committed log is this script's own output.
+if [[ -z "${TORCH_ARM_TEE:-}" ]]; then
+    TORCH_ARM_TEE=1 bash "$0" "$@" | tee "$build/torch-arm.log"
+    exit "${PIPESTATUS[0]}"
+fi
 run="$build/torch-run-$(date +%s)"
 mkdir -p "$run"
 
@@ -66,14 +74,6 @@ print(s.getsockname()[1])
 s.close()
 PY
 )
-
-# ---------------------------------------------------------------- capture ------
-# stdout/stderr -> per-rank logs, tee'd to this script's own output so the
-# committed log is the run's output.  Re-exec once for the tee.
-if [[ -z "${TORCH_ARM_TEE:-}" ]]; then
-    TORCH_ARM_TEE=1 bash "$0" "$@" | tee "$build/torch-arm.log"
-    exit "${PIPESTATUS[0]}"
-fi
 
 run_rank() {  # run_rank <rank>
     local r=$1
