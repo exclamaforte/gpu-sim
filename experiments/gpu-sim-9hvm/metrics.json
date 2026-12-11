@@ -1,9 +1,10 @@
 {
   "stage": "copy bounds: foreign destination refused",
   "gate": "none -- the pre-submit gate is requested for this record; no gate run is claimed by it",
-  "git_head": "6948658e6882b1fe3c71aadc3f3236ae6539a26f",
+  "git_head": "b06399bfe2c04b7b0312a99e7b93ef5fd922cbac",
   "git_tree_clean_at_start": true,
-  "libfakegpu_sha256": "0fabf741528c02660d2c0f39774cabaea12693a6f2ea2d88a59c2d5dcda3247b",
+  "srcs_sha": "2fe4355a0c4323cd6c4a7b0a720375e9b1418bf3d499de18ebb60a50ce0e7881",
+  "scope": "destination-side: a DtoH from a real device pointer and ToSymbol/FromSymbol are out of this fix",
   "case_a_fake_pool": "COPIED-CORRECTLY",
   "case_b_verdict": "REFUSED",
   "case_b_rc": 1,
@@ -14,5 +15,7 @@
   "case_d_async_foreign": "REFUSED",
   "case_d_rc": 1,
   "case_e_fake_d2d": "COPIED-CORRECTLY",
-  "suite_arm": "4 passed (tests/test_9hvm_copy_bounds.py)"
+  "case_f_default_fake_to_host": "COPIED-CORRECTLY",
+  "case_f_rc": 0,
+  "suite_arm": "5 passed (tests/test_9hvm_copy_bounds.py)"
 }
