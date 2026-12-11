@@ -51,6 +51,10 @@ SHADOW="$B/shadow"
 mkdir -p "$B" "$SHADOW"
 
 log() { echo "$*"; }
+# Paths in the COMMITTED log must not name a prunable worktree: the lab harness
+# (and the 9hvm pre-submit) refuses an artifact containing .lab/wt.  Emit <tree>.
+tree_tok() { printf '<tree>%s' "${1#"$root"}"; }
+scrub() { sed "s|$root|<tree>|g"; }
 fail() { log "S2A FAIL: $*"; exit 1; }
 
 # Re-exec once with stdout+stderr tee'd into output.log, so the committed log is
@@ -103,7 +107,7 @@ log "--- 1. build"
       libfakecuda.so libfakenccl.so ) \
     || fail "make (the shim and the fake runtime it resolves fg_kernel_exec from)"
 [[ -f "$root/libfgcudaforward.so" ]] || fail "libfgcudaforward.so missing after make"
-log "shim: $root/libfgcudaforward.so sha256=$(sha256sum "$root/libfgcudaforward.so" | cut -d' ' -f1)"
+log "shim: $(tree_tok "$root/libfgcudaforward.so") sha256=$(sha256sum "$root/libfgcudaforward.so" | cut -d' ' -f1)"
 ln -sfn "$root/libfgcudaforward.so" "$SHADOW/libcuda.so.1"
 
 INC=/home/gabe/.local/cuda-sysroot/opt/cuda/targets/x86_64-linux/include
@@ -128,8 +132,8 @@ shim_v2=$(sed -n 's/^v2: query_rc=0 status=0 pfn=found call_rc=0 version=\([0-9]
 present=$(sed -n 's/.*FG-CUDA-FORWARD-SYMBOL-CENSUS: present=\([0-9]*\) .*/\1/p' "$B/id_shim.log" | head -1)
 missing=$(sed -n 's/.*FG-CUDA-FORWARD-SYMBOL-CENSUS: .* missing=\([0-9]*\) .*/\1/p' "$B/id_shim.log" | head -1)
 forwarded=$(sed -n 's/.*FG-CUDA-FORWARD-SYMBOL-CENSUS: .* forwarded=\([0-9]*\) .*/\1/p' "$B/id_shim.log" | head -1)
-grep '^library:\|^dlsym\|^direct:\|^v[12]:' "$B/id_real.log" | sed 's/^/real | /'
-grep '^library:\|^dlsym\|^direct:\|^v[12]:' "$B/id_shim.log" | sed 's/^/shim | /'
+grep '^library:\|^dlsym\|^direct:\|^v[12]:' "$B/id_real.log" | scrub | sed 's/^/real | /'
+grep '^library:\|^dlsym\|^direct:\|^v[12]:' "$B/id_shim.log" | scrub | sed 's/^/shim | /'
 grep 'FG-CUDA-FORWARD-SYMBOL-CENSUS' "$B/id_shim.log" | sed 's/^/shim | /'
 [[ -n "$real_ver" && -n "$shim_ver" ]] || fail "could not parse a version from the identity logs"
 [[ "$real_ver" == "$shim_ver" && "$shim_v1" == "$real_ver" && "$shim_v2" == "$real_ver" ]] \
@@ -215,7 +219,7 @@ log "--- 5. 2-rank NCCL arm: the launch path becomes visible"
 FGCUDA_LAUNCH_STATUS=1 ARM_N=1 ARM_INNER=1 timeout 900 bash "$EXP/run_arm2.sh" > "$B/arm.log" 2>&1 || true   # the ARM is EXPECTED red
 run_dir=$(sed -n 's/^--- run dir //p' "$B/arm.log" | head -1)
 [[ -n "$run_dir" && -d "$run_dir" ]] || fail "the arm did not report a run dir"
-log "arm run dir: $run_dir"
+log "arm run dir: $(tree_tok "$run_dir")"
 # NCCL writes its own WARN lines to the same fd the shim writes to, so a shim
 # line can be glued onto the tail of an NCCL line mid-write ("... fFG-KERNEL-
 # LAUNCH: ..."). Extract the pattern, never anchor to column 0.
@@ -224,10 +228,12 @@ launch_line() {
 }
 k0=$(launch_line "$run_dir/rank0.log" | sed 's/^FG-KERNEL-LAUNCH: //')
 k1=$(launch_line "$run_dir/rank1.log" | sed 's/^FG-KERNEL-LAUNCH: //')
-grep -oa 'FG-KERNEL-LAUNCH: [^ ]* via=[^ ]*\|FG-LAUNCH-CENSUS: .*\|FG-KERNEL-VARIANT-CENSUS: cu[^ ]*=[0-9]*' \
-    "$run_dir/rank0.log" "$run_dir/rank1.log" | sed 's/^/arm | /'
-grep -oa 'ARM ok allreduce[^\n]*bad=[0-9]*\|ARM FAILED: [0-9]* failure(s)' \
-    "$run_dir/rank0.log" "$run_dir/rank1.log" | sed 's/^/arm | /'
+for r in 0 1; do
+    grep -hoa 'FG-KERNEL-LAUNCH: [^ ]* via=[^ ]*\|FG-LAUNCH-CENSUS: .*\|FG-KERNEL-VARIANT-CENSUS: cu[^ ]*=[0-9]*' \
+        "$run_dir/rank$r.log" | sed "s/^/arm rank$r | /"
+    grep -hoa 'ARM ok allreduce[^\n]*bad=[0-9]*\|ARM FAILED: [0-9]* failure(s)' \
+        "$run_dir/rank$r.log" | sed "s/^/arm rank$r | /"
+done
 log "rank0 launch: $k0"
 log "rank1 launch: $k1"
 [[ -n "$k0" && -n "$k1" ]] || fail "no kernel launch was observed on one of the ranks"
@@ -311,7 +317,7 @@ ARM_TRACE=1 ARM_N=20 ARM_SHADOW=vdev timeout 900 bash "$EXP/run_arm2.sh" > "$B/a
 # per-rank logs live in run 1's dir, which is cat'd last under "full output of run 1".
 vdev_run=$(sed -n 's/^--- run dir //p' "$B/arm_vdev.log" | tail -1)
 [[ -n "$vdev_run" && -d "$vdev_run" ]] || fail "the vdev arm did not report a run dir"
-log "vdev run dir: $vdev_run"
+log "vdev run dir: $(tree_tok "$vdev_run")"
 # PI 2026-12-11T12:34Z fix (3): PARSE the transport, do not assert it by substring.
 # Each transport line is `Channel NN/0 : ... via <transport>`; count them, require
 # every one to be NET/IB, and require ZERO P2P/SHM/IPC.  The two ranks have 8
@@ -527,6 +533,7 @@ log "--- 5e. torch.distributed NCCL all-reduce: the epic's literal clause"
 torch_log="$B/arm_torch.log"
 timeout 900 bash "$EXP/run_torch_arm.sh" > "$torch_log" 2>&1 || true
 grep -a '^TORCH-ARM\|^rank[01] | TORCH-ARM\|^rank[01] counters\|^run dir' "$torch_log" \
+    | scrub \
     | sed 's/^/torch | /' || true
 torch_run=$(sed -n 's/^run dir: //p' "$torch_log" | tail -1)
 [[ -n "$torch_run" && -d "$torch_run" ]] || fail "the torch arm did not report a run dir (see $torch_log)"
@@ -579,6 +586,7 @@ s4_wall=$((SECONDS - s4_start))
 s4_load_after=$(cut -d' ' -f1-3 /proc/loadavg)
 log "S4 headroom: nproc=$s4_nproc load(before)=$s4_load_before load(after)=$s4_load_after MemAvailable(before)=${s4_memavail_before}kB wall=${s4_wall}s timeout=1200s"
 grep -a '^TORCH-ARM\|^rank[0-7] | TORCH-ARM\|^rank[0-7] counters\|^run dir' "$t8_log" \
+    | scrub \
     | sed 's/^/torch8 | /' || true
 t8_run=$(sed -n 's/^run dir: //p' "$t8_log" | tail -1)
 [[ -n "$t8_run" && -d "$t8_run" ]] || fail "the 8-rank torch arm did not report a run dir (see $t8_log)"
@@ -756,7 +764,7 @@ cat > "$EXP/metrics.json" <<JSON
 }
 JSON
 log ""
-log "metrics written to $EXP/metrics.json"
+log "metrics written to ${LAB_TREE:-<tree>}/experiments/gpu-sim-ntf6/metrics.json"
 log "S2A RESULT: the launch is visible, and the old arm's negative is completed: launch_rc=$lrc0/$lrc1 forwarded=$fwd0/$fwd1, then stream/ctx sync 700 = CUDA_ERROR_ILLEGAL_ADDRESS on both ranks"
 log "EPIC THESIS: the arithmetic is the real GPU's, the wire is our shim, the topology is modelled, and the numerics were shown to depend on the wire by a control that corrupts it."
 log "S2+S3 RESULT: PASS on vdev (post_send=$vps0/$vps1 bytes_written=$vbw0/$vbw1 bad=$vb0/$vb1, both ranks via NET/IB)"
