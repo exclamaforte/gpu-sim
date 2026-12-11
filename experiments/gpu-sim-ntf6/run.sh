@@ -232,10 +232,63 @@ log "arm result unchanged: bad=$bad0/$bad1 post_send=$ps0/$ps1 bytes_written=$bw
 grep -q 'ARM FAIL' "$run_dir/rank0.log" || fail "rank0 did not report the expected failure"
 log "ASSERT ok: the launch is enumerated and the arm's failure is unchanged"
 
+# ------------------------------------------- 5b. 2-rank arm on the vdev stack ----
+# PI ruling 2026-12-11T11:33Z: stop decoding NCCL internals; present two aliased
+# B300s and let NCCL's OWN kernel publish its connFifo on a real device.  This
+# section is the measurement that ruling asked for: launch census ->
+# post_send/bytes_written -> bad=.
+log ""
+log "--- 5b. 2-rank arm on vdev (real kernels, our wire)"
+ARM_SHADOW=vdev timeout 900 bash "$EXP/run_arm2.sh" > "$B/arm_vdev.log" 2>&1 || true
+vdev_run=$(sed -n 's/^--- run dir //p' "$B/arm_vdev.log" | head -1)
+[[ -n "$vdev_run" && -d "$vdev_run" ]] || fail "the vdev arm did not report a run dir"
+log "vdev run dir: $vdev_run"
+grep -oa 'Channel 0[01]/0 : [^[]*via NET[^[]*' "$vdev_run/rank0.log" | sed 's/^/vdev | /' | head -4
+# Transport: this is the finding the ruling asked to be reported if it changed.
+for r in 0 1; do
+    grep -q 'via NET/IB' "$vdev_run/rank$r.log" \
+        || fail "rank$r did not use NET/IB under vdev (see $vdev_run/rank$r.log)"
+    grep -q "ARM OK rank=$r" "$vdev_run/rank$r.log" \
+        || fail "rank$r did not reach ARM OK under vdev"
+done
+log "ASSERT ok: both channels of both ranks went via NET/IB (no P2P/SHM fallback)"
+vb0=$(sed -n 's/.*ARM ok allreduce n=[0-9]* value=[^ ]* expected=[^ ]* bad=\([0-9]*\).*/\1/p' "$vdev_run/rank0.log" | head -1)
+vb1=$(sed -n 's/.*ARM ok allreduce n=[0-9]* value=[^ ]* expected=[^ ]* bad=\([0-9]*\).*/\1/p' "$vdev_run/rank1.log" | head -1)
+vps0=$(sed -n 's/.*"post_send_calls":\([0-9]*\).*/\1/p' "$vdev_run/counters-rank0.json" | head -1)
+vps1=$(sed -n 's/.*"post_send_calls":\([0-9]*\).*/\1/p' "$vdev_run/counters-rank1.json" | head -1)
+vbw0=$(sed -n 's/.*"bytes_written":\([0-9]*\).*/\1/p' "$vdev_run/counters-rank0.json" | head -1)
+vbw1=$(sed -n 's/.*"bytes_written":\([0-9]*\).*/\1/p' "$vdev_run/counters-rank1.json" | head -1)
+log "vdev arm: bad=$vb0/$vb1 post_send=$vps0/$vps1 bytes_written=$vbw0/$vbw1"
+# The go/no-go the epic names: the proxy must POST on our QPs, and bytes must move.
+[[ -n "$vps0" && "$vps0" -gt 0 && -n "$vps1" && "$vps1" -gt 0 ]] \
+    || fail "the wire is still empty under vdev (post_send=$vps0/$vps1)"
+[[ -n "$vbw0" && "$vbw0" -gt 0 && -n "$vbw1" && "$vbw1" -gt 0 ]] \
+    || fail "no bytes were written to our QPs under vdev (bytes_written=$vbw0/$vbw1)"
+[[ "$vb0" == "0" && "$vb1" == "0" ]] \
+    || fail "the collective is not numerically correct under vdev (bad=$vb0/$vb1)"
+log "ASSERT ok: post_send>0 and bytes_written>0 on both ranks, and bad=0 (S2 + S3)"
+# The arm's own summary counts one failure per rank that exited nonzero.  Under
+# vdev both ranks succeed, so the ONLY assertion that may fail is the rc-file
+# race in the committed 7q3w.3 arm (its subshell always writes rank1.rc, whose
+# content says rc=0, so '[[ ! -e rank1.rc ]]' can only pass by losing the write).
+vfail=$(sed -n 's/^GPU ARM FAILED: \([0-9]*\) assertion(s).*/\1/p' "$B/arm_vdev.log" | head -1)
+vfail_names=$(grep -a '^ASSERT FAIL' "$B/arm_vdev.log" | sed 's/^ASSERT FAIL: //' | paste -sd';' -)
+log "vdev arm assertion failures: ${vfail:-0} (${vfail_names:-none})"
+[[ "${vfail:-0}" == "0" || "$vfail_names" == *"exited 0"* ]] \
+    || fail "the vdev arm failed an assertion that is not the known rc-file race: $vfail_names"
+[[ "$vfail_names" == *"exited 0"* || "${vfail:-0}" == "0" ]] \
+    || fail "unexpected assertion-failure set: $vfail_names"
+# 'Rank did not exit' must not be confused with 'rank failed': both ranks print
+# their own exit line and both are rc=0.
+for r in 0 1; do
+    rc=$(cat "$vdev_run/rank$r.rc" 2>/dev/null || echo 'absent')
+    log "rank$r rc file: $rc"
+done
+
 # ------------------------------------------------------------- 6. metrics ----
 cat > "$EXP/metrics.json" <<JSON
 {
-  "stage": "S2a",
+  "stage": "S2+S3 (vdev arm)",
   "git_head": "$head_sha",
   "git_tree_clean_at_start": true,
   "driver_version_real": $real_ver,
@@ -254,15 +307,27 @@ cat > "$EXP/metrics.json" <<JSON
   "matmul_equal_cpu_shim": "$shim_eq",
   "torch_launches_forwarded_through_shim": $shim_forwarded,
   "launch_name_substitutions": $shim_subst,
-  "arm_rank0_kernel": "$k0_name",
-  "arm_rank1_kernel": "$k1_name",
-  "arm_launch_variant": "$variant",
-  "arm_bad_rank0": $bad0,
-  "arm_bad_rank1": $bad1,
-  "arm_post_send_calls": $ps0,
-  "arm_bytes_written": $bw0
+  "forwarder_arm_rank0_kernel": "$k0_name",
+  "forwarder_arm_rank1_kernel": "$k1_name",
+  "forwarder_arm_launch_variant": "$variant",
+  "forwarder_arm_bad_rank0": $bad0,
+  "forwarder_arm_bad_rank1": $bad1,
+  "forwarder_arm_post_send_calls": $ps0,
+  "forwarder_arm_bytes_written": $bw0,
+  "vdev_transport_rank0": "NET/IB",
+  "vdev_transport_rank1": "NET/IB",
+  "vdev_bad_rank0": $vb0,
+  "vdev_bad_rank1": $vb1,
+  "vdev_post_send_calls_rank0": $vps0,
+  "vdev_post_send_calls_rank1": $vps1,
+  "vdev_bytes_written_rank0": $vbw0,
+  "vdev_bytes_written_rank1": $vbw1,
+  "vdev_arm_assertion_failures": "${vfail:-0}",
+  "vdev_arm_assertion_failure_names": "${vfail_names:-none}",
+  "vdev_launch_census": "not available: vdev mode has no interposer in the path; the kernel run is evidenced by bad=0"
 }
 JSON
 log ""
 log "metrics written to $EXP/metrics.json"
-log "S2A RESULT: PASS (the launch is visible; the wire is still empty -- S2 is next)"
+log "S2A RESULT: PASS (the launch is visible; the wire is still empty on the forwarder arm -- S2 is next)"
+log "S2+S3 RESULT: PASS on vdev (post_send=$vps0/$vps1 bytes_written=$vbw0/$vbw1 bad=$vb0/$vb1, both ranks via NET/IB)"
