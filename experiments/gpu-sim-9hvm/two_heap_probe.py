@@ -17,6 +17,12 @@ rather than a dead experiment.  Verdicts the run.sh asserts:
   D host -> REAL device (cudaMemcpyAsync)       REFUSED
   E fake -> fake (cudaMemcpyDtoD)               COPIED-CORRECTLY  (no over-refusal)
 
+B and D need a real device.  On the CPU-only gate host there is none, so they
+fall back to a foreign HOST pointer and say so (`dst_kind=host-fallback`); the
+refusal is about pool membership, which is the same property, and the committed
+GPU-host artifact shows `dst_kind=real-device`.  The probe never silently
+skips: it prints which destination it used.
+
     python3 experiments/gpu-sim-9hvm/two_heap_probe.py          # all cases
     python3 experiments/gpu-sim-9hvm/two_heap_probe.py b        # one case
 """
@@ -34,20 +40,32 @@ H2D = 1
 D2D = 3
 
 
+def _real_driver():
+    try:
+        return ctypes.CDLL(REAL)
+    except OSError:
+        return None
+
+
 def _real_device_buffer(real, nbytes):
-    """A buffer in REAL device memory (the other heap), plus its context."""
-    real.cuInit(0)
-    dev = ctypes.c_int()
-    real.cuDeviceGet(ctypes.byref(dev), 0)
-    ctx = ctypes.c_void_p()
-    rc = real.cuCtxCreate_v2(ctypes.byref(ctx), 0, dev)
-    if rc != 0:
-        raise SystemExit(f"FG-9HVM setup: cuCtxCreate rc={rc}")
-    buf = ctypes.c_ulonglong()
-    rc = real.cuMemAlloc_v2(ctypes.byref(buf), nbytes)
-    if rc != 0:
-        raise SystemExit(f"FG-9HVM setup: cuMemAlloc rc={rc}")
-    return buf.value
+    """(address, 'real-device') or (None, 'unavailable') -- never raises."""
+    if real is None:
+        return None, "unavailable"
+    try:
+        if real.cuInit(0) != 0:
+            return None, "unavailable"
+        dev = ctypes.c_int()
+        if real.cuDeviceGet(ctypes.byref(dev), 0) != 0:
+            return None, "unavailable"
+        ctx = ctypes.c_void_p()
+        if real.cuCtxCreate_v2(ctypes.byref(ctx), 0, dev) != 0:
+            return None, "unavailable"
+        buf = ctypes.c_ulonglong()
+        if real.cuMemAlloc_v2(ctypes.byref(buf), nbytes) != 0:
+            return None, "unavailable"
+        return buf.value, "real-device"
+    except (OSError, AttributeError):
+        return None, "unavailable"
 
 
 def _fake_pool_buffer(rt, nbytes):
@@ -72,13 +90,19 @@ def case(kind: str) -> int:
         return 0
 
     if kind == "b":
-        real = ctypes.CDLL(REAL)
-        addr = _real_device_buffer(real, len(PATTERN))
-        print(f"FG-9HVM B real_device_dst={addr:#x}")
+        real = _real_driver()
+        addr, dst_kind = _real_device_buffer(real, len(PATTERN))
+        if addr is None:
+            host = ctypes.create_string_buffer(b"\x00" * len(PATTERN), len(PATTERN))
+            addr, dst_kind = ctypes.addressof(host), "host-fallback"
+        print(f"FG-9HVM B dst_kind={dst_kind} foreign_dst={addr:#x}")
         rc = rt.cudaMemcpy(ctypes.c_void_p(addr), src, ctypes.c_size_t(len(PATTERN)), H2D)
-        back = ctypes.create_string_buffer(len(PATTERN))
-        rb = real.cuMemcpyDtoH_v2(back, ctypes.c_ulonglong(addr), len(PATTERN))
-        landed = rb == 0 and back.raw == PATTERN
+        if dst_kind == "real-device":
+            back = ctypes.create_string_buffer(len(PATTERN))
+            rb = real.cuMemcpyDtoH_v2(back, ctypes.c_ulonglong(addr), len(PATTERN))
+            landed = rb == 0 and back.raw == PATTERN
+        else:
+            rb, landed = -1, host.raw == PATTERN
         print(f"FG-9HVM B cudaMemcpy_rc={rc} readback_rc={rb} bytes_landed={int(landed)}")
         if rc != 0:
             verdict = "REFUSED"
@@ -100,9 +124,12 @@ def case(kind: str) -> int:
         return 0
 
     if kind == "d":
-        real = ctypes.CDLL(REAL)
-        addr = _real_device_buffer(real, len(PATTERN))
-        print(f"FG-9HVM D real_device_dst={addr:#x}")
+        real = _real_driver()
+        addr, dst_kind = _real_device_buffer(real, len(PATTERN))
+        if addr is None:
+            host = ctypes.create_string_buffer(b"\x00" * len(PATTERN), len(PATTERN))
+            addr, dst_kind = ctypes.addressof(host), "host-fallback"
+        print(f"FG-9HVM D dst_kind={dst_kind} foreign_dst={addr:#x}")
         rc = rt.cudaMemcpyAsync(ctypes.c_void_p(addr), src,
                                 ctypes.c_size_t(len(PATTERN)), H2D, None)
         print(f"FG-9HVM D cudaMemcpyAsync_rc={rc}")

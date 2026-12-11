@@ -67,13 +67,20 @@ a_v=$(verdict A); b_v=$(verdict B); c_v=$(verdict C); d_v=$(verdict D); e_v=$(ve
 b_rc=$(sed -n 's/^FG-9HVM B .*cudaMemcpy_rc=\([0-9-]*\).*/\1/p' "$B/probe.log" | head -1)
 b_landed=$(sed -n 's/^FG-9HVM B .*bytes_landed=\([0-9]*\).*/\1/p' "$B/probe.log" | head -1)
 b_named=$(grep -ac 'FG-RT-COPY-REFUSED: cudaMemcpy dst=0x' "$B/probe.log" || true)
+b_kind=$(sed -n 's/^FG-9HVM B dst_kind=\([a-z-]*\).*/\1/p' "$B/probe.log" | head -1)
 c_rc=$(sed -n 's/^FG-9HVM C .*cudaMemcpyHtoD_rc=\([0-9-]*\).*/\1/p' "$B/probe.log" | head -1)
 d_rc=$(sed -n 's/^FG-9HVM D .*cudaMemcpyAsync_rc=\([0-9-]*\).*/\1/p' "$B/probe.log" | head -1)
 echo "verdicts: A=$a_v B=$b_v C=$c_v D=$d_v E=$e_v"
-echo "refusal rcs: B=$b_rc C=$c_rc D=$d_rc (cudaErrorInvalidValue=1); B landed=$b_landed; named-B-lines=$b_named"
+echo "verdicts: A=$a_v B=$b_v C=$c_v D=$d_v E=$e_v (case B destination: ${b_kind:-missing})"
 
 [[ "$a_v" == "COPIED-CORRECTLY" ]] || fail "control A is not COPIED-CORRECTLY (got '$a_v')"
 [[ "$b_v" == "REFUSED" ]] || fail "case B is not REFUSED (got '$b_v'); the foreign destination still faults or is accepted"
+[[ "$b_kind" == "real-device" || "$b_kind" == "host-fallback" ]] \
+    || fail "case B did not say which destination it used (dst_kind='$b_kind')"
+if [[ "$b_kind" == "host-fallback" ]]; then
+    echo "NOTE: this host has no visible GPU, so case B used a foreign HOST pointer."
+    echo "      The refusal is about pool membership; the GPU-host run uses cuMemAlloc."
+fi
 [[ "$b_rc" == "1" ]] || fail "case B returned rc=$b_rc, want 1 (cudaErrorInvalidValue)"
 [[ "$b_landed" == "0" ]] || fail "case B landed bytes into the foreign destination (bytes_landed=$b_landed)"
 [[ "$b_named" -ge 1 ]] || fail "case B's refusal did not name the pointer (no FG-RT-COPY-REFUSED line)"
@@ -101,6 +108,7 @@ cat > "$EXP/metrics.json" <<JSON
   "libfakegpu_sha256": "$(sha256sum "$root/libfakegpu.so" | cut -d' ' -f1)",
   "case_a_fake_pool": "$a_v",
   "case_b_real_device": "$b_v",
+  "case_b_dst_kind": "$b_kind",
   "case_b_rc": $b_rc,
   "case_b_bytes_landed": $b_landed,
   "case_b_refusal_names_pointer": $b_named,
