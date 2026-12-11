@@ -19,6 +19,10 @@
 #   E fake -> fake DtoD                  COPIED-CORRECTLY (no over-refusal)
 # and runs the CPU-only suite arm (foreign HOST destination) as its second witness.
 set -euo pipefail
+# Thread pins: every experiments/*/run.sh must set them (tests/test_pin_coverage.py);
+# a CPU-only box must not spawn a BLAS thread pool per rank.
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+export VECLIB_MAXIMUM_THREADS=1 NUMEXPR_NUM_THREADS=1
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root="$(git -C "$here" rev-parse --show-toplevel)"
@@ -37,6 +41,13 @@ fi
 
 # ------------------------------------------------------- 0. provenance gate ----
 head_sha=$(git -C "$root" rev-parse HEAD)
+# jeb.2 (gate metrics byte-diff): the gate RE-RUNS this script at the artifact
+# commit, so a metric naming HEAD would change under re-execution.  Name the
+# last commit that touched anything outside this experiment instead: stable
+# across the artifact commit, still a real tip.
+code_sha=$(git -C "$root" rev-list -1 HEAD -- \
+    ':(exclude)experiments/gpu-sim-9hvm/output.log' \
+    ':(exclude)experiments/gpu-sim-9hvm/metrics.json')
 dirty=$(git -C "$root" status --porcelain --untracked-files=no \
         | grep -v -E '^(..) experiments/gpu-sim-9hvm/(output\.log|metrics\.json)$' || true)
 if [[ -n "$dirty" ]]; then
@@ -103,12 +114,12 @@ echo "ASSERT ok: the host-destination and range-overrun arms pass in the suite"
 cat > "$EXP/metrics.json" <<JSON
 {
   "stage": "copy bounds: foreign destination refused",
-  "git_head": "$head_sha",
+  "gate": "none -- the pre-submit gate is requested for this record; no gate run is claimed by it",
+  "git_head": "$code_sha",
   "git_tree_clean_at_start": true,
   "libfakegpu_sha256": "$(sha256sum "$root/libfakegpu.so" | cut -d' ' -f1)",
   "case_a_fake_pool": "$a_v",
-  "case_b_real_device": "$b_v",
-  "case_b_dst_kind": "$b_kind",
+  "case_b_verdict": "$b_v",
   "case_b_rc": $b_rc,
   "case_b_bytes_landed": $b_landed,
   "case_b_refusal_names_pointer": $b_named,
