@@ -500,13 +500,17 @@ static void nccl_dump(const char *name, const struct fg_nccl_view *v)
             name, v->args, v->comm, v->rank, v->nranks,
             (unsigned long long)v->channel_mask, v->buff_size[0],
             v->buff_size[1], v->buff_size[2], FG_NC_LAYOUT_VERSION, g_launch_stream);
+    /* devPeers is indexed by [rank 0..nRanks-1, self, tree peers 0..nRanks-1]
+     * (channel.cc), so the ring's own index is not necessarily < nRanks. Walk
+     * the whole plausible array and let the FIFO decide which entries matter:
+     * only a connection the net proxy owns has one (net.cc:532/610). */
     for (c = 0; c < 64 && printed < FG_DUMP_CONNS_MAX; c++) {
         const char *ch = (const char *)v->channels + (size_t)c * FG_NC_CH_SIZE;
         const void *peers = (const void *)(uintptr_t)fg_ld_u64(ch + FG_NC_CH_PEERS);
         int peer, dir, k;
 
         if (!peers) continue;
-        for (peer = 0; peer < v->nranks && printed < FG_DUMP_CONNS_MAX; peer++) {
+        for (peer = 0; peer < v->nranks + 3 && printed < FG_DUMP_CONNS_MAX; peer++) {
             const void *pp = (const void *)(uintptr_t)fg_ld_u64(
                 (const char *)peers + (size_t)peer * sizeof(void *));
             if (!pp) continue;
@@ -536,6 +540,10 @@ static void nccl_dump(const char *name, const struct fg_nccl_view *v)
                             (unsigned long long)fg_ld_u64(conn + FG_NC_CONN_STEP),
                             pristine);
                     printed++;
+                    if (printed == 1)
+                        fprintf(stderr, "FG-KERNEL-CONN-FIRST: channel=%d peer=%d "
+                                        "dir=%s conn=%d\n", c, peer,
+                                dir ? "recv" : "send", k);
                 }
         }
     }
@@ -554,6 +562,42 @@ static int dump_enabled(void)
  * the layout table can be checked against the shipped .so rather than trusted.
  * Every word is a pointer or a counter here; the point is to SEE which is
  * which, not to interpret it. */
+/* The device conns may be filled by the PROXY after the launch is issued (a
+ * real kernel spins until its connection appears). Poll for a bounded window and
+ * report whether they ever do -- that decides whether the executor must wait like
+ * a kernel or whether the conns are simply never written on this arm. */
+static void nccl_wait_probe(const struct fg_nccl_view *v)
+{
+    const void *base = (const void *)(uintptr_t)fg_ld_u64(
+        (const char *)v->channels + FG_NC_CH_PEERS);
+    const void *p0 = base ? (const void *)(uintptr_t)fg_ld_u64(base) : NULL;
+    struct timespec t0, t1;
+    unsigned char scan[4 * FG_NC_PEER_SIZE];
+    int ms = 0, found = -1;
+
+    if (!p0) { fprintf(stderr, "FG-KERNEL-WAIT: no peer array\n"); return; }
+    clock_gettime(CLOCK_MONOTONIC, &t0);
+    for (ms = 0; ms <= 3000; ms += 10) {
+        int i;
+        int nonzero = 0;
+        if (fg_dev_read(scan, p0, sizeof scan) == 0) {
+            for (i = 0; i < (int)(sizeof scan / 8); i++) {
+                uint64_t w;
+                memcpy(&w, scan + 8 * i, 8);
+                if (w) { nonzero++; }
+            }
+        }
+        if (nonzero) { found = ms; break; }
+        {
+            struct timespec nap = {0, 10 * 1000 * 1000};
+            nanosleep(&nap, NULL);
+        }
+    }
+    clock_gettime(CLOCK_MONOTONIC, &t1);
+    fprintf(stderr, "FG-KERNEL-WAIT: peer conns %s after %d ms\n",
+            found >= 0 ? "APPEARED" : "NEVER appeared", found >= 0 ? found : ms);
+}
+
 static void nccl_raw_dump(const struct fg_nccl_view *v)
 {
     static const char *const what[] = { "send", "recv" };
@@ -566,6 +610,28 @@ static void nccl_raw_dump(const struct fg_nccl_view *v)
         for (i = 0; i < (int)(sizeof comm / 8); i++)
             fprintf(stderr, " %016llx", (unsigned long long)fg_ld_u64(comm + 8 * i));
         fprintf(stderr, "\n");
+    }
+    /* Scan the whole shared peer array for non-zero words. If the transport
+     * setup copies conns into it (transport.cc:252) they must show up SOMEWHERE
+     * within a few peer structs; if every word is zero then the device-side
+     * conns really are empty and the layout table is not the problem. */
+    {
+        const void *base = (const void *)(uintptr_t)fg_ld_u64(
+            (const char *)v->channels + FG_NC_CH_PEERS);
+        const void *p0 = base ? (const void *)(uintptr_t)fg_ld_u64(base) : NULL;
+        unsigned char scan[4 * FG_NC_PEER_SIZE];
+        int i, shown = 0;
+
+        if (p0 && fg_dev_read(scan, p0, sizeof scan) == 0) {
+            fprintf(stderr, "FG-KERNEL-RAW: scan of %zu bytes at peers[0]=%p:",
+                    sizeof scan, p0);
+            for (i = 0; i < (int)(sizeof scan / 8) && shown < 24; i++) {
+                uint64_t w;
+                memcpy(&w, scan + 8 * i, 8);
+                if (w) { fprintf(stderr, " +%d=%016llx", 8 * i, (unsigned long long)w); shown++; }
+            }
+            fprintf(stderr, "%s\n", shown ? "" : " ALL ZERO");
+        }
     }
     for (peer = 0; peer < v->nranks && peer < 2; peer++) {
         const void *peers = (const void *)(uintptr_t)fg_ld_u64(
@@ -621,7 +687,10 @@ static int kexec_dispatch(const char *name, void **params, void **extra)
         if (decoded && dump_enabled()) {
             const char *lv = getenv("FAKEGPU_KERNELEXEC_DUMP");
             nccl_dump(name, &v);
-            if (lv && strcmp(lv, "2") == 0) nccl_raw_dump(&v);
+            if (lv && strcmp(lv, "2") == 0) {
+                nccl_raw_dump(&v);
+                nccl_wait_probe(&v);
+            }
         }
         seen_record(name);
         if (!strict_mode()) return FG_KEXEC_NOT_OURS; /* today's behaviour, but named */
