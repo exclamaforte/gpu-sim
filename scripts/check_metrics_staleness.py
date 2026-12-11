@@ -31,12 +31,18 @@ command must recreate it: a declaration that claims a hand-written file is gener
 and this is where it fails. Only `metrics.json` is also compared byte-for-byte (a transcript legitimately
 differs per run); the rest need only come back. Paths must stay inside the artifact directory.
 
-NO DECLARATION IS NOT A PASS: an artifact changed by a branch that declares no measuring mode FAILS with
-the remedy, because "there is nothing to re-run" is the vacuous case this bead is about.
+NO DECLARATION IS NOT A PASS: an artifact whose RECORD a branch changes but which declares no measuring mode
+FAILS with the remedy, because "there is nothing to re-run" is the vacuous case this bead is about.
 
-SCOPE: only artifacts a branch touches (default: git diff --name-only <base>...HEAD, base resolved by
-scripts/resolve_trunk.py). The whole tree is not re-measured -- that would be the device cost the
-queue exists to bound -- and a branch's own artifact is exactly what it is claiming about.
+WHICH ARTIFACTS: the ones whose RECORD the branch changes -- not every artifact whose files it touches (PI
+ruling, gpu-sim-qfgy). A record is a file that carries a run's numbers: metrics.json, measure.json (it
+governs them), job.json / RUN.json / manifest.json (what the numbers are evidence FOR and what they were
+measured ON), any `*.jsonl` / `*.csv` row file, and anything a declaration lists as an output. Code --
+run.sh, gen_metrics.py, a shared measurer under another artifact's directory -- is NOT a record: a branch
+that only edits code claims no numbers, so there is no staleness to detect. Demanding a declaration for
+such an edit is worse than useless: for an artifact whose record cites external queue state (gpqueue job
+ids, states, timestamps) a generator could only reproduce it by INVENTING that state, which is the exact
+failure this stage exists to prevent, inverted. `--paths` still checks any artifact named explicitly.
 """
 import argparse
 import json
@@ -50,6 +56,36 @@ PINS = {
     "VECLIB_MAXIMUM_THREADS": "1", "NUMEXPR_NUM_THREADS": "1",
 }
 
+# A RECORD is a file that carries a run's numbers. The reason strings are part of the rule: a name that
+# cannot say why it is a record is not one (gpu-sim-qfgy, PI ruling 2026-12-02).
+RECORD_NAMES = {
+    "metrics.json": "the numbers this stage compares",
+    "measure.json": "the declaration that governs how those numbers are produced",
+    "job.json": "the queue record the artifact's evidence cites",
+    "RUN.json": "the gate-run record a claim cites (gpu-sim-hkro)",
+    "manifest.json": "the corpus/build definition the numbers were measured on",
+}
+RECORD_SUFFIXES = {
+    ".jsonl": "journal/row data -- one line per measured row",
+    ".csv": "tabular row data",
+}
+
+
+def is_record(name, declared_outputs=()):
+    """Is this filename part of an artifact's record (as opposed to code or prose)?"""
+    if name in RECORD_NAMES or name in declared_outputs:
+        return True
+    return any(name.endswith(sfx) for sfx in RECORD_SUFFIXES)
+
+
+def record_reason(name):
+    if name in RECORD_NAMES:
+        return RECORD_NAMES[name]
+    for sfx, why in RECORD_SUFFIXES.items():
+        if name.endswith(sfx):
+            return why
+    return "listed by the artifact's own measure.json as an output"
+
 
 def _trunk(root):
     try:
@@ -61,18 +97,177 @@ def _trunk(root):
     return name or "main"
 
 
-def _changed_artifacts(root, base):
+def _changed_paths(root, base):
+    """[(artifact_name, relative path inside it)] for every experiments/<id>/ file this branch changes."""
     out = subprocess.run(["git", "-C", str(root), "diff", "--name-only", "%s...HEAD" % base],
                          capture_output=True, text=True, timeout=300)
     if out.returncode != 0:                              # shallow clone or no base commit
         return None, out.stderr.strip()
-    seen = []
+    changed = []
     for line in out.stdout.splitlines():
         parts = line.split("/")
-        if len(parts) >= 2 and parts[0] == "experiments":
-            if parts[1] not in seen:
-                seen.append(parts[1])
-    return [root / "experiments" / n for n in seen], ""
+        if len(parts) >= 3 and parts[0] == "experiments":
+            changed.append((parts[1], "/".join(parts[2:])))
+    return changed, ""
+
+
+def _declared_outputs(exp):
+    """The outputs an artifact's own measure.json declares -- they are records by definition."""
+    try:
+        decl = json.loads((exp / "measure.json").read_text())
+        outs = decl.get("outputs") or []
+        return {str(o) for o in outs if isinstance(o, str)}
+    except Exception:                                    # noqa: BLE001 - a bad declaration is check()'s job
+        return set()
+
+
+HISTORICAL_DECLARATION = "historical_record.json"
+
+
+def _historical_declaration(exp):
+    """(declaration, problem): an artifact may declare its record HISTORICAL and append-only.
+
+    Contract (PI, 2026-12-11; RECORD-SET pin per the rework revision): `measured_at <commit>` + a
+    sha256 per record file + `why`.  A historical record is VERIFIED, never re-derived -- the commit
+    must exist, the artifact's RECORD SET at that commit (RECORD_NAMES, RECORD_SUFFIXES, and every
+    output measure.json declares) must still be the set on disk with matching bytes, and the record
+    files must be untouched by the branch.  Code under the artifact (a checker, a script, a probe)
+    may move: a historical record is a claim about the NUMBERS, not a freeze on the code that reads
+    them (gpu-sim-yc8k rewrites ae2v's check.py).  A record that is correct as history cannot
+    reproduce on a later tree, and demanding that it do so forces a fabrication
+    (gpu-sim-ae2v -> gpu-sim-bbx5).
+    """
+    p = exp / HISTORICAL_DECLARATION
+    if not p.exists():
+        return None, ""
+    try:
+        d = json.loads(p.read_text())
+    except Exception as e:                               # noqa: BLE001 - a bad declaration is reported
+        return None, "unreadable (%s)" % e
+    if not isinstance(d, dict):
+        return None, "not a JSON object"
+    missing = [k for k in ("measured_at", "record_sha256", "why") if k not in d]
+    if missing:
+        return None, "missing %s" % ", ".join(missing)
+    hashes = d.get("record_sha256")
+    if not isinstance(hashes, dict) or not hashes:
+        return None, "record_sha256 must be a non-empty map of record file -> sha256"
+    return d, ""
+
+
+def _verify_historical(root, exp, decl, changed_records=None):
+    """(ok, sentence) for an artifact that declares its record historical.
+
+    PI ruling (gpu-sim-a71c rework revision, 2026-12-11): pin the artifact's
+    RECORD SET, not one file and not the whole directory.  Record-class changes
+    -- RECORD_NAMES, RECORD_SUFFIXES, or anything measure.json declares as an
+    output -- fail by name whether they were modified, added (tracked OR
+    untracked), renamed or deleted, so a changed job.json, a new .jsonl and a
+    rewritten metrics.json cannot hide behind the banner.  Code-class changes
+    under the artifact are ALLOWED and reported: a historical record is a claim
+    about the numbers, not a freeze on the checker (gpu-sim-yc8k's whole change
+    is ae2v's check.py, and a directory pin would have blocked it).
+
+    Whitespace counts (the pin is bytes, not JSON semantics) and a rename of a
+    record counts (both names are reported).  The declaration file itself is the
+    one path excluded: it is the audit record, not the record.  record_sha256
+    stays as the readable receipt, never as the only check.
+    """
+    import hashlib
+    problems = []
+    allowed = []
+    at = str(decl["measured_at"]).strip()
+    exists = subprocess.run(["git", "-C", str(root), "cat-file", "-e", at + "^{commit}"],
+                            capture_output=True, text=True, timeout=120)
+    if exists.returncode != 0:
+        problems.append("measured_at %s is not a commit in this repository" % at)
+    else:
+        spec = "experiments/%s" % exp.name
+        decl_rel = "%s/%s" % (spec, HISTORICAL_DECLARATION)
+        outputs = _declared_outputs(exp)
+        diff = subprocess.run(
+            ["git", "-C", str(root), "diff", "--name-status", at, "--",
+             spec, ":(exclude)%s" % decl_rel],
+            capture_output=True, text=True, timeout=300)
+        if diff.returncode != 0:
+            problems.append("cannot diff the artifact against measured_at %s: %s"
+                            % (at[:12], (diff.stderr or "").strip()[:200]))
+        for line in (diff.stdout or "").splitlines():
+            parts = line.split("\t")
+            if len(parts) < 2:
+                continue
+            status = parts[0]
+            if status[:1] in ("R", "C") and len(parts) >= 3:
+                moved = [parts[1], parts[2]]
+                if any(is_record(Path(p).name, outputs) for p in moved):
+                    problems.append("%s was renamed to %s since measured_at %s (a RECORD moved: the "
+                                    "pin is path-level, so the record set changed; file a NEW record)"
+                                    % (parts[1], parts[2], at[:12]))
+                else:
+                    allowed.append("%s -> %s (code, renamed)" % (parts[1], parts[2]))
+                continue
+            rel = parts[1]
+            if is_record(Path(rel).name, outputs):
+                problems.append("%s differs from measured_at %s (%s): it is part of the artifact's "
+                                "RECORD set (file a NEW record)"
+                                % (rel, at[:12], status.strip()))
+            else:
+                allowed.append("%s (code, %s)" % (rel, status.strip()))
+        untracked = subprocess.run(
+            ["git", "-C", str(root), "ls-files", "--others", "--exclude-standard", "--", spec],
+            capture_output=True, text=True, timeout=120)
+        if untracked.returncode != 0:
+            problems.append("cannot list untracked files under %s" % spec)
+        for rel in (untracked.stdout or "").splitlines():
+            rel = rel.strip()
+            if not rel or rel == decl_rel:
+                continue
+            if is_record(Path(rel).name, outputs):
+                problems.append("%s is new under the artifact since measured_at %s (untracked RECORD; "
+                                "file a NEW record)" % (rel, at[:12]))
+            else:
+                allowed.append("%s (code, new)" % rel)
+    for rel, want in sorted(decl["record_sha256"].items()):
+        path = exp / rel
+        if not path.exists():
+            problems.append("%s is declared but absent" % rel)
+            continue
+        got = hashlib.sha256(path.read_bytes()).hexdigest()
+        if got != want:
+            problems.append("%s hashes to %s, declared %s (a historical record may not be rewritten; "
+                            "file a NEW record)" % (rel, got[:12], str(want)[:12]))
+    touched = sorted(set(changed_records or []) & set(decl["record_sha256"]))
+    if touched:
+        problems.append("this branch changes the historical record itself: %s (file a NEW record)"
+                        % ", ".join(touched))
+    if problems:
+        return False, "%s: historical record NOT verified: %s" % (exp.name, "; ".join(problems))
+    return True, ("%s: HISTORICAL record verified (%s): measured_at %s exists, record set identical, "
+                  "bytes unchanged%s; %s"
+                  % (exp.name, ", ".join(sorted(decl["record_sha256"])), at[:12],
+                     ("; code changed under the artifact (allowed, not a record): "
+                      + ", ".join(sorted(allowed))) if allowed else "",
+                     decl["why"]))
+
+
+def _changed_records(root, base):
+    """({artifact: [changed records]}, {artifact: [changed code]}) or (None, error).
+
+    PI ruling (gpu-sim-qfgy): scope the stage to artifacts whose RECORD the branch changes. A branch that
+    only edits shared measurement code claims no numbers, so it has no staleness to detect -- and demanding
+    a declaration for an artifact whose record cites external queue state would force a fabrication.
+    """
+    changed, err = _changed_paths(root, base)
+    if changed is None:
+        return None, err
+    records, code_only = {}, {}
+    for name, rel in changed:
+        exp = root / "experiments" / name
+        if is_record(Path(rel).name, _declared_outputs(exp)):
+            records.setdefault(name, []).append(rel)
+        else:
+            code_only.setdefault(name, []).append(rel)
+    return (records, code_only), ""
 
 
 def _committed(root, rel):
@@ -128,7 +323,7 @@ def _restore_touched(root, before):
     return restored, removed
 
 
-def _pinned_to_own_land(root, exp, base=None):
+def _pinned_to_own_land(root, exp, base=None, changed_records=None):
     """gpu-sim-j27s: a CLOSED record (no measure.json) is judged against its OWN land, not HEAD.
 
     The stage scopes itself to every experiments/<id>/ a branch touches.  When the file a branch
@@ -142,6 +337,10 @@ def _pinned_to_own_land(root, exp, base=None):
     (its own land), else None so the caller keeps the old "declares no measuring mode" refusal: a
     branch that edits the RECORD itself still has to declare how to reproduce it.
     """
+    if changed_records:
+        # gpu-sim-qfgy: "record" is the artifact's whole record set (metrics.json AND row journals).
+        # If any of them moved, the artifact IS claiming new numbers and the pin must not exempt it.
+        return None
     rel = str(Path(exp).relative_to(root) / "metrics.json")
     def git(*args):
         return subprocess.run(["git", "-C", str(root), *args],
@@ -159,7 +358,7 @@ def _pinned_to_own_land(root, exp, base=None):
             "not evidence about this record; gpu-sim-j27s)" % (Path(exp).name, land[:12]))
 
 
-def check(root, exp, verbose=False, base=None):
+def check(root, exp, verbose=False, base=None, changed_records=None):
     """Return (ok, messages) for one artifact directory."""
     root = Path(root)
     msgs = []
@@ -169,7 +368,7 @@ def check(root, exp, verbose=False, base=None):
     if not metrics.exists():
         return True, ["skip (no metrics.json)"]           # nothing to stale
     if not measure.exists():
-        pinned = _pinned_to_own_land(root, exp, base)
+        pinned = _pinned_to_own_land(root, exp, base, changed_records)
         if pinned:
             return True, [pinned]
         return False, [
@@ -286,6 +485,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     root = Path(a.root).resolve()
     base = a.base or _trunk(root)
+    records = None                 # only the default (diff-scoped) mode knows the changed record set
     explicit = bool(a.paths)
     if explicit:
         resolved = [_resolve_explicit(p, root) for p in a.paths]
@@ -301,21 +501,51 @@ def main(argv=None):
                 print("  %s%s" % (path, "" if path.is_dir() else " (not a directory)"))
             return 2
     else:
-        exps, err = _changed_artifacts(root, base)
-        if exps is None:
+        scoped, err = _changed_records(root, base)
+        if scoped is None:
             print("UNVERIFIABLE: cannot diff against %r (%s); refusing to pass" % (base, err))
             return 2
+        records, code_only = scoped
+        # An artifact that DECLARES its record historical stays in scope even when the branch only
+        # touches its code: the declaration is a positive claim to verify (measured_at, bytes, the
+        # branch's own hands off the record), not a way to be skipped.
+        declared_hist = {n for n in set(records) | set(code_only)
+                         if (root / "experiments" / n / HISTORICAL_DECLARATION).exists()}
+        for name in sorted(code_only):
+            if name in records or name in declared_hist:
+                continue
+            print("code-only: %s/%s changes no record (%s), so there is nothing to re-measure"
+                  % (("experiments"), name, ", ".join(code_only[name][:4])))
+        exps = [root / "experiments" / n
+                for n in sorted(set(records) | declared_hist)]
         if not exps:
-            print("OK: no artifact is changed by this branch, so no record is being claimed")
+            # The landed f2wn pin asserts "no artifact is changed by this branch"; a71c narrows
+            # the scope to RECORDS, so the sentence keeps the pinned phrase in front and adds
+            # the new scope, rather than replacing a landed pin's words.
+            print("OK: no artifact is changed by this branch, so no record is being claimed "
+                  "(the stage is scoped to artifacts whose RECORD changes)")
             return 0
     checked = 0
     bad = 0
+    historical = 0
     for exp in exps:
         if not exp.is_dir():
             print("skip: %s is not a directory" % exp)
             continue
         checked += 1
-        ok, msgs = check(root, exp, a.verbose, base)
+        decl, why = _historical_declaration(exp)
+        if decl is not None:
+            ok, msg = _verify_historical(root, exp, decl, (records or {}).get(exp.name))
+            print(("PASS: " if ok else "FAIL: ") + msg)
+            bad += 0 if ok else 1
+            historical += 1
+            continue
+        if why:
+            print("FAIL: %s: %s is not a valid declaration (%s)"
+                  % (exp.name, HISTORICAL_DECLARATION, why))
+            bad += 1
+            continue
+        ok, msgs = check(root, exp, a.verbose, base, (records or {}).get(exp.name))
         for m in msgs:
             print(("PASS: " if ok else "FAIL: ") + m)
         bad += 0 if ok else 1
@@ -325,7 +555,11 @@ def main(argv=None):
         return 1
     # THE COUNT IS IN THE PASS, so a zero is visible in the sentence itself rather than inferred from
     # the absence of a skip line (gpu-sim-f2wn).
-    print("OK: %d artifact(s) checked, 0 stale" % checked)
+    if historical:
+        print("OK: %d artifact(s) checked, 0 stale (%d historical record(s) verified as unchanged, "
+              "%d re-measured)" % (checked, historical, checked - historical))
+    else:
+        print("OK: %d artifact(s) checked, 0 stale" % checked)
     return 0
 
 
