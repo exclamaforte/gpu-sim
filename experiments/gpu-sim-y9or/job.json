@@ -1,0 +1,14 @@
+{
+  "bead": "gpu-sim-y9or",
+  "stage": "7q3w clause 3 receipt: modelled collective time is invariant to wall-clock perturbation",
+  "branch": "lab/gpu-sim-y9or",
+  "cpu_runs": [
+    {
+      "command": "bash experiments/gpu-sim-y9or/run.sh",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-y9or/output.log",
+      "what": "the whole record: 5 idle + 5 loaded allreduces with identical calendar params, the modelled time identical across all 10, the wall and CPU-calibration controls passing at their declared bounds"
+    }
+  ],
+  "jobs": []
+}
