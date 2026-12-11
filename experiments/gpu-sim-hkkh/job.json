@@ -1,0 +1,16 @@
+{
+  "bead": "gpu-sim-hkkh",
+  "cpu_only": true,
+  "cpu_runs": [
+    {
+      "command": "bash experiments/gpu-sim-hkkh/run.sh",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-hkkh/output.log",
+      "what": "hkkh A6 re-derivation: 8 ranks, 50.4 MB bucket, 800 -> 1600 Gb/s, calendar vs analytical vs legacy table, both rates"
+    }
+  ],
+  "gpu_used": false,
+  "ts_jobs": [],
+  "wall_bound_s": 900,
+  "why_no_gpu": "the arm simulates the collective (libfakenccl.so over /dev/shm fabric); ae2v/run.sh's own header says no CUDA device is touched, and 7q3w.3's provenance records the GPU queue killing a 0.2%-util arm -- queueing it would violate 'CPU-only work never goes through the queue'"
+}

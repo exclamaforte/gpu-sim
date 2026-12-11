@@ -1,0 +1,52 @@
+{
+  "a6_item1_halves": true,
+  "a6_item2_enforced_equals_model": true,
+  "bead": "gpu-sim-hkkh",
+  "gate": "scripts/gate.sh --fast PASS at tip 42f4758a: 19/19 hard stages passed, 0 failed, in .lab/gate-logs/42f4758a-20261210T225307Z (RUN.json); the pytest suite was NOT RUN there, because --fast skips it and that directory carries the skipped_suite marker. This record cannot name the tip that carries it (the land commit does not exist when run.sh writes this file), so: UNVERIFIABLE FOR THIS TIP: handle none, the gate is recorded per tip under .lab/gate-logs/ rather than as one handle; delta unavailable: the numbers here are the A6 re-derivation, not a gate output",
+  "latency_us_per_allreduce_analytical": 10.0,
+  "latency_us_per_allreduce_enforced": 10.0,
+  "latency_us_per_allreduce_legacy_model": 3010.0,
+  "latency_us_per_phase_analytical": 5.0,
+  "latency_us_per_phase_enforced": 5.0,
+  "legacy_excess_matches_model": true,
+  "legacy_excess_over_calendar_us": 3000.0,
+  "legacy_latency_charges": 602,
+  "note_legacy": "GPUSIM_NCCL_LEGACY_TABLE=1 still charges P per hop: it is the only arm that shows the 602-charge gap ae2v recorded, and it is a MODEL choice, not the enforcement",
+  "per_rate": {
+    "base": {
+      "allreduce_lat_us": 10.0,
+      "hop_us": 63.04768,
+      "phase_lat_us": 5.0,
+      "phase_us": 446.33376000000004,
+      "t_s": 0.0008926675200000001
+    },
+    "doubled": {
+      "allreduce_lat_us": 10.0,
+      "hop_us": 31.52384,
+      "phase_lat_us": 5.0,
+      "phase_us": 225.66688000000002,
+      "t_s": 0.00045133376000000005
+    }
+  },
+  "ratio_analytical": 0.5028163698047665,
+  "ratio_enforced": 0.5028158081803199,
+  "ratio_legacy_model": 0.8151611326521709,
+  "regime": {
+    "alpha_us": 5.0,
+    "bytes": 50438144,
+    "nic_bw_gbs": {
+      "base": 100.0,
+      "doubled": 200.0
+    },
+    "nranks": 8,
+    "phases": 2,
+    "steps": 7
+  },
+  "t_base_analytical_s": 0.00177533504,
+  "t_base_enforced_s": 0.001775334,
+  "t_base_legacy_model_s": 0.00477533504,
+  "t_doubled_analytical_s": 0.00089266752,
+  "t_doubled_enforced_s": 0.000892666,
+  "t_doubled_legacy_model_s": 0.00389266752,
+  "within_tolerance": true
+}
