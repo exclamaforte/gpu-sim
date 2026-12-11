@@ -12,7 +12,8 @@ import os
 import subprocess
 
 MUTATIONS = {"9hvm_copy_bounds":
-             "9hvm: the copy guard accepts any destination (gpu-sim-9hvm)"}
+             "9hvm: the fake runtime's copy guard accepts every destination "
+             "outside its pool (gpu-sim-9hvm)"}
 
 
 def apply(root):
