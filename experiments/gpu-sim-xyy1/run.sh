@@ -164,6 +164,10 @@ doc = {
     "verdict": ("monotone across the boundary and continuous within %.1f%%: the collapsed"
                 " ring form passes the assertion the two-branch form failed" % TOL_PCT),
 }
+doc["gate"] = ("none -- generated on the bead's branch before it lands, so no gate run is "
+                "claimed by this record; the pre-submit gate is requested separately and "
+                "its receipt lives under .lab/gate-logs/, not in this file "
+                "(gpu-sim-dliz citation schema)")
 with open(exp + "/metrics.json", "w") as fh:
     json.dump(doc, fh, indent=1, sort_keys=True)
     fh.write("\n")
