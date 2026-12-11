@@ -2,15 +2,75 @@
   "bead": "gpu-sim-ntf6",
   "stage": "S2+S3 (vdev arm, N=20 determinism) + bytes_written accounting + wire-corruption control + torch.distributed 2 and 8 ranks (S4) + old-arm completion status",
   "branch": "lab/gpu-sim-ntf6",
-  "queue": "No gpqueue job: the CPU-only sections run directly, and the vdev/torch arms are ~5 s foreground correctness controls on the one real GPU (two aliased B300s). They are recorded below as foreground GPU runs rather than queue jobs: the queue's slot and utilisation floor are for training-scale work, and a job this short cannot hold the slot for a meaningful interval.",
-  "jobs": [],
+  "queue": "The record path is measure.json's declared mode: the whole run is submitted through scripts/gpu_run.sh (--max-runtime 10m), so the GPU arms run INSIDE the queued job below. Running run.sh directly is a development convenience and its log is not the artifact.",
+  "jobs": [
+    {
+      "job_id": "20261211t183053-39e2179a",
+      "what": "the record run: the whole run.sh (builds, forwarder arm, vdev N=20 arm, byte accounting, wire-corruption controls, torch.distributed 2 and 8 ranks, two-heap probe) at the code_sha the artifacts name, submitted by scripts/gpu_run.sh 10m from experiments/gpu-sim-ntf6",
+      "command": "bash run.sh",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-ntf6/output.log",
+      "job_record_sanitized": "the store record's absolute worktree paths are replaced with <tree> so the artifact survives the land's prune; job_record_sha256 covers THIS copy",
+      "job_record_sha256": "aac5dfcc02178e1b8cc5642992368cfb3b558aa9e9e716160fcd330033580350",
+      "job_record": {
+        "attempts": 1,
+        "canceled": false,
+        "command": [
+          "bash",
+          "run.sh"
+        ],
+        "command_pid": 3076138,
+        "created_at": "2026-12-11T18:30:53+00:00",
+        "cwd": "<tree>/experiments/gpu-sim-ntf6",
+        "description": "ntf6: record regeneration at 6eb2aef7",
+        "exit_code": 0,
+        "finished_at": "2026-12-11T18:32:27+00:00",
+        "gpu_index": "0",
+        "id": "20261211t183053-39e2179a",
+        "inbox_key": "lab-gpu-sim-implementer",
+        "kill_after_seconds": 30.0,
+        "kill_reason": null,
+        "lab": "gpu-sim",
+        "log": "/home/gabe/.local/state/gpqueue/jobs/20261211t183053-39e2179a.log",
+        "max_memory_bytes": 15449354240,
+        "max_runtime_seconds": 600.0,
+        "mean_gpu_util": 9.055555555555555,
+        "min_gpu_util": 10.0,
+        "min_gpu_util_source": "policy",
+        "oom_killed": false,
+        "peak_gpu_mem_mb": 8268.0,
+        "preempt_count": 0,
+        "preempt_grace_expired": false,
+        "preempt_requested_at": null,
+        "preempt_runtimes": [],
+        "preempt_stall": false,
+        "preemptible": false,
+        "recovery_count": 0,
+        "resume_next": false,
+        "signal": null,
+        "started_at": "2026-12-11T18:30:53+00:00",
+        "starting_at": "2026-12-11T18:30:53+00:00",
+        "state": "finished",
+        "submitter": {
+          "agent": "pi",
+          "agent_key": "lab-gpu-sim-implementer",
+          "cwd": "<tree>/experiments/gpu-sim-ntf6"
+        },
+        "timed_out": false,
+        "tmpdir": "/home/gabe/.local/state/gpqueue/tmp/20261211t183053-39e2179a",
+        "underuse_grace_seconds": 300.0,
+        "worker_pid": 3076133
+      }
+    }
+  ],
   "entrypoint": {
     "command": "bash experiments/gpu-sim-ntf6/run.sh",
     "exit_code": 0,
     "log": "experiments/gpu-sim-ntf6/output.log",
     "why": "the one reproduce path; every number in metrics.json is parsed from this run's output and asserted by run.sh"
   },
-  "gpu_jobs": [
+  "cpu_runs": [],
+  "controls": [
     {
       "job_id": "n/a (foreground control, not a queue job)",
       "command": "LD_LIBRARY_PATH=<shim shadow> python3 experiments/gpu-sim-ntf6/matmul_control.py",
@@ -56,6 +116,5 @@
       "exit_code": 0,
       "log": "experiments/gpu-sim-ntf6/output.log"
     }
-  ],
-  "cpu_runs": []
+  ]
 }
