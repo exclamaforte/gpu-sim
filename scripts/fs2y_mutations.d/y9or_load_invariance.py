@@ -12,7 +12,10 @@ def apply(root):
     import os
     path = os.path.join(root, "experiments", "gpu-sim-y9or", "metrics.json")
     backup = open(path).read()
-    mutated = backup.replace('"modelled_s": 0.00183533', '"modelled_s": 0.00183503', 1)
+    # BYTE LENGTH MUST CHANGE (gpu-sim-96uk): a same-length edit leaves the
+    # restore indistinguishable from the mutation for size+mtime caches (the
+    # poisoned-__pycache__ hazard measured on 7xlu), and the registry refuses it.
+    mutated = backup.replace('"modelled_s": 0.00183533', '"modelled_s": 0.00183', 1)
     assert mutated != backup, "the headline field was not found: the record changed shape"
     with open(path, "w") as f:
         f.write(mutated)
