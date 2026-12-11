@@ -1,0 +1,48 @@
+=== gpu-sim-9hvm: fake-runtime copy bounds ===
+branch: lab/gpu-sim-9hvm @ b06399bfe2c04b7b0312a99e7b93ef5fd922cbac
+tree: CLEAN at start
+
+--- 1. build the runtime under test
+libfakegpu.so srcs_sha=2fe4355a0c4323cd6c4a7b0a720375e9b1418bf3d499de18ebb60a50ce0e7881 (content hash of the Makefile SRCS; path-independent)
+
+--- 2. two-heap probe (each case in its own child)
+FG-9HVM case: A) host -> fake pool (control)
+FG-9HVM A cudaMemcpy_rc=0 bytes_landed=1
+FG-9HVM A VERDICT: COPIED-CORRECTLY
+FG-9HVM case: B) host -> REAL device memory (the measured defect)
+FG-9HVM B dst_kind=real-device foreign_dst=0x7f2b79000000
+FG-9HVM B cudaMemcpy_rc=1 readback_rc=0 bytes_landed=0
+FG-9HVM B VERDICT: REFUSED
+stderr | FG-RT-COPY-REFUSED: cudaMemcpy dst=0x7f2b79000000 count=4096 kind=1 is not in the fake runtime's pool; it cannot serve real device memory (cudaErrorInvalidValue)
+FG-9HVM case: C) fake pool start + 1 TiB count (range overrun)
+FG-9HVM C pool_start=0x700000000000 count=1099511627776 cudaMemcpyHtoD_rc=1
+FG-9HVM C VERDICT: REFUSED
+stderr | FG-RT-COPY-REFUSED: cudaMemcpyHtoD dst=0x700000000000 count=1099511627776 kind=1 is not in the fake runtime's pool; it cannot serve real device memory (cudaErrorInvalidValue)
+FG-9HVM case: D) host -> REAL device memory, cudaMemcpyAsync
+FG-9HVM D dst_kind=real-device foreign_dst=0x7fa659000000
+FG-9HVM D cudaMemcpyAsync_rc=1
+FG-9HVM D VERDICT: REFUSED
+stderr | FG-RT-COPY-REFUSED: cudaMemcpyAsync dst=0x7fa659000000 count=4096 kind=1 is not in the fake runtime's pool; it cannot serve real device memory (cudaErrorInvalidValue)
+FG-9HVM case: E) fake -> fake DtoD (no over-refusal)
+FG-9HVM E h2d_rc=0 d2d_rc=0 bytes_landed=1
+FG-9HVM E VERDICT: COPIED-CORRECTLY
+FG-9HVM case: F) fake -> host, cudaMemcpyDefault (D2H stays legal)
+FG-9HVM F h2d_rc=0 default_d2h_rc=0 bytes_landed=1
+FG-9HVM F VERDICT: COPIED-CORRECTLY
+FG-9HVM case: G) fake -> REAL device, cudaMemcpyDefault (review item 4)
+FG-9HVM G dst_kind=real-device foreign_dst=0x7fe779000000
+FG-9HVM G h2d_rc=0 cudaMemcpyDefault_rc=1 readback_rc=0 bytes_landed=0
+FG-9HVM G VERDICT: REFUSED
+stderr | FG-RT-COPY-REFUSED: cudaMemcpy dst=0x7fe779000000 count=4096 kind=4 is not in the fake runtime's pool; it cannot serve real device memory (cudaErrorInvalidValue)
+verdicts: A=COPIED-CORRECTLY B=REFUSED C=REFUSED D=REFUSED E=COPIED-CORRECTLY (case B destination: real-device)
+default: F=COPIED-CORRECTLY G=REFUSED (G needs a real device; UNAVAILABLE on a CPU-only host)
+ASSERT ok: the runtime refuses every foreign/overrun destination and still serves its own pool
+ASSERT ok: cudaMemcpyDefault keeps fake->host legal and refuses a real-device destination
+
+--- 3. CPU-only suite arm (foreign HOST destination)
+pytest | 
+pytest | 5 passed in 0.11s
+ASSERT ok: the host-destination, range-overrun and Default-D2H arms pass in the suite
+
+metrics written to <tree>/experiments/gpu-sim-9hvm/metrics.json
+9HVM RESULT: PASS (B/C/D refused with cudaErrorInvalidValue; A/E still correct)

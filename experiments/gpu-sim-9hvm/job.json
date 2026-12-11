@@ -1,0 +1,29 @@
+{
+  "bead": "gpu-sim-9hvm",
+  "stage": "fake-runtime copy bounds: refuse a destination outside the pool",
+  "branch": "lab/gpu-sim-9hvm",
+  "queue": "No gpqueue job: the probe's real-device cases create one 4 KiB cuMemAlloc buffer and exit; it is a foreground correctness control (recorded under gpu_jobs), and the suite arm is CPU-only.",
+  "jobs": [],
+  "entrypoint": {
+    "command": "bash experiments/gpu-sim-9hvm/run.sh",
+    "exit_code": 0,
+    "log": "experiments/gpu-sim-9hvm/output.log"
+  },
+  "gpu_jobs": [
+    {
+      "job_id": "n/a (foreground control, not a queue job)",
+      "command": "python3 experiments/gpu-sim-9hvm/two_heap_probe.py",
+      "why": "cases B and D need a REAL device destination (cuMemAlloc) to prove the refusal happens before the dereference that used to SIGSEGV; one 4 KiB buffer, no kernels",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-9hvm/output.log"
+    }
+  ],
+  "cpu_runs": [
+    {
+      "command": "CUDA_VISIBLE_DEVICES= python3 -m pytest -q tests/test_9hvm_copy_bounds.py",
+      "why": "foreign HOST destination + range overrun, no CUDA initialization",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-9hvm/output.log"
+    }
+  ]
+}

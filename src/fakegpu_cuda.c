@@ -6,6 +6,7 @@
  * success and, where a buffer is produced at an API boundary, fill it with
  * random bytes. Latency is injected through fg_simulate_*.
  */
+#define _GNU_SOURCE   /* process_vm_readv/writev */
 #include "fakegpu.h"
 #include "cuda_runtime.h"
 
@@ -14,6 +15,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/uio.h>
+#include <unistd.h>
 
 /* ---- memory allocations -------------------------------------------------- */
 
@@ -154,9 +157,82 @@ cudaError_t cudaMemsetD8(void *devPtr, unsigned char value, size_t count)
 
 /* ---- memcpy --------------------------------------------------------------- */
 
+/* gpu-sim-9hvm: the fake runtime serves its OWN pool only.  The measured defect
+ * (gpu-sim-ntf6's two-heap probe): cudaMemcpy into real device memory (from the
+ * real driver's cuMemAlloc) returned success and died with a bare SIGSEGV inside
+ * memcpy -- no attribution, no error, the caller's process gone.  A DESTINATION
+ * that is not in a fake pool is refused HERE, before the dereference, with the
+ * pointer named.  Scope is destination-side: a DtoH from a real device pointer
+ * still reads foreign memory (gpu-sim-9hvm NOTES; cudaMemcpyToSymbol is the
+ * same class and out of this fix).  Range, not just start: a copy that begins
+ * in the pool and runs past its end would fault too. */
+static cudaError_t fg_refuse_foreign_copy(const char *api, const char *role,
+                                          const void *ptr, size_t count, int kind)
+{
+    fprintf(stderr,
+            "FG-RT-COPY-REFUSED: %s %s=%p count=%zu kind=%d is not in the fake "
+            "runtime's pool; it cannot serve real device memory (cudaErrorInvalidValue)\n",
+            api, role, ptr, count, kind);
+    return cudaErrorInvalidValue;
+}
+
+static int fg_kind_is_device_dst(int kind)
+{
+    return kind == cudaMemcpyHostToDevice || kind == cudaMemcpyDeviceToDevice;
+}
+
+/* gpu-sim-9hvm rework (review item 4): cudaMemcpyDefault infers its kind.  A
+ * fake device SOURCE with a destination OUTSIDE the pool is legitimate only
+ * when that destination is CPU memory (the fake->host D2H case).  The question
+ * is therefore "can the CPU write this range?", and the KERNEL is asked it
+ * with process_vm_writev: a real device heap answers EFAULT, a host page
+ * accepts the byte.  A failed probe returns EFAULT instead of killing the
+ * process, which is exactly what memcpy would do.  The byte is read first and
+ * written back unchanged, so the probe does not modify the destination.
+ *
+ * mincore() was tried first and is NOT sufficient: on this host a cuMemAlloc
+ * pointer sits inside a PROT_NONE VMA that covers the UVA reservation, so
+ * mincore reported the range as MAPPED (measured: pointer 0x7f0f99000000 in
+ * 7f0f80000000-7f0fa0000000 ---p, mincore rc=0) while process_vm_writev
+ * returned EFAULT there and 1 for a host byte.  Mapped is not writable.
+ *
+ * The cost is paid only by Default copies whose destination is outside the
+ * pool; explicitly-kinded H2D/D2D never reach it. */
+static int fg_byte_is_cpu_writable(const void *p)
+{
+    struct iovec local, remote;
+    unsigned char probe = 0;
+    ssize_t n;
+
+    local.iov_base = &probe;
+    local.iov_len = 1;
+    remote.iov_base = (void *)p;
+    remote.iov_len = 1;
+    n = process_vm_readv(getpid(), &local, 1, &remote, 1, 0);
+    if (n != 1) return 0;
+    n = process_vm_writev(getpid(), &local, 1, &remote, 1, 0);
+    return n == 1;
+}
+
+static int fg_range_is_cpu_writable(const void *p, size_t len)
+{
+    if (!p || !len) return 0;
+    if (len > UINTPTR_MAX - (uintptr_t)p) return 0;
+    if (!fg_byte_is_cpu_writable(p)) return 0;
+    /* the last byte catches a range that starts in a mapped page and runs off
+     * the end; both probes are safe (EFAULT, never a fault) */
+    return fg_byte_is_cpu_writable((const char *)p + len - 1);
+}
+
 cudaError_t cudaMemcpy(void *dst, const void *src, size_t count, int kind)
 {
-    (void)kind;
+    if (count == 0) return cudaSuccess;
+    if (fg_kind_is_device_dst(kind) && !fg_pool_range_is_fake(dst, count))
+        return fg_refuse_foreign_copy("cudaMemcpy", "dst", dst, count, kind);
+    if (kind == cudaMemcpyDefault &&
+        !fg_pool_range_is_fake(dst, count) &&
+        (!fg_pool_is_fake(src) || !fg_range_is_cpu_writable(dst, count)))
+        return fg_refuse_foreign_copy("cudaMemcpy", "dst", dst, count, kind);
     fg_simulate_memcpy(count);
     memcpy(dst, src, count);
     return cudaSuccess;
@@ -165,7 +241,14 @@ cudaError_t cudaMemcpy(void *dst, const void *src, size_t count, int kind)
 cudaError_t cudaMemcpyAsync(void *dst, const void *src, size_t count, int kind,
                             cudaStream_t stream)
 {
-    (void)kind; (void)stream;
+    (void)stream;
+    if (count == 0) return cudaSuccess;
+    if (fg_kind_is_device_dst(kind) && !fg_pool_range_is_fake(dst, count))
+        return fg_refuse_foreign_copy("cudaMemcpyAsync", "dst", dst, count, kind);
+    if (kind == cudaMemcpyDefault &&
+        !fg_pool_range_is_fake(dst, count) &&
+        (!fg_pool_is_fake(src) || !fg_range_is_cpu_writable(dst, count)))
+        return fg_refuse_foreign_copy("cudaMemcpyAsync", "dst", dst, count, kind);
     fg_simulate_memcpy(count);
     memcpy(dst, src, count);
     return cudaSuccess;
@@ -173,6 +256,10 @@ cudaError_t cudaMemcpyAsync(void *dst, const void *src, size_t count, int kind,
 
 cudaError_t cudaMemcpyHtoD(void *dstDevice, const void *srcHost, size_t count)
 {
+    if (count == 0) return cudaSuccess;
+    if (!fg_pool_range_is_fake(dstDevice, count))
+        return fg_refuse_foreign_copy("cudaMemcpyHtoD", "dst", dstDevice, count,
+                                      cudaMemcpyHostToDevice);
     fg_simulate_memcpy(count);
     memcpy(dstDevice, srcHost, count);
     return cudaSuccess;
@@ -187,6 +274,10 @@ cudaError_t cudaMemcpyDtoH(void *dstHost, const void *srcDevice, size_t count)
 
 cudaError_t cudaMemcpyDtoD(void *dstDevice, const void *srcDevice, size_t count)
 {
+    if (count == 0) return cudaSuccess;
+    if (!fg_pool_range_is_fake(dstDevice, count))
+        return fg_refuse_foreign_copy("cudaMemcpyDtoD", "dst", dstDevice, count,
+                                      cudaMemcpyDeviceToDevice);
     fg_simulate_memcpy(count);
     memcpy(dstDevice, srcDevice, count);
     return cudaSuccess;
@@ -196,6 +287,10 @@ cudaError_t cudaMemcpyHtoDAsync(void *dstDevice, const void *srcHost, size_t cou
                                 cudaStream_t stream)
 {
     (void)stream;
+    if (count == 0) return cudaSuccess;
+    if (!fg_pool_range_is_fake(dstDevice, count))
+        return fg_refuse_foreign_copy("cudaMemcpyHtoDAsync", "dst", dstDevice, count,
+                                      cudaMemcpyHostToDevice);
     fg_simulate_memcpy(count);
     memcpy(dstDevice, srcHost, count);
     return cudaSuccess;
