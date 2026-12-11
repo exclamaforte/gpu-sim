@@ -224,8 +224,38 @@ static int fg_range_is_cpu_writable(const void *p, size_t len)
     return fg_byte_is_cpu_writable((const char *)p + len - 1);
 }
 
+/* RUNTIME-PATH COPY CENSUS (gpu-sim-ntf6, PI 2026-12-11T11:50Z).
+ * NCCL dlopens "libcudart.so.13" by NAME (the shared object carries thousands of
+ * references to that string), so on the fake-runtime arm it resolves to THIS
+ * library, not the toolkit's. Its comm upload therefore arrives here and never
+ * reaches the driver -- which is why a driver-side HtoD census read copies=0 and
+ * could be misread as "NCCL did not try".
+ *
+ * The other half of the question is whether the destination is ours: the pool
+ * allocator hands out fake addresses, while NCCL's device comm is allocated
+ * through cuMemAlloc (the real driver) and lives in real device memory.  Printing
+ * dst, size and dst_is_fake on every runtime copy is what tells the two heaps
+ * apart instead of arguing about them.
+ *
+ * Rebased onto the landed gpu-sim-9hvm guard (main 33d372b2): the census line
+ * still prints for a copy the guard is about to REFUSE, because the fact that
+ * matters for the two-heap case is that NCCL's upload ARRIVED here with
+ * dst_is_fake=0; the refusal beside it is the fixed behaviour, not a missing
+ * measurement. */
+#define FG_RT_COPY_MAX 48
+static int g_rt_copies;
+static void rt_copy_seen(const char *fn, void *dst, size_t n, int kind)
+{
+    int fake = fg_pool_is_fake(dst);
+    if (g_rt_copies < FG_RT_COPY_MAX)
+        fprintf(stderr, "FG-RT-COPY: %s dst=%p bytes=%zu kind=%d dst_is_fake=%d\n",
+                fn, dst, n, kind, fake);
+    g_rt_copies++;
+}
+
 cudaError_t cudaMemcpy(void *dst, const void *src, size_t count, int kind)
 {
+    rt_copy_seen("cudaMemcpy", dst, count, kind);
     if (count == 0) return cudaSuccess;
     if (fg_kind_is_device_dst(kind) && !fg_pool_range_is_fake(dst, count))
         return fg_refuse_foreign_copy("cudaMemcpy", "dst", dst, count, kind);
@@ -242,6 +272,7 @@ cudaError_t cudaMemcpyAsync(void *dst, const void *src, size_t count, int kind,
                             cudaStream_t stream)
 {
     (void)stream;
+    rt_copy_seen("cudaMemcpyAsync", dst, count, kind);
     if (count == 0) return cudaSuccess;
     if (fg_kind_is_device_dst(kind) && !fg_pool_range_is_fake(dst, count))
         return fg_refuse_foreign_copy("cudaMemcpyAsync", "dst", dst, count, kind);

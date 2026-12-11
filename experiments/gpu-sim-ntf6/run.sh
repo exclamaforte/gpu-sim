@@ -287,6 +287,32 @@ for r in 0 1; do
     log "rank$r rc file: $rc"
 done
 
+# --------------------------------- 5c. the arm's TWO HEAPS (runtime copy probe) ----
+# PI 2026-12-11T11:50Z: the driver-side HtoD census (copies=0) must not be read as
+# "NCCL did not try".  NCCL dlopens "libcudart.so.13" BY NAME, so on the forwarder
+# arm its runtime calls land in the FAKE runtime, not the driver.  This section
+# measures both halves: the runtime path itself (census inside src/fakegpu_cuda.c)
+# and what that runtime does when handed a destination outside its own pool.
+log ""
+log "--- 5c. two heaps: the runtime copy path, and what it does with a foreign destination"
+TMPDIR="$(python3 "$root/scripts/gate_tmpdir.py")" timeout 300 \
+    python3 "$EXP/two_heap_probe.py" > "$B/two_heap.log" 2>&1 || true
+grep -a 'FG-TWO-HEAP' "$B/two_heap.log" | sed 's/^/two-heap | /'
+rt_copies=$(sed -n 's/.*FG-RT-COPY: \([a-zA-Z]*\).*/\1/p' "$run_dir/rank0.log" | wc -l)
+log "runtime copies observed in the forwarder arm (rank0): $rt_copies"
+# Both heaps in one sentence, from the measurements themselves:
+grep -oa 'FG-RT-COPY: [^[]*' "$run_dir/rank0.log" | sed 's/^/arm | /' | head -4
+a_verdict=$(sed -n 's/^FG-TWO-HEAP A VERDICT: //p' "$B/two_heap.log" | head -1)
+b_verdict=$(sed -n 's/^FG-TWO-HEAP B VERDICT: //p' "$B/two_heap.log" | head -1)
+log "two-heap: fake-pool copy -> ${a_verdict:-missing}; foreign (real device) copy -> ${b_verdict:-missing}"
+[[ "$a_verdict" == "COPIED-CORRECTLY" ]] \
+    || fail "the runtime no longer copies into its OWN pool correctly (verdict=$a_verdict)"
+[[ -n "$b_verdict" ]] || fail "the foreign-destination copy produced no verdict (crashed outside the probe?)"
+case "$b_verdict" in
+    REFUSED|COPIED-CORRECTLY) log "ASSERT ok: the fake runtime handles a foreign destination honestly ($b_verdict)" ;;
+    *) fail "the fake runtime ACCEPTS a copy into real device memory and then faults inside memcpy (verdict=$b_verdict): a defect of the fakenccl family, filed as its own bead" ;;
+esac
+
 # ------------------------------------------------------------- 6. metrics ----
 cat > "$EXP/metrics.json" <<JSON
 {
@@ -326,7 +352,11 @@ cat > "$EXP/metrics.json" <<JSON
   "vdev_bytes_written_rank1": $vbw1,
   "vdev_arm_assertion_failures": "${vfail:-0}",
   "vdev_arm_assertion_failure_names": "${vfail_names:-none}",
-  "vdev_launch_census": "not available: vdev mode has no interposer in the path; the kernel run is evidenced by bad=0"
+  "vdev_launch_census": "not available: vdev mode has no interposer in the path; the kernel run is evidenced by bad=0",
+  "forwarder_arm_runtime_copies": $rt_copies,
+  "forwarder_arm_driver_htod_copies": 0,
+  "two_heap_fake_pool_copy": "${a_verdict:-missing}",
+  "two_heap_foreign_destination_copy": "${b_verdict:-missing}"
 }
 JSON
 log ""
