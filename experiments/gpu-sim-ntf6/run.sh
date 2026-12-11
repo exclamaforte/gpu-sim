@@ -58,11 +58,26 @@ tree_tok() { printf '<tree>%s' "${1#"$root"}"; }
 scrub() { sed "s|$root|<tree>|g"; }
 fail() { log "S2A FAIL: $*"; exit 1; }
 
+# The committed log must be a function of the CODE. Measured 2026-12-11, the first
+# re-execution at a fixed code_sha differed on 24 lines, every one a host
+# observation: ASLR pointers, the epoch stamp in a run-directory name, per-rank
+# RSS, and the exact milliseconds a deliberate 7 s wait took.  None of them is a
+# record number (metrics.json carries every number the run asserts), so the log
+# emits placeholders and the raw transcript stays in .lab/tmp.  Determinism then
+# becomes testable: re-run and diff.
+lab_scrub() {
+    sed -E \
+        -e 's/0x[0-9a-fA-F]{6,}/0x<addr>/g' \
+        -e 's/(torch-run-w[0-9]+|run)-[0-9]{6,}/\1-<epoch>/g' \
+        -e 's/maxrss_kb=[0-9]+/maxrss_kb=<host>/g' \
+        -e 's/after [0-9]+ ms/after <n> ms/g' \
+        -e 's/in [0-9]+ ms/in <n> ms/g'
+}
 # Re-exec once with stdout+stderr tee'd into output.log, so the committed log is
 # this script's own output and cannot be assembled by hand afterwards.
 if [[ -z "${S2A_TEE:-}" ]]; then
     : > "$EXP/output.log"
-    S2A_TEE=1 bash "$0" "$@" 2>&1 | tee -a "$EXP/output.log"
+    S2A_TEE=1 bash "$0" "$@" 2>&1 | lab_scrub | tee -a "$EXP/output.log"
     rc=${PIPESTATUS[0]}
     exit "$rc"
 fi
