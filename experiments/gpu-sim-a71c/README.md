@@ -92,6 +92,38 @@ fails (`test_a_new_untracked_record_still_fails`): "code allowed" must never bec
 The `no artifact is changed by this branch` sentence keeps the landed f2wn pin's
 words in front and states the new RECORD scope after them.
 
+## The artifact quartet: the record is re-derived, never typed
+
+`experiments/gpu-sim-a71c/` is itself a checked artifact, with the four files the
+stage expects and a measuring mode that reproduces its number:
+
+| file | role |
+|---|---|
+| `run.sh` | re-derives the record and WRITES it: 6 real-tree arms (`rework/run_arms.sh`, the real checker against the real `experiments/gpu-sim-ae2v` tree) + the 19 in-process arms, then `derive_metrics.py`. No args = measure; CPU only. |
+| `measure.json` | declares that measuring mode (`bash run.sh`, `outputs: [metrics.json, output.log]`), so the staleness stage can re-run it and compare `metrics.json` byte-for-byte. |
+| `metrics.json` | the ARM TABLE: every real-tree arm's `rc`/expected `rc`/status, the unit-arm count, the artifact it judges (`experiments/gpu-sim-ae2v`, `measured_at 3169b308`) and the record sha256 `562b449e…` **checked against ae2v's declaration, not copied from it**. |
+| `output.log` | the transcript `run.sh` derives on every run. |
+| `job.json` | the CPU run record (`bash run.sh`, exit 0, the log above); no GPU was used, so no queue id. |
+
+`run.sh` writes its record and then compares it with the committed bytes. Equal ->
+exit 0; different -> exit 1 with the remedy (commit the regenerated file). That is
+deliberate: a script that writes nothing passes the gate's before/after byte-diff by
+construction (`gpu-sim-yq4z`: 110 shards committed while the tree had 112).
+
+Nothing in `metrics.json` or `output.log` names a commit sha or a clock reading: a
+record that contains the commit that carries it can never be committed. The
+code-under-test sha stays in `rework/arms.log`, which the driver writes at the commit
+it names (`4c15a1e3`).
+
+### Why `run_arms.sh` names the artifact explicitly
+
+Each arm now calls the checker with `experiments/gpu-sim-ae2v` as its positional
+path. Once this directory carries records, an ambient (diff-scoped) invocation puts
+`gpu-sim-a71c` itself in scope, asks it to re-measure through its own `run.sh`, and
+recurses; it would also make each arm's output depend on the branch's own artifact
+state instead of on the checker under test. Naming the artifact is the scope the arms
+mean, and the arms are about HOW the stage treats a pinned historical record.
+
 An artifact that declares one stays in scope even when the branch only edits its code,
 so the declaration is a positive claim that is audited, never a way to be skipped.
 

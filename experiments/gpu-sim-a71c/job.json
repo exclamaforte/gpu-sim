@@ -1,0 +1,13 @@
+{
+ "bead": "gpu-sim-a71c",
+ "gpu_used": false,
+ "why_no_gpu": "the arms run the CPU staleness checker against a git tree (the real experiments/gpu-sim-ae2v tree and 19 in-process fixtures); no CUDA device, kernel or NCCL is touched, so a queue slot would be idle.",
+ "cpu_runs": [
+  {
+   "command": "bash experiments/gpu-sim-a71c/run.sh",
+   "exit_code": 0,
+   "log": "experiments/gpu-sim-a71c/output.log",
+   "what": "re-derives the artifact's record: 6 real-tree arms (the checker against experiments/gpu-sim-ae2v, whose metrics.json is a declared historical record) + the 19 in-process arms, then metrics.json (arm table, measured_at, record sha256)"
+  }
+ ]
+}

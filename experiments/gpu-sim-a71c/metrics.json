@@ -1,0 +1,60 @@
+{
+ "arms": [
+  {
+   "arm": "untouched",
+   "n": "0",
+   "rc": 0,
+   "status": "pass",
+   "want_rc": 0
+  },
+  {
+   "arm": "rewritten metrics.json",
+   "n": "1a",
+   "rc": 1,
+   "status": "pass",
+   "want_rc": 1
+  },
+  {
+   "arm": "changed job.json",
+   "n": "2",
+   "rc": 1,
+   "status": "pass",
+   "want_rc": 1
+  },
+  {
+   "arm": "untracked extra.jsonl",
+   "n": "3",
+   "rc": 1,
+   "status": "pass",
+   "want_rc": 1
+  },
+  {
+   "arm": "code edit under the artifact",
+   "n": "4",
+   "rc": 0,
+   "status": "pass",
+   "want_rc": 0
+  },
+  {
+   "arm": "deleted job.json",
+   "n": "5",
+   "rc": 1,
+   "status": "pass",
+   "want_rc": 1
+  }
+ ],
+ "arms_passed": 6,
+ "arms_total": 6,
+ "artifact": "experiments/gpu-sim-ae2v",
+ "bead": "gpu-sim-a71c",
+ "gate": "none -- the record is re-derived by experiments/gpu-sim-a71c/run.sh, the artifact's measuring mode; the pre-submit gate for this branch is fired by the PI and its handle is cited in the bead's comment, not baked into a record that must reproduce byte-for-byte",
+ "measured_at": "3169b308",
+ "record_sha256": "562b449e3072ced5374848cc756353040feabc77a150a07c8bc35a51ff0121e7",
+ "record_sha256_verified": true,
+ "status": "pass",
+ "unit_arms": {
+  "module": "test_a71c_staleness_scope",
+  "ran": 19,
+  "rc": 0
+ }
+}

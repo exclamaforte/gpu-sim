@@ -1,0 +1,16 @@
+# gpu-sim-a71c: the artifact's record, re-derived from a live run
+# artifact: experiments/gpu-sim-ae2v, measured_at 3169b308, metrics.json sha256 562b449e3072ced5374848cc756353040feabc77a150a07c8bc35a51ff0121e7
+# arms: real-tree arms from rework/run_arms.sh (the checker against the REAL
+#       experiments/gpu-sim-ae2v tree); unit arms from tests/test_a71c_staleness_scope.py
+
+arm 0   untouched                                  rc=0 want=0 PASS
+arm 1a  rewritten metrics.json                     rc=1 want=1 PASS
+arm 2   changed job.json                           rc=1 want=1 PASS
+arm 3   untracked extra.jsonl                      rc=1 want=1 PASS
+arm 4   code edit under the artifact               rc=0 want=0 PASS
+arm 5   deleted job.json                           rc=1 want=1 PASS
+
+arms: 6/6 passed
+unit arms: 19 ran, rc=0
+record: experiments/gpu-sim-ae2v sha256 verified against the declaration: yes
+RESULT: every arm and the record check passed
