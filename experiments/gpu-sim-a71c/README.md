@@ -111,9 +111,12 @@ deliberate: a script that writes nothing passes the gate's before/after byte-dif
 construction (`gpu-sim-yq4z`: 110 shards committed while the tree had 112).
 
 Nothing in `metrics.json` or `output.log` names a commit sha or a clock reading: a
-record that contains the commit that carries it can never be committed. The
-code-under-test sha stays in `rework/arms.log`, which the driver writes at the commit
-it names (`4c15a1e3`).
+record that contains the commit that carries it can never be committed. `rework/arms.log`
+names the code it ran the same way: by the **tree** it ran on and the digests of the two
+files under test. Not by a branch commit sha -- the submit-time rebase rewrites those, and
+the pre-submit artifact scan then refuses a citation nothing reaches any more. That is
+how gpu-sim-a71c's attempt 3 was refused on 2026-12-11 (arms.log cited the pre-rebase
+tip), so the driver now prints `tree <sha>` and two file digests instead.
 
 ### Why `run_arms.sh` names the artifact explicitly
 

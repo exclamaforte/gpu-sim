@@ -26,7 +26,15 @@ cd "$root" || exit 2
 
 art="experiments/gpu-sim-ae2v"
 want_sha="562b449e3072ced5374848cc756353040feabc77a150a07c8bc35a51ff0121e7"
-tip="$(git rev-parse HEAD)"
+# The code this run is judged on, by CONTENT identity, never by a branch commit sha:
+# a branch commit written into a committed file is orphaned by the submit-time rebase,
+# and the pre-submit artifact scan then refuses the unreachable citation (measured:
+# gpu-sim-a71c attempt 3, 2026-12-11, on the sha this line used to print). A TREE sha
+# is a content identity a rewrite does not change; the two digests pin the files
+# under test (the checker and this driver).
+tree="$(git rev-parse 'HEAD^{tree}')"
+checker_digest="$(sha256sum scripts/check_metrics_staleness.py | cut -d' ' -f1)"
+driver_digest="$(sha256sum experiments/gpu-sim-a71c/rework/run_arms.sh | cut -d' ' -f1)"
 checker=(python3 scripts/check_metrics_staleness.py --root "$root")
 
 fail=0
@@ -82,7 +90,9 @@ arm() {  # arm <n> <description> <expected rc> [needle...|-needle-to-be-absent]
 
 mkdir -p "$root/.lab/tmp"
 say "# gpu-sim-a71c historical-record arms, RECORD-SET revision"
-say "# code under test: $tip"
+say "# code under test: tree $tree (a content identity; not a branch commit sha)"
+say "# files under test, by digest: scripts/check_metrics_staleness.py $checker_digest"
+say "#                             experiments/gpu-sim-a71c/rework/run_arms.sh $driver_digest"
 say "# artifact named explicitly on every arm: $art (the branch's own diff is not the scope)"
 say "# artifact: $art, measured_at 3169b308, metrics.json sha256 $want_sha"
 say
