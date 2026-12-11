@@ -151,7 +151,7 @@ log "--- 5. the exhaustion case still refuses (threshold 0 on the real /dev/shm)
 full_rc=0
 python3 "$root/scripts/shm_preflight.py" --dir /dev/shm --threshold 0 > "$B/full.txt" 2>&1 || full_rc=$?
 full_msg="$(cat "$B/full.txt")"
-log "preflight rc=$full_rc: $full_msg"
+log "preflight rc=$full_rc (threshold 0 on the real /dev/shm; the utilisation figure is a host observation and is not committed)"
 [[ "$full_rc" -eq 1 ]] || fail "preflight did not exit 1 above threshold (measured $full_rc)"
 case "$full_msg" in
     *"PREFLIGHT FAIL"*) : ;;
