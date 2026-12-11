@@ -1,0 +1,7 @@
+{
+  "command": ["bash", "run.sh"],
+  "gpu": false,
+  "wall_bound_s": 300,
+  "outputs": ["metrics.json", "output.log"],
+  "note": "CPU-only: the record replays a shell-script defect and its repair (old wrapper bytes from the pinned pre-fix tip, the fixed wrapper, a real call site, the exhaustion case, and the bound pytest arm). No GPU is involved, so the declared mode runs run.sh directly and the pre-submit's re-execution must reproduce metrics.json and output.log byte-identically at the same code_sha. The record names the code commit (never HEAD, never the prunable worktree) and its log is scrubbed of tree paths, scratch paths and wall-clock time."
+}

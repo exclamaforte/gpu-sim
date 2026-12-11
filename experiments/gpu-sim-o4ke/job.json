@@ -1,0 +1,14 @@
+{
+  "bead": "gpu-sim-o4ke",
+  "stage": "scripts/gpu_run.sh /dev/shm preflight: caller-cwd -> script-relative, two named cases",
+  "branch": "lab/gpu-sim-o4ke",
+  "cpu_runs": [
+    {
+      "command": "bash experiments/gpu-sim-o4ke/run.sh",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-o4ke/output.log",
+      "what": "the whole record: old wrapper reproduces 'exhausted' for a missing preflight, the fixed wrapper names the real case, a full tmpfs still exits 1, and the bound pytest arm passes"
+    }
+  ],
+  "jobs": []
+}
