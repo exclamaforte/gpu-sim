@@ -184,17 +184,50 @@ class A71cHistoricalRecordTest(unittest.TestCase):
         self.assertIn("HISTORICAL record verified", r.stdout)
         self.assertNotIn("does not produce", r.stdout)
 
-    def test_a_code_edit_under_the_artifact_fails(self):
-        """The tree is pinned whole: check.py moving means the tree is not the measured one."""
+    def test_a_code_edit_under_the_artifact_passes_and_is_named(self):
+        """The RECORD SET is pinned, not the directory: code may move, and the report says so.
+
+        gpu-sim-yc8k's whole change is ae2v's check.py; a directory pin would block the bead
+        this one unblocks, so the pass must NAME the allowed edit instead of hiding it.
+        """
         self._declare()
         self.repo.branch_and_commit("experiments/demo/check.py", "print('checker edit')\n",
-                                    "edit the artifact's code")
+                                    "edit the artifact's code only")
+        r = self.repo.run_checker()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("HISTORICAL record verified", r.stdout)
+        self.assertIn("code changed under the artifact (allowed, not a record): "
+                      "experiments/demo/check.py", r.stdout)
+
+    def test_a_new_code_file_is_allowed_and_named(self):
+        self._declare()
+        self.repo.branch_and_commit("experiments/demo/probe.py", "print('new probe')\n",
+                                    "add a probe (code, not a record)")
+        r = self.repo.run_checker()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("experiments/demo/probe.py", r.stdout)
+
+    def test_a_new_untracked_record_still_fails(self):
+        """'code allowed' must not become 'anything not committed is allowed'."""
+        self._declare()
+        self.repo.write("experiments/demo/extra.jsonl", '{"row": 1}\n')
         r = self.repo.run_checker()
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
-        self.assertIn("experiments/demo/check.py differs from measured_at", r.stdout)
+        self.assertIn("experiments/demo/extra.jsonl is new under the artifact", r.stdout)
+
+    def test_a_deleted_record_fails_naming_the_path(self):
+        """The rule names DELETED as well as changed: dropping a record is still a record-set change."""
+        self._declare()
+        _git(self.repo.root, "checkout", "-q", "-b", "lab/delete")
+        _git(self.repo.root, "rm", "-q", "experiments/demo/job.json")
+        self.repo.commit("delete the queue record")
+        r = self.repo.run_checker()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("experiments/demo/job.json differs from measured_at", r.stdout)
+        self.assertIn("RECORD set", r.stdout)
 
     def test_a_changed_job_json_fails_even_with_the_hashed_record_intact(self):
-        """The record TREE is pinned: job.json is not in record_sha256, and it still fails."""
+        """The RECORD SET is pinned: job.json is not in record_sha256, and it still fails."""
         self._declare()
         self.repo.branch_and_commit("experiments/demo/job.json",
                                     json.dumps({"job": "new"}, indent=2) + "\n",

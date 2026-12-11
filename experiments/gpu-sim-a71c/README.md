@@ -3,7 +3,7 @@
 Split out of `gpu-sim-qfgy` by PI ruling (2026-12-06), raised to P1 with a second
 contract on 2026-12-11. Two properties, both enforced by
 `scripts/check_metrics_staleness.py` and both driven through its CLI in
-`tests/test_a71c_staleness_scope.py` (16 arms):
+`tests/test_a71c_staleness_scope.py` (19 arms):
 
 ## (i) RECORDS, not every touched file
 
@@ -39,41 +39,56 @@ The stage then requires, and reports, all three:
 
 1. `measured_at` is a commit in this repository (`git cat-file -e <sha>^{commit}`);
 2. every named record exists and hashes to its pinned value;
-3. **the artifact TREE is the measured one** — `git diff <measured_at> -- experiments/<id>`
-   is empty (the declaration file itself excluded) and no untracked file sits under it; a
-   historical record may not be rewritten, and a re-derivation on a moved tree is a NEW
-   record (`gpu-sim-bbx5`).
+3. **the artifact's RECORD SET is the measured one** — every record-class path under
+   `experiments/<id>` has the same status and bytes as at `measured_at`, and no recorded
+   file was added, renamed or deleted (the declaration file itself excluded); a historical
+   record may not be rewritten, and a re-derivation on a moved record is a NEW record
+   (`gpu-sim-bbx5`). Code under the artifact may move and is reported.
 
-### Rework (reviewer NEEDS-REWORK at ef9650a0; PI ruling 2026-12-11)
+### Rework (reviewer NEEDS-REWORK at ef9650a0; PI ruling and revision 2026-12-11)
 
 Pinning `record_sha256` alone was a hole: the check intersected the branch's changed
 files with the pinned set, so a changed `job.json`, a new `.jsonl`, or a new
 `measure.json` could sit under a "HISTORICAL record verified" banner. The pin is now
-the artifact **TREE**: `git diff <measured_at> -- experiments/<id>` (the declaration
-file itself excluded) plus `git ls-files --others` under the same path. The
+the artifact's **RECORD SET**: `git diff --name-status <measured_at> -- experiments/<id>`
+(the declaration file itself excluded) plus `git ls-files --others` under the same path,
+with each changed path classified by the same `is_record()` vocabulary the stage uses for
+scope (`RECORD_NAMES`, `RECORD_SUFFIXES`, and every output `measure.json` declares).
+A record-class path that was modified, added (tracked or untracked), renamed or deleted
+fails **by name**; code-class paths are allowed and named in the pass sentence. The
 `record_sha256` map stays as the readable receipt, never as the only check.
 
-The pin is bytes and paths, and both cases are named in the code and in tests:
+The directory pin (one revision earlier) was rejected by the PI for a concrete reason:
+it forbids a code edit under a declared artifact, and `gpu-sim-yc8k`'s whole change is
+`experiments/gpu-sim-ae2v/check.py` -- the fix would have created the wall it exists to
+remove. A historical record is a claim about the NUMBERS, not a freeze on the checker.
 
-* **whitespace counts** — a reformat is a rewrite; the message says the tree differs
+Both byte/path cases stay named in the code and in tests:
+
+* **whitespace counts** -- a reformat is a rewrite; the message says the record differs
   (`test_a_whitespace_only_edit_fails`);
-* **a rename counts** — the pin is path-level, so `R old -> new` is reported naming
+* **a rename counts** -- the pin is path-level, so `R old -> new` is reported naming
   both paths (`test_a_rename_fails_naming_both_paths`).
 
-The four acceptance arms, run on the real `gpu-sim-ae2v` tree (`rework/arms.log`):
+The acceptance arms, run on the real `gpu-sim-ae2v` tree by the committed driver
+`rework/run_arms.sh` (each arm asserts its exit status AND its sentence; the tree is
+restored and the restore is asserted after every arm -- see `rework/arms.log`):
 
 | arm | result |
 |---|---|
-| untouched | PASS, "record tree identical" |
-| `metrics.json` rewritten (one appended byte) | FAIL naming `metrics.json` |
+| untouched | PASS, "record set identical" |
+| `metrics.json` rewritten (one appended newline) | FAIL naming `metrics.json`, "RECORD set" |
 | `job.json` changed | FAIL naming `job.json` |
-| new untracked `extra.jsonl` | FAIL naming `extra.jsonl` (untracked) |
+| new untracked `extra.jsonl` | FAIL naming `extra.jsonl` (untracked RECORD) |
+| **`check.py` edited (the yc8k shape)** | **PASS**, naming "code changed under the artifact (allowed, not a record)" |
+| `job.json` deleted | FAIL naming `job.json` (D) |
 | after restore | PASS; `metrics.json` sha256 still `562b449e…` |
 
-Consequence named rather than hidden: a code edit **under** a declared artifact (e.g.
-`check.py`) is also a tree change and now fails by design
-(`test_a_code_edit_under_the_artifact_fails`); the declaration is a claim that the
-whole tree is the measured one, and `gpu-sim-bbx5` is where a new record gets filed.
+A new code file under the artifact is allowed and named too
+(`test_a_new_code_file_is_allowed_and_is_named`), while a new untracked RECORD still
+fails (`test_a_new_untracked_record_still_fails`): "code allowed" must never become
+"anything not committed is allowed".
+
 The `no artifact is changed by this branch` sentence keeps the landed f2wn pin's
 words in front and states the new RECORD scope after them.
 
@@ -85,7 +100,7 @@ Demonstrated on this branch: `experiments/gpu-sim-ae2v/historical_record.json` p
 
 ```
 PASS: gpu-sim-ae2v: HISTORICAL record verified (metrics.json): measured_at 3169b308
-exists, bytes unchanged, untouched by this branch; ...
+exists, record set identical, bytes unchanged; ...
 OK: 1 artifact(s) checked, 0 stale (1 historical record(s) verified as unchanged, 0 re-measured)
 ```
 
