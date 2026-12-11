@@ -210,6 +210,18 @@ uint64_t fakeib_bytes_written;
 uint64_t fakeib_bytes_read;
 uint64_t fakeib_writes;
 uint64_t fakeib_reads;
+/* gpu-sim-ntf6: bytes_written above is sent+received (both call sites add to
+ * it).  These two split that number so the 16x-payload record can DERIVE its
+ * accounting instead of asserting a mysterious total.  bytes_sent is bytes this
+ * process put on the ring; bytes_received is bytes the pump delivered into this
+ * process's MRs. */
+uint64_t fakeib_bytes_sent;
+uint64_t fakeib_bytes_received;
+uint64_t fakeib_writes_sent;
+uint64_t fakeib_writes_received;
+/* FAKEIB_CORRUPT_DATA control: one flipped payload byte per >=4096-byte data
+ * record, counted so the control can assert the corruption HAPPENED. */
+uint64_t fakeib_corruption_flips;
 uint64_t fakeib_sends;
 uint64_t fakeib_recvs;
 uint64_t fakeib_qp_transition_refusals;
@@ -283,7 +295,10 @@ static void counters_dump(void) {
             "{\"rank\":%d,\"dmabuf_registrations\":%llu,\"dmabuf_attempts\":%llu,\"reg_mr_calls\":%llu,"
             "\"post_send_calls\":%llu,\"post_recv_calls\":%llu,"
             "\"completions\":%llu,\"bytes_written\":%llu,\"bytes_read\":%llu,"
-            "\"writes\":%llu,\"reads\":%llu,\"sends\":%llu,\"recvs\":%llu,"
+            "\"bytes_sent\":%llu,\"bytes_received\":%llu,"
+            "\"writes\":%llu,\"writes_sent\":%llu,\"writes_received\":%llu,"
+            "\"reads\":%llu,\"sends\":%llu,\"recvs\":%llu,"
+            "\"corruption_flips\":%llu,"
             "\"qp_transition_refusals\":%llu,\"rnr_drops\":%llu,"
             "\"remote_access_errors\":%llu,\"cq_full_drops\":%llu,"
             "\"ring_out\":%llu,\"ring_in\":%llu,\"ring_stall_drops\":%llu}\n",
@@ -296,8 +311,14 @@ static void counters_dump(void) {
             (unsigned long long)fakeib_completions,
             (unsigned long long)fakeib_bytes_written,
             (unsigned long long)fakeib_bytes_read,
-            (unsigned long long)fakeib_writes, (unsigned long long)fakeib_reads,
+            (unsigned long long)fakeib_bytes_sent,
+            (unsigned long long)fakeib_bytes_received,
+            (unsigned long long)fakeib_writes,
+            (unsigned long long)fakeib_writes_sent,
+            (unsigned long long)fakeib_writes_received,
+            (unsigned long long)fakeib_reads,
             (unsigned long long)fakeib_sends, (unsigned long long)fakeib_recvs,
+            (unsigned long long)fakeib_corruption_flips,
             (unsigned long long)fakeib_qp_transition_refusals,
             (unsigned long long)fakeib_rnr_drops,
             (unsigned long long)fakeib_remote_access_errors,
@@ -872,6 +893,8 @@ static int deliver_inbound(uint32_t dest_qpn, uint32_t kind, uint64_t wr_id,
         }
         __atomic_add_fetch(&fakeib_bytes_written, len, __ATOMIC_RELAXED);
         __atomic_add_fetch(&fakeib_writes, 1, __ATOMIC_RELAXED);
+        __atomic_add_fetch(&fakeib_bytes_received, len, __ATOMIC_RELAXED);
+        __atomic_add_fetch(&fakeib_writes_received, 1, __ATOMIC_RELAXED);
         if (kind == IBV_WR_RDMA_WRITE) return rc;   /* no receiver completion */
         /* *_WITH_IMM consumes a posted recv WR on the receiver.  The RQ is
          * shared with ibv_post_recv() once inbound progress is asynchronous

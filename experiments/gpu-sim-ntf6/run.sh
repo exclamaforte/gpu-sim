@@ -1,7 +1,19 @@
 #!/usr/bin/env bash
-# gpu-sim-ntf6 stage S2a: the libcuda forwarder -- controls and the kernel
-# enumeration. CPU-side work (the arm's device is the repo's fake CUDA layer);
-# run it directly, never through the GPU queue.
+# gpu-sim-ntf6: the interposer's kernel-visibility work (S1/S2a) AND the vdev
+# arm that met the epic's numerics clause, plus the three controls the PI asked
+# for before S4 (2026-12-11T12:09Z):
+#   (a) bytes_written is DERIVED from the run's own WR census and split counters
+#       (sent vs received), not explained from memory;
+#   (b) a control that BITES: flip one byte in the ring staging and show the
+#       numerics move -- in each wire direction, with the flip counted;
+#   (c) the epic's LITERAL clause: a real torch.distributed NCCL all-reduce,
+#       2 ranks, exact (bad=0), with non-zero wire counters.
+#
+# The vdev and torch sections DO execute NCCL kernels on the one real GPU (two
+# aliased B300s) and take ~5 s each.  They are foreground correctness controls,
+# recorded in job.json, not queue jobs: the queue's slot and utilisation floor
+# are for training-scale work, and these runs cannot hold the slot for a
+# meaningful interval.  Everything before section 5b is CPU-only.
 #
 #   bash experiments/gpu-sim-ntf6/run.sh
 #
@@ -22,8 +34,11 @@
 #      the launch: FG-KERNEL-LAUNCH names NCCL's collective kernel -- and the
 #      arm's failure is otherwise UNCHANGED (bad=1048576, post_send=0,
 #      bytes_written=0), which is the control that S2a changed no behaviour.
-#
-# S2a is the prerequisite stage; S2 (make the wire carry bytes) is separate.
+#   5b. The same arm on vdev: bad=0/0, both channels NET/IB, bytes on our wire.
+#   5c. The two-heap negative (runtime copy into real device memory faults).
+#   5d. The wire is LOAD-BEARING: one flipped byte per data record moves the
+#       numerics in each direction; the flipped-byte counter proves it ran.
+#   5e. torch.distributed (NCCL backend) all-reduce, exact on both ranks.
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -239,7 +254,10 @@ log "ASSERT ok: the launch is enumerated and the arm's failure is unchanged"
 # post_send/bytes_written -> bad=.
 log ""
 log "--- 5b. 2-rank arm on vdev (real kernels, our wire)"
-ARM_SHADOW=vdev timeout 900 bash "$EXP/run_arm2.sh" > "$B/arm_vdev.log" 2>&1 || true
+# ARM_TRACE=1 makes the shim print one `post_send ... opcode=L len=N` and one
+# `deliver_inbound ... nbytes=N` line per WR, so the 16 MB counter below is
+# DECOMPOSED from this run's own bytes instead of explained from memory.
+ARM_TRACE=1 ARM_SHADOW=vdev timeout 900 bash "$EXP/run_arm2.sh" > "$B/arm_vdev.log" 2>&1 || true
 vdev_run=$(sed -n 's/^--- run dir //p' "$B/arm_vdev.log" | head -1)
 [[ -n "$vdev_run" && -d "$vdev_run" ]] || fail "the vdev arm did not report a run dir"
 log "vdev run dir: $vdev_run"
@@ -260,7 +278,14 @@ vps0=$(sed -n 's/.*"post_send_calls":\([0-9]*\).*/\1/p' "$vdev_run/counters-rank
 vps1=$(sed -n 's/.*"post_send_calls":\([0-9]*\).*/\1/p' "$vdev_run/counters-rank1.json" | head -1)
 vbw0=$(sed -n 's/.*"bytes_written":\([0-9]*\).*/\1/p' "$vdev_run/counters-rank0.json" | head -1)
 vbw1=$(sed -n 's/.*"bytes_written":\([0-9]*\).*/\1/p' "$vdev_run/counters-rank1.json" | head -1)
+vbs0=$(sed -n 's/.*"bytes_sent":\([0-9]*\).*/\1/p' "$vdev_run/counters-rank0.json" | head -1)
+vbs1=$(sed -n 's/.*"bytes_sent":\([0-9]*\).*/\1/p' "$vdev_run/counters-rank1.json" | head -1)
+vbr0=$(sed -n 's/.*"bytes_received":\([0-9]*\).*/\1/p' "$vdev_run/counters-rank0.json" | head -1)
+vbr1=$(sed -n 's/.*"bytes_received":\([0-9]*\).*/\1/p' "$vdev_run/counters-rank1.json" | head -1)
+vfl0=$(sed -n 's/.*"corruption_flips":\([0-9]*\).*/\1/p' "$vdev_run/counters-rank0.json" | head -1)
+vfl1=$(sed -n 's/.*"corruption_flips":\([0-9]*\).*/\1/p' "$vdev_run/counters-rank1.json" | head -1)
 log "vdev arm: bad=$vb0/$vb1 post_send=$vps0/$vps1 bytes_written=$vbw0/$vbw1"
+log "vdev arm: bytes_sent=$vbs0/$vbs1 bytes_received=$vbr0/$vbr1 corruption_flips=$vfl0/$vfl1"
 # The go/no-go the epic names: the proxy must POST on our QPs, and bytes must move.
 [[ -n "$vps0" && "$vps0" -gt 0 && -n "$vps1" && "$vps1" -gt 0 ]] \
     || fail "the wire is still empty under vdev (post_send=$vps0/$vps1)"
@@ -268,7 +293,39 @@ log "vdev arm: bad=$vb0/$vb1 post_send=$vps0/$vps1 bytes_written=$vbw0/$vbw1"
     || fail "no bytes were written to our QPs under vdev (bytes_written=$vbw0/$vbw1)"
 [[ "$vb0" == "0" && "$vb1" == "0" ]] \
     || fail "the collective is not numerically correct under vdev (bad=$vb0/$vb1)"
+[[ "$vfl0" == "0" && "$vfl1" == "0" ]] \
+    || fail "the clean run flipped bytes (corruption_flips=$vfl0/$vfl1); the control run is contaminated"
 log "ASSERT ok: post_send>0 and bytes_written>0 on both ranks, and bad=0 (S2 + S3)"
+
+# ---- byte accounting: DERIVE bytes_written from the WR census of this run ----
+# One RDMA WRITE per line in the trace.  opcode=0 is IBV_WR_RDMA_WRITE, opcode=1
+# is RDMA_WRITE_WITH_IMM.  The arm issues TWO ncclAllReduce calls (warmup +
+# measured), n=1<<20 float32 = 4 MiB each.
+count_len() { grep -oa "post_send qpn=[^ ]* opcode=$2 len=$3" "$1" | wc -l; }
+for r in 0 1; do
+    d=$(count_len "$vdev_run/rank$r.log" 0 524288)
+    c=$(count_len "$vdev_run/rank$r.log" 0 64)
+    i=$(count_len "$vdev_run/rank$r.log" 1 0)
+    log "rank$r WR census: ${d}x524288(opcode0) ${c}x64(opcode0) ${i}x0(opcode1)"
+    [[ "$d" == "16" && "$c" == "16" && "$i" == "16" ]] \
+        || fail "rank$r WR census changed (${d}x524288 ${c}x64 ${i}x0); re-derive the accounting"
+done
+for r in 0 1; do
+    eval "bs=\$vbs$r br=\$vbr$r bw=\$vbw$r"
+    [[ "$bw" == "$((bs + br))" ]] \
+        || fail "rank$r: bytes_written=$bw is not bytes_sent=$bs + bytes_received=$br"
+    [[ "$bs" == "$br" ]] || fail "rank$r: sent=$bs != received=$br on a symmetric 2-rank ring"
+    # 16 x 512 KiB + 16 x 64 B = 8389632 per direction.  16 x 512 KiB = 8 MiB =
+    # 2 allreduces x 4 MiB (the ring sends 1x payload per rank per allreduce);
+    # the 16 x 64 B are the protocol's control writes.
+    [[ "$bs" == "$((16*524288 + 16*64))" ]] \
+        || fail "rank$r: bytes_sent=$bs does not match 16x524288 + 16x64"
+done
+log "BYTE ACCOUNTING: payload = 2 calls x 1048576 f32 x 4 B = 8388608;"
+log "  data WRITES = 16 x 524288 = 8388608 (8 WRs per 4 MiB allreduce, 512 KiB each);"
+log "  control WRITES = 16 x 64 = 1024; sent per rank = received per rank = 8389632;"
+log "  bytes_written = sent + received = 2 x 8389632 = 16779264 (the counter adds both call sites)."
+log "ASSERT ok: bytes_written is derived, not asserted: sent+received=sum, and the WR census matches"
 # The arm's own summary counts one failure per rank that exited nonzero.  Under
 # vdev both ranks succeed, so the ONLY assertion that may fail is the rc-file
 # race in the committed 7q3w.3 arm (its subshell always writes rank1.rc, whose
@@ -321,10 +378,111 @@ case "$b_verdict" in
         fail "unexpected two-heap verdict '$b_verdict' (neither honest nor the filed defect); re-read the probe output at $B/two_heap.log" ;;
 esac
 
+# ------------------------- 5d. THE CONTROL THAT BITES: corrupt the ring staging ----
+# PI 2026-12-11T12:09Z(b): "corrupt ONE byte in the ring staging between ranks
+# and show bad>0 ... if a single flipped byte in our ring does not move the
+# numerics, then either the bytes did not come through the ring or the
+# comparison is too loose."
+#
+# The shim's FAKEIB_CORRUPT_DATA knob flips one byte of every >=4096-byte DATA
+# record inside ring_put (the record is still staged, counted, delivered and
+# consumed exactly as before; only one payload byte differs).  Two one-sided
+# arms, because the ring is bidirectional and a control must show EACH
+# direction is load-bearing:
+#   A. corrupt rank1's sends -> rank0's result must move (rank1's own retained
+#      chunks also move, so both are expected > 0 -- measured 8 and 4);
+#   B. corrupt rank0's sends -> rank1's result must move, rank0's must NOT
+#      (rank0 does not consume its own sends) -- the direction control.
+# The corruption_flips counter is asserted, so a silent no-op cannot pass as
+# "the numerics did not move".
+log ""
+log "--- 5d. wire load-bearing: one flipped byte per data record, each direction"
+corrupt_run() {  # corrupt_run <tag> <rank-to-corrupt>
+    local tag=$1 cr=$2 d
+    FAKEIB_CORRUPT_DATA=1 FAKEIB_CORRUPT_RANK=$cr \
+        ARM_SHADOW=vdev ARM_N=1 ARM_INNER=1 timeout 600 \
+        bash "$EXP/run_arm2.sh" > "$B/arm_corrupt_$tag.log" 2>&1 || true
+    d=$(sed -n 's/^--- run dir //p' "$B/arm_corrupt_$tag.log" | head -1)
+    [[ -n "$d" && -d "$d" ]] || fail "corrupt-$tag: no run dir (see $B/arm_corrupt_$tag.log)"
+    printf '%s\n' "$d" > "$B/arm_corrupt_$tag.rundir"
+}
+corrupt_bad() { sed -n 's/.*ARM ok allreduce n=[0-9]* value=[^ ]* expected=[^ ]* bad=\([0-9]*\).*/\1/p' "$1/rank$2.log" | head -1; }
+corrupt_flips() { sed -n 's/.*"corruption_flips":\([0-9]*\).*/\1/p' "$1/counters-rank$2.json" | head -1; }
+corrupt_sent() { sed -n 's/.*"bytes_sent":\([0-9]*\).*/\1/p' "$1/counters-rank$2.json" | head -1; }
+
+corrupt_run r1sends 1
+d=$(cat "$B/arm_corrupt_r1sends.rundir")
+cr1_b0=$(corrupt_bad "$d" 0); cr1_b1=$(corrupt_bad "$d" 1)
+cr1_f0=$(corrupt_flips "$d" 0); cr1_f1=$(corrupt_flips "$d" 1)
+cr1_s0=$(corrupt_sent "$d" 0); cr1_s1=$(corrupt_sent "$d" 1)
+log "corrupt rank1 sends: bad=$cr1_b0/$cr1_b1 flips=$cr1_f0/$cr1_f1 bytes_sent=$cr1_s0/$cr1_s1"
+[[ "$cr1_f0" == "0" && "$cr1_f1" == "16" ]] \
+    || fail "corrupt-rank1 arm: flips=$cr1_f0/$cr1_f1 (want 0/16); the control did not run where it claims"
+[[ "$cr1_s0" -gt 0 && "$cr1_s1" -gt 0 ]] || fail "corrupt-rank1 arm: no bytes on the wire"
+[[ -n "$cr1_b0" && "$cr1_b0" -gt 0 && -n "$cr1_b1" && "$cr1_b1" -gt 0 ]] \
+    || fail "corrupting rank1's ring data did not move the numerics on both ranks (bad=$cr1_b0/$cr1_b1)"
+log "ASSERT ok: rank1's flipped bytes reach the result (bad=$cr1_b0/$cr1_b1)"
+
+corrupt_run r0sends 0
+d=$(cat "$B/arm_corrupt_r0sends.rundir")
+cr0_b0=$(corrupt_bad "$d" 0); cr0_b1=$(corrupt_bad "$d" 1)
+cr0_f0=$(corrupt_flips "$d" 0); cr0_f1=$(corrupt_flips "$d" 1)
+log "corrupt rank0 sends: bad=$cr0_b0/$cr0_b1 flips=$cr0_f0/$cr0_f1"
+[[ "$cr0_f0" == "16" && "$cr0_f1" == "0" ]] \
+    || fail "corrupt-rank0 arm: flips=$cr0_f0/$cr0_f1 (want 16/0)"
+[[ "$cr0_b0" == "0" ]] \
+    || fail "corrupt-rank0 arm: rank0's result moved on its OWN sends (bad=$cr0_b0); the arm is not measuring what it claims"
+[[ -n "$cr0_b1" && "$cr0_b1" -gt 0 ]] \
+    || fail "corrupting rank0's ring data did not move rank1's numerics (bad=$cr0_b1)"
+log "ASSERT ok: rank0's flipped bytes reach rank1 and not rank0 -- the ring direction is load-bearing"
+
+# ------------------------------- 5e. torch.distributed, the epic's literal clause ----
+# PI 2026-12-11T12:09Z(c): 7q3w says "a real all-reduce through
+# torch.distributed produces numerically correct results on modelled GPUs".
+# This runs torch's own process group (NCCL backend, not a direct ncclAllReduce
+# call), 2 ranks, 4 MiB, exact bad=0 on BOTH ranks, and asserts the same verbs
+# shim counters are non-zero -- so the numerics came through our wire, not a
+# local/SHM shortcut (the arm also asserts no P2P channel).
+log ""
+log "--- 5e. torch.distributed NCCL all-reduce: the epic's literal clause"
+torch_log="$B/arm_torch.log"
+timeout 900 bash "$EXP/run_torch_arm.sh" > "$torch_log" 2>&1 || true
+grep -a '^TORCH-ARM\|^rank[01] | TORCH-ARM\|^rank[01] counters\|^run dir' "$torch_log" \
+    | sed 's/^/torch | /' || true
+torch_run=$(sed -n 's/^run dir: //p' "$torch_log" | head -1)
+[[ -n "$torch_run" && -d "$torch_run" ]] || fail "the torch arm did not report a run dir (see $torch_log)"
+grep -q '^TORCH-ARM RESULT: PASS' "$torch_log" \
+    || fail "the torch.distributed arm did not PASS (see $torch_log)"
+tb0=$(sed -n 's/.*TORCH-ARM ok rank=0 .* bad=\([0-9]*\) .*/\1/p' "$torch_run/rank0.log" | head -1)
+tb1=$(sed -n 's/.*TORCH-ARM ok rank=1 .* bad=\([0-9]*\) .*/\1/p' "$torch_run/rank1.log" | head -1)
+tps0=$(sed -n 's/.*"post_send_calls":\([0-9]*\).*/\1/p' "$torch_run/counters-rank0.json" | head -1)
+tps1=$(sed -n 's/.*"post_send_calls":\([0-9]*\).*/\1/p' "$torch_run/counters-rank1.json" | head -1)
+tbw0=$(sed -n 's/.*"bytes_written":\([0-9]*\).*/\1/p' "$torch_run/counters-rank0.json" | head -1)
+tbw1=$(sed -n 's/.*"bytes_written":\([0-9]*\).*/\1/p' "$torch_run/counters-rank1.json" | head -1)
+tbs0=$(sed -n 's/.*"bytes_sent":\([0-9]*\).*/\1/p' "$torch_run/counters-rank0.json" | head -1)
+tbs1=$(sed -n 's/.*"bytes_sent":\([0-9]*\).*/\1/p' "$torch_run/counters-rank1.json" | head -1)
+tdev=$(sed -n 's/^TORCH-ARM identity rank=0 devices=\([0-9]*\) name=\(.*\) nccl_build=\([^ ]*\) nccl_loaded=\(.*\)$/\1/p' "$torch_run/rank0.log" | head -1)
+tname=$(sed -n 's/^TORCH-ARM identity rank=0 devices=[0-9]* name=\(.*\) nccl_build=[^ ]* nccl_loaded=.*$/\1/p' "$torch_run/rank0.log" | head -1)
+tnb=$(sed -n 's/^TORCH-ARM identity rank=0 .* nccl_build=\([^ ]*\) nccl_loaded=.*$/\1/p' "$torch_run/rank0.log" | head -1)
+tnl=$(sed -n 's/^TORCH-ARM identity rank=0 .* nccl_loaded=\(.*\)$/\1/p' "$torch_run/rank0.log" | head -1)
+log "torch arm: bad=$tb0/$tb1 post_send=$tps0/$tps1 bytes_written=$tbw0/$tbw1 bytes_sent=$tbs0/$tbs1"
+log "torch arm: devices=$tdev name=$tname nccl_build=$tnb nccl_loaded=$tnl"
+[[ "$tb0" == "0" && "$tb1" == "0" ]] \
+    || fail "torch.distributed all-reduce is not exact (bad=$tb0/$tb1)"
+[[ "$tps0" -gt 0 && "$tps1" -gt 0 ]] \
+    || fail "torch.distributed posted nothing on our QPs (post_send=$tps0/$tps1)"
+[[ "$tbw0" -gt 0 && "$tbw1" -gt 0 ]] \
+    || fail "torch.distributed moved no bytes on our wire (bytes_written=$tbw0/$tbw1)"
+[[ "$tbs0" == "4194816" && "$tbs1" == "4194816" ]] \
+    || fail "torch bytes_sent=$tbs0/$tbs1, expected 8x524288 + 8x64 = 4194816 (one allreduce)"
+[[ "$tdev" == "2" && "$tname" == "NVIDIA B300" ]] \
+    || fail "torch saw devices=$tdev name=$tname, not the modelled 2xB300"
+log "ASSERT ok: torch.distributed NCCL all-reduce is exact on 2 modelled B300s, over our wire"
+
 # ------------------------------------------------------------- 6. metrics ----
 cat > "$EXP/metrics.json" <<JSON
 {
-  "stage": "S2+S3 (vdev arm)",
+  "stage": "S2+S3 (vdev arm) + byte accounting + wire-corruption control + torch.distributed",
   "git_head": "$head_sha",
   "git_tree_clean_at_start": true,
   "driver_version_real": $real_ver,
@@ -358,6 +516,49 @@ cat > "$EXP/metrics.json" <<JSON
   "vdev_post_send_calls_rank1": $vps1,
   "vdev_bytes_written_rank0": $vbw0,
   "vdev_bytes_written_rank1": $vbw1,
+  "vdev_bytes_sent_rank0": $vbs0,
+  "vdev_bytes_sent_rank1": $vbs1,
+  "vdev_bytes_received_rank0": $vbr0,
+  "vdev_bytes_received_rank1": $vbr1,
+  "vdev_bytes_written_split": {
+    "payload_bytes_per_allreduce": 4194304,
+    "allreduce_calls_per_rank": 2,
+    "data_wr_count_per_rank": 16,
+    "data_wr_bytes": 524288,
+    "control_wr_count_per_rank": 16,
+    "control_wr_bytes": 64,
+    "bytes_sent_per_rank": $vbs0,
+    "bytes_received_per_rank": $vbr0,
+    "note": "bytes_written = bytes_sent + bytes_received, both call sites in the shim add to the same counter; 16 data WRs = 2 allreduces x 8 x 512 KiB = 8 MiB sent, plus 16 x 64 B control writes"
+  },
+  "vdev_corruption_flips": $vfl0,
+  "corruption_control_rank1_sends": {
+    "bad_rank0": $cr1_b0,
+    "bad_rank1": $cr1_b1,
+    "flips_rank0": $cr1_f0,
+    "flips_rank1": $cr1_f1,
+    "bytes_sent_rank0": $cr1_s0,
+    "bytes_sent_rank1": $cr1_s1
+  },
+  "corruption_control_rank0_sends": {
+    "bad_rank0": $cr0_b0,
+    "bad_rank1": $cr0_b1,
+    "flips_rank0": $cr0_f0,
+    "flips_rank1": $cr0_f1
+  },
+  "torch_distributed_backend": "nccl",
+  "torch_distributed_devices": $tdev,
+  "torch_distributed_device_name": "$tname",
+  "torch_distributed_nccl_build": "$tnb",
+  "torch_distributed_nccl_loaded": "$tnl",
+  "torch_distributed_bad_rank0": $tb0,
+  "torch_distributed_bad_rank1": $tb1,
+  "torch_distributed_post_send_rank0": $tps0,
+  "torch_distributed_post_send_rank1": $tps1,
+  "torch_distributed_bytes_written_rank0": $tbw0,
+  "torch_distributed_bytes_written_rank1": $tbw1,
+  "torch_distributed_bytes_sent_rank0": $tbs0,
+  "torch_distributed_bytes_sent_rank1": $tbs1,
   "vdev_arm_assertion_failures": "${vfail:-0}",
   "vdev_arm_assertion_failure_names": "${vfail_names:-none}",
   "vdev_launch_census": "not available: vdev mode has no interposer in the path; the kernel run is evidenced by bad=0",
@@ -371,3 +572,6 @@ log ""
 log "metrics written to $EXP/metrics.json"
 log "S2A RESULT: PASS (the launch is visible; the wire is still empty on the forwarder arm -- S2 is next)"
 log "S2+S3 RESULT: PASS on vdev (post_send=$vps0/$vps1 bytes_written=$vbw0/$vbw1 bad=$vb0/$vb1, both ranks via NET/IB)"
+log "BYTES RESULT: PASS (sent=$vbs0 received=$vbr0 sum=$vbw0 per rank; derived from the WR census)"
+log "CONTROL RESULT: PASS (corrupt rank1 sends -> bad=$cr1_b0/$cr1_b1; corrupt rank0 sends -> bad=$cr0_b0/$cr0_b1; flips asserted)"
+log "TORCH RESULT: PASS (2 ranks, exact bad=0/0, post_send=$tps0/$tps1, bytes_written=$tbw0/$tbw1)"

@@ -403,6 +403,27 @@ static void ring_send_wr(struct fake_qp *q, struct ibv_send_wr *w, uint64_t read
         void *flat = bytes ? malloc(bytes) : NULL;
         size_t got = flat ? sg_to_flat(w->sg_list, w->num_sge, flat, bytes) : 0;
         rec.nbytes = (uint32_t)got;
+        /* gpu-sim-ntf6 CONTROL: flip ONE byte of every >=4096-byte DATA record
+         * on its way into the ring.  Data records only, so NCCL's 0/64-byte
+         * handshake records stay intact and the connection still comes up; if
+         * the collective's numerics do not move with this set, the bytes did
+         * not travel through this ring (or the comparator is too loose).  The
+         * flip is counted so the control asserts it HAPPENED.
+         * FAKEIB_CORRUPT_DATA=1 arms it; FAKEIB_CORRUPT_RANK limits it to one
+         * sender (the direction control in run.sh 5d); FAKEIB_CORRUPT_OFFSET
+         * selects the byte (default 4: flipping offset 0 hits a protocol
+         * header byte and does not move the payload; offset 4 is data).
+         * Default off, byte-identical. */
+        if (got >= 4096 && getenv("FAKEIB_CORRUPT_DATA")) {
+            const char *crank = getenv("FAKEIB_CORRUPT_RANK");
+            int only = crank ? (int)strtol(crank, NULL, 10) : -1;
+            if (only < 0 || only == my_rank()) {
+                const char *coff = getenv("FAKEIB_CORRUPT_OFFSET");
+                size_t off = coff ? (size_t)strtoul(coff, NULL, 0) : 4u;
+                ((unsigned char *)flat)[off % got] ^= 1u;
+                __atomic_add_fetch(&fakeib_corruption_flips, 1, __ATOMIC_RELAXED);
+            }
+        }
         rc = ring_put(r, &rec, flat);
         free(flat);
         if (signalled) {
@@ -417,6 +438,8 @@ static void ring_send_wr(struct fake_qp *q, struct ibv_send_wr *w, uint64_t read
         if (!rc) {
             __atomic_add_fetch(&fakeib_bytes_written, got, __ATOMIC_RELAXED);
             __atomic_add_fetch(&fakeib_writes, 1, __ATOMIC_RELAXED);
+            __atomic_add_fetch(&fakeib_bytes_sent, got, __ATOMIC_RELAXED);
+            __atomic_add_fetch(&fakeib_writes_sent, 1, __ATOMIC_RELAXED);
         }
         return;
     }

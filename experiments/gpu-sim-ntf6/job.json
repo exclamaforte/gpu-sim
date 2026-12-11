@@ -1,24 +1,46 @@
 {
   "bead": "gpu-sim-ntf6",
-  "stage": "S2a",
+  "stage": "S2+S3 (vdev arm) + bytes_written accounting + wire-corruption control + torch.distributed",
   "branch": "lab/gpu-sim-ntf6",
-  "queue": "CPU-only (plus a foreground GPU control)",
+  "queue": "No gpqueue job: the CPU-only sections run directly, and the vdev/torch arms are ~5 s foreground correctness controls on the one real GPU (two aliased B300s). They are recorded below as foreground GPU runs rather than queue jobs: the queue's slot and utilisation floor are for training-scale work, and a job this short cannot hold the slot for a meaningful interval.",
   "jobs": [],
+  "entrypoint": {
+    "command": "bash experiments/gpu-sim-ntf6/run.sh",
+    "exit_code": 0,
+    "log": "experiments/gpu-sim-ntf6/output.log",
+    "why": "the one reproduce path; every number in metrics.json is parsed from this run's output and asserted by run.sh"
+  },
   "gpu_jobs": [
     {
       "job_id": "n/a (foreground control, not a queue job)",
       "command": "LD_LIBRARY_PATH=<shim shadow> python3 experiments/gpu-sim-ntf6/matmul_control.py",
-      "why": "the PI-ordered control that a real consumer's numbers do not move through the forwarder; 512x512 fp32 matmul, 6 kernel launches, ~1 s on an idle card -- too small to hold a queue slot, recorded here rather than left implicit",
+      "why": "the control that a real consumer's numbers do not move through the forwarder; 512x512 fp32 matmul, 6 kernel launches, ~1 s",
       "exit_code": 0,
       "log": "experiments/gpu-sim-ntf6/output.log"
-    }
-  ],
-  "cpu_runs": [
+    },
     {
-      "command": "bash experiments/gpu-sim-ntf6/run.sh",
+      "job_id": "n/a (foreground control, not a queue job)",
+      "command": "ARM_SHADOW=vdev ARM_TRACE=1 bash experiments/gpu-sim-ntf6/run_arm2.sh",
+      "why": "the 2-rank NCCL all-reduce on two aliased B300s with the verbs shim carrying the wire; ~4 s, prints the WR census used to derive bytes_written",
+      "exit_code": 1,
+      "exit_code_note": "the arm's own suite exits 1 only on the known 7q3w.3 'rank1 exited 0' rc-file race (gpu-sim-so38); the collective itself is bad=0 on both ranks (asserted in run.sh 5b)",
+      "log": "experiments/gpu-sim-ntf6/output.log"
+    },
+    {
+      "job_id": "n/a (foreground control, not a queue job)",
+      "command": "FAKEIB_CORRUPT_DATA=1 FAKEIB_CORRUPT_RANK=<r> ARM_SHADOW=vdev bash experiments/gpu-sim-ntf6/run_arm2.sh",
+      "why": "the wire-is-load-bearing control: one byte flipped per data record on one rank, in each direction; the arm is expected to fail its bad=0 assertion, and run.sh asserts bad>0 where the direction predicts it",
+      "exit_code": 1,
+      "exit_code_note": "expected: the corrupted arm must fail its numerics assertion; a green run here would mean the control did not bite",
+      "log": "experiments/gpu-sim-ntf6/output.log"
+    },
+    {
+      "job_id": "n/a (foreground control, not a queue job)",
+      "command": "bash experiments/gpu-sim-ntf6/run_torch_arm.sh",
+      "why": "the epic's literal clause: torch.distributed with the NCCL backend, 2 ranks, 4 MiB, exact bad=0 on both ranks, non-zero verbs counters; ~6 s",
       "exit_code": 0,
       "log": "experiments/gpu-sim-ntf6/output.log"
     }
   ],
-  "gpu_job_ids": []
+  "cpu_runs": []
 }
