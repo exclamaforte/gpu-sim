@@ -1,0 +1,39 @@
+=== gpu-sim-9hvm: fake-runtime copy bounds ===
+branch: lab/gpu-sim-9hvm @ b9f264d518a6ef365418fcdfa7b77aea32855c58
+tree: CLEAN at start
+
+--- 1. build the runtime under test
+libfakegpu.so sha256=0fabf741528c02660d2c0f39774cabaea12693a6f2ea2d88a59c2d5dcda3247b
+
+--- 2. two-heap probe (each case in its own child)
+FG-9HVM case: A) host -> fake pool (control)
+FG-9HVM A cudaMemcpy_rc=0 bytes_landed=1
+FG-9HVM A VERDICT: COPIED-CORRECTLY
+FG-9HVM case: B) host -> REAL device memory (the measured defect)
+FG-9HVM B real_device_dst=0x7f2e59000000
+FG-9HVM B cudaMemcpy_rc=1 readback_rc=0 bytes_landed=0
+FG-9HVM B VERDICT: REFUSED
+stderr | FG-RT-COPY-REFUSED: cudaMemcpy dst=0x7f2e59000000 count=4096 kind=1 is not in the fake runtime's pool; it cannot serve real device memory (cudaErrorInvalidValue)
+FG-9HVM case: C) fake pool start + 1 TiB count (range overrun)
+FG-9HVM C pool_start=0x700000000000 count=1099511627776 cudaMemcpyHtoD_rc=1
+FG-9HVM C VERDICT: REFUSED
+stderr | FG-RT-COPY-REFUSED: cudaMemcpyHtoD dst=0x700000000000 count=1099511627776 kind=1 is not in the fake runtime's pool; it cannot serve real device memory (cudaErrorInvalidValue)
+FG-9HVM case: D) host -> REAL device memory, cudaMemcpyAsync
+FG-9HVM D real_device_dst=0x7f0ed9000000
+FG-9HVM D cudaMemcpyAsync_rc=1
+FG-9HVM D VERDICT: REFUSED
+stderr | FG-RT-COPY-REFUSED: cudaMemcpyAsync dst=0x7f0ed9000000 count=4096 kind=1 is not in the fake runtime's pool; it cannot serve real device memory (cudaErrorInvalidValue)
+FG-9HVM case: E) fake -> fake DtoD (no over-refusal)
+FG-9HVM E h2d_rc=0 d2d_rc=0 bytes_landed=1
+FG-9HVM E VERDICT: COPIED-CORRECTLY
+verdicts: A=COPIED-CORRECTLY B=REFUSED C=REFUSED D=REFUSED E=COPIED-CORRECTLY
+refusal rcs: B=1 C=1 D=1 (cudaErrorInvalidValue=1); B landed=0; named-B-lines=1
+ASSERT ok: the runtime refuses every foreign/overrun destination and still serves its own pool
+
+--- 3. CPU-only suite arm (foreign HOST destination)
+pytest | 
+pytest | 4 passed in 0.09s
+ASSERT ok: the host-destination and range-overrun arms pass in the suite
+
+metrics written to /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-9hvm/experiments/gpu-sim-9hvm/metrics.json
+9HVM RESULT: PASS (B/C/D refused with cudaErrorInvalidValue; A/E still correct)
