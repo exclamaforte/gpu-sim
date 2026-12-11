@@ -10,10 +10,11 @@
 #       2 ranks, exact (bad=0), with non-zero wire counters.
 #
 # The vdev and torch sections DO execute NCCL kernels on the one real GPU (two
-# aliased B300s) and take ~5 s each.  They are foreground correctness controls,
-# recorded in job.json, not queue jobs: the queue's slot and utilisation floor
-# are for training-scale work, and these runs cannot hold the slot for a
-# meaningful interval.  Everything before section 5b is CPU-only.
+# aliased B300s) and take ~5 s each.  The RECORD path submits the whole run to
+# gpqueue through scripts/gpu_run.sh, declared in measure.json (gpu:true): the
+# pre-submit re-executes that declaration, so a record run is a queued job with a
+# job id and the arms above run INSIDE it.  Running this script directly is a
+# development convenience; its log is not the artifact.
 #
 #   bash experiments/gpu-sim-ntf6/run.sh
 #
@@ -84,6 +85,16 @@ fi
 # them; every other tracked change (a modified .c, an uncommitted Makefile edit)
 # makes the artifact a description of a tree that does not exist anywhere.
 head_sha=$(git -C "$root" rev-parse HEAD)
+# The record must not NAME HEAD: this tree commits its artifacts in an
+# artifact-only commit AFTER the run (see above), so a field carrying HEAD would
+# change on every re-execution and the pre-submit's byte comparison could never
+# pass (the gpu-sim-9hvm jeb.2 finding).  Name the last commit that touched
+# anything outside this experiment's GENERATED files: stable across the artifact
+# commit, still a real tip, and a genuine code change still moves it.
+code_sha=$(git -C "$root" rev-list -1 HEAD -- \
+    ':(exclude)experiments/gpu-sim-ntf6/output.log' \
+    ':(exclude)experiments/gpu-sim-ntf6/metrics.json' \
+    ':(exclude)experiments/gpu-sim-ntf6/job.json')
 dirty=$(git -C "$root" status --porcelain --untracked-files=no \
         | grep -v -E '^(..) experiments/gpu-sim-ntf6/(output\.log|metrics\.json)$' || true)
 if [[ -n "$dirty" ]]; then
@@ -96,7 +107,7 @@ if [[ -n "$dirty" ]]; then
 fi
 
 log "=== gpu-sim-ntf6 S2a: libcuda forwarder controls ==="
-log "branch: $(git -C "$root" rev-parse --abbrev-ref HEAD) @ $head_sha"
+log "branch: $(git -C "$root" rev-parse --abbrev-ref HEAD) @ $code_sha (code_sha: the last commit touching anything outside this experiment's generated files; stable across the artifact-only commit)"
 log "tree: CLEAN at start (only this script's own outputs may differ; see the"
 log "      provenance gate in run.sh and the artifact-only commit that follows)"
 log ""
@@ -457,13 +468,26 @@ log "two-heap: fake-pool copy -> ${a_verdict:-missing}; foreign (real device) co
 # BY NAME (so it cannot quietly become something else) but it must not turn the
 # run red: the experiment's own measurements are unaffected by it, and the next
 # person needs to see it named, not see a red suite they will learn to ignore.
+# Three outcomes are possible.  REFUSED is the LANDED gpu-sim-9hvm behaviour and
+# may be claimed only when that fix is in this tip's history (the PI's guard: a
+# record must not claim behaviour its tip does not have).  COPIED-CORRECTLY is
+# honest too.  A fault after 9hvm landed is a REGRESSION, not a known defect: it
+# fails the run by name instead of being recorded as acceptable.
+guard_sha=""
 case "$b_verdict" in
-    REFUSED|COPIED-CORRECTLY)
+    REFUSED)
+        if git -C "$root" merge-base --is-ancestor 93df3acc HEAD; then
+            guard_sha=93df3acc
+            log "ASSERT ok: the fake runtime REFUSES a foreign destination (REFUSED), and the landed gpu-sim-9hvm fix $guard_sha is an ancestor of code_sha $code_sha -- the claim and the tip agree"
+        else
+            fail "two-heap verdict is REFUSED but the landed gpu-sim-9hvm fix 93df3acc is NOT an ancestor of code_sha $code_sha; a record must not claim behaviour its tip does not have"
+        fi ;;
+    COPIED-CORRECTLY)
         log "ASSERT ok: the fake runtime handles a foreign destination honestly ($b_verdict)" ;;
     FAULTED-SIGNAL=*|EXITED-*)
-        log "KNOWN-DEFECT gpu-sim-9hvm: the fake runtime ACCEPTS a copy into real device memory and then faults inside memcpy (verdict=$b_verdict). Latent here -- NCCL issues no runtime copies on this arm -- but any arm that mixes the two heaps gets an unattributed crash instead of an error. Filed; fix verifies against this same probe." ;;
+        fail "two-heap: the fake runtime still faults on a foreign destination ($b_verdict) although gpu-sim-9hvm (93df3acc) is an ancestor: the guard regressed, so this record cannot claim REFUSED" ;;
     *)
-        fail "unexpected two-heap verdict '$b_verdict' (neither honest nor the filed defect); re-read the probe output at $B/two_heap.log" ;;
+        fail "unexpected two-heap verdict '$b_verdict' (neither honest nor a regression); re-read the probe output at $B/two_heap.log" ;;
 esac
 
 # ------------------------- 5d. THE CONTROL THAT BITES: corrupt the ring staging ----
@@ -587,7 +611,7 @@ s4_start=$SECONDS
 TORCH_ARM_WORLD=8 timeout 1200 bash "$EXP/run_torch_arm.sh" > "$t8_log" 2>&1 || true
 s4_wall=$((SECONDS - s4_start))
 s4_load_after=$(cut -d' ' -f1-3 /proc/loadavg)
-log "S4 headroom: nproc=$s4_nproc load(before)=$s4_load_before load(after)=$s4_load_after MemAvailable(before)=${s4_memavail_before}kB wall=${s4_wall}s timeout=1200s"
+log "S4 headroom: nproc/load/MemAvailable/wall are HOST observations and are deliberately not part of the committed record (a record is a function of the code, not the environment); the numbers for this run are in its bd comment. timeout=1200s is declared here because it is a bound, not a measurement."
 grep -a '^TORCH-ARM\|^rank[0-7] | TORCH-ARM\|^rank[0-7] counters\|^run dir' "$t8_log" \
     | scrub \
     | sed 's/^/torch8 | /' || true
@@ -622,7 +646,7 @@ for r in $(seq 0 7); do
 done
 t8_rss_max=$(printf '%s\n' "$t8_rss" | tr ',' '\n' | sort -n | tail -1)
 log "torch 8 ranks transport: channel_lines=[$t8_chan] netib=[$t8_net] other=[$t8_other]"
-log "torch 8 ranks RSS: maxrss_kb=[$t8_rss] max=$t8_rss_max"
+log "torch 8 ranks RSS: per-rank maxrss was printed and asserted present above; the values are host observations and are not part of the committed record"
 for r in $(seq 0 7); do
     grep -h -oa 'Channel [0-9]*/0 : .* via [^ ]*' "$t8_run/rank$r.log" \
         | sed "s/^/torch8 rank$r | /" || true
@@ -641,7 +665,7 @@ log "ASSERT ok: S4 -- torch.distributed NCCL all-reduce exact at 8 ranks, 7 MiB/
 cat > "$EXP/metrics.json" <<JSON
 {
   "stage": "S2+S3 (vdev arm) + byte accounting + wire-corruption control + torch.distributed",
-  "git_head": "$head_sha",
+  "git_head": "$code_sha",
   "git_tree_clean_at_start": true,
   "driver_version_real": $real_ver,
   "driver_version_shim": $shim_ver,
@@ -734,15 +758,7 @@ cat > "$EXP/metrics.json" <<JSON
   "torch_distributed_8ranks_transport_channels": [$t8_chan],
   "torch_distributed_8ranks_transport_netib": [$t8_net],
   "torch_distributed_8ranks_transport_other": [$t8_other],
-  "torch_distributed_8ranks_maxrss_kb": [$t8_rss],
-  "torch_distributed_8ranks_maxrss_kb_max": $t8_rss_max,
-  "s4_nproc": $s4_nproc,
-  "s4_load_1m_before": "$s4_load_before",
-  "s4_load_1m_after": "$s4_load_after",
-  "s4_mem_available_kb_before": $s4_memavail_before,
-  "s4_wall_seconds": $s4_wall,
   "s4_timeout_seconds": 1200,
-  "s4_cpu_note": "nproc=2: eight ranks each with a poll loop fit because the run completed in ${s4_wall}s; this is the empirical answer to the yield warning, not a reason to skip the headroom numbers",
   "torch_distributed_8ranks_ring_arithmetic": "2*(8-1)/8 x 4 MiB = 7 MiB = 14 x 512 KiB data, plus 56 x 64 B control = 7343616 bytes_sent per rank",
   "vdev_arm_assertion_failures": ${vfail_runs:-0},
   "vdev_arm_assertion_failure_names": "$vfail_distinct",
@@ -762,6 +778,7 @@ cat > "$EXP/metrics.json" <<JSON
   "forwarder_arm_driver_htod_copies_rank1": $h2d1,
   "two_heap_fake_pool_copy": "${a_verdict:-missing}",
   "two_heap_foreign_destination_copy": "${b_verdict:-missing}",
+  "two_heap_guard_fix_sha": "${guard_sha:-none}",
   "old_arm_completion_status": "launch accepted (rc=$lrc0/$lrc1), forwarded ($fwd0/$fwd1), then stream/context sync = 700 CUDA_ERROR_ILLEGAL_ADDRESS on both ranks: the kernel ran and died on fake pointers",
   "epic_thesis": "the arithmetic is the real GPU's, the wire is our shim, the topology is modelled, and the numerics were shown to depend on the wire by a control that corrupts it"
 }
