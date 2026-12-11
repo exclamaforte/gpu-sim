@@ -64,6 +64,9 @@ void     fg_fill(void *buf, size_t nbytes);   /* write nbytes of random bytes */
 void    fg_pool_init(void);             /* one-time: mmap pools for all devices */
 void   *fg_pool_alloc(size_t size);     /* allocate from active device pool   */
 int     fg_pool_is_fake(const void *p); /* non-zero if p is a fake device ptr */
+/* gpu-sim-9hvm: the WHOLE range must be inside one fake pool.  A start-only
+ * check misses a copy that begins in the pool and runs off its end. */
+int     fg_pool_range_is_fake(const void *p, size_t len);
 
 /* ---- opaque handle registry (streams/events/nccl comms) ------------------ */
 

@@ -1,0 +1,117 @@
+#!/usr/bin/env bash
+# gpu-sim-9hvm: the fake runtime must REFUSE a copy it cannot serve.
+#
+#   bash experiments/gpu-sim-9hvm/run.sh
+#
+# The defect (measured on gpu-sim-ntf6's two-heap arm): libfakegpu.so's
+# cudaMemcpy did a plain memcpy into any destination.  Handed a destination from
+# the OTHER heap -- real device memory from the real driver's cuMemAlloc -- it
+# returned success and died with a bare SIGSEGV inside memcpy, with no
+# attribution.  The fix checks the whole [dst, dst+count) range against the
+# runtime's own pool and returns cudaErrorInvalidValue naming the pointer.
+#
+# This record asserts FIVE verdicts, each measured in its own child process so a
+# fault is a measurement:
+#   A host -> fake pool                  COPIED-CORRECTLY (control)
+#   B host -> REAL device (cudaMemcpy)   REFUSED, rc=1, nothing landed, line names dst
+#   C pool start + 1 TiB count           REFUSED (the range, not just the start)
+#   D host -> REAL device (async)        REFUSED
+#   E fake -> fake DtoD                  COPIED-CORRECTLY (no over-refusal)
+# and runs the CPU-only suite arm (foreign HOST destination) as its second witness.
+set -euo pipefail
+
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+root="$(git -C "$here" rev-parse --show-toplevel)"
+EXP="$here"
+B="$root/.lab/tmp/9hvm"
+mkdir -p "$B"
+
+fail() { echo "9HVM FAIL: $*"; exit 1; }
+
+# Re-exec once for the tee, so the committed log is this script's own output.
+if [[ -z "${NINEHVM_TEE:-}" ]]; then
+    : > "$EXP/output.log"
+    NINEHVM_TEE=1 bash "$0" "$@" 2>&1 | tee -a "$EXP/output.log"
+    exit "${PIPESTATUS[0]}"
+fi
+
+# ------------------------------------------------------- 0. provenance gate ----
+head_sha=$(git -C "$root" rev-parse HEAD)
+dirty=$(git -C "$root" status --porcelain --untracked-files=no \
+        | grep -v -E '^(..) experiments/gpu-sim-9hvm/(output\.log|metrics\.json)$' || true)
+if [[ -n "$dirty" ]]; then
+    echo "9HVM REFUSED: the tree is dirty; any artifact now would name HEAD=$head_sha" >&2
+    echo "$dirty" | sed 's/^/    /' >&2
+    exit 1
+fi
+echo "=== gpu-sim-9hvm: fake-runtime copy bounds ==="
+echo "branch: $(git -C "$root" rev-parse --abbrev-ref HEAD) @ $head_sha"
+echo "tree: CLEAN at start"
+
+# ---------------------------------------------------------------- 1. build ----
+echo ""
+echo "--- 1. build the runtime under test"
+( cd "$root" && CUDA_VISIBLE_DEVICES= make -s libfakegpu.so ) || fail "make libfakegpu.so"
+[[ -f "$root/libfakegpu.so" ]] || fail "libfakegpu.so missing after make"
+echo "libfakegpu.so sha256=$(sha256sum "$root/libfakegpu.so" | cut -d' ' -f1)"
+
+# ---------------------------------------------------------------- 2. probe ----
+echo ""
+echo "--- 2. two-heap probe (each case in its own child)"
+TMPDIR=$(python3 "$root/scripts/gate_tmpdir.py") \
+    timeout 300 python3 "$EXP/two_heap_probe.py" > "$B/probe.log" 2>&1 || true
+grep -a '^FG-9HVM\|^stderr | FG-RT-COPY-REFUSED' "$B/probe.log" || true
+
+verdict() { sed -n "s/^FG-9HVM $1 VERDICT: //p" "$B/probe.log" | head -1; }
+a_v=$(verdict A); b_v=$(verdict B); c_v=$(verdict C); d_v=$(verdict D); e_v=$(verdict E)
+b_rc=$(sed -n 's/^FG-9HVM B .*cudaMemcpy_rc=\([0-9-]*\).*/\1/p' "$B/probe.log" | head -1)
+b_landed=$(sed -n 's/^FG-9HVM B .*bytes_landed=\([0-9]*\).*/\1/p' "$B/probe.log" | head -1)
+b_named=$(grep -ac 'FG-RT-COPY-REFUSED: cudaMemcpy dst=0x' "$B/probe.log" || true)
+c_rc=$(sed -n 's/^FG-9HVM C .*cudaMemcpyHtoD_rc=\([0-9-]*\).*/\1/p' "$B/probe.log" | head -1)
+d_rc=$(sed -n 's/^FG-9HVM D .*cudaMemcpyAsync_rc=\([0-9-]*\).*/\1/p' "$B/probe.log" | head -1)
+echo "verdicts: A=$a_v B=$b_v C=$c_v D=$d_v E=$e_v"
+echo "refusal rcs: B=$b_rc C=$c_rc D=$d_rc (cudaErrorInvalidValue=1); B landed=$b_landed; named-B-lines=$b_named"
+
+[[ "$a_v" == "COPIED-CORRECTLY" ]] || fail "control A is not COPIED-CORRECTLY (got '$a_v')"
+[[ "$b_v" == "REFUSED" ]] || fail "case B is not REFUSED (got '$b_v'); the foreign destination still faults or is accepted"
+[[ "$b_rc" == "1" ]] || fail "case B returned rc=$b_rc, want 1 (cudaErrorInvalidValue)"
+[[ "$b_landed" == "0" ]] || fail "case B landed bytes into the foreign destination (bytes_landed=$b_landed)"
+[[ "$b_named" -ge 1 ]] || fail "case B's refusal did not name the pointer (no FG-RT-COPY-REFUSED line)"
+[[ "$c_v" == "REFUSED" ]] || fail "range overrun C is not REFUSED (got '$c_v')"
+[[ "$d_v" == "REFUSED" ]] || fail "async case D is not REFUSED (got '$d_v')"
+[[ "$e_v" == "COPIED-CORRECTLY" ]] || fail "fake->fake control E was over-refused (got '$e_v')"
+echo "ASSERT ok: the runtime refuses every foreign/overrun destination and still serves its own pool"
+
+# ---------------------------------------------------------- 3. suite witness ----
+echo ""
+echo "--- 3. CPU-only suite arm (foreign HOST destination)"
+TMPDIR=$(python3 "$root/scripts/gate_tmpdir.py") CUDA_VISIBLE_DEVICES= \
+    python3 -m pytest -q "$root/tests/test_9hvm_copy_bounds.py" > "$B/pytest.log" 2>&1 \
+    || fail "tests/test_9hvm_copy_bounds.py failed (see $B/pytest.log)"
+tail -2 "$B/pytest.log" | sed 's/^/pytest | /'
+grep -q '4 passed' "$B/pytest.log" || fail "expected 4 passed in the suite arm"
+echo "ASSERT ok: the host-destination and range-overrun arms pass in the suite"
+
+# ---------------------------------------------------------------- 4. metrics ----
+cat > "$EXP/metrics.json" <<JSON
+{
+  "stage": "copy bounds: foreign destination refused",
+  "git_head": "$head_sha",
+  "git_tree_clean_at_start": true,
+  "libfakegpu_sha256": "$(sha256sum "$root/libfakegpu.so" | cut -d' ' -f1)",
+  "case_a_fake_pool": "$a_v",
+  "case_b_real_device": "$b_v",
+  "case_b_rc": $b_rc,
+  "case_b_bytes_landed": $b_landed,
+  "case_b_refusal_names_pointer": $b_named,
+  "case_c_range_overrun": "$c_v",
+  "case_c_rc": $c_rc,
+  "case_d_async_foreign": "$d_v",
+  "case_d_rc": $d_rc,
+  "case_e_fake_d2d": "$e_v",
+  "suite_arm": "4 passed (tests/test_9hvm_copy_bounds.py)"
+}
+JSON
+echo ""
+echo "metrics written to $EXP/metrics.json"
+echo "9HVM RESULT: PASS (B/C/D refused with cudaErrorInvalidValue; A/E still correct)"

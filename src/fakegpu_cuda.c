@@ -154,9 +154,36 @@ cudaError_t cudaMemsetD8(void *devPtr, unsigned char value, size_t count)
 
 /* ---- memcpy --------------------------------------------------------------- */
 
+/* gpu-sim-9hvm: the fake runtime serves its OWN pool only.  The measured defect
+ * (gpu-sim-ntf6's two-heap probe): cudaMemcpy into real device memory (from the
+ * real driver's cuMemAlloc) returned success and died with a bare SIGSEGV inside
+ * memcpy -- no attribution, no error, the caller's process gone.  A copy whose
+ * device side is not in a fake pool is refused HERE, before the dereference,
+ * with the pointer named.  Range, not just start: a copy that begins in the pool
+ * and runs past its end would fault too. */
+static cudaError_t fg_refuse_foreign_copy(const char *api, const char *role,
+                                          const void *ptr, size_t count, int kind)
+{
+    fprintf(stderr,
+            "FG-RT-COPY-REFUSED: %s %s=%p count=%zu kind=%d is not in the fake "
+            "runtime's pool; it cannot serve real device memory (cudaErrorInvalidValue)\n",
+            api, role, ptr, count, kind);
+    return cudaErrorInvalidValue;
+}
+
+static int fg_kind_is_device_dst(int kind)
+{
+    return kind == cudaMemcpyHostToDevice || kind == cudaMemcpyDeviceToDevice;
+}
+
 cudaError_t cudaMemcpy(void *dst, const void *src, size_t count, int kind)
 {
-    (void)kind;
+    if (count == 0) return cudaSuccess;
+    if (fg_kind_is_device_dst(kind) && !fg_pool_range_is_fake(dst, count))
+        return fg_refuse_foreign_copy("cudaMemcpy", "dst", dst, count, kind);
+    if (kind == cudaMemcpyDefault &&
+        !fg_pool_range_is_fake(dst, count) && !fg_pool_is_fake(src))
+        return fg_refuse_foreign_copy("cudaMemcpy", "dst", dst, count, kind);
     fg_simulate_memcpy(count);
     memcpy(dst, src, count);
     return cudaSuccess;
@@ -165,7 +192,13 @@ cudaError_t cudaMemcpy(void *dst, const void *src, size_t count, int kind)
 cudaError_t cudaMemcpyAsync(void *dst, const void *src, size_t count, int kind,
                             cudaStream_t stream)
 {
-    (void)kind; (void)stream;
+    (void)stream;
+    if (count == 0) return cudaSuccess;
+    if (fg_kind_is_device_dst(kind) && !fg_pool_range_is_fake(dst, count))
+        return fg_refuse_foreign_copy("cudaMemcpyAsync", "dst", dst, count, kind);
+    if (kind == cudaMemcpyDefault &&
+        !fg_pool_range_is_fake(dst, count) && !fg_pool_is_fake(src))
+        return fg_refuse_foreign_copy("cudaMemcpyAsync", "dst", dst, count, kind);
     fg_simulate_memcpy(count);
     memcpy(dst, src, count);
     return cudaSuccess;
@@ -173,6 +206,10 @@ cudaError_t cudaMemcpyAsync(void *dst, const void *src, size_t count, int kind,
 
 cudaError_t cudaMemcpyHtoD(void *dstDevice, const void *srcHost, size_t count)
 {
+    if (count == 0) return cudaSuccess;
+    if (!fg_pool_range_is_fake(dstDevice, count))
+        return fg_refuse_foreign_copy("cudaMemcpyHtoD", "dst", dstDevice, count,
+                                      cudaMemcpyHostToDevice);
     fg_simulate_memcpy(count);
     memcpy(dstDevice, srcHost, count);
     return cudaSuccess;
@@ -187,6 +224,10 @@ cudaError_t cudaMemcpyDtoH(void *dstHost, const void *srcDevice, size_t count)
 
 cudaError_t cudaMemcpyDtoD(void *dstDevice, const void *srcDevice, size_t count)
 {
+    if (count == 0) return cudaSuccess;
+    if (!fg_pool_range_is_fake(dstDevice, count))
+        return fg_refuse_foreign_copy("cudaMemcpyDtoD", "dst", dstDevice, count,
+                                      cudaMemcpyDeviceToDevice);
     fg_simulate_memcpy(count);
     memcpy(dstDevice, srcDevice, count);
     return cudaSuccess;
@@ -196,6 +237,10 @@ cudaError_t cudaMemcpyHtoDAsync(void *dstDevice, const void *srcHost, size_t cou
                                 cudaStream_t stream)
 {
     (void)stream;
+    if (count == 0) return cudaSuccess;
+    if (!fg_pool_range_is_fake(dstDevice, count))
+        return fg_refuse_foreign_copy("cudaMemcpyHtoDAsync", "dst", dstDevice, count,
+                                      cudaMemcpyHostToDevice);
     fg_simulate_memcpy(count);
     memcpy(dstDevice, srcHost, count);
     return cudaSuccess;

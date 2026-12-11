@@ -218,6 +218,24 @@ int fg_pool_is_fake(const void *p)
     return 0;
 }
 
+/* gpu-sim-9hvm: the copy APIs must reject a destination they cannot serve
+ * BEFORE dereferencing it.  fg_pool_is_fake answers only about the first byte;
+ * a copy that starts inside the pool and runs past its end still faults, so the
+ * whole [p, p+len) range is checked (with overflow). */
+int fg_pool_range_is_fake(const void *p, size_t len)
+{
+    if (!g_pools_inited || !g_pools || !p) return 0;
+    uintptr_t a = (uintptr_t)p;
+    if (len > UINTPTR_MAX - a) return 0;          /* wraps: cannot be a pool range */
+    for (int i = 0; i < fg_cfg()->num_devices; i++) {
+        struct fg_pool *q = &g_pools[i];
+        if (!q || !q->base) continue;
+        uintptr_t b = (uintptr_t)q->base;
+        if (a >= b && a + len <= b + q->cap) return 1;
+    }
+    return 0;
+}
+
 /* ---- opaque handle registry --------------------------------------------- */
 
 fg_handle_t *fg_handle_make(int kind)
