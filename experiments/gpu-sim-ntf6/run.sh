@@ -52,8 +52,8 @@ SHADOW="$B/shadow"
 mkdir -p "$B" "$SHADOW"
 
 log() { echo "$*"; }
-# Paths in the COMMITTED log must not name a prunable worktree: the lab harness
-# (and the 9hvm pre-submit) refuses an artifact containing .lab/wt.  Emit <tree>.
+# (and the 9hvm pre-submit) refuses an artifact that cites the prunable worktree.
+# Emit <tree>, never its path.
 tree_tok() { printf '<tree>%s' "${1#"$root"}"; }
 scrub() { sed "s|$root|<tree>|g"; }
 fail() { log "S2A FAIL: $*"; exit 1; }
