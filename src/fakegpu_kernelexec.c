@@ -29,20 +29,64 @@
 #include "fakegpu.h"
 
 #include <dlfcn.h>
+#include <pthread.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <errno.h>
+#include <time.h>
 
 /* Pinned to the shipped library's build string. KernelExecTest asserts this
  * matches what libnccl.so.2 reports, so a wheel bump fails the build's tests
  * instead of silently re-keying every entry. */
 #define FG_NCCL_BUILD_STRING "NCCL version 2.32.6+cuda13.5"
 
-/* NCCL's collective kernel symbols all carry this prefix (src/device/generate.py:
+/* NCCL's collective kernel symbols carry this identifier (src/device/generate.py:
  * ncclDevKernel_<Coll>_<type>_<ALGO>_<PROTO>). Anything else is another
- * library's kernel and keeps today's timing-only behaviour. */
+ * library's kernel and keeps today's timing-only behaviour.
+ *
+ * BUT the string that ARRIVES is C++-mangled, because the kernel is a template
+ * instantiation: the 2-rank arm hands us
+ *   _Z32ncclDevKernel_AllReduce_f32_RING24ncclDevKernelArgsStorageILm4096EE
+ * so a strncmp against the unmangled prefix misses it and the launch was
+ * handed to the REAL driver -- in STRICT mode, whose whole purpose is to refuse
+ * what we do not understand (reviewer's probe, 2026-12-11: strict+mangled ->
+ * NOT refused). Both forms are now recognised, and the mangled form is
+ * validated rather than strstr'd: "_Z" + a length + an identifier of exactly
+ * that length, so a non-NCCL symbol containing the text cannot claim to be one. */
 #define FG_NCCL_KERNEL_PREFIX "ncclDevKernel_"
+
+static int fg_is_nccl_kernel(const char *name)
+{
+    const char *p;
+    long len = 0, i;
+
+    if (!name) return 0;
+    if (strncmp(name, FG_NCCL_KERNEL_PREFIX, strlen(FG_NCCL_KERNEL_PREFIX)) == 0)
+        return 1;
+    if (name[0] != '_' || name[1] != 'Z') return 0;
+    p = name + 2;
+    if (*p < '1' || *p > '9') return 0;          /* no length, so no identifier */
+    while (*p >= '0' && *p <= '9') {
+        len = len * 10 + (*p - '0');
+        if (len > 4096) return 0;                 /* nonsense, not a symbol */
+        p++;
+    }
+    if (len < (long)strlen(FG_NCCL_KERNEL_PREFIX)) return 0;
+    if (strncmp(p, FG_NCCL_KERNEL_PREFIX, strlen(FG_NCCL_KERNEL_PREFIX)) != 0)
+        return 0;
+    /* The identifier is `len` characters; after it comes the parameter list.
+     * Requiring identifier characters up to that point keeps a hand-written or
+     * other-library name from being claimed by the prefix alone. */
+    for (i = 0; i < len; i++) {
+        char c = p[i];
+        if (!((c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') ||
+              (c >= 'a' && c <= 'z') || c == '_'))
+            return 0;
+    }
+    return p[len] != '\0';                       /* a bare identifier is not a kernel */
+}
 
 /* Bounds for the synthetic probe: 1 MiB of floats. A pinned, small bound is the
  * point — the probe exists to prove the path, not to be a general memset. */
@@ -199,6 +243,43 @@ static int g_xfer_state;              /* 0 = untried, 1 = ok, -1 = none */
  * is what a kernel launched there would see. */
 static void *g_launch_stream;
 
+/* A stream synchronise has no timeout, so a stream that cannot complete would
+ * hang the app INSIDE our interposer and look exactly like a NCCL deadlock. The
+ * wait is not abandoned (abandoning it would forward a launch whose inputs we
+ * never read, i.e. answer wrong while looking fine); it is ANNOUNCED, with the
+ * launch name, the stream and the elapsed seconds, and the message says who is
+ * waiting. Threshold is generous on purpose: a modelled launch is microseconds,
+ * so 5 s means something is genuinely stuck. */
+#define FG_SYNC_WARN_SECS 5
+static const char *g_launch_name;
+static pthread_mutex_t g_sync_mu = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t g_sync_cv = PTHREAD_COND_INITIALIZER;
+static int g_sync_done;
+
+static void *sync_watchdog(void *unused)
+{
+    struct timespec ts;
+    (void)unused;
+
+    clock_gettime(CLOCK_REALTIME, &ts);
+    ts.tv_sec += FG_SYNC_WARN_SECS;
+    pthread_mutex_lock(&g_sync_mu);
+    while (!g_sync_done) {
+        if (pthread_cond_timedwait(&g_sync_cv, &g_sync_mu, &ts) == ETIMEDOUT) {
+            if (!g_sync_done)
+                fprintf(stderr, "FG-KERNEL-SYNC-SLOW: the INTERPOSER (not NCCL) has "
+                                "been waiting %d s for launch %s on stream %p; the "
+                                "launch is stream-synchronous by design (see "
+                                "docs/interposer-semantics.md)\n",
+                        FG_SYNC_WARN_SECS, g_launch_name ? g_launch_name : "(unnamed)",
+                        g_launch_stream);
+            break;
+        }
+    }
+    pthread_mutex_unlock(&g_sync_mu);
+    return NULL;
+}
+
 /* The device comm and the peer conns are built by ASYNC copies on NCCL's own
  * streams (init.cc:847, transport.cc:252/275). Reading them behind that work is
  * what produced the all-zero peers; the launch-stream read is the ordering that
@@ -254,9 +335,38 @@ static int fg_dev_read(void *dst, const void *src, size_t n)
     if (!xfer_ready()) return 1;
     /* On the launch stream when there is one: this is the only ordering that
      * matches what the kernel will observe. */
+    if (getenv("FAKEGPU_KERNELEXEC_TRACE"))
+        fprintf(stderr, "FG-KERNEL-XFER: stream=%p dtohasync=%p streamsync=%p "
+                        "path=%s\n", g_launch_stream, (void *)g_dtohasync,
+                (void *)g_streamsync,
+                (g_launch_stream && g_dtohasync && g_streamsync) ? "async+sync" : "sync");
     if (g_launch_stream && g_dtohasync && g_streamsync) {
-        if (g_dtohasync(dst, src, n, g_launch_stream) != 0) return 1;
-        return g_streamsync(g_launch_stream) == 0 ? 0 : 1;
+        pthread_t tid;
+        CUresult rc;
+        int watched;
+
+        /* The watchdog covers the WHOLE read: on this driver the async copy
+         * itself can block when the stream is (the copy is ordered behind the
+         * stream's own work), so waiting only around cuStreamSynchronize would
+         * watch the cheap part of the wait and miss the expensive one. */
+        pthread_mutex_lock(&g_sync_mu);
+        g_sync_done = 0;
+        pthread_mutex_unlock(&g_sync_mu);
+        watched = pthread_create(&tid, NULL, sync_watchdog, NULL) == 0;
+        if (!watched)
+            fprintf(stderr, "FG-KERNEL-SYNC-WATCHDOG-UNAVAILABLE: the interposer "
+                            "cannot watch its own wait; a hang here will look like a "
+                            "deadlock elsewhere\n");
+        rc = g_dtohasync(dst, src, n, g_launch_stream);
+        if (rc == 0) rc = g_streamsync(g_launch_stream);
+        if (watched) {
+            pthread_mutex_lock(&g_sync_mu);
+            g_sync_done = 1;
+            pthread_cond_signal(&g_sync_cv);
+            pthread_mutex_unlock(&g_sync_mu);
+            pthread_join(tid, NULL);
+        }
+        return rc == 0 ? 0 : 1;
     }
     return g_dtoh(dst, src, n) == 0 ? 0 : 1;
 }
@@ -496,28 +606,29 @@ static int kexec_dispatch(const char *name, void **params, void **extra)
     for (e = fg_kernels_pinned; e->name; e++)
         if (strcmp(e->name, name) == 0)
             return e->run(params) == 0 ? FG_KEXEC_EXECUTED : FG_KEXEC_REFUSED;
-    if (strstr(name, FG_NCCL_KERNEL_PREFIX) != NULL) {
+    if (fg_is_nccl_kernel(name)) {
         struct fg_nccl_view v;
         int decoded;
 
-        /* Decode what the launch actually carries BEFORE the mode decides
-         * anything: the decode is evidence, and exploration runs (non-strict,
-         * the default) are exactly where the table gets filled in. A decode
-         * failure is a REFUSAL even in the permissive mode -- the layout table
-         * is the only thing standing between this file and a write through the
-         * wrong pointer, so "could not decode" must never look like "not ours". */
+        /* Decode first: it is evidence, and exploration runs (non-strict, the
+         * default) are where the table gets filled in. The MODE then decides
+         * what to do about it. Under strict, a name we cannot decode is
+         * REFUSED -- never forwarded to the real driver, which for a NCCL
+         * kernel would mean executing it against addresses it was not given.
+         * Non-strict keeps today's forward-but-name-it behaviour, because that
+         * is how the enumeration is discovered in the first place. */
         decoded = nccl_view(name, params, extra, &v) == 0;
-        if (!decoded) {
-            g_last_unknown = name;
-            return FG_KEXEC_REFUSED;
-        }
-        if (dump_enabled()) {
+        if (decoded && dump_enabled()) {
             const char *lv = getenv("FAKEGPU_KERNELEXEC_DUMP");
             nccl_dump(name, &v);
             if (lv && strcmp(lv, "2") == 0) nccl_raw_dump(&v);
         }
         seen_record(name);
         if (!strict_mode()) return FG_KEXEC_NOT_OURS; /* today's behaviour, but named */
+        if (!decoded) {
+            g_last_unknown = name;
+            return FG_KEXEC_REFUSED;
+        }
         g_last_unknown = name;
         fprintf(stderr, "FG-KERNEL-UNKNOWN: %s is not in the pinned table for %s; "
                         "refusing to time it silently (a timed no-op answers wrong)\n",
@@ -533,8 +644,10 @@ int fg_kernel_exec_ex(const char *name, void **params, void **extra,
     int rc;
 
     g_launch_stream = stream;
+    g_launch_name = name;
     rc = kexec_dispatch(name, params, extra);
     g_launch_stream = NULL;
+    g_launch_name = NULL;
     return rc;
 }
 

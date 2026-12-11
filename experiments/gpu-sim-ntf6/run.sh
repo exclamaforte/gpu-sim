@@ -45,14 +45,46 @@ if [[ -z "${S2A_TEE:-}" ]]; then
     exit "$rc"
 fi
 
+# ------------------------------------------------------- 0. provenance gate ----
+# This record must name the tree that PRODUCED it. The first version printed
+# `git rev-parse --short HEAD` from a dirty tree and was committed afterwards, so
+# the committed log named the PARENT commit -- an artifact citing a tree that did
+# not produce it, the same defect that has bitten this lab twice.
+#
+# The fix is structural: refuse to run from a dirty tree (anything but this
+# script's own two outputs), record HEAD and the porcelain snapshot, and commit
+# the regenerated artifacts in an ARTIFACT-ONLY commit. That makes the provenance
+# checkable after the fact:
+#     git diff <recorded HEAD>..<artifact commit> -- src include Makefile scripts
+# must be empty. If it is not, the record and the code disagree and the record is
+# the one that is wrong.
+#
+# output.log/metrics.json are excluded from the gate because the run rewrites
+# them; every other tracked change (a modified .c, an uncommitted Makefile edit)
+# makes the artifact a description of a tree that does not exist anywhere.
+head_sha=$(git -C "$root" rev-parse HEAD)
+dirty=$(git -C "$root" status --porcelain --untracked-files=no \
+        | grep -v -E '^(..) experiments/gpu-sim-ntf6/(output\.log|metrics\.json)$' || true)
+if [[ -n "$dirty" ]]; then
+    echo "S2A REFUSED: the tree is dirty, so any artifact written now would name" >&2
+    echo "              HEAD=$head_sha and describe content that is not in it:" >&2
+    echo "$dirty" | sed 's/^/    /' >&2
+    echo "              Commit (or revert) the above, then re-run. Artifacts are" >&2
+    echo "              committed in an artifact-only commit after this run." >&2
+    exit 1
+fi
+
 log "=== gpu-sim-ntf6 S2a: libcuda forwarder controls ==="
-log "branch: $(git -C "$root" rev-parse --abbrev-ref HEAD) @ $(git -C "$root" rev-parse --short HEAD)"
+log "branch: $(git -C "$root" rev-parse --abbrev-ref HEAD) @ $head_sha"
+log "tree: CLEAN at start (only this script's own outputs may differ; see the"
+log "      provenance gate in run.sh and the artifact-only commit that follows)"
 log ""
 
 # ---------------------------------------------------------------- 1. build ----
 log "--- 1. build"
-( cd "$root" && CUDA_VISIBLE_DEVICES= make -s libfgcudaforward.so ) \
-    || fail "make libfgcudaforward.so"
+( cd "$root" && CUDA_VISIBLE_DEVICES= make -s libfgcudaforward.so libfakegpu.so \
+      libfakecuda.so libfakenccl.so ) \
+    || fail "make (the shim and the fake runtime it resolves fg_kernel_exec from)"
 [[ -f "$root/libfgcudaforward.so" ]] || fail "libfgcudaforward.so missing after make"
 log "shim: $root/libfgcudaforward.so sha256=$(sha256sum "$root/libfgcudaforward.so" | cut -d' ' -f1)"
 ln -sfn "$root/libfgcudaforward.so" "$SHADOW/libcuda.so.1"
@@ -106,6 +138,31 @@ grep -q 'case4 .* NO-ENTRY$' "$B/subst.log" || fail "case4: version without entr
 grep -q 'case5 .* SUBSTITUTED-V2$' "$B/subst.log" || fail "case5: v2 entry point of cuGetProcAddress was not substituted"
 grep -q 'FG-PROC-ADDRESS-DECLINED: cuLaunchHostFunc' "$B/subst.log" \
     || fail "the decline was not announced by name"
+
+# ------------------------------------------ 3b. stream-ordering model semantics ----
+# docs/interposer-semantics.md claims the intercepted launch is STREAM-ordered,
+# not device-flushed, and that its wait is bounded and announced. Both claims are
+# measurable, so both are measured here; a semantics document with no control is
+# a wish.
+log ""
+log "--- 3b. stream ordering vs a device-wide flush, and the bounded wait"
+cc -O2 -Wall -Wextra -o "$B/stream_order_probe" "$EXP/stream_order_probe.c" -ldl \
+    || fail "build stream_order_probe"
+"$B/stream_order_probe" "$root/libfakegpu.so" > "$B/stream_order.log" 2>&1 \
+    || fail "stream_order_probe (see $B/stream_order.log)"
+grep -E '^phase' "$B/stream_order.log" | sed 's/^/stream | /'
+grep -q 'phaseA .*rank=7 (want rank=7)' "$B/stream_order.log" \
+    || fail "phaseA: a same-stream copy was not visible to the launch"
+grep -q 'phaseB .*rank=5 .*(want rank=5)' "$B/stream_order.log" \
+    || fail "phaseB: a DIFFERENT stream saw pending work (global flush, not stream ordering)"
+grep -q 'phaseC .*rank=7 (want rank=7)' "$B/stream_order.log" \
+    || fail "phaseC: the stream's own copy never became visible"
+grep -q 'phaseD .*WARNED' "$B/stream_order.log" \
+    || fail "phaseD: a launch blocked 7 s on its stream produced no warning"
+grep -q 'the INTERPOSER (not NCCL)' "$B/stream_order.log" \
+    || fail "phaseD: the warning does not say the INTERPOSER is waiting"
+grep -q '^RESULT: PASS' "$B/stream_order.log" || fail "stream_order_probe did not PASS"
+log "ASSERT ok: stream-scoped reads (not a device flush) and a bounded, attributed wait"
 
 # ----------------------------------------------- 4. real torch matmul control ----
 log ""
@@ -179,6 +236,8 @@ log "ASSERT ok: the launch is enumerated and the arm's failure is unchanged"
 cat > "$EXP/metrics.json" <<JSON
 {
   "stage": "S2a",
+  "git_head": "$head_sha",
+  "git_tree_clean_at_start": true,
   "driver_version_real": $real_ver,
   "driver_version_shim": $shim_ver,
   "driver_version_shim_v1": $shim_v1,
@@ -187,6 +246,8 @@ cat > "$EXP/metrics.json" <<JSON
   "shim_symbols_missing": $missing,
   "shim_symbols_forwarded": $forwarded,
   "substitution_gate": "PASS",
+  "model_semantics": "launch is stream-synchronous (docs/interposer-semantics.md); overlap with other streams not modelled; wait announced after 5 s",
+  "stream_ordering_control": "PASS",
   "matmul_b_sum_real": $real_sum,
   "matmul_b_sum_shim": $shim_sum,
   "matmul_equal_cpu_real": "$real_eq",

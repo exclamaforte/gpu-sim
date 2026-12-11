@@ -1075,7 +1075,6 @@ cudaError_t cuLaunchKernel(CUfunction f,
 {
     const char *kernel_name;
     int kx;
-    (void)stream; (void)extra;
     {
         cudaError_t v = fg_validate_launch(gridX, gridY, gridZ,
                                            blockX, blockY, blockZ, sharedMem);
@@ -1086,7 +1085,11 @@ cudaError_t cuLaunchKernel(CUfunction f,
      * defect, not a boundary. An unknown ncclDevKernel_* is refused and named
      * rather than timed, because a timed no-op answers wrong while looking fine. */
     kernel_name = fg_handle_find_name(f);
-    kx = fg_kernel_exec(kernel_name, kernelParams);
+    /* gpu-sim-ntf6 S2: the stream and the param BUFFER go through as well. NCCL
+     * launches with CU_LAUNCH_PARAM_BUFFER (enqueue.cc:1963), so a driver entry
+     * that drops `extra` hands the executor NULL arguments on exactly the
+     * launches this bead exists for -- the same defect the shim had. */
+    kx = fg_kernel_exec_ex(kernel_name, kernelParams, extra, stream);
     if (kx == FG_KEXEC_UNKNOWN) return (cudaError_t)cudaErrorNotFound;
     if (kx == FG_KEXEC_REFUSED) return (cudaError_t)cudaErrorInvalidValue;
     /* Executed (EXECUTED) or not ours (NOT_OURS): the modelled launch latency is
