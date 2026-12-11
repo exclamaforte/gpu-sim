@@ -5,13 +5,13 @@
   "queue": "The record path is measure.json's declared mode: the whole run is submitted through scripts/gpu_run.sh (--max-runtime 10m), so the GPU arms run INSIDE the queued job below. Running run.sh directly is a development convenience and its log is not the artifact.",
   "jobs": [
     {
-      "job_id": "20261211t184853-0a1315c0",
+      "job_id": "20261211t190403-a9d7ab15",
       "what": "the record run: the whole run.sh (builds, forwarder arm, vdev N=20 arm, byte accounting, wire-corruption controls, torch.distributed 2 and 8 ranks, two-heap probe) at the code_sha the artifacts name, submitted by scripts/gpu_run.sh 10m from experiments/gpu-sim-ntf6",
       "command": "bash run.sh",
       "exit_code": 0,
       "log": "experiments/gpu-sim-ntf6/output.log",
       "job_record_sanitized": "the store record's absolute worktree paths are replaced with <tree> so the artifact survives the land's prune; job_record_sha256 covers THIS copy",
-      "job_record_sha256": "52f1018ef779812b9a5c1dfe110172deab2f7b1f20b9c4dba75a9818fe0c7880",
+      "job_record_sha256": "29fb8daaf3d6783a4026fecc010563af7eec7b0f83ad66bde658328ec804cc78",
       "job_record": {
         "attempts": 1,
         "canceled": false,
@@ -19,26 +19,26 @@
           "bash",
           "experiments/gpu-sim-ntf6/run.sh"
         ],
-        "command_pid": 3989569,
-        "created_at": "2026-12-11T18:48:53+00:00",
+        "command_pid": 671113,
+        "created_at": "2026-12-11T19:04:03+00:00",
         "cwd": "<tree>",
-        "description": "ntf6: record regeneration at 46340e2b",
+        "description": "ntf6: record regeneration at 768fbef0",
         "exit_code": 0,
-        "finished_at": "2026-12-11T18:52:40+00:00",
+        "finished_at": "2026-12-11T19:05:28+00:00",
         "gpu_index": "0",
-        "id": "20261211t184853-0a1315c0",
+        "id": "20261211t190403-a9d7ab15",
         "inbox_key": "lab-gpu-sim-implementer",
         "kill_after_seconds": 30.0,
         "kill_reason": null,
         "lab": "gpu-sim",
-        "log": "/home/gabe/.local/state/gpqueue/jobs/20261211t184853-0a1315c0.log",
+        "log": "/home/gabe/.local/state/gpqueue/jobs/20261211t190403-a9d7ab15.log",
         "max_memory_bytes": 15449354240,
         "max_runtime_seconds": 600.0,
-        "mean_gpu_util": 1.3888888888888888,
+        "mean_gpu_util": 1.9375,
         "min_gpu_util": 10.0,
         "min_gpu_util_source": "policy",
         "oom_killed": false,
-        "peak_gpu_mem_mb": 8140.0,
+        "peak_gpu_mem_mb": 2402.0,
         "preempt_count": 0,
         "preempt_grace_expired": false,
         "preempt_requested_at": null,
@@ -48,8 +48,8 @@
         "recovery_count": 0,
         "resume_next": false,
         "signal": null,
-        "started_at": "2026-12-11T18:51:07+00:00",
-        "starting_at": "2026-12-11T18:51:07+00:00",
+        "started_at": "2026-12-11T19:04:03+00:00",
+        "starting_at": "2026-12-11T19:04:03+00:00",
         "state": "finished",
         "submitter": {
           "agent": "pi",
@@ -57,9 +57,9 @@
           "cwd": "<tree>"
         },
         "timed_out": false,
-        "tmpdir": "/home/gabe/.local/state/gpqueue/tmp/20261211t184853-0a1315c0",
+        "tmpdir": "/home/gabe/.local/state/gpqueue/tmp/20261211t190403-a9d7ab15",
         "underuse_grace_seconds": 300.0,
-        "worker_pid": 3989357
+        "worker_pid": 671074
       }
     }
   ],

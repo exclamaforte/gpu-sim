@@ -1,5 +1,5 @@
 === gpu-sim-ntf6 S2a: libcuda forwarder controls ===
-branch: lab/gpu-sim-ntf6 @ 46340e2bb1682ebaeb3bad528977fffe97e65234 (code_sha: the last commit touching anything outside this experiment's generated files; stable across the artifact-only commit)
+branch: lab/gpu-sim-ntf6 @ 768fbef057168b1c4f67d8b5d91370440ccdd275 (code_sha: the last commit touching anything outside this experiment's generated files; stable across the artifact-only commit)
 tree: CLEAN at start (only this script's own outputs may differ; see the
       provenance gate in run.sh and the artifact-only commit that follows)
 
@@ -119,7 +119,7 @@ runtime copies observed in the forwarder arm (rank0): 2
 arm | FG-RT-COPY: cudaMemcpy dst=0x<addr> bytes=4194304 kind=1 dst_is_fake=1
 arm | FG-RT-COPY: cudaMemcpy dst=0x<addr> bytes=4194304 kind=2 dst_is_fake=0
 two-heap: fake-pool copy -> COPIED-CORRECTLY; foreign (real device) copy -> REFUSED
-ASSERT ok: the fake runtime REFUSES a foreign destination (REFUSED), and the landed gpu-sim-9hvm fix 93df3acc is an ancestor of code_sha 46340e2bb1682ebaeb3bad528977fffe97e65234 -- the claim and the tip agree
+ASSERT ok: the fake runtime REFUSES a foreign destination (REFUSED), and the landed gpu-sim-9hvm fix 93df3acc is an ancestor of code_sha 768fbef057168b1c4f67d8b5d91370440ccdd275 -- the claim and the tip agree
 
 --- 5d. wire load-bearing: one flipped byte per data record, each direction
 corrupt rank1 sends: bad=8/4 flips=0/16 bytes_sent=8389632/8389632
