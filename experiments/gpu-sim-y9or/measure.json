@@ -1,0 +1,7 @@
+{
+  "command": ["bash", "run.sh"],
+  "gpu": false,
+  "wall_bound_s": 600,
+  "outputs": ["metrics.json", "output.log"],
+  "note": "CPU-only: 10 real allreduces through libfakenccl.so (the ae2v probe) with identical calendar parameters -- 5 on an idle host, 5 with six busy loops holding the 2-CPU cgroup quota. Declared mode runs run.sh directly; the pre-submit's re-execution must reproduce metrics.json and output.log byte-identically at the same code_sha. Wall and calibration SECONDS are host observations and are deliberately NOT in the record (they would differ on every run); the record holds the assertions and their bounds, and the measured values go to the bead comment (the ntf6 S4 precedent)."
+}

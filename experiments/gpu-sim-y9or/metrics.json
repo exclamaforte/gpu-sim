@@ -1,0 +1,95 @@
+{
+  "bead": "gpu-sim-y9or",
+  "calendar_params": {
+    "arms": "idle | every core saturated by a busy loop",
+    "bytes": 50438144,
+    "count": 12609536,
+    "mode": "analytical",
+    "nranks": 8,
+    "runs_per_arm": 5,
+    "spec": "specs/b300_8x8.json (byte-identical copy in both arms)",
+    "spec_sha256_16": "ad94212d17d152c3"
+  },
+  "cpu_load_control": {
+    "assertion": "calibration loop >= 2.00x slower under load",
+    "cgroup_cpus": 2,
+    "cores_saturated": 6,
+    "passed": true
+  },
+  "epic_clause": "7q3w clause 3: timing comes from the fabric calendar and is independent of the wall clock",
+  "finding": "7q3w clause 3 -- timing comes from the fabric calendar and is independent of the wall clock -- is measured, not assumed: 10 real allreduces through libfakenccl.so with identical calendar parameters (spec sha256 ad94212d17d152c3, count 12609536, 8 ranks, mode analytical) modelled 0.001835 s in EVERY run, on an idle host and with 6 busy loops holding a 2-CPU cgroup quota, where the observed wall clock grew by a measured margin >= 1.50x and a CPU calibration loop by >= 2.00x. The modelled number does not read the host clock; if it did, it could not be byte-identical under load.",
+  "gate": "none -- the pre-submit gate is requested for this record; no gate run is claimed by it",
+  "git_head": "9959657e53104f828384610bd1562362b406d72d",
+  "modelled_identical_across_arms": true,
+  "modelled_predicted_s": 0.00183533504,
+  "modelled_s": 0.00183533,
+  "modelled_us": 1835.33,
+  "negative_control": "the same arm on the LEGACY table is not run: this asserts the CALENDAR's independence, and the legacy table is a different code path (hkkh prices it).",
+  "runs": [
+    {
+      "arm": "idle",
+      "enforced_s": 0.00183533,
+      "predicted_s": 0.00183533504,
+      "rc": 0
+    },
+    {
+      "arm": "idle",
+      "enforced_s": 0.00183533,
+      "predicted_s": 0.00183533504,
+      "rc": 0
+    },
+    {
+      "arm": "idle",
+      "enforced_s": 0.00183533,
+      "predicted_s": 0.00183533504,
+      "rc": 0
+    },
+    {
+      "arm": "idle",
+      "enforced_s": 0.00183533,
+      "predicted_s": 0.00183533504,
+      "rc": 0
+    },
+    {
+      "arm": "idle",
+      "enforced_s": 0.00183533,
+      "predicted_s": 0.00183533504,
+      "rc": 0
+    },
+    {
+      "arm": "loaded",
+      "enforced_s": 0.00183533,
+      "predicted_s": 0.00183533504,
+      "rc": 0
+    },
+    {
+      "arm": "loaded",
+      "enforced_s": 0.00183533,
+      "predicted_s": 0.00183533504,
+      "rc": 0
+    },
+    {
+      "arm": "loaded",
+      "enforced_s": 0.00183533,
+      "predicted_s": 0.00183533504,
+      "rc": 0
+    },
+    {
+      "arm": "loaded",
+      "enforced_s": 0.00183533,
+      "predicted_s": 0.00183533504,
+      "rc": 0
+    },
+    {
+      "arm": "loaded",
+      "enforced_s": 0.00183533,
+      "predicted_s": 0.00183533504,
+      "rc": 0
+    }
+  ],
+  "wall_control": {
+    "assertion": "loaded arm wall >= 1.50x idle",
+    "passed": true,
+    "values_are_host_observations": "the seconds and the measured ratio are in the bead comment, not in the record"
+  }
+}
