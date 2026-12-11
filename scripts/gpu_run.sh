@@ -60,23 +60,11 @@ gpu_run_preflight() {
 }
 
 # /dev/shm preflight (gpu-sim-e5w2): refuse if tmpfs is exhausted.
-#
-# The preflight is resolved from THIS script's directory, not the caller's cwd:
-# invoked from an experiment directory (the declared measure.json mode runs
-# `bash ../../scripts/gpu_run.sh ...`), the old relative path did not exist, so
-# python exited 2 and the wrapper reported "/dev/shm exhausted" for a missing
-# file -- a failure that named the wrong case (measured 2026-12-11 while the
-# tmpfs was at 0%).  A preflight that cannot be RUN is not a full tmpfs.
 gpu_shm_preflight() {
-    local preflight
-    preflight="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/shm_preflight.py"
-    python3 "$preflight" --dir /dev/shm --threshold "${SHM_THRESHOLD_PCT:-80}" >/dev/null 2>&1
+    python3 scripts/shm_preflight.py --dir /dev/shm --threshold "${SHM_THRESHOLD_PCT:-80}" >/dev/null 2>&1
     local rc=$?
-    if [ "$rc" -eq 1 ]; then
-        echo "gpu_run: refusing to start: /dev/shm exhausted (shm_preflight exited 1, see $preflight)." >&2
-        exit 2
-    elif [ "$rc" -ne 0 ]; then
-        echo "gpu_run: refusing to start: the /dev/shm preflight could not run ($preflight exited $rc from $(pwd)); this is not an exhausted tmpfs." >&2
+    if [ "$rc" -ne 0 ]; then
+        echo "gpu_run: refusing to start: /dev/shm exhausted (see shm_preflight)." >&2
         exit 2
     fi
 }
