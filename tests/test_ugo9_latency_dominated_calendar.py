@@ -158,17 +158,41 @@ def test_small_message_takes_the_serialised_branch():
                 rec["enforced_s"], serialised, bw, pipelined))
 
 
-def test_bandwidth_dominated_rows_stay_pipelined():
-    """gj6k's regime is untouched: 50.4 MB at 100 Gb/s is still 2*alpha+2*steps*hop."""
+def test_bandwidth_dominated_rows_charge_every_hop():
+    """xyy1: the ring phase pays steps*(alpha+hop_s) in BOTH regimes.
+
+    The retired form (alpha + steps*hop_s, what gj6k's arm used to pin) charged
+    ONE alpha here, short by (steps-1)*alpha per phase -- 60.0 us = 3.27% at this
+    regime -- and it made the price JUMP 75% at hop_s == alpha.  This arm is the
+    pin the plant (ugo9_missing_switch) kills: restoring the branch sends both
+    times back to the pipelined form, which this arm must reject.
+    """
     rec, meta = _run_once(100.0, COUNTS_BIG, tag="-big")
     serialised, pipelined = _forms(meta, COUNTS_BIG)
-    assert abs(rec["predicted_s"] - pipelined) <= 0.01 * pipelined, (
-        "the analytical side left the pipelined branch at 50.4 MB")
-    assert abs(rec["enforced_s"] - pipelined) <= 0.01 * pipelined, (
-        "enforced {0:.6f}s != pipelined {1:.6f}s at 50.4 MB ({2:.2f}%): the "
-        "single-window reservation must not move in the bandwidth-dominated "
-        "regime".format(rec["enforced_s"], pipelined,
-                        100.0 * abs(rec["enforced_s"] - pipelined) / pipelined))
-    assert abs(rec["enforced_s"] - serialised) > 0.01 * serialised, (
-        "the enforced time landed on the serialised form at 50.4 MB -- the switch "
-        "is firing in the wrong regime")
+    # The two forms must be distinguishable here, or the arm proves nothing.
+    assert serialised > 1.01 * pipelined, (
+        "the two forms are indistinguishable at this message size "
+        "({0:.6f}s vs {1:.6f}s): the arm would not see a restored branch"
+        .format(serialised, pipelined))
+    for side in ("predicted_s", "enforced_s"):
+        assert abs(rec[side] - serialised) <= 0.01 * serialised, (
+            "{0} is not the ring form steps*(alpha+hop) at 50.4 MB: {1:.6f}s vs "
+            "{2:.6f}s (the retired one-hop form would be {3:.6f}s)".format(
+                side, rec[side], serialised, pipelined))
+
+    # The bead's acceptance table, pinned where a re-score will see it: the
+    # committed record's two assertions and its continuity bound must hold, so a
+    # hand-edit or a model drift cannot quietly retire them.
+    doc = json.loads((REPO / "experiments" / "gpu-sim-xyy1" / "metrics.json").read_text())
+    assert doc["assert_monotone"]["holds"] is True, (
+        "the record's table is not monotone in hop_s: %r" % (doc["assert_monotone"],))
+    assert doc["assert_phase_ge_steps_alpha"]["holds"] is True, (
+        "a row is below steps*alpha: %r" % (doc["assert_phase_ge_steps_alpha"],))
+    assert doc["boundary"]["within_tolerance"] is True, (
+        "the boundary pair moves %.2f%% (> %.1f%%): a faster link predicts a slower"
+        " phase" % (doc["boundary"]["faster_link_is_slower_pct"],
+                    doc["boundary"]["tolerance_pct"]))
+    times = [r["allreduce_us_code"] for r in doc["rows"]]
+    assert times == sorted(times), "the record's allreduce times are not monotone: %r" % (times,)
+    assert min(r["phase_total_us_code"] for r in doc["rows"]) >= 35.0 - 1e-9, (
+        "the record has a phase below steps*alpha = 35.0 us")

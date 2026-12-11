@@ -135,11 +135,14 @@ def test_enforced_matches_the_pipelined_ring():
         alpha = m["latency_us"] * 1e-6
         rel = abs(rec["enforced_s"] - rec["predicted_s"]) / rec["predicted_s"]
         assert rel <= 0.05, f"{tag}: enforced {rec['enforced_s']:.6f} vs predicted {rec['predicted_s']:.6f} ({100*rel:.2f}%)"
-        absolute = 2.0 * (n - 1) / n * S / b + 2.0 * alpha
+        # xyy1: a ring phase pays steps*alpha of fill, not one alpha -- NCCL's
+        # T = 2(n-1)*alpha + 2(n-1)/n*S/B.  gj6k's one-alpha form was short by
+        # (steps-1)*alpha per phase: 60.0 us = 3.27% at this regime.
+        absolute = 2.0 * (n - 1) / n * S / b + 2.0 * (n - 1) * alpha
         rel_abs = abs(rec["enforced_s"] - absolute) / absolute
         assert rel_abs <= 0.01, (
-            f"{tag}: enforced {rec['enforced_s']:.6f}s != absolute {absolute:.6f}s "
-            f"(2*(n-1)/n*S/bw + 2*latency; {100*rel_abs:.2f}%)")
+            f"{tag}: enforced {rec['enforced_s']:.6f}s != ring form {absolute:.6f}s "
+            f"(2*(n-1)/n*S/bw + 2*(n-1)*latency; {100*rel_abs:.2f}%)")
 
     ratio = doubled["enforced_s"] / base["enforced_s"]
     assert ratio <= 0.55, f"ratio {ratio:.4f} > 0.55: the line rate did not reach the calendar"
