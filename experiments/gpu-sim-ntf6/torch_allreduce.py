@@ -17,6 +17,7 @@ Expected: SUM(1.0 from rank0, 2.0 from rank1) == 3.0 on BOTH ranks, exactly
 Prints one line the launcher parses; exits non-zero on any mismatch.
 """
 import os
+import resource
 import sys
 
 import torch
@@ -66,5 +67,6 @@ print(f"TORCH-ARM identity rank={rank} devices={count} name={name} "
       f"nccl_build={build_version} nccl_loaded={loaded_version}")
 print(f"TORCH-ARM ok rank={rank} world={world} n={n} value={first:.1f} "
       f"expected={expected:.1f} bad={bad} first16={[float(x) for x in v[:16]]}")
+print(f"TORCH-ARM rss rank={rank} maxrss_kb={resource.getrusage(resource.RUSAGE_SELF).ru_maxrss}")
 dist.destroy_process_group()
 sys.exit(0 if bad == 0 else 1)

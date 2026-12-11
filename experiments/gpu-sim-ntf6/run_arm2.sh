@@ -129,6 +129,9 @@ if [[ "${ARM_SHADOW:-forwarder}" == vdev ]]; then
     # the PI asked for the census and the wire, so ask NCCL for both.
     export NCCL_DEBUG="${NCCL_DEBUG:-INFO}"
 fi
-exec env ARM_N="${ARM_N:-1}" ARM_INNER="${ARM_INNER:-1}" NCCL_DEBUG="${NCCL_DEBUG:-WARN}" \
+# ARM_INNER is passed EMPTY when the caller did not set it: gpu_arm.sh treats an
+# empty value as "outer", so its committed N=20 determinism loop runs (ntf6 fix 4);
+# the controls that want a single iteration set ARM_N=1 ARM_INNER=1 explicitly.
+exec env ARM_N="${ARM_N:-1}" ARM_INNER="${ARM_INNER:-}" NCCL_DEBUG="${NCCL_DEBUG:-WARN}" \
     FGCUDAFORWARD="$shimdir" \
     GPU_SIM_ROOT="$root" bash "$patched"

@@ -464,6 +464,64 @@ CUresult CUDAAPI cuMemcpyHtoDAsync_v2(CUdeviceptr dst, const void *src, size_t n
     return real ? real(dst, src, n, st) : CUDA_ERROR_NOT_SUPPORTED;
 }
 
+/* ---- launch completion-status probe (gpu-sim-ntf6, PI 2026-12-11T12:13Z) -- *
+ * WHY: on the old arm the NCCL collective kernel is FORWARDED to the real
+ * driver (FG-LAUNCH-CENSUS forwarded=1) while the buffers it reads are
+ * fake-runtime addresses.  The open question is whether that kernel RAN and
+ * FAILED on those pointers -- a much stronger finding than 'the conns were
+ * never populated' -- or ran and wrote somewhere we are not looking.  The
+ * launch call itself returns success for an ASYNC fault, so ask the stream:
+ * cuStreamSynchronize returns the deferred error.  The stream handle itself is
+ * fake on this arm (the fake cudart allocated it), so a stream-sync rejection
+ * is itself the answer: the launch never reached the GPU.  Both results are
+ * printed, plus cuCtxSynchronize and cudaGetLastError for the context view.
+ * Off by default (FGCUDA_LAUNCH_STATUS=1 enables it for the old-arm run):
+ * synchronising every forwarded launch would serialise the matmul control,
+ * which does not need it. */
+typedef CUresult (CUDAAPI *pf_stream_sync_fn)(CUstream);
+typedef CUresult (CUDAAPI *pf_ctx_sync_fn)(void);
+typedef int (*pf_cuda_last_err_fn)(void);
+static unsigned long g_status_checked, g_status_failed;
+
+static const char *fg_status_name(CUresult r)
+{
+    switch ((int)r) {
+    case 0:   return "CUDA_SUCCESS";
+    case 1:   return "CUDA_ERROR_INVALID_VALUE";
+    case 400: return "CUDA_ERROR_INVALID_HANDLE";
+    case 700: return "CUDA_ERROR_ILLEGAL_ADDRESS";
+    case 701: return "CUDA_ERROR_LAUNCH_OUT_OF_RESOURCES";
+    case 719: return "CUDA_ERROR_LAUNCH_FAILED";
+    default:  return "CUDA_ERROR_OTHER";
+    }
+}
+
+static void launch_status_check(CUstream st, const char *via, CUresult launch_rc)
+{
+    pf_stream_sync_fn ssync;
+    pf_ctx_sync_fn csync;
+    pf_cuda_last_err_fn clast;
+    CUresult src = CUDA_ERROR_NOT_SUPPORTED;
+    CUresult crc = CUDA_ERROR_NOT_SUPPORTED;
+    int cl = -1;
+
+    if (!getenv("FGCUDA_LAUNCH_STATUS")) return;
+    ssync = (pf_stream_sync_fn)real_sym_quiet("cuStreamSynchronize");
+    csync = (pf_ctx_sync_fn)real_sym_quiet("cuCtxSynchronize");
+    clast = (pf_cuda_last_err_fn)dlsym(RTLD_DEFAULT, "cudaGetLastError");
+    if (ssync) src = ssync(st);
+    if (csync) crc = csync();
+    if (clast) cl = clast();
+    g_status_checked++;
+    if (launch_rc != CUDA_SUCCESS || src != CUDA_SUCCESS || crc != CUDA_SUCCESS)
+        g_status_failed++;
+    fprintf(stderr, "FG-KERNEL-STATUS: via=%s launch_rc=%d (%s) "
+                    "stream_sync_rc=%d (%s) ctx_sync_rc=%d (%s) "
+                    "cuda_last_error=%d\n",
+            via, (int)launch_rc, fg_status_name(launch_rc),
+            (int)src, fg_status_name(src), (int)crc, fg_status_name(crc), cl);
+}
+
 struct fg_wrap_variant { const char *ref; void *fn; };
 struct fg_wrap {
     const char *name;
@@ -627,7 +685,12 @@ CUresult CUDAAPI cuLaunchKernel(CUfunction f, unsigned int gx, unsigned int gy,
     if (launch_decide(f, kernelParams, extra, st, &out, "cuLaunchKernel")) return out;
     REAL_OR_FAIL(pf_launch, real, "cuLaunchKernel", CUDA_ERROR_NOT_SUPPORTED);
     g_launch_forwarded++;
-    return real(f, gx, gy, gz, bx, by, bz, shmem, st, kernelParams, extra);
+    {
+        CUresult real_rc = real(f, gx, gy, gz, bx, by, bz, shmem, st, kernelParams,
+                                extra);
+        launch_status_check(st, "cuLaunchKernel", real_rc);
+        return real_rc;
+    }
 }
 
 static CUresult CUDAAPI fg_launch_kernel_ptsz(CUfunction f, unsigned int gx,
@@ -643,7 +706,12 @@ static CUresult CUDAAPI fg_launch_kernel_ptsz(CUfunction f, unsigned int gx,
     REAL_OR_FAIL(pf_launch_ptsz, real, "cuLaunchKernel_ptsz",
                  CUDA_ERROR_NOT_SUPPORTED);
     g_launch_forwarded++;
-    return real(f, gx, gy, gz, bx, by, bz, shmem, st, kernelParams, extra);
+    {
+        CUresult real_rc = real(f, gx, gy, gz, bx, by, bz, shmem, st, kernelParams,
+                                extra);
+        launch_status_check(st, "cuLaunchKernel_ptsz", real_rc);
+        return real_rc;
+    }
 }
 
 CUresult CUDAAPI cuLaunchKernelEx(const CUlaunchConfig *cfg, CUfunction f,
@@ -655,7 +723,11 @@ CUresult CUDAAPI cuLaunchKernelEx(const CUlaunchConfig *cfg, CUfunction f,
                       "cuLaunchKernelEx")) return out;
     REAL_OR_FAIL(pf_launch_ex, real, "cuLaunchKernelEx", CUDA_ERROR_NOT_SUPPORTED);
     g_launch_forwarded++;
-    return real(cfg, f, kernelParams, extra);
+    {
+        CUresult real_rc = real(cfg, f, kernelParams, extra);
+        launch_status_check(cfg ? cfg->hStream : NULL, "cuLaunchKernelEx", real_rc);
+        return real_rc;
+    }
 }
 
 static CUresult CUDAAPI fg_launch_kernel_ex_ptsz(const CUlaunchConfig *cfg,
@@ -669,7 +741,11 @@ static CUresult CUDAAPI fg_launch_kernel_ex_ptsz(const CUlaunchConfig *cfg,
     REAL_OR_FAIL(pf_launch_ex_ptsz, real, "cuLaunchKernelEx_ptsz",
                  CUDA_ERROR_NOT_SUPPORTED);
     g_launch_forwarded++;
-    return real(cfg, f, kernelParams, extra);
+    {
+        CUresult real_rc = real(cfg, f, kernelParams, extra);
+        launch_status_check(cfg ? cfg->hStream : NULL, "cuLaunchKernelEx_ptsz", real_rc);
+        return real_rc;
+    }
 }
 
 CUresult CUDAAPI cuLaunchCooperativeKernel(CUfunction f, unsigned int gx,
@@ -838,6 +914,9 @@ __attribute__((destructor)) static void census_at_exit(void)
                 g_variants[i].sym, g_variants[i].count);
     fprintf(stderr, "FG-KERNEL-VARIANT-CENSUS: unhandled_launch_variants=%lu\n",
             g_unhandled);
+    if (g_status_checked)
+        fprintf(stderr, "FG-KERNEL-STATUS-CENSUS: checked=%lu failed=%lu\n",
+                g_status_checked, g_status_failed);
     if (g_real_path)
         fprintf(stderr, "FG-H2D-CENSUS: copies=%lu recorded=%d\n",
             g_h2d_total, g_h2d_used);

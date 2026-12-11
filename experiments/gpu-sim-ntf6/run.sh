@@ -148,6 +148,8 @@ CUDA_VISIBLE_DEVICES= LD_LIBRARY_PATH="$SHADOW" "$B/proc_substitution_probe" > "
 grep -E '^(case[0-9]|RESULT)' "$B/subst.log"
 grep -E 'FG-PROC-ADDRESS-(SUBSTITUTED|DECLINED)' "$B/subst.log" | sed 's/^/gate | /'
 grep -q '^RESULT: PASS failures=0$' "$B/subst.log" || fail "substitution probe did not PASS"
+subst_result=$(sed -n 's/^RESULT: \(.*\)$/\1/p' "$B/subst.log" | head -1)
+[[ -n "$subst_result" ]] || fail "the substitution probe printed no RESULT line to parse"
 grep -q 'case1 .* SUBSTITUTED$' "$B/subst.log" || fail "case1: cuLaunchKernel was not substituted"
 grep -q 'case2 .* DECLINED-REAL-POINTER$' "$B/subst.log" || fail "case2: differing entry point was not declined"
 grep -q 'case3 .* PASS-THROUGH$' "$B/subst.log" || fail "case3: unwrapped name was not passed through"
@@ -179,6 +181,8 @@ grep -q 'phaseD .*WARNED' "$B/stream_order.log" \
 grep -q 'the INTERPOSER (not NCCL)' "$B/stream_order.log" \
     || fail "phaseD: the warning does not say the INTERPOSER is waiting"
 grep -q '^RESULT: PASS' "$B/stream_order.log" || fail "stream_order_probe did not PASS"
+stream_result=$(sed -n 's/^RESULT: \(.*\)$/\1/p' "$B/stream_order.log" | head -1)
+[[ -n "$stream_result" ]] || fail "stream_order_probe printed no RESULT line to parse"
 log "ASSERT ok: stream-scoped reads (not a device flush) and a bounded, attributed wait"
 
 # ----------------------------------------------- 4. real torch matmul control ----
@@ -208,7 +212,7 @@ log "ASSERT ok: identical matmul through the shim, launches actually forwarded"
 # --------------------------------------------- 5. 2-rank NCCL kernel enumeration ----
 log ""
 log "--- 5. 2-rank NCCL arm: the launch path becomes visible"
-timeout 900 bash "$EXP/run_arm2.sh" > "$B/arm.log" 2>&1 || true   # the ARM is EXPECTED red
+FGCUDA_LAUNCH_STATUS=1 ARM_N=1 ARM_INNER=1 timeout 900 bash "$EXP/run_arm2.sh" > "$B/arm.log" 2>&1 || true   # the ARM is EXPECTED red
 run_dir=$(sed -n 's/^--- run dir //p' "$B/arm.log" | head -1)
 [[ -n "$run_dir" && -d "$run_dir" ]] || fail "the arm did not report a run dir"
 log "arm run dir: $run_dir"
@@ -235,6 +239,49 @@ k1_name=${k1% via=*}
 log "launch variant: $variant"
 [[ "$variant" == "cuLaunchKernelEx" ]] || fail "expected the launch via cuLaunchKernelEx, saw $variant"
 
+# PI 2026-12-11T12:13Z: the last sentence the negative needs.  The launch was
+# FORWARDED to the real driver (forwarded=1, below); did the kernel then RUN and
+# fail on the fake pointers, or run and write somewhere else?  The interposer
+# asked the stream and the context after the launch.  Measured on both ranks:
+# launch_rc=0 (accepted), stream and context sync = 700 CUDA_ERROR_ILLEGAL_ADDRESS.
+# That is 'the kernel ran and died on pointers that are not device memory', not
+# 'the conns were never populated'.
+status_of() {
+    grep -oa 'FG-KERNEL-STATUS: via=[^ ]* .*cuda_last_error=[0-9-]*' "$1" | head -1 || true
+}
+s0=$(status_of "$run_dir/rank0.log"); s1=$(status_of "$run_dir/rank1.log")
+log "kernel status rank0: ${s0:-missing}"
+log "kernel status rank1: ${s1:-missing}"
+[[ -n "$s0" && -n "$s1" ]] || fail "the launch-status probe printed no FG-KERNEL-STATUS line (did FGCUDA_LAUNCH_STATUS=1 reach the arm?)"
+stat_field() { sed -n "s/.* $2=\([0-9-]*\).*/\1/p" <<<"$1" | head -1; }
+lrc0=$(stat_field "$s0" launch_rc); lrc1=$(stat_field "$s1" launch_rc)
+ssr0=$(stat_field "$s0" stream_sync_rc); ssr1=$(stat_field "$s1" stream_sync_rc)
+csr0=$(stat_field "$s0" ctx_sync_rc); csr1=$(stat_field "$s1" ctx_sync_rc)
+cle0=$(stat_field "$s0" cuda_last_error); cle1=$(stat_field "$s1" cuda_last_error)
+[[ "$lrc0" == "0" && "$lrc1" == "0" ]] \
+    || fail "the forwarded launch call itself failed (launch_rc=$lrc0/$lrc1); the kernel never ran, so this is a different finding -- re-read $run_dir"
+[[ "$ssr0" == "700" && "$ssr1" == "700" && "$csr0" == "700" && "$csr1" == "700" ]] \
+    || fail "the kernel completion status changed (stream_sync=$ssr0/$ssr1 ctx_sync=$csr0/$csr1); expected 700 CUDA_ERROR_ILLEGAL_ADDRESS on both"
+grep -qa 'FG-LAUNCH-CENSUS: .*forwarded=1' "$run_dir/rank0.log" \
+    || fail "rank0's launch was not forwarded to the real driver (the status probe would be about the wrong path)"
+log "THE OLD ARM'S NEGATIVE, COMPLETED: launch accepted (rc=0), FORWARDED to the real driver, then the kernel faulted on fake pointers -- stream and context sync both 700 CUDA_ERROR_ILLEGAL_ADDRESS on both ranks (cuda_last_error=$cle0/$cle1 is the fake runtime's own state, not the driver's)."
+
+# PI 2026-12-11T12:34Z fix (1): driver_htod_copies was a LITERAL 0 in metrics.
+# Parse the interposer's own census from each rank, print the line it comes from,
+# and assert the value the record states.
+h2d_of() { sed -n 's/.*FG-H2D-CENSUS: copies=\([0-9]*\).*/\1/p' "$1" | head -1; }
+h2d0=$(h2d_of "$run_dir/rank0.log"); h2d1=$(h2d_of "$run_dir/rank1.log")
+grep -oa 'FG-H2D-CENSUS: copies=[0-9]*.*' "$run_dir/rank0.log" "$run_dir/rank1.log" | sed 's/^/arm | /' || true
+[[ -n "$h2d0" && -n "$h2d1" ]] || fail "no FG-H2D-CENSUS line in the forwarder arm's logs; the driver copy census was not measured"
+[[ "$h2d0" == "0" && "$h2d1" == "0" ]] \
+    || fail "the driver HtoD census is not zero (copies=$h2d0/$h2d1); every copy NCCL issues here is a RUNTIME call, so a driver copy means a change in the arm"
+log "ASSERT ok: driver HtoD copies = $h2d0/$h2d1 (parsed from FG-H2D-CENSUS, not written)"
+fwd_of() { sed -n 's/.*FG-LAUNCH-CENSUS: .*forwarded=\([0-9]*\).*/\1/p' "$1" | head -1; }
+fwd0=$(fwd_of "$run_dir/rank0.log"); fwd1=$(fwd_of "$run_dir/rank1.log")
+[[ "$fwd0" == "1" && "$fwd1" == "1" ]] \
+    || fail "the launch was not forwarded exactly once per rank (forwarded=$fwd0/$fwd1); the status probe is about the wrong path"
+log "ASSERT ok: launch forwarded to the real driver = $fwd0/$fwd1 (parsed from FG-LAUNCH-CENSUS)"
+
 bad0=$(sed -n 's/.*ARM ok allreduce n=[0-9]* value=[^ ]* expected=[^ ]* bad=\([0-9]*\).*/\1/p' "$run_dir/rank0.log" | head -1)
 bad1=$(sed -n 's/.*ARM ok allreduce n=[0-9]* value=[^ ]* expected=[^ ]* bad=\([0-9]*\).*/\1/p' "$run_dir/rank1.log" | head -1)
 ps0=$(sed -n 's/.*"post_send_calls":\([0-9]*\).*/\1/p' "$run_dir/counters-rank0.json" | head -1)
@@ -259,21 +306,41 @@ log "--- 5b. 2-rank arm on vdev (real kernels, our wire)"
 # ARM_TRACE=1 makes the shim print one `post_send ... opcode=L len=N` and one
 # `deliver_inbound ... nbytes=N` line per WR, so the 16 MB counter below is
 # DECOMPOSED from this run's own bytes instead of explained from memory.
-ARM_TRACE=1 ARM_SHADOW=vdev timeout 900 bash "$EXP/run_arm2.sh" > "$B/arm_vdev.log" 2>&1 || true
+ARM_TRACE=1 ARM_N=20 ARM_SHADOW=vdev timeout 900 bash "$EXP/run_arm2.sh" > "$B/arm_vdev.log" 2>&1 || true
 vdev_run=$(sed -n 's/^--- run dir //p' "$B/arm_vdev.log" | head -1)
 [[ -n "$vdev_run" && -d "$vdev_run" ]] || fail "the vdev arm did not report a run dir"
 log "vdev run dir: $vdev_run"
-# Both ranks' four channel lines, verbatim: the transport is the finding.
-grep -oa 'Channel 0[01]/0 .*via NET[^ ]*' "$vdev_run/rank0.log" "$vdev_run/rank1.log" \
-    | sed 's/^/vdev | /' | head -8 || true
-# Transport: this is the finding the ruling asked to be reported if it changed.
+# PI 2026-12-11T12:34Z fix (3): PARSE the transport, do not assert it by substring.
+# Each transport line is `Channel NN/0 : ... via <transport>`; count them, require
+# every one to be NET/IB, and require ZERO P2P/SHM/IPC.  The two ranks have 8
+# channel lines total (4 each); the count goes into metrics.
+vdev_chan=""; vdev_net=""; vdev_other=""
 for r in 0 1; do
-    grep -q 'via NET/IB' "$vdev_run/rank$r.log" \
-        || fail "rank$r did not use NET/IB under vdev (see $vdev_run/rank$r.log)"
-    grep -q "ARM OK rank=$r" "$vdev_run/rank$r.log" \
-        || fail "rank$r did not reach ARM OK under vdev"
+    f="$vdev_run/rank$r.log"
+    c=$(grep -a 'Channel [0-9]*/0 : .* via ' "$f" | wc -l || true)
+    n=$(grep -a 'Channel [0-9]*/0 : .* via NET/IB' "$f" | wc -l || true)
+    o=$(grep -a 'Channel [0-9]*/0 : .* via ' "$f" | grep -av 'via NET/IB' | wc -l || true)
+    vdev_chan+="${vdev_chan:+,}$c"; vdev_net+="${vdev_net:+,}$n"
+    vdev_other+="${vdev_other:+,}$o"
+    log "vdev rank$r transport: $c channel line(s), $n via NET/IB, $o via another transport"
+    [[ "$n" == "$c" ]] || fail "rank$r has a channel line NOT via NET/IB (net=$n of $c); see $f"
+    [[ "$o" == "0" ]] || fail "rank$r used a non-IB transport ($o lines); see $f"
+    grep -q "ARM OK rank=$r" "$f" || fail "rank$r did not reach ARM OK under vdev"
 done
-log "ASSERT ok: both channels of both ranks went via NET/IB (no P2P/SHM fallback)"
+[[ "$(( ${vdev_chan%%,*} + ${vdev_chan##*,} ))" == "8" ]] \
+    || fail "the vdev arm printed ${vdev_chan} channel lines, not 8 (2 ranks x 4)"
+log "ASSERT ok: all ${vdev_chan} channel lines (rank0,rank1) are NET/IB; P2P/SHM/IPC count = ${vdev_other}"
+
+# PI 2026-12-11T12:34Z fix (4): the wrapper used to force ARM_N=1/ARM_INNER=1,
+# skipping the committed arm's own N=20 determinism loop.  Restored for this arm
+# (ARM_N=20 above; ARM_INNER is left unset so the loop runs).  The controls in
+# 5d stay single-iteration BY DESIGN: the flip counter proves the knob fired,
+# and 20 repeats would only multiply the already-exact bad counts.
+grep -qa '^N=20 exit-code distribution: rc=0 0/20;' "$B/arm_vdev.log" \
+    || fail "the arm did not report the expected 20-run exit distribution (see $B/arm_vdev.log)"
+grep -qa '^N=20 determinism: distinct signatures.* = 1' "$B/arm_vdev.log" \
+    || fail "the arm's 20 runs were not one signature (see $B/arm_vdev.log)"
+log "ASSERT ok: determinism -- N=20 runs, rc=0 0/20 (the one known assertion), 1 distinct signature"
 vb0=$(sed -n 's/.*ARM ok allreduce n=[0-9]* value=[^ ]* expected=[^ ]* bad=\([0-9]*\).*/\1/p' "$vdev_run/rank0.log" | head -1)
 vb1=$(sed -n 's/.*ARM ok allreduce n=[0-9]* value=[^ ]* expected=[^ ]* bad=\([0-9]*\).*/\1/p' "$vdev_run/rank1.log" | head -1)
 vps0=$(sed -n 's/.*"post_send_calls":\([0-9]*\).*/\1/p' "$vdev_run/counters-rank0.json" | head -1)
@@ -323,22 +390,28 @@ for r in 0 1; do
     [[ "$bs" == "$((16*524288 + 16*64))" ]] \
         || fail "rank$r: bytes_sent=$bs does not match 16x524288 + 16x64"
 done
-log "BYTE ACCOUNTING: payload = 2 calls x 1048576 f32 x 4 B = 8388608;"
-log "  data WRITES = 16 x 524288 = 8388608 (8 WRs per 4 MiB allreduce, 512 KiB each);"
-log "  control WRITES = 16 x 64 = 1024; sent per rank = received per rank = 8389632;"
-log "  bytes_written = sent + received = 2 x 8389632 = 16779264 (the counter adds both call sites)."
+log "BYTE ACCOUNTING: n = 1048576 FLOATS = 4 MiB PER ALLREDUCE (the earlier '1 MiB' label was wrong);"
+log "  the arm issues 2 allreduces, so payload = 2 x 4 MiB = 8 MiB = 16 x 512 KiB data WRs;"
+log "  48 WRs/rank = 16 x 512 KiB data + 16 x 64 B flags + 16 zero-length WRITE_WITH_IMM;"
+log "  sent per rank = 16*524288 + 16*64 = 8389632; bytes_written = sent + received = 2 x 8389632 = 16779264 = 16 MiB + 2 KiB."
 log "ASSERT ok: bytes_written is derived, not asserted: sent+received=sum, and the WR census matches"
 # The arm's own summary counts one failure per rank that exited nonzero.  Under
 # vdev both ranks succeed, so the ONLY assertion that may fail is the rc-file
 # race in the committed 7q3w.3 arm (its subshell always writes rank1.rc, whose
 # content says rc=0, so '[[ ! -e rank1.rc ]]' can only pass by losing the write).
-vfail=$(sed -n 's/^GPU ARM FAILED: \([0-9]*\) assertion(s).*/\1/p' "$B/arm_vdev.log" | head -1)
-vfail_names=$(grep -a '^ASSERT FAIL' "$B/arm_vdev.log" | sed 's/^ASSERT FAIL: //' | paste -sd';' -)
-log "vdev arm assertion failures: ${vfail:-0} (${vfail_names:-none})"
-[[ "${vfail:-0}" == "0" || "$vfail_names" == *"exited 0"* ]] \
-    || fail "the vdev arm failed an assertion that is not the known rc-file race: $vfail_names"
-[[ "$vfail_names" == *"exited 0"* || "${vfail:-0}" == "0" ]] \
-    || fail "unexpected assertion-failure set: $vfail_names"
+# PI 2026-12-11T12:34Z fix (4): EXACT NAME, not substring.  The committed arm's
+# one known failure is 'rank1 exited 0' (its subshell always writes rank1.rc, so
+# '[[ ! -e rank1.rc ]]' can only pass by losing the write).  With N=20 the
+# distinct failing assertions are deduped over all runs; a NEW failure name in
+# that set fails here instead of hiding inside a wildcard.
+vfail_distinct=$(grep -a '^run [0-9]*: ASSERT FAIL:' "$B/arm_vdev.log" \
+    | sed 's/.*ASSERT FAIL: //' | sort -u | paste -sd';' -)
+vfail_runs=$(grep -ac '^run [0-9]*: ASSERT FAIL:' "$B/arm_vdev.log" || true)
+log "vdev arm assertion failures: ${vfail_runs:-0} failing run(s), distinct=${vfail_distinct:-none}"
+[[ "$vfail_distinct" == "rank1 exited 0" ]] \
+    || fail "the vdev arm's failing-assertion set is not exactly the known rc-file race: '$vfail_distinct'"
+[[ "$vfail_runs" == "20" ]] \
+    || fail "expected the known assertion in all 20 runs, saw ${vfail_runs:-0}"
 # 'Rank did not exit' must not be confused with 'rank failed': both ranks print
 # their own exit line and both are rc=0.
 for r in 0 1; do
@@ -490,14 +563,25 @@ log "ASSERT ok: torch.distributed NCCL all-reduce is exact on 2 modelled B300s, 
 log ""
 log "--- 5f. S4: torch.distributed NCCL all-reduce at 8 ranks"
 t8_log="$B/arm_torch_w8.log"
+# PI 2026-12-11T12:22Z: BOUND it and RECORD headroom next to the counters.
+# nproc=2 on this box; 8 ranks x one CUDA context each on one GPU is a CPU and
+# memory question, so the artifact gets the numbers the next arm inherits.
+s4_nproc=$(nproc)
+s4_load_before=$(cut -d' ' -f1-3 /proc/loadavg)
+s4_memavail_before=$(awk '/^MemAvailable:/{print $2}' /proc/meminfo)
+s4_start=$SECONDS
 TORCH_ARM_WORLD=8 timeout 1200 bash "$EXP/run_torch_arm.sh" > "$t8_log" 2>&1 || true
+s4_wall=$((SECONDS - s4_start))
+s4_load_after=$(cut -d' ' -f1-3 /proc/loadavg)
+log "S4 headroom: nproc=$s4_nproc load(before)=$s4_load_before load(after)=$s4_load_after MemAvailable(before)=${s4_memavail_before}kB wall=${s4_wall}s timeout=1200s"
 grep -a '^TORCH-ARM\|^rank[0-7] | TORCH-ARM\|^rank[0-7] counters\|^run dir' "$t8_log" \
     | sed 's/^/torch8 | /' || true
 t8_run=$(sed -n 's/^run dir: //p' "$t8_log" | tail -1)
 [[ -n "$t8_run" && -d "$t8_run" ]] || fail "the 8-rank torch arm did not report a run dir (see $t8_log)"
 grep -q '^TORCH-ARM RESULT: PASS (torch.distributed NCCL all-reduce, 8 ranks' "$t8_log" \
     || fail "the 8-rank torch.distributed arm did not PASS (see $t8_log)"
-t8_bads=""; t8_ps=""; t8_bs=""; t8_bw=""
+t8_bads=""; t8_ps=""; t8_bs=""; t8_bw=""; t8_rss=""
+t8_chan=""; t8_net=""; t8_other=""
 for r in $(seq 0 7); do
     L="$t8_run/rank$r.log"
     b=$(sed -n 's/.*TORCH-ARM ok rank=[0-9]* .* bad=\([0-9]*\) .*/\1/p' "$L" | head -1)
@@ -506,14 +590,24 @@ for r in $(seq 0 7); do
     bw=$(sed -n 's/.*"bytes_written":\([0-9]*\).*/\1/p' "$t8_run/counters-rank$r.json" 2>/dev/null | head -1 || true)
     [[ "$b" == "0" ]] || fail "8-rank torch: rank$r bad=$b (want 0)"
     grep -q '^TORCH-ARM ok rank='"$r"' .* value=36.0 ' "$L" || fail "8-rank torch: rank$r value is not 36.0"
-    grep -q 'via NET/IB' "$L" || fail "8-rank torch: rank$r did not use NET/IB"
-    grep -q 'via P2P' "$L" && fail "8-rank torch: rank$r used P2P" || true
+    c=$(grep -a 'Channel [0-9]*/0 : .* via ' "$L" | wc -l || true)
+    n=$(grep -a 'Channel [0-9]*/0 : .* via NET/IB' "$L" | wc -l || true)
+    o=$(grep -a 'Channel [0-9]*/0 : .* via ' "$L" | grep -av 'via NET/IB' | wc -l || true)
+    [[ "$n" == "$c" ]] || fail "8-rank torch: rank$r has $n NET/IB of $c channel lines"
+    [[ "$o" == "0" ]] || fail "8-rank torch: rank$r used a non-IB transport ($o lines)"
+    t8_chan+="${t8_chan:+,}$c"; t8_net+="${t8_net:+,}$n"; t8_other+="${t8_other:+,}$o"
+    rss=$(sed -n 's/.*TORCH-ARM rss rank=[0-9]* maxrss_kb=\([0-9]*\).*/\1/p' "$L" | head -1)
+    [[ -n "$rss" ]] || fail "8-rank torch: rank$r printed no maxrss line"
+    t8_rss+="${t8_rss:+,}$rss"
     [[ "$ps" == "168" ]] || fail "8-rank torch: rank$r post_send=$ps, expected 168"
     [[ "$bs" == "7343616" ]] || fail "8-rank torch: rank$r bytes_sent=$bs, expected 14x524288 + 56x64 = 7343616"
     [[ "$bw" == "14687232" ]] || fail "8-rank torch: rank$r bytes_written=$bw, expected 2 x 7343616"
     t8_bads+="${t8_bads:+,}$b"; t8_ps+="${t8_ps:+,}$ps"
     t8_bs+="${t8_bs:+,}$bs"; t8_bw+="${t8_bw:+,}$bw"
 done
+t8_rss_max=$(printf '%s\n' "$t8_rss" | tr ',' '\n' | sort -n | tail -1)
+log "torch 8 ranks transport: channel_lines=[$t8_chan] netib=[$t8_net] other=[$t8_other]"
+log "torch 8 ranks RSS: maxrss_kb=[$t8_rss] max=$t8_rss_max"
 t8_dev=$(sed -n 's/^TORCH-ARM identity rank=0 devices=\([0-9]*\) name=\(.*\) nccl_build=\([^ ]*\) nccl_loaded=\(.*\)$/\1/p' "$t8_run/rank0.log" | head -1)
 t8_name=$(sed -n 's/^TORCH-ARM identity rank=0 devices=[0-9]* name=\(.*\) nccl_build=[^ ]* nccl_loaded=.*$/\1/p' "$t8_run/rank0.log" | head -1)
 t8_nb=$(sed -n 's/^TORCH-ARM identity rank=0 .* nccl_build=\([^ ]*\) nccl_loaded=.*$/\1/p' "$t8_run/rank0.log" | head -1)
@@ -537,9 +631,9 @@ cat > "$EXP/metrics.json" <<JSON
   "shim_symbols_present": $present,
   "shim_symbols_missing": $missing,
   "shim_symbols_forwarded": $forwarded,
-  "substitution_gate": "PASS",
+  "substitution_gate": "$subst_result",
   "model_semantics": "launch is stream-synchronous (docs/interposer-semantics.md); overlap with other streams not modelled; wait announced after 5 s",
-  "stream_ordering_control": "PASS",
+  "stream_ordering_control": "$stream_result",
   "matmul_b_sum_real": $real_sum,
   "matmul_b_sum_shim": $shim_sum,
   "matmul_equal_cpu_real": "$real_eq",
@@ -553,8 +647,12 @@ cat > "$EXP/metrics.json" <<JSON
   "forwarder_arm_bad_rank1": $bad1,
   "forwarder_arm_post_send_calls": $ps0,
   "forwarder_arm_bytes_written": $bw0,
-  "vdev_transport_rank0": "NET/IB",
-  "vdev_transport_rank1": "NET/IB",
+  "vdev_transport_channels_rank0": ${vdev_chan%%,*},
+  "vdev_transport_channels_rank1": ${vdev_chan##*,},
+  "vdev_transport_netib_rank0": ${vdev_net%%,*},
+  "vdev_transport_netib_rank1": ${vdev_net##*,},
+  "vdev_transport_other_rank0": ${vdev_other%%,*},
+  "vdev_transport_other_rank1": ${vdev_other##*,},
   "vdev_bad_rank0": $vb0,
   "vdev_bad_rank1": $vb1,
   "vdev_post_send_calls_rank0": $vps0,
@@ -574,7 +672,7 @@ cat > "$EXP/metrics.json" <<JSON
     "control_wr_bytes": 64,
     "bytes_sent_per_rank": $vbs0,
     "bytes_received_per_rank": $vbr0,
-    "note": "bytes_written = bytes_sent + bytes_received, both call sites in the shim add to the same counter; 16 data WRs = 2 allreduces x 8 x 512 KiB = 8 MiB sent, plus 16 x 64 B control writes"
+    "note": "n = 1048576 FLOATS = 4 MiB per allreduce (the earlier '1 MiB' label was wrong); 2 allreduces x 4 MiB = 8 MiB = 16 x 512 KiB data WRs; 48 WRs/rank = 16 data + 16 x 64 B flags + 16 zero-length WRITE_WITH_IMM; sent per rank = 16*524288 + 16*64 = 8389632; bytes_written = sent + received = 2 x 8389632 = 16779264 = 16 MiB + 2 KiB"
   },
   "vdev_corruption_flips": $vfl0,
   "corruption_control_rank1_sends": {
@@ -614,20 +712,45 @@ cat > "$EXP/metrics.json" <<JSON
   "torch_distributed_8ranks_device_name": "$t8_name",
   "torch_distributed_8ranks_nccl_build": "$t8_nb",
   "torch_distributed_8ranks_nccl_loaded": "$t8_nl",
-  "torch_distributed_8ranks_transport": "NET/IB on every rank; no P2P",
+  "torch_distributed_8ranks_transport_channels": [$t8_chan],
+  "torch_distributed_8ranks_transport_netib": [$t8_net],
+  "torch_distributed_8ranks_transport_other": [$t8_other],
+  "torch_distributed_8ranks_maxrss_kb": [$t8_rss],
+  "torch_distributed_8ranks_maxrss_kb_max": $t8_rss_max,
+  "s4_nproc": $s4_nproc,
+  "s4_load_1m_before": "$s4_load_before",
+  "s4_load_1m_after": "$s4_load_after",
+  "s4_mem_available_kb_before": $s4_memavail_before,
+  "s4_wall_seconds": $s4_wall,
+  "s4_timeout_seconds": 1200,
+  "s4_cpu_note": "nproc=2: eight ranks each with a poll loop fit because the run completed in ${s4_wall}s; this is the empirical answer to the yield warning, not a reason to skip the headroom numbers",
   "torch_distributed_8ranks_ring_arithmetic": "2*(8-1)/8 x 4 MiB = 7 MiB = 14 x 512 KiB data, plus 56 x 64 B control = 7343616 bytes_sent per rank",
-  "vdev_arm_assertion_failures": "${vfail:-0}",
-  "vdev_arm_assertion_failure_names": "${vfail_names:-none}",
+  "vdev_arm_assertion_failures": ${vfail_runs:-0},
+  "vdev_arm_assertion_failure_names": "$vfail_distinct",
   "vdev_launch_census": "not available: vdev mode has no interposer in the path; the kernel run is evidenced by bad=0",
   "forwarder_arm_runtime_copies": $rt_copies,
-  "forwarder_arm_driver_htod_copies": 0,
+  "forwarder_arm_launch_forwarded_rank0": $fwd0,
+  "forwarder_arm_launch_forwarded_rank1": $fwd1,
+  "forwarder_arm_launch_rc_rank0": $lrc0,
+  "forwarder_arm_launch_rc_rank1": $lrc1,
+  "forwarder_arm_stream_sync_rc_rank0": $ssr0,
+  "forwarder_arm_stream_sync_rc_rank1": $ssr1,
+  "forwarder_arm_ctx_sync_rc_rank0": $csr0,
+  "forwarder_arm_ctx_sync_rc_rank1": $csr1,
+  "forwarder_arm_cuda_last_error_rank0": $cle0,
+  "forwarder_arm_cuda_last_error_rank1": $cle1,
+  "forwarder_arm_driver_htod_copies_rank0": $h2d0,
+  "forwarder_arm_driver_htod_copies_rank1": $h2d1,
   "two_heap_fake_pool_copy": "${a_verdict:-missing}",
-  "two_heap_foreign_destination_copy": "${b_verdict:-missing}"
+  "two_heap_foreign_destination_copy": "${b_verdict:-missing}",
+  "old_arm_completion_status": "launch accepted (rc=$lrc0/$lrc1), forwarded ($fwd0/$fwd1), then stream/context sync = 700 CUDA_ERROR_ILLEGAL_ADDRESS on both ranks: the kernel ran and died on fake pointers",
+  "epic_thesis": "the arithmetic is the real GPU's, the wire is our shim, the topology is modelled, and the numerics were shown to depend on the wire by a control that corrupts it"
 }
 JSON
 log ""
 log "metrics written to $EXP/metrics.json"
-log "S2A RESULT: PASS (the launch is visible; the wire is still empty on the forwarder arm -- S2 is next)"
+log "S2A RESULT: the launch is visible, and the old arm's negative is completed: launch_rc=$lrc0/$lrc1 forwarded=$fwd0/$fwd1, then stream/ctx sync 700 = CUDA_ERROR_ILLEGAL_ADDRESS on both ranks"
+log "EPIC THESIS: the arithmetic is the real GPU's, the wire is our shim, the topology is modelled, and the numerics were shown to depend on the wire by a control that corrupts it."
 log "S2+S3 RESULT: PASS on vdev (post_send=$vps0/$vps1 bytes_written=$vbw0/$vbw1 bad=$vb0/$vb1, both ranks via NET/IB)"
 log "BYTES RESULT: PASS (sent=$vbs0 received=$vbr0 sum=$vbw0 per rank; derived from the WR census)"
 log "CONTROL RESULT: PASS (corrupt rank1 sends -> bad=$cr1_b0/$cr1_b1; corrupt rank0 sends -> bad=$cr0_b0/$cr0_b1; flips asserted)"
