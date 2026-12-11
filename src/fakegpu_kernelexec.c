@@ -177,10 +177,38 @@ static int run_fg_probe_kernel(void **params)
  * directly, which is also what lets the unit tests run without a driver. */
 typedef CUresult (*fg_dtoh_fn)(void *dst, const void *src, size_t bytes);
 typedef CUresult (*fg_htod_fn)(void *dst, const void *src, size_t bytes);
+typedef CUresult (*fg_dtohasync_fn)(void *dst, const void *src, size_t bytes, void *stream);
+typedef CUresult (*fg_htodasync_fn)(void *dst, const void *src, size_t bytes, void *stream);
+typedef CUresult (*fg_streamsync_fn)(void *stream);
 
 static fg_dtoh_fn g_dtoh;
 static fg_htod_fn g_htod;
+static fg_dtohasync_fn g_dtohasync;
+static fg_htodasync_fn g_htodasync;
+static fg_streamsync_fn g_streamsync;
+typedef CUresult (*fg_ctxsync_fn)(void);
+static fg_ctxsync_fn g_ctxsync;
 static int g_xfer_state;              /* 0 = untried, 1 = ok, -1 = none */
+
+/* The stream the launch will run on, for this call only. A launch is a host-
+ * thread event and NCCL issues them from one thread; a multi-threaded launcher
+ * would need this to live in the call stack instead. It is here because NCCL
+ * uploads the device comm with an ASYNC copy on this stream (init.cc:847), so a
+ * read taken behind its back sees pre-setup zeros (measured: peers 608 bytes
+ * apart and all-zero contents). Reading ON the stream, after synchronising it,
+ * is what a kernel launched there would see. */
+static void *g_launch_stream;
+
+/* The device comm and the peer conns are built by ASYNC copies on NCCL's own
+ * streams (init.cc:847, transport.cc:252/275). Reading them behind that work is
+ * what produced the all-zero peers; the launch-stream read is the ordering that
+ * matches a kernel. FAKEGPU_KERNELEXEC_CTXSYNC=1 widens it to the whole context,
+ * which is the experiment that says WHICH stream the writes were on. */
+static void maybe_ctx_sync(void)
+{
+    const char *s = getenv("FAKEGPU_KERNELEXEC_CTXSYNC");
+    if (s && *s && strcmp(s, "0") != 0 && g_ctxsync) g_ctxsync();
+}
 
 static int xfer_ready(void)
 {
@@ -201,6 +229,12 @@ static int xfer_ready(void)
         if (!g_dtoh) g_dtoh = (fg_dtoh_fn)dlsym(h, "cuMemcpyDtoH");
         g_htod = (fg_htod_fn)dlsym(h, "cuMemcpyHtoD_v2");
         if (!g_htod) g_htod = (fg_htod_fn)dlsym(h, "cuMemcpyHtoD");
+        g_dtohasync = (fg_dtohasync_fn)dlsym(h, "cuMemcpyDtoHAsync_v2");
+        if (!g_dtohasync) g_dtohasync = (fg_dtohasync_fn)dlsym(h, "cuMemcpyDtoHAsync");
+        g_htodasync = (fg_htodasync_fn)dlsym(h, "cuMemcpyHtoDAsync_v2");
+        if (!g_htodasync) g_htodasync = (fg_htodasync_fn)dlsym(h, "cuMemcpyHtoDAsync");
+        g_streamsync = (fg_streamsync_fn)dlsym(h, "cuStreamSynchronize");
+        g_ctxsync = (fg_ctxsync_fn)dlsym(h, "cuCtxSynchronize");
     }
     g_xfer_state = (g_dtoh && g_htod) ? 1 : -1;
     if (g_xfer_state < 0)
@@ -218,6 +252,12 @@ static int fg_dev_read(void *dst, const void *src, size_t n)
         return 0;
     }
     if (!xfer_ready()) return 1;
+    /* On the launch stream when there is one: this is the only ordering that
+     * matches what the kernel will observe. */
+    if (g_launch_stream && g_dtohasync && g_streamsync) {
+        if (g_dtohasync(dst, src, n, g_launch_stream) != 0) return 1;
+        return g_streamsync(g_launch_stream) == 0 ? 0 : 1;
+    }
     return g_dtoh(dst, src, n) == 0 ? 0 : 1;
 }
 
@@ -229,6 +269,10 @@ __attribute__((unused)) static int fg_dev_write(void *dst, const void *src, size
         return 0;
     }
     if (!xfer_ready()) return 1;
+    if (g_launch_stream && g_htodasync && g_streamsync) {
+        if (g_htodasync(dst, src, n, g_launch_stream) != 0) return 1;
+        return g_streamsync(g_launch_stream) == 0 ? 0 : 1;
+    }
     return g_htod(dst, src, n) == 0 ? 0 : 1;
 }
 
@@ -289,6 +333,7 @@ static int nccl_view(const char *name, void **params, void **extra,
 {
     const void *args = param_buffer(extra);
 
+    maybe_ctx_sync();
     if (!args && params && params[0]) args = params[0];
     if (!args) {
         fprintf(stderr, "FG-KERNEL-NO-ARGS: %s carried no argument block "
@@ -341,10 +386,10 @@ static void nccl_dump(const char *name, const struct fg_nccl_view *v)
     int c, printed = 0;
 
     fprintf(stderr, "FG-KERNEL-ARGS: %s blob=%p comm=%p rank=%d nRanks=%d "
-                    "channelMask=0x%llx buffSizes=%d/%d/%d layout=%s\n",
+                    "channelMask=0x%llx buffSizes=%d/%d/%d layout=%s stream=%p\n",
             name, v->args, v->comm, v->rank, v->nranks,
             (unsigned long long)v->channel_mask, v->buff_size[0],
-            v->buff_size[1], v->buff_size[2], FG_NC_LAYOUT_VERSION);
+            v->buff_size[1], v->buff_size[2], FG_NC_LAYOUT_VERSION, g_launch_stream);
     for (c = 0; c < 64 && printed < FG_DUMP_CONNS_MAX; c++) {
         const char *ch = (const char *)v->channels + (size_t)c * FG_NC_CH_SIZE;
         const void *peers = (const void *)(uintptr_t)fg_ld_u64(ch + FG_NC_CH_PEERS);
@@ -443,7 +488,7 @@ static const struct fg_kernel_entry fg_kernels_pinned[] = {
 const char *fg_kernel_exec_version(void) { return FG_NCCL_BUILD_STRING; }
 const char *fg_kernel_exec_last_unknown(void) { return g_last_unknown; }
 
-int fg_kernel_exec_ex(const char *name, void **params, void **extra)
+static int kexec_dispatch(const char *name, void **params, void **extra)
 {
     const struct fg_kernel_entry *e;
 
@@ -482,8 +527,19 @@ int fg_kernel_exec_ex(const char *name, void **params, void **extra)
     return FG_KEXEC_NOT_OURS;
 }
 
+int fg_kernel_exec_ex(const char *name, void **params, void **extra,
+                      void *stream)
+{
+    int rc;
+
+    g_launch_stream = stream;
+    rc = kexec_dispatch(name, params, extra);
+    g_launch_stream = NULL;
+    return rc;
+}
+
 /* The params-only form the shim falls back to on an older fake runtime. */
 int fg_kernel_exec(const char *name, void **params)
 {
-    return fg_kernel_exec_ex(name, params, NULL);
+    return fg_kernel_exec_ex(name, params, NULL, NULL);
 }

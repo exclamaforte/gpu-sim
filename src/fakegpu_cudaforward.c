@@ -64,7 +64,8 @@
  * CU_LAUNCH_PARAM_BUFFER "extra" form, so a name+params executor sees NULL
  * params on exactly the launches this bead exists for. The preferred entry
  * takes both; the params-only one is the fallback for an older fake runtime. */
-typedef int (*fg_kexec_ex_fn)(const char *name, void **params, void **extra);
+typedef int (*fg_kexec_ex_fn)(const char *name, void **params, void **extra,
+                             void *stream);
 typedef int (*fg_kexec_fn)(const char *name, void **params);
 
 /* ---- the real driver ----------------------------------------------------- *
@@ -171,10 +172,11 @@ static int kexec_ready(void)
 }
 
 /* -3 = no executor in this process (as opposed to the executor's own codes). */
-static int kexec_call(const char *name, void **params, void **extra)
+static int kexec_call(const char *name, void **params, void **extra,
+                      void *stream)
 {
     if (!kexec_ready()) return -3;
-    if (g_kexec_ex) return g_kexec_ex(name, params, extra);
+    if (g_kexec_ex) return g_kexec_ex(name, params, extra, stream);
     return g_kexec(name, params);
 }
 
@@ -271,7 +273,7 @@ static void launch_name_seen(const char *name, const char *via)
 /* 1 = handled by the fake executor, result is *out; 0 = forward to the real
  * driver (NOT_OURS, an unnamed handle, or no executor in this process). */
 static int launch_decide(CUfunction f, void **params, void **extra,
-                         CUresult *out, const char *via)
+                         void *stream, CUresult *out, const char *via)
 {
     const char *name;
     int kx;
@@ -281,7 +283,7 @@ static int launch_decide(CUfunction f, void **params, void **extra,
     name = name_of_any(f);
     if (!name) { g_unnamed_launches++; return 0; }
     launch_name_seen(name, via);
-    kx = kexec_call(name, params, extra);
+    kx = kexec_call(name, params, extra, stream);
     switch (kx) {
     case FG_KEXEC_EXECUTED: g_launch_executed++; *out = CUDA_SUCCESS; return 1;
     case FG_KEXEC_REFUSED:  g_launch_refused++;  *out = CUDA_ERROR_INVALID_VALUE; return 1;
@@ -570,7 +572,7 @@ CUresult CUDAAPI cuLaunchKernel(CUfunction f, unsigned int gx, unsigned int gy,
 {
     CUresult out;
     variant_seen("cuLaunchKernel");
-    if (launch_decide(f, kernelParams, extra, &out, "cuLaunchKernel")) return out;
+    if (launch_decide(f, kernelParams, extra, st, &out, "cuLaunchKernel")) return out;
     REAL_OR_FAIL(pf_launch, real, "cuLaunchKernel", CUDA_ERROR_NOT_SUPPORTED);
     g_launch_forwarded++;
     return real(f, gx, gy, gz, bx, by, bz, shmem, st, kernelParams, extra);
@@ -585,7 +587,7 @@ static CUresult CUDAAPI fg_launch_kernel_ptsz(CUfunction f, unsigned int gx,
 {
     CUresult out;
     variant_seen("cuLaunchKernel_ptsz");
-    if (launch_decide(f, kernelParams, extra, &out, "cuLaunchKernel_ptsz")) return out;
+    if (launch_decide(f, kernelParams, extra, st, &out, "cuLaunchKernel_ptsz")) return out;
     REAL_OR_FAIL(pf_launch_ptsz, real, "cuLaunchKernel_ptsz",
                  CUDA_ERROR_NOT_SUPPORTED);
     g_launch_forwarded++;
@@ -597,7 +599,8 @@ CUresult CUDAAPI cuLaunchKernelEx(const CUlaunchConfig *cfg, CUfunction f,
 {
     CUresult out;
     variant_seen("cuLaunchKernelEx");
-    if (launch_decide(f, kernelParams, extra, &out, "cuLaunchKernelEx")) return out;
+    if (launch_decide(f, kernelParams, extra, cfg ? cfg->hStream : NULL, &out,
+                      "cuLaunchKernelEx")) return out;
     REAL_OR_FAIL(pf_launch_ex, real, "cuLaunchKernelEx", CUDA_ERROR_NOT_SUPPORTED);
     g_launch_forwarded++;
     return real(cfg, f, kernelParams, extra);
@@ -609,7 +612,8 @@ static CUresult CUDAAPI fg_launch_kernel_ex_ptsz(const CUlaunchConfig *cfg,
 {
     CUresult out;
     variant_seen("cuLaunchKernelEx_ptsz");
-    if (launch_decide(f, kernelParams, extra, &out, "cuLaunchKernelEx_ptsz")) return out;
+    if (launch_decide(f, kernelParams, extra, cfg ? cfg->hStream : NULL, &out,
+                      "cuLaunchKernelEx_ptsz")) return out;
     REAL_OR_FAIL(pf_launch_ex_ptsz, real, "cuLaunchKernelEx_ptsz",
                  CUDA_ERROR_NOT_SUPPORTED);
     g_launch_forwarded++;

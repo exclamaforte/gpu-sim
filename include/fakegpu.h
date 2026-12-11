@@ -116,7 +116,8 @@ int         fg_kernel_exec(const char *name, void **params);
  * "extra" list (src/enqueue/enqueue.cc:1963), so `params` is NULL and the
  * kernel's arguments live in the buffer `extra` names. Both are passed
  * through; fg_kernel_exec() is this call with extra == NULL. */
-int         fg_kernel_exec_ex(const char *name, void **params, void **extra);
+int         fg_kernel_exec_ex(const char *name, void **params, void **extra,
+                              void *stream);
 /* Enumeration, not judgement (the PI's warning: NCCL launches variant kernels,
  * so an incomplete table must be DISCOVERABLE, not fatal). Every ncclDevKernel_*
  * seen but not pinned is recorded once, printed as FG-KERNEL-SEEN, and TIMED --
