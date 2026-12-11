@@ -1,0 +1,14 @@
+{
+  "command": [
+    "bash",
+    "-lc",
+    "cd \"$(git rev-parse --show-toplevel)\" && bash scripts/gpu_run.sh 10m -L 'ntf6: record re-execution (pre-submit)' -- bash experiments/gpu-sim-ntf6/run.sh"
+  ],
+  "gpu": true,
+  "wall_bound_s": 1200,
+  "outputs": [
+    "metrics.json",
+    "output.log"
+  ],
+  "note": "The record's numbers are GPU measurements on the two aliased B300s (vdev NCCL arm, torch.distributed at 2 and 8 ranks, the two-heap probe against the real driver); there is no CPU mode that reproduces them, so the declared mode is gpu:true and the command goes through scripts/gpu_run.sh -- the repo's only GPU path. It is invoked FROM THE REPO ROOT (the wrapper's /dev/shm preflight is cwd-relative; from the artifact directory it reported 'exhausted' on a 0% tmpfs), with a 10m max-runtime (the queue refuses a >10m job without a trial pair). The pre-submit re-executes this declaration from the artifact directory and requires metrics.json and output.log to be byte-identical at the same code_sha; the record names the code commit, never HEAD and never the prunable worktree (its path is emitted as <tree>)."
+}

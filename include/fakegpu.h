@@ -92,6 +92,41 @@ void fg_simulate_kernel_resolved(const char *kernel_name,
                                  int gridX, int gridY, int gridZ,
                                  int blockX, int blockY, int blockZ,
                                  unsigned int sharedMem);
+
+/* ---- kernel EXECUTION, not just timing (gpu-sim-ntf6) --------------------- *
+ * Driver-API launches used to be anonymous: cuModuleGetFunction discarded the
+ * name it was given and cuLaunchKernel passed NULL to the cost resolver, so no
+ * kernel was ever executed and NCCL's collective kernels could not make the net
+ * proxy advance (gpu-sim-i46j: post_send=0, bad=1048576). This is the dispatch
+ * the captured name now reaches, keyed by the .so's BUILD STRING (not the pip
+ * headers, which are a patch level behind -- keying on them would pass the drift
+ * test while testing the wrong version).
+ *
+ * Return contract: EXECUTED (it ran the pinned semantics), NOT_OURS (caller keeps
+ * today's timing-only behaviour), UNKNOWN (the name looks like one of NCCL's
+ * collective kernels but is not in the pinned table: REFUSE loudly, never time it
+ * silently -- a timed no-op produces a wrong answer that looks like a slow one),
+ * REFUSED (the kernel's own parameters failed its preconditions). */
+#define FG_KEXEC_EXECUTED   1
+#define FG_KEXEC_NOT_OURS   0
+#define FG_KEXEC_UNKNOWN  (-1)
+#define FG_KEXEC_REFUSED  (-2)
+int         fg_kernel_exec(const char *name, void **params);
+/* The form a real NCCL reaches: it launches with the CU_LAUNCH_PARAM_BUFFER
+ * "extra" list (src/enqueue/enqueue.cc:1963), so `params` is NULL and the
+ * kernel's arguments live in the buffer `extra` names. Both are passed
+ * through; fg_kernel_exec() is this call with extra == NULL. */
+int         fg_kernel_exec_ex(const char *name, void **params, void **extra,
+                              void *stream);
+/* Enumeration, not judgement (the PI's warning: NCCL launches variant kernels,
+ * so an incomplete table must be DISCOVERABLE, not fatal). Every ncclDevKernel_*
+ * seen but not pinned is recorded once, printed as FG-KERNEL-SEEN, and TIMED --
+ * today's behaviour -- unless FAKEGPU_KERNELEXEC_STRICT=1, which turns the
+ * refusal on. The drift test runs strict; the exploration run does not. */
+int         fg_kernel_exec_seen_count(void);
+const char *fg_kernel_exec_seen(int index);
+const char *fg_kernel_exec_version(void);      /* pinned build string of the .so */
+const char *fg_kernel_exec_last_unknown(void); /* NULL, or the last refused name */
 void fg_simulate_sync(void);
 long fg_latency_active(void);
 

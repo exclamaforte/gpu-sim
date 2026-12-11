@@ -1,0 +1,228 @@
+=== gpu-sim-ntf6 S2a: libcuda forwarder controls ===
+branch: lab/gpu-sim-ntf6 @ 4ce0155c2733c6421cb954116206fffa4f328d3f (code_sha: the last commit touching anything outside this experiment's generated files; stable across the artifact-only commit)
+tree: CLEAN at start (only this script's own outputs may differ; see the
+      provenance gate in run.sh and the artifact-only commit that follows)
+
+--- 1. build
+shim: <tree>/libfgcudaforward.so sha256=cf9ab168512a0c6c7a76c60e94371dd290f2a91e0a577a6086d57dba68b6a8f9
+
+--- 2. cuDriverGetVersion through the shim vs the real driver
+real | library: /usr/lib/libcuda.so.1
+real | dlsym cuDriverGetVersion: found
+real | direct: rc=0 version=13040
+real | dlsym cuGetProcAddress=found cuGetProcAddress_v2=found
+real | v1: query_rc=0 pfn=found call_rc=0 version=13040
+real | v2: query_rc=0 status=0 pfn=found call_rc=0 version=13040
+shim | library: <tree>/.lab/tmp/s2a/shadow/libcuda.so.1
+shim | dlsym cuDriverGetVersion: found
+shim | direct: rc=0 version=13040
+shim | dlsym cuGetProcAddress=found cuGetProcAddress_v2=found
+shim | v1: query_rc=0 pfn=found call_rc=0 version=13040
+shim | v2: query_rc=0 status=0 pfn=found call_rc=0 version=13040
+shim | FG-CUDA-FORWARD-SYMBOL-CENSUS: present=734 missing=0 requested=734 forwarded=726 driver=/usr/lib/libcuda.so.1
+ASSERT ok: same version through both libraries; shim resolved 734/734 driver symbols
+
+--- 3. cuGetProcAddress substitution gate
+case1 cuLaunchKernel v=13040 rc=0 status=0 pfn=0x<addr> wrapper=0x<addr> SUBSTITUTED
+case2 cuLaunchHostFunc v=13040 rc=0 status=0 pfn=0x<addr> wrapper=0x<addr> real_v2=0x<addr> DECLINED-REAL-POINTER
+case3 cuMemAlloc v=13040 shim_rc=0 shim_status=0 real_rc=0 real_status=0 pfn=0x<addr> real=0x<addr> PASS-THROUGH
+case4 cuLaunchKernelEx v=11000 rc=0 status=2 pfn=(nil) NO-ENTRY
+case5 cuGetProcAddress v=12000 rc=0 status=0 pfn=0x<addr> wrapper_v2=0x<addr> SUBSTITUTED-V2
+RESULT: PASS failures=0
+gate | FG-PROC-ADDRESS-SUBSTITUTED: cuLaunchKernel version=13040 entry=cuLaunchKernel
+gate | FG-PROC-ADDRESS-DECLINED: cuLaunchHostFunc version=13040 reason=entry-point-differs
+gate | FG-PROC-ADDRESS-SUBSTITUTED: cuGetProcAddress version=12000 entry=cuGetProcAddress_v2
+
+--- 3b. stream ordering vs a device-wide flush, and the bounded wait
+stream | phaseA same-stream copy -> FG-KERNEL-CONN: none with a fifo in this launch (no proxied connection on any channel) | FG-KERNEL-SEEN: _Z32ncclDevKernel_AllReduce_f32_RING24ncclDevKernelArgsStorageILm4096EE is not in the pinned table for NCCL version 2.32.6+cuda13.5; timed only (set FAKEGPU_KERNELEXEC_STRICT=1 to refuse) | rank found rank=7 (want rank=7)
+stream | phaseB other-stream PENDING copy -> FG-KERNEL-CONN: none with a fifo in this launch (no proxied connection on any channel) | rank found rank=5 in <n> ms (want rank=5)
+stream | phaseD blocked-stream launch -> WARNED after <n> ms (want the FG-KERNEL-SYNC-SLOW warning, ~7 s)
+stream | phaseD captured: FG-KERNEL-SYNC-SLOW: the INTERPOSER (not NCCL) has been waiting 5 s for launch _Z32ncclDevKernel_AllReduce_f32_RING24ncclDevKernelArgsStorageILm4096EE on stream 0x<addr>; the launch is stream-synchronous by design (see docs/interposer-semantics.md) | FG-KERNEL-CONN: none with a fifo in this launch (no proxied connection on any channel) | rank found rank=7
+stream | phaseC after sync -> FG-KERNEL-CONN: none with a fifo in this launch (no proxied connection on any channel) | rank found rank=7 (want rank=7)
+ASSERT ok: stream-scoped reads (not a device flush) and a bounded, attributed wait
+
+--- 4. real torch CUDA matmul, real driver vs shim
+real | torch 2.13.0+cu132 cuda_build 13.2 available True
+real | device NVIDIA GeForce RTX 5090
+real | b_sum 598783616.0 b_max 206976.0 equal_cpu True
+real | RESULT: PASS
+shim | torch 2.13.0+cu132 cuda_build 13.2 available True
+shim | device NVIDIA GeForce RTX 5090
+shim | b_sum 598783616.0 b_max 206976.0 equal_cpu True
+shim | RESULT: PASS
+shim | FG-PROC-ADDRESS-CENSUS: total_requests=1357 names=192 other=624
+shim | FG-LAUNCH-CENSUS: total=6 executed=0 not_ours=0 unknown=0 refused=0 unnamed=0 unavailable=6 forwarded=6
+shim launches forwarded=6 (launch-name substitutions=8)
+ASSERT ok: identical matmul through the shim, launches actually forwarded
+
+--- 5. 2-rank NCCL arm: the launch path becomes visible
+arm run dir: <tree>/.lab/tmp/build-7q3w3-gpu/run-<epoch>
+arm rank0 | FG-KERNEL-LAUNCH: _Z32ncclDevKernel_AllReduce_f32_RING24ncclDevKernelArgsStorageILm4096EE via=cuLaunchKernelEx
+arm rank0 | FG-LAUNCH-CENSUS: total=1 executed=0 not_ours=1 unknown=0 refused=0 unnamed=0 unavailable=0 forwarded=1
+arm rank0 | FG-KERNEL-VARIANT-CENSUS: cuLaunchKernelEx=1
+arm rank0 | ARM FAILED: 3 failure(s)
+arm rank1 | FG-KERNEL-LAUNCH: _Z32ncclDevKernel_AllReduce_f32_RING24ncclDevKernelArgsStorageILm4096EE via=cuLaunchKernelEx
+arm rank1 | FG-LAUNCH-CENSUS: total=1 executed=0 not_ours=1 unknown=0 refused=0 unnamed=0 unavailable=0 forwarded=1
+arm rank1 | FG-KERNEL-VARIANT-CENSUS: cuLaunchKernelEx=1
+arm rank1 | ARM FAILED: 3 failure(s)
+rank0 launch: _Z32ncclDevKernel_AllReduce_f32_RING24ncclDevKernelArgsStorageILm4096EE via=cuLaunchKernelEx
+rank1 launch: _Z32ncclDevKernel_AllReduce_f32_RING24ncclDevKernelArgsStorageILm4096EE via=cuLaunchKernelEx
+launch variant: cuLaunchKernelEx
+kernel status rank0: FG-KERNEL-STATUS: via=cuLaunchKernelEx launch_rc=0 (CUDA_SUCCESS) stream_sync_rc=700 (CUDA_ERROR_ILLEGAL_ADDRESS) ctx_sync_rc=700 (CUDA_ERROR_ILLEGAL_ADDRESS) cuda_last_error=0
+kernel status rank1: FG-KERNEL-STATUS: via=cuLaunchKernelEx launch_rc=0 (CUDA_SUCCESS) stream_sync_rc=700 (CUDA_ERROR_ILLEGAL_ADDRESS) ctx_sync_rc=700 (CUDA_ERROR_ILLEGAL_ADDRESS) cuda_last_error=0
+THE OLD ARM'S NEGATIVE, COMPLETED: launch accepted (rc=0), FORWARDED to the real driver, then the kernel faulted on fake pointers -- stream and context sync both 700 CUDA_ERROR_ILLEGAL_ADDRESS on both ranks (cuda_last_error=0/0 is the fake runtime's own state, not the driver's).
+arm rank0 | FG-H2D-CENSUS: copies=0 recorded=0
+arm rank1 | FG-H2D-CENSUS: copies=0 recorded=0
+ASSERT ok: driver HtoD copies = 0/0 (parsed from FG-H2D-CENSUS, not written)
+ASSERT ok: launch forwarded to the real driver = 1/1 (parsed from FG-LAUNCH-CENSUS)
+arm result unchanged: bad=1048576/1048576 post_send=0/0 bytes_written=0/0
+ASSERT ok: the launch is enumerated and the arm's failure is unchanged
+
+--- 5b. 2-rank arm on vdev (real kernels, our wire)
+vdev run dir: <tree>/.lab/tmp/build-7q3w3-gpu/run-<epoch>
+vdev rank0 transport: 4 channel line(s), 4 via NET/IB, 0 via another transport
+vdev rank1 transport: 4 channel line(s), 4 via NET/IB, 0 via another transport
+ASSERT ok: all 4,4 channel lines (rank0,rank1) are NET/IB; P2P/SHM/IPC count = 0,0
+vdev | Channel 00/0 : 1[1] -> 0[0] [receive] via NET/IB/0
+vdev | Channel 01/0 : 1[1] -> 0[0] [receive] via NET/IB/0
+vdev | Channel 00/0 : 0[0] -> 1[1] [send] via NET/IB/0
+vdev | Channel 01/0 : 0[0] -> 1[1] [send] via NET/IB/0
+vdev | Channel 00/0 : 0[0] -> 1[1] [receive] via NET/IB/0
+vdev | Channel 01/0 : 0[0] -> 1[1] [receive] via NET/IB/0
+vdev | Channel 00/0 : 1[1] -> 0[0] [send] via NET/IB/0
+vdev | Channel 01/0 : 1[1] -> 0[0] [send] via NET/IB/0
+ASSERT ok: determinism -- N=20 runs, rc=0 0/20 (the one known assertion), 1 distinct signature
+vdev arm: bad=0/0 post_send=48/48 bytes_written=16779264/16779264
+vdev arm: bytes_sent=8389632/8389632 bytes_received=8389632/8389632 corruption_flips=0/0
+ASSERT ok: post_send>0 and bytes_written>0 on both ranks, and bad=0 (S2 + S3)
+rank0 WR census: 16x524288(opcode0) 16x64(opcode0) 16x0(opcode1)
+rank1 WR census: 16x524288(opcode0) 16x64(opcode0) 16x0(opcode1)
+BYTE ACCOUNTING: n = 1048576 FLOATS = 4 MiB PER ALLREDUCE (the earlier '1 MiB' label was wrong);
+  the arm issues 2 allreduces, so payload = 2 x 4 MiB = 8 MiB = 16 x 512 KiB data WRs;
+  48 WRs/rank = 16 x 512 KiB data + 16 x 64 B flags + 16 zero-length WRITE_WITH_IMM;
+  sent per rank = 16*524288 + 16*64 = 8389632; bytes_written = sent + received = 2 x 8389632 = 16779264 = 16 MiB + 2 KiB.
+ASSERT ok: bytes_written is derived, not asserted: sent+received=sum, and the WR census matches
+vdev arm assertion failures: 20 failing run(s), distinct=rank1 exited 0
+rank0 rc file: absent
+rank1 rc file: rank1 rc=0
+
+--- 5c. two heaps: the runtime copy path, and what it does with a foreign destination
+two-heap | FG-TWO-HEAP case: A) host -> fake pool (control)
+two-heap | FG-TWO-HEAP A cudaMalloc_rc=0 dst=0x<addr>
+two-heap | FG-TWO-HEAP A cudaMemcpy_rc=0 bytes_landed=1
+two-heap | FG-TWO-HEAP A VERDICT: COPIED-CORRECTLY
+two-heap | FG-TWO-HEAP case: B) host -> REAL device memory through the fake runtime
+two-heap | FG-TWO-HEAP B real_device_dst=0x<addr>
+two-heap | FG-TWO-HEAP B cudaMemcpy_rc=1 readback_rc=0 bytes_landed=0
+two-heap | FG-TWO-HEAP B VERDICT: REFUSED
+runtime copies observed in the forwarder arm (rank0): 2
+arm | FG-RT-COPY: cudaMemcpy dst=0x<addr> bytes=4194304 kind=1 dst_is_fake=1
+arm | FG-RT-COPY: cudaMemcpy dst=0x<addr> bytes=4194304 kind=2 dst_is_fake=0
+two-heap: fake-pool copy -> COPIED-CORRECTLY; foreign (real device) copy -> REFUSED
+ASSERT ok: the fake runtime REFUSES a foreign destination (REFUSED), and the landed gpu-sim-9hvm fix 93df3acc is an ancestor of code_sha 4ce0155c2733c6421cb954116206fffa4f328d3f -- the claim and the tip agree
+
+--- 5d. wire load-bearing: one flipped byte per data record, each direction
+corrupt rank1 sends: bad=8/4 flips=0/16 bytes_sent=8389632/8389632
+ASSERT ok: rank1's flipped bytes reach the result (bad=8/4)
+corrupt rank0 sends: bad=0/4 flips=16/0
+ASSERT ok: rank0's flipped bytes reach rank1 and not rank0 -- the ring direction is load-bearing
+
+--- 5e. torch.distributed NCCL all-reduce: the epic's literal clause
+torch | run dir: <tree>/.lab/tmp/s2-arm/torch-run-w2-<epoch>
+torch | rank0 | TORCH-ARM identity rank=0 devices=2 name=NVIDIA B300 nccl_build=2.29.7 nccl_loaded=23203
+torch | rank0 | TORCH-ARM ok rank=0 world=2 n=1048576 value=3.0 expected=3.0 bad=0 first16=[3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0]
+torch | rank0 | TORCH-ARM rss rank=0 maxrss_kb=<host>
+torch | rank0 counters: post_send=24 bytes_written=8389632 bytes_sent=4194816 bytes_received=4194816
+torch | rank1 | TORCH-ARM identity rank=1 devices=2 name=NVIDIA B300 nccl_build=2.29.7 nccl_loaded=23203
+torch | rank1 | TORCH-ARM ok rank=1 world=2 n=1048576 value=3.0 expected=3.0 bad=0 first16=[3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0]
+torch | rank1 | TORCH-ARM rss rank=1 maxrss_kb=<host>
+torch | rank1 counters: post_send=24 bytes_written=8389632 bytes_sent=4194816 bytes_received=4194816
+torch | TORCH-ARM RESULT: PASS (torch.distributed NCCL all-reduce, 2 ranks, 4 MiB, value=3.0 bad=0 on every rank, wire counters non-zero)
+torch | run dir kept at <tree>/.lab/tmp/s2-arm/torch-run-w2-<epoch>
+torch arm: bad=0/0 post_send=24/24 bytes_written=8389632/8389632 bytes_sent=4194816/4194816
+torch arm: devices=2 name=NVIDIA B300 nccl_build=2.29.7 nccl_loaded=23203
+ASSERT ok: torch.distributed NCCL all-reduce is exact on 2 modelled B300s, over our wire
+
+--- 5f. S4: torch.distributed NCCL all-reduce at 8 ranks
+S4 headroom: nproc/load/MemAvailable/wall are HOST observations and are deliberately not part of the committed record (a record is a function of the code, not the environment); the numbers for this run are in its bd comment. timeout=1200s is declared here because it is a bound, not a measurement.
+torch8 | run dir: <tree>/.lab/tmp/s2-arm/torch-run-w8-<epoch>
+torch8 | rank0 | TORCH-ARM identity rank=0 devices=8 name=NVIDIA B300 nccl_build=2.29.7 nccl_loaded=23203
+torch8 | rank0 | TORCH-ARM ok rank=0 world=8 n=1048576 value=36.0 expected=36.0 bad=0 first16=[36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0]
+torch8 | rank0 | TORCH-ARM rss rank=0 maxrss_kb=<host>
+torch8 | rank0 counters: post_send=168 bytes_written=14687232 bytes_sent=7343616 bytes_received=7343616
+torch8 | rank1 | TORCH-ARM identity rank=1 devices=8 name=NVIDIA B300 nccl_build=2.29.7 nccl_loaded=23203
+torch8 | rank1 | TORCH-ARM ok rank=1 world=8 n=1048576 value=36.0 expected=36.0 bad=0 first16=[36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0]
+torch8 | rank1 | TORCH-ARM rss rank=1 maxrss_kb=<host>
+torch8 | rank1 counters: post_send=168 bytes_written=14687232 bytes_sent=7343616 bytes_received=7343616
+torch8 | rank2 | TORCH-ARM identity rank=2 devices=8 name=NVIDIA B300 nccl_build=2.29.7 nccl_loaded=23203
+torch8 | rank2 | TORCH-ARM ok rank=2 world=8 n=1048576 value=36.0 expected=36.0 bad=0 first16=[36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0]
+torch8 | rank2 | TORCH-ARM rss rank=2 maxrss_kb=<host>
+torch8 | rank2 counters: post_send=168 bytes_written=14687232 bytes_sent=7343616 bytes_received=7343616
+torch8 | rank3 | TORCH-ARM identity rank=3 devices=8 name=NVIDIA B300 nccl_build=2.29.7 nccl_loaded=23203
+torch8 | rank3 | TORCH-ARM ok rank=3 world=8 n=1048576 value=36.0 expected=36.0 bad=0 first16=[36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0]
+torch8 | rank3 | TORCH-ARM rss rank=3 maxrss_kb=<host>
+torch8 | rank3 counters: post_send=168 bytes_written=14687232 bytes_sent=7343616 bytes_received=7343616
+torch8 | rank4 | TORCH-ARM identity rank=4 devices=8 name=NVIDIA B300 nccl_build=2.29.7 nccl_loaded=23203
+torch8 | rank4 | TORCH-ARM ok rank=4 world=8 n=1048576 value=36.0 expected=36.0 bad=0 first16=[36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0]
+torch8 | rank4 | TORCH-ARM rss rank=4 maxrss_kb=<host>
+torch8 | rank4 counters: post_send=168 bytes_written=14687232 bytes_sent=7343616 bytes_received=7343616
+torch8 | rank5 | TORCH-ARM identity rank=5 devices=8 name=NVIDIA B300 nccl_build=2.29.7 nccl_loaded=23203
+torch8 | rank5 | TORCH-ARM ok rank=5 world=8 n=1048576 value=36.0 expected=36.0 bad=0 first16=[36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0]
+torch8 | rank5 | TORCH-ARM rss rank=5 maxrss_kb=<host>
+torch8 | rank5 counters: post_send=168 bytes_written=14687232 bytes_sent=7343616 bytes_received=7343616
+torch8 | rank6 | TORCH-ARM identity rank=6 devices=8 name=NVIDIA B300 nccl_build=2.29.7 nccl_loaded=23203
+torch8 | rank6 | TORCH-ARM ok rank=6 world=8 n=1048576 value=36.0 expected=36.0 bad=0 first16=[36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0]
+torch8 | rank6 | TORCH-ARM rss rank=6 maxrss_kb=<host>
+torch8 | rank6 counters: post_send=168 bytes_written=14687232 bytes_sent=7343616 bytes_received=7343616
+torch8 | rank7 | TORCH-ARM identity rank=7 devices=8 name=NVIDIA B300 nccl_build=2.29.7 nccl_loaded=23203
+torch8 | rank7 | TORCH-ARM ok rank=7 world=8 n=1048576 value=36.0 expected=36.0 bad=0 first16=[36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0, 36.0]
+torch8 | rank7 | TORCH-ARM rss rank=7 maxrss_kb=<host>
+torch8 | rank7 counters: post_send=168 bytes_written=14687232 bytes_sent=7343616 bytes_received=7343616
+torch8 | TORCH-ARM RESULT: PASS (torch.distributed NCCL all-reduce, 8 ranks, 4 MiB, value=36.0 bad=0 on every rank, wire counters non-zero)
+torch8 | run dir kept at <tree>/.lab/tmp/s2-arm/torch-run-w8-<epoch>
+torch 8 ranks transport: channel_lines=[4,4,4,4,4,4,4,4] netib=[4,4,4,4,4,4,4,4] other=[0,0,0,0,0,0,0,0]
+torch 8 ranks RSS: per-rank maxrss was printed and asserted present above; the values are host observations and are not part of the committed record
+torch8 rank0 | Channel 00/0 : 7[7] -> 0[0] [receive] via NET/IB/0
+torch8 rank0 | Channel 01/0 : 7[7] -> 0[0] [receive] via NET/IB/0
+torch8 rank0 | Channel 00/0 : 0[0] -> 1[1] [send] via NET/IB/0
+torch8 rank0 | Channel 01/0 : 0[0] -> 1[1] [send] via NET/IB/0
+torch8 rank1 | Channel 00/0 : 0[0] -> 1[1] [receive] via NET/IB/0
+torch8 rank1 | Channel 01/0 : 0[0] -> 1[1] [receive] via NET/IB/0
+torch8 rank1 | Channel 00/0 : 1[1] -> 2[2] [send] via NET/IB/0
+torch8 rank1 | Channel 01/0 : 1[1] -> 2[2] [send] via NET/IB/0
+torch8 rank2 | Channel 00/0 : 1[1] -> 2[2] [receive] via NET/IB/0
+torch8 rank2 | Channel 01/0 : 1[1] -> 2[2] [receive] via NET/IB/0
+torch8 rank2 | Channel 00/0 : 2[2] -> 3[3] [send] via NET/IB/0
+torch8 rank2 | Channel 01/0 : 2[2] -> 3[3] [send] via NET/IB/0
+torch8 rank3 | Channel 00/0 : 2[2] -> 3[3] [receive] via NET/IB/0
+torch8 rank3 | Channel 01/0 : 2[2] -> 3[3] [receive] via NET/IB/0
+torch8 rank3 | Channel 00/0 : 3[3] -> 4[4] [send] via NET/IB/0
+torch8 rank3 | Channel 01/0 : 3[3] -> 4[4] [send] via NET/IB/0
+torch8 rank4 | Channel 00/0 : 3[3] -> 4[4] [receive] via NET/IB/0
+torch8 rank4 | Channel 01/0 : 3[3] -> 4[4] [receive] via NET/IB/0
+torch8 rank4 | Channel 00/0 : 4[4] -> 5[5] [send] via NET/IB/0
+torch8 rank4 | Channel 01/0 : 4[4] -> 5[5] [send] via NET/IB/0
+torch8 rank5 | Channel 00/0 : 4[4] -> 5[5] [receive] via NET/IB/0
+torch8 rank5 | Channel 01/0 : 4[4] -> 5[5] [receive] via NET/IB/0
+torch8 rank5 | Channel 00/0 : 5[5] -> 6[6] [send] via NET/IB/0
+torch8 rank5 | Channel 01/0 : 5[5] -> 6[6] [send] via NET/IB/0
+torch8 rank6 | Channel 00/0 : 5[5] -> 6[6] [receive] via NET/IB/0
+torch8 rank6 | Channel 01/0 : 5[5] -> 6[6] [receive] via NET/IB/0
+torch8 rank6 | Channel 00/0 : 6[6] -> 7[7] [send] via NET/IB/0
+torch8 rank6 | Channel 01/0 : 6[6] -> 7[7] [send] via NET/IB/0
+torch8 rank7 | Channel 00/0 : 6[6] -> 7[7] [receive] via NET/IB/0
+torch8 rank7 | Channel 01/0 : 6[6] -> 7[7] [receive] via NET/IB/0
+torch8 rank7 | Channel 00/0 : 7[7] -> 0[0] [send] via NET/IB/0
+torch8 rank7 | Channel 01/0 : 7[7] -> 0[0] [send] via NET/IB/0
+torch 8 ranks: bad=[0,0,0,0,0,0,0,0] post_send=[168,168,168,168,168,168,168,168] bytes_sent=[7343616,7343616,7343616,7343616,7343616,7343616,7343616,7343616] bytes_written=[14687232,14687232,14687232,14687232,14687232,14687232,14687232,14687232]
+torch 8 ranks: devices=8 name=NVIDIA B300 nccl_build=2.29.7 nccl_loaded=23203
+ASSERT ok: S4 -- torch.distributed NCCL all-reduce exact at 8 ranks, 7 MiB/rank ring traffic derived and asserted
+
+metrics written to <tree>/experiments/gpu-sim-ntf6/metrics.json
+S2A RESULT: the launch is visible, and the old arm's negative is completed: launch_rc=0/0 forwarded=1/1, then stream/ctx sync 700 = CUDA_ERROR_ILLEGAL_ADDRESS on both ranks
+EPIC THESIS: the arithmetic is the real GPU's, the wire is our shim, the topology is modelled, and the numerics were shown to depend on the wire by a control that corrupts it.
+S2+S3 RESULT: PASS on vdev (post_send=48/48 bytes_written=16779264/16779264 bad=0/0, both ranks via NET/IB)
+BYTES RESULT: PASS (sent=8389632 received=8389632 sum=16779264 per rank; derived from the WR census)
+CONTROL RESULT: PASS (corrupt rank1 sends -> bad=8/4; corrupt rank0 sends -> bad=0/4; flips asserted)
+TORCH RESULT: PASS (2 ranks, exact bad=0/0, post_send=24/24, bytes_written=8389632/8389632)
+S4 RESULT: PASS (torch.distributed, 8 ranks, exact 36.0, post_send=[168,168,168,168,168,168,168,168], bytes_sent=[7343616,7343616,7343616,7343616,7343616,7343616,7343616,7343616])

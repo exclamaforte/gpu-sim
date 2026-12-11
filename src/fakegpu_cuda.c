@@ -224,8 +224,38 @@ static int fg_range_is_cpu_writable(const void *p, size_t len)
     return fg_byte_is_cpu_writable((const char *)p + len - 1);
 }
 
+/* RUNTIME-PATH COPY CENSUS (gpu-sim-ntf6, PI 2026-12-11T11:50Z).
+ * NCCL dlopens "libcudart.so.13" by NAME (the shared object carries thousands of
+ * references to that string), so on the fake-runtime arm it resolves to THIS
+ * library, not the toolkit's. Its comm upload therefore arrives here and never
+ * reaches the driver -- which is why a driver-side HtoD census read copies=0 and
+ * could be misread as "NCCL did not try".
+ *
+ * The other half of the question is whether the destination is ours: the pool
+ * allocator hands out fake addresses, while NCCL's device comm is allocated
+ * through cuMemAlloc (the real driver) and lives in real device memory.  Printing
+ * dst, size and dst_is_fake on every runtime copy is what tells the two heaps
+ * apart instead of arguing about them.
+ *
+ * Rebased onto the landed gpu-sim-9hvm guard (main 33d372b2): the census line
+ * still prints for a copy the guard is about to REFUSE, because the fact that
+ * matters for the two-heap case is that NCCL's upload ARRIVED here with
+ * dst_is_fake=0; the refusal beside it is the fixed behaviour, not a missing
+ * measurement. */
+#define FG_RT_COPY_MAX 48
+static int g_rt_copies;
+static void rt_copy_seen(const char *fn, void *dst, size_t n, int kind)
+{
+    int fake = fg_pool_is_fake(dst);
+    if (g_rt_copies < FG_RT_COPY_MAX)
+        fprintf(stderr, "FG-RT-COPY: %s dst=%p bytes=%zu kind=%d dst_is_fake=%d\n",
+                fn, dst, n, kind, fake);
+    g_rt_copies++;
+}
+
 cudaError_t cudaMemcpy(void *dst, const void *src, size_t count, int kind)
 {
+    rt_copy_seen("cudaMemcpy", dst, count, kind);
     if (count == 0) return cudaSuccess;
     if (fg_kind_is_device_dst(kind) && !fg_pool_range_is_fake(dst, count))
         return fg_refuse_foreign_copy("cudaMemcpy", "dst", dst, count, kind);
@@ -242,6 +272,7 @@ cudaError_t cudaMemcpyAsync(void *dst, const void *src, size_t count, int kind,
                             cudaStream_t stream)
 {
     (void)stream;
+    rt_copy_seen("cudaMemcpyAsync", dst, count, kind);
     if (count == 0) return cudaSuccess;
     if (fg_kind_is_device_dst(kind) && !fg_pool_range_is_fake(dst, count))
         return fg_refuse_foreign_copy("cudaMemcpyAsync", "dst", dst, count, kind);
@@ -1025,8 +1056,13 @@ cudaError_t cudaModuleGetFunction(cudaFunction_t *function, cudaModule_t module,
                                   const char *name)
 {
     if (!function) return cudaErrorInvalidValue;
-    (void)module; (void)name;
+    (void)module;
     fg_handle_t *h = fg_handle_make(4); /* kind 4 = function */
+    /* gpu-sim-ntf6: the name IS the dispatch key. Dropping it here is what made
+     * every driver-API launch anonymous -- cuLaunchKernel received an opaque
+     * handle it could not name, so it passed NULL to the cost resolver and no
+     * kernel ever ran. The registry already keys names by pointer (kind 9). */
+    if (h) fg_handle_record_name(fg_handle_ptr(h), name);
     *function = h ? fg_handle_ptr(h) : NULL;
     return cudaSuccess;
 }
@@ -1068,18 +1104,31 @@ cudaError_t cuLaunchKernel(CUfunction f,
                            unsigned int sharedMem, CUstream stream,
                            void **kernelParams, void **extra)
 {
-    (void)f;
-    (void)stream; (void)kernelParams; (void)extra;
+    const char *kernel_name;
+    int kx;
     {
         cudaError_t v = fg_validate_launch(gridX, gridY, gridZ,
                                            blockX, blockY, blockZ, sharedMem);
         if (v != cudaSuccess) return fg_record(v); /* sticky: see fg_record */
     }
-    /* gpu-sim-urr, documented NOT applicable: CUfunction handles from
-     * cuModuleGetFunction are opaque kind-4 registry entries, never stubs,
-     * so no registration key exists for them. NULL name -> scalar default.
-     * (Driver-API launches are outside the symbol-keyed design.) */
-    fg_simulate_kernel_resolved(NULL,
+    /* gpu-sim-ntf6: name -> execute (or refuse). The old comment here said
+     * driver-API launches were "outside the symbol-keyed design"; that was the
+     * defect, not a boundary. An unknown ncclDevKernel_* is refused and named
+     * rather than timed, because a timed no-op answers wrong while looking fine. */
+    kernel_name = fg_handle_find_name(f);
+    /* gpu-sim-ntf6 S2: the stream and the param BUFFER go through as well. NCCL
+     * launches with CU_LAUNCH_PARAM_BUFFER (enqueue.cc:1963), so a driver entry
+     * that drops `extra` hands the executor NULL arguments on exactly the
+     * launches this bead exists for -- the same defect the shim had. */
+    kx = fg_kernel_exec_ex(kernel_name, kernelParams, extra, stream);
+    if (kx == FG_KEXEC_UNKNOWN) return (cudaError_t)cudaErrorNotFound;
+    if (kx == FG_KEXEC_REFUSED) return (cudaError_t)cudaErrorInvalidValue;
+    /* Executed (EXECUTED) or not ours (NOT_OURS): the modelled launch latency is
+     * charged either way -- execution is semantics, this is timing. Timing PARITY
+     * on purpose: a launch we did not execute keeps the NULL name it has always
+     * been given, because handing an arbitrary library's kernel name to the cost
+     * resolver would silently re-key launches this bead has no business touching. */
+    fg_simulate_kernel_resolved(kx == FG_KEXEC_EXECUTED ? kernel_name : NULL,
                                 gridX, gridY, gridZ, blockX, blockY, blockZ,
                                 sharedMem);
     return cudaSuccess;
