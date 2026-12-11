@@ -19,7 +19,7 @@
   "epic_clause": "7q3w clause 3: timing comes from the fabric calendar and is independent of the wall clock",
   "finding": "7q3w clause 3 -- timing comes from the fabric calendar and is independent of the wall clock -- is measured, not assumed: 10 real allreduces through libfakenccl.so with identical calendar parameters (spec sha256 ad94212d17d152c3, count 12609536, 8 ranks, mode analytical) modelled 0.001835 s in EVERY run, on an idle host and with 6 busy loops holding a 2-CPU cgroup quota, where the observed wall clock grew by a measured margin >= 1.50x and a CPU calibration loop by >= 2.00x. The modelled number does not read the host clock; if it did, it could not be byte-identical under load.",
   "gate": "none -- the pre-submit gate is requested for this record; no gate run is claimed by it",
-  "git_head": "7c504135d9999f95a1518f6b7bed5e4f5e2ed12e",
+  "git_head": "378fd0ae1d2c4e72a7ece3db440c4705efd4b06e",
   "modelled_identical_across_arms": true,
   "modelled_predicted_s": 0.00183533504,
   "modelled_s": 0.00183533,
