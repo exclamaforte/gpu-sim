@@ -72,6 +72,9 @@ typedef int cudaError_t;
 #define cudaErrorMemoryAllocation    ((cudaError_t)100) /* OOM (m3d.12) */
 #define cudaErrorInitializationError ((cudaError_t)3)
 #define cudaErrorInvalidConfiguration ((cudaError_t)9) /* matches real CUDA */
+#define cudaErrorNotFound            ((cudaError_t)35)  /* matches real CUDA; a
+                                                          * symbol not in the
+                                                          * pinned table (ntf6) */
 #define cudaErrorUnknownError        ((cudaError_t)999)
 
 /* dim3 (matches real CUDA layout: x, y, z). Plain C struct: nvcc-side

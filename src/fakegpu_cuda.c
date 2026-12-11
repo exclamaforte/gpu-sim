@@ -1025,8 +1025,13 @@ cudaError_t cudaModuleGetFunction(cudaFunction_t *function, cudaModule_t module,
                                   const char *name)
 {
     if (!function) return cudaErrorInvalidValue;
-    (void)module; (void)name;
+    (void)module;
     fg_handle_t *h = fg_handle_make(4); /* kind 4 = function */
+    /* gpu-sim-ntf6: the name IS the dispatch key. Dropping it here is what made
+     * every driver-API launch anonymous -- cuLaunchKernel received an opaque
+     * handle it could not name, so it passed NULL to the cost resolver and no
+     * kernel ever ran. The registry already keys names by pointer (kind 9). */
+    if (h) fg_handle_record_name(fg_handle_ptr(h), name);
     *function = h ? fg_handle_ptr(h) : NULL;
     return cudaSuccess;
 }
@@ -1068,18 +1073,28 @@ cudaError_t cuLaunchKernel(CUfunction f,
                            unsigned int sharedMem, CUstream stream,
                            void **kernelParams, void **extra)
 {
-    (void)f;
-    (void)stream; (void)kernelParams; (void)extra;
+    const char *kernel_name;
+    int kx;
+    (void)stream; (void)extra;
     {
         cudaError_t v = fg_validate_launch(gridX, gridY, gridZ,
                                            blockX, blockY, blockZ, sharedMem);
         if (v != cudaSuccess) return fg_record(v); /* sticky: see fg_record */
     }
-    /* gpu-sim-urr, documented NOT applicable: CUfunction handles from
-     * cuModuleGetFunction are opaque kind-4 registry entries, never stubs,
-     * so no registration key exists for them. NULL name -> scalar default.
-     * (Driver-API launches are outside the symbol-keyed design.) */
-    fg_simulate_kernel_resolved(NULL,
+    /* gpu-sim-ntf6: name -> execute (or refuse). The old comment here said
+     * driver-API launches were "outside the symbol-keyed design"; that was the
+     * defect, not a boundary. An unknown ncclDevKernel_* is refused and named
+     * rather than timed, because a timed no-op answers wrong while looking fine. */
+    kernel_name = fg_handle_find_name(f);
+    kx = fg_kernel_exec(kernel_name, kernelParams);
+    if (kx == FG_KEXEC_UNKNOWN) return (cudaError_t)cudaErrorNotFound;
+    if (kx == FG_KEXEC_REFUSED) return (cudaError_t)cudaErrorInvalidValue;
+    /* Executed (EXECUTED) or not ours (NOT_OURS): the modelled launch latency is
+     * charged either way -- execution is semantics, this is timing. Timing PARITY
+     * on purpose: a launch we did not execute keeps the NULL name it has always
+     * been given, because handing an arbitrary library's kernel name to the cost
+     * resolver would silently re-key launches this bead has no business touching. */
+    fg_simulate_kernel_resolved(kx == FG_KEXEC_EXECUTED ? kernel_name : NULL,
                                 gridX, gridY, gridZ, blockX, blockY, blockZ,
                                 sharedMem);
     return cudaSuccess;

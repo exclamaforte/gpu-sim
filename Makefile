@@ -37,7 +37,8 @@ LIB = libfakegpu.so
 SRCS = src/fakegpu_config.c src/fakegpu_random.c src/fakegpu_pool.c \
        src/fakegpu_latency.c src/fakegpu_cuda.c src/fakegpu_nccl.c \
        src/fakegpu_topology.c src/fakegpu_transport.c \
-       src/fakegpu_fabric.c src/fakegpu_driverentry.c
+       src/fakegpu_fabric.c src/fakegpu_driverentry.c \
+       src/fakegpu_kernelexec.c
 # fakegpu_fabric.c is the link-cost ENFORCER (modelled delay per link).  It used
 # to be absent here, so the shipped library could predict a collective but never
 # enforce or serialise one: the fabric lived only in test binaries and in
