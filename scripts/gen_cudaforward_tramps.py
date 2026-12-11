@@ -38,6 +38,8 @@ IMPLEMENTED = {
     "cuLaunchHostFunc",
     "cuLaunchKernel",
     "cuLaunchKernelEx",
+    "cuMemcpyHtoD_v2",
+    "cuMemcpyHtoDAsync_v2",
     "cuModuleGetFunction",
 }
 

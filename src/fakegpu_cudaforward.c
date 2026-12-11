@@ -420,6 +420,50 @@ static CUresult CUDAAPI fg_launch_host_ptsz(CUstream st, CUhostFn fn, void *user
  * Measured in the 2-rank arm: declining the 12000 answer left libcudart holding
  * the REAL v2 pointer, and every later query -- and therefore every launch --
  * escaped the census (FG-LAUNCH-CENSUS total=0 with NCCL fully initialised). */
+/* ---- HtoD destination census (gpu-sim-ntf6 diagnostic) -------------------- *
+ * WHY: NCCL publishes the device-side connection structures with an HtoD copy
+ * during transport setup (src/transport.cc:252 copies each ncclConnInfo into the
+ * device peer array). On the 2-rank arm those structures read as ALL ZERO at
+ * launch time and never appear, so the question is which of two sentences is
+ * true: NCCL never issued the copy (a target we have not found), or it did and
+ * the bytes were lost on the way. Recording every destination answers it from
+ * the run itself instead of from reasoning about the layout. */
+typedef CUresult (CUDAAPI *pf_h2d_fn)(CUdeviceptr dst, const void *src, size_t n);
+typedef CUresult (CUDAAPI *pf_h2d_async_fn)(CUdeviceptr dst, const void *src,
+                                            size_t n, CUstream st);
+
+#define FG_H2D_MAX 96
+static struct { void *dst; size_t n; int async; } g_h2d[FG_H2D_MAX];
+static int g_h2d_used;
+static unsigned long g_h2d_total;
+
+static void h2d_seen(void *dst, size_t n, int async)
+{
+    g_h2d_total++;
+    if (g_h2d_used == FG_H2D_MAX) return;
+    g_h2d[g_h2d_used].dst = dst;
+    g_h2d[g_h2d_used].n = n;
+    g_h2d[g_h2d_used].async = async;
+    g_h2d_used++;
+    fprintf(stderr, "FG-H2D-COPY: %s dst=%p bytes=%zu\n",
+            async ? "async" : "sync", dst, n);
+}
+
+CUresult CUDAAPI cuMemcpyHtoD_v2(CUdeviceptr dst, const void *src, size_t n)
+{
+    pf_h2d_fn real = (pf_h2d_fn)real_sym_quiet("cuMemcpyHtoD_v2");
+    h2d_seen((void *)(uintptr_t)dst, n, 0);
+    return real ? real(dst, src, n) : CUDA_ERROR_NOT_SUPPORTED;
+}
+
+CUresult CUDAAPI cuMemcpyHtoDAsync_v2(CUdeviceptr dst, const void *src, size_t n,
+                                      CUstream st)
+{
+    pf_h2d_async_fn real = (pf_h2d_async_fn)real_sym_quiet("cuMemcpyHtoDAsync_v2");
+    h2d_seen((void *)(uintptr_t)dst, n, 1);
+    return real ? real(dst, src, n, st) : CUDA_ERROR_NOT_SUPPORTED;
+}
+
 struct fg_wrap_variant { const char *ref; void *fn; };
 struct fg_wrap {
     const char *name;
@@ -447,6 +491,14 @@ static const struct fg_wrap g_wraps[] = {
         { NULL, NULL } } },
     /* Keeping this resolution inside the shim is what makes the census about the
      * consumer's real path instead of its first six calls. */
+    { "cuMemcpyHtoD", {
+        { "cuMemcpyHtoD_v2", (void *)cuMemcpyHtoD_v2 },
+        { "cuMemcpyHtoD", (void *)cuMemcpyHtoD_v2 },
+        { NULL, NULL } } },
+    { "cuMemcpyHtoDAsync", {
+        { "cuMemcpyHtoDAsync_v2", (void *)cuMemcpyHtoDAsync_v2 },
+        { "cuMemcpyHtoDAsync", (void *)cuMemcpyHtoDAsync_v2 },
+        { NULL, NULL } } },
     { "cuGetProcAddress", {
         { "cuGetProcAddress", (void *)cuGetProcAddress },
         { "cuGetProcAddress_v2", (void *)cuGetProcAddress_v2 },
@@ -787,6 +839,8 @@ __attribute__((destructor)) static void census_at_exit(void)
     fprintf(stderr, "FG-KERNEL-VARIANT-CENSUS: unhandled_launch_variants=%lu\n",
             g_unhandled);
     if (g_real_path)
-        fprintf(stderr, "FG-CUDA-FORWARD-CENSUS: real_driver=%s calls=%lu\n",
+        fprintf(stderr, "FG-H2D-CENSUS: copies=%lu recorded=%d\n",
+            g_h2d_total, g_h2d_used);
+    fprintf(stderr, "FG-CUDA-FORWARD-CENSUS: real_driver=%s calls=%lu\n",
                 g_real_path, g_launch_total);
 }
