@@ -39,6 +39,8 @@
 #   5d. The wire is LOAD-BEARING: one flipped byte per data record moves the
 #       numerics in each direction; the flipped-byte counter proves it ran.
 #   5e. torch.distributed (NCCL backend) all-reduce, exact on both ranks.
+#   5f. S4: the same clause at 8 ranks: exact 36.0 on all eight, 7 MiB/rank of
+#       ring traffic derived from 2(n-1)/n x payload and asserted.
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -479,6 +481,49 @@ log "torch arm: devices=$tdev name=$tname nccl_build=$tnb nccl_loaded=$tnl"
     || fail "torch saw devices=$tdev name=$tname, not the modelled 2xB300"
 log "ASSERT ok: torch.distributed NCCL all-reduce is exact on 2 modelled B300s, over our wire"
 
+# ------------------------------- 5f. S4: the same clause at 8 ranks ----
+# The bead's acceptance names 2 AND 8 ranks.  Same launcher, WORLD=8, spec
+# b300_1x8.json (derived from WORLD, not a literal); the expected value is
+# sum(1..8)=36.0, also derived.  The ring's traffic is 2(n-1)/n x payload per
+# rank = 7 MiB = 14 x 512 KiB, plus 56 x 64 B control writes, so the counters
+# are asserted against that arithmetic on every rank, not just >0.
+log ""
+log "--- 5f. S4: torch.distributed NCCL all-reduce at 8 ranks"
+t8_log="$B/arm_torch_w8.log"
+TORCH_ARM_WORLD=8 timeout 1200 bash "$EXP/run_torch_arm.sh" > "$t8_log" 2>&1 || true
+grep -a '^TORCH-ARM\|^rank[0-7] | TORCH-ARM\|^rank[0-7] counters\|^run dir' "$t8_log" \
+    | sed 's/^/torch8 | /' || true
+t8_run=$(sed -n 's/^run dir: //p' "$t8_log" | tail -1)
+[[ -n "$t8_run" && -d "$t8_run" ]] || fail "the 8-rank torch arm did not report a run dir (see $t8_log)"
+grep -q '^TORCH-ARM RESULT: PASS (torch.distributed NCCL all-reduce, 8 ranks' "$t8_log" \
+    || fail "the 8-rank torch.distributed arm did not PASS (see $t8_log)"
+t8_bads=""; t8_ps=""; t8_bs=""; t8_bw=""
+for r in $(seq 0 7); do
+    L="$t8_run/rank$r.log"
+    b=$(sed -n 's/.*TORCH-ARM ok rank=[0-9]* .* bad=\([0-9]*\) .*/\1/p' "$L" | head -1)
+    ps=$(sed -n 's/.*"post_send_calls":\([0-9]*\).*/\1/p' "$t8_run/counters-rank$r.json" 2>/dev/null | head -1 || true)
+    bs=$(sed -n 's/.*"bytes_sent":\([0-9]*\).*/\1/p' "$t8_run/counters-rank$r.json" 2>/dev/null | head -1 || true)
+    bw=$(sed -n 's/.*"bytes_written":\([0-9]*\).*/\1/p' "$t8_run/counters-rank$r.json" 2>/dev/null | head -1 || true)
+    [[ "$b" == "0" ]] || fail "8-rank torch: rank$r bad=$b (want 0)"
+    grep -q '^TORCH-ARM ok rank='"$r"' .* value=36.0 ' "$L" || fail "8-rank torch: rank$r value is not 36.0"
+    grep -q 'via NET/IB' "$L" || fail "8-rank torch: rank$r did not use NET/IB"
+    grep -q 'via P2P' "$L" && fail "8-rank torch: rank$r used P2P" || true
+    [[ "$ps" == "168" ]] || fail "8-rank torch: rank$r post_send=$ps, expected 168"
+    [[ "$bs" == "7343616" ]] || fail "8-rank torch: rank$r bytes_sent=$bs, expected 14x524288 + 56x64 = 7343616"
+    [[ "$bw" == "14687232" ]] || fail "8-rank torch: rank$r bytes_written=$bw, expected 2 x 7343616"
+    t8_bads+="${t8_bads:+,}$b"; t8_ps+="${t8_ps:+,}$ps"
+    t8_bs+="${t8_bs:+,}$bs"; t8_bw+="${t8_bw:+,}$bw"
+done
+t8_dev=$(sed -n 's/^TORCH-ARM identity rank=0 devices=\([0-9]*\) name=\(.*\) nccl_build=\([^ ]*\) nccl_loaded=\(.*\)$/\1/p' "$t8_run/rank0.log" | head -1)
+t8_name=$(sed -n 's/^TORCH-ARM identity rank=0 devices=[0-9]* name=\(.*\) nccl_build=[^ ]* nccl_loaded=.*$/\1/p' "$t8_run/rank0.log" | head -1)
+t8_nb=$(sed -n 's/^TORCH-ARM identity rank=0 .* nccl_build=\([^ ]*\) nccl_loaded=.*$/\1/p' "$t8_run/rank0.log" | head -1)
+t8_nl=$(sed -n 's/^TORCH-ARM identity rank=0 .* nccl_loaded=\(.*\)$/\1/p' "$t8_run/rank0.log" | head -1)
+[[ "$t8_dev" == "8" && "$t8_name" == "NVIDIA B300" ]] \
+    || fail "8-rank torch saw devices=$t8_dev name=$t8_name, not the modelled 8xB300"
+log "torch 8 ranks: bad=[$t8_bads] post_send=[$t8_ps] bytes_sent=[$t8_bs] bytes_written=[$t8_bw]"
+log "torch 8 ranks: devices=$t8_dev name=$t8_name nccl_build=$t8_nb nccl_loaded=$t8_nl"
+log "ASSERT ok: S4 -- torch.distributed NCCL all-reduce exact at 8 ranks, 7 MiB/rank ring traffic derived and asserted"
+
 # ------------------------------------------------------------- 6. metrics ----
 cat > "$EXP/metrics.json" <<JSON
 {
@@ -559,6 +604,18 @@ cat > "$EXP/metrics.json" <<JSON
   "torch_distributed_bytes_written_rank1": $tbw1,
   "torch_distributed_bytes_sent_rank0": $tbs0,
   "torch_distributed_bytes_sent_rank1": $tbs1,
+  "torch_distributed_8ranks_world": 8,
+  "torch_distributed_8ranks_expected": 36.0,
+  "torch_distributed_8ranks_bad": [$t8_bads],
+  "torch_distributed_8ranks_post_send": [$t8_ps],
+  "torch_distributed_8ranks_bytes_sent": [$t8_bs],
+  "torch_distributed_8ranks_bytes_written": [$t8_bw],
+  "torch_distributed_8ranks_devices": $t8_dev,
+  "torch_distributed_8ranks_device_name": "$t8_name",
+  "torch_distributed_8ranks_nccl_build": "$t8_nb",
+  "torch_distributed_8ranks_nccl_loaded": "$t8_nl",
+  "torch_distributed_8ranks_transport": "NET/IB on every rank; no P2P",
+  "torch_distributed_8ranks_ring_arithmetic": "2*(8-1)/8 x 4 MiB = 7 MiB = 14 x 512 KiB data, plus 56 x 64 B control = 7343616 bytes_sent per rank",
   "vdev_arm_assertion_failures": "${vfail:-0}",
   "vdev_arm_assertion_failure_names": "${vfail_names:-none}",
   "vdev_launch_census": "not available: vdev mode has no interposer in the path; the kernel run is evidenced by bad=0",
@@ -575,3 +632,4 @@ log "S2+S3 RESULT: PASS on vdev (post_send=$vps0/$vps1 bytes_written=$vbw0/$vbw1
 log "BYTES RESULT: PASS (sent=$vbs0 received=$vbr0 sum=$vbw0 per rank; derived from the WR census)"
 log "CONTROL RESULT: PASS (corrupt rank1 sends -> bad=$cr1_b0/$cr1_b1; corrupt rank0 sends -> bad=$cr0_b0/$cr0_b1; flips asserted)"
 log "TORCH RESULT: PASS (2 ranks, exact bad=0/0, post_send=$tps0/$tps1, bytes_written=$tbw0/$tbw1)"
+log "S4 RESULT: PASS (torch.distributed, 8 ranks, exact 36.0, post_send=[$t8_ps], bytes_sent=[$t8_bs])"

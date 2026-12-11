@@ -1,6 +1,6 @@
 {
   "bead": "gpu-sim-ntf6",
-  "stage": "S2+S3 (vdev arm) + bytes_written accounting + wire-corruption control + torch.distributed",
+  "stage": "S2+S3 (vdev arm) + bytes_written accounting + wire-corruption control + torch.distributed 2 and 8 ranks (S4)",
   "branch": "lab/gpu-sim-ntf6",
   "queue": "No gpqueue job: the CPU-only sections run directly, and the vdev/torch arms are ~5 s foreground correctness controls on the one real GPU (two aliased B300s). They are recorded below as foreground GPU runs rather than queue jobs: the queue's slot and utilisation floor are for training-scale work, and a job this short cannot hold the slot for a meaningful interval.",
   "jobs": [],
@@ -38,6 +38,13 @@
       "job_id": "n/a (foreground control, not a queue job)",
       "command": "bash experiments/gpu-sim-ntf6/run_torch_arm.sh",
       "why": "the epic's literal clause: torch.distributed with the NCCL backend, 2 ranks, 4 MiB, exact bad=0 on both ranks, non-zero verbs counters; ~6 s",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-ntf6/output.log"
+    },
+    {
+      "job_id": "n/a (foreground control, not a queue job)",
+      "command": "TORCH_ARM_WORLD=8 bash experiments/gpu-sim-ntf6/run_torch_arm.sh",
+      "why": "S4: the same torch.distributed clause at 8 ranks, spec b300_1x8.json, expected 36.0, exact bad=0 on all eight, NET/IB on every rank, 7 MiB/rank of ring traffic; ~16 s",
       "exit_code": 0,
       "log": "experiments/gpu-sim-ntf6/output.log"
     }

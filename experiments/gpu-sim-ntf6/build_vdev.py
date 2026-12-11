@@ -6,8 +6,8 @@ arithmetic is real, and we decode NO NCCL internal structures.  So the arm is
 pointed at a libcuda.so.1 that presents two aliased B300s over the one real GPU;
 NCCL's own kernel then writes its connFifo on a real device, as on hardware.
 
-The shape comes from specs/b300_1x2.json (1 node, 2 devices), NOT from a literal
-here: gen_spec.py refuses a spec it cannot resolve, and every shim includes the
+The shape comes from specs/$VDEV_SPEC (default b300_1x2.json: 1 node, 2 devices),
+NOT from a literal here: gen_spec.py refuses a spec it cannot resolve, and every shim includes the
 generated header, so the device count cannot drift from the spec.
 
     python3 experiments/gpu-sim-ntf6/build_vdev.py <build-dir>
@@ -21,7 +21,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 SHIM = os.path.join(ROOT, "experiments", "gpu-sim-7q3w.4", "shim")
-SPEC = "b300_1x2.json"
+SPEC = os.environ.get("VDEV_SPEC", "b300_1x2.json")
 
 
 def main() -> int:

@@ -52,16 +52,19 @@ if dist.get_world_size() != world or dist.get_rank() != rank:
              f"{dist.get_rank()}/{dist.get_world_size()}, expected {rank}/{world}")
 
 n = 1 << 20  # 1 Mi floats = 4 MiB, the same shape as the direct-NCCL arm
+# Sum of 1..world: 3.0 at 2 ranks, 36.0 at 8 ranks.  Derived from world, never
+# a literal, so the 8-rank arm cannot accidentally grade itself against 3.0.
+expected = world * (world + 1) / 2.0
 t = torch.full((n,), float(rank + 1), dtype=torch.float32, device=f"cuda:{local}")
 dist.all_reduce(t, op=dist.ReduceOp.SUM)
 torch.cuda.synchronize()
 
 v = t.cpu()
-bad = int((v != 3.0).sum().item())
+bad = int((v != expected).sum().item())
 first = float(v[0])
 print(f"TORCH-ARM identity rank={rank} devices={count} name={name} "
       f"nccl_build={build_version} nccl_loaded={loaded_version}")
 print(f"TORCH-ARM ok rank={rank} world={world} n={n} value={first:.1f} "
-      f"expected=3.0 bad={bad} first16={[float(x) for x in v[:16]]}")
+      f"expected={expected:.1f} bad={bad} first16={[float(x) for x in v[:16]]}")
 dist.destroy_process_group()
 sys.exit(0 if bad == 0 else 1)
