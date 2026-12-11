@@ -1,0 +1,65 @@
+=== gpu-sim-ntf6 S2a: libcuda forwarder controls ===
+branch: lab/gpu-sim-ntf6 @ ee3d52b9
+
+--- 1. build
+shim: /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-ntf6/libfgcudaforward.so sha256=4f5234d1f84671923d58753945efea76be607d855f7b7619cfec8532e0fdc44d
+
+--- 2. cuDriverGetVersion through the shim vs the real driver
+real | library: /usr/lib/libcuda.so.1
+real | dlsym cuDriverGetVersion: found
+real | direct: rc=0 version=13040
+real | dlsym cuGetProcAddress=found cuGetProcAddress_v2=found
+real | v1: query_rc=0 pfn=found call_rc=0 version=13040
+real | v2: query_rc=0 status=0 pfn=found call_rc=0 version=13040
+shim | library: /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-ntf6/.lab/tmp/s2a/shadow/libcuda.so.1
+shim | dlsym cuDriverGetVersion: found
+shim | direct: rc=0 version=13040
+shim | dlsym cuGetProcAddress=found cuGetProcAddress_v2=found
+shim | v1: query_rc=0 pfn=found call_rc=0 version=13040
+shim | v2: query_rc=0 status=0 pfn=found call_rc=0 version=13040
+shim | FG-CUDA-FORWARD-SYMBOL-CENSUS: present=736 missing=0 requested=736 forwarded=728 driver=/usr/lib/libcuda.so.1
+ASSERT ok: same version through both libraries; shim resolved 736/736 driver symbols
+
+--- 3. cuGetProcAddress substitution gate
+case1 cuLaunchKernel v=13040 rc=0 status=0 pfn=0x7ff6336be3b0 wrapper=0x7ff6336be3b0 SUBSTITUTED
+case2 cuLaunchHostFunc v=13040 rc=0 status=0 pfn=0x7ff62c9f47f0 wrapper=0x7ff6336be140 real_v2=0x7ff62c9f47f0 DECLINED-REAL-POINTER
+case3 cuMemAlloc v=13040 shim_rc=0 shim_status=0 real_rc=0 real_status=0 pfn=0x7ff62c9920e0 real=0x7ff62c9920e0 PASS-THROUGH
+case4 cuLaunchKernelEx v=11000 rc=0 status=2 pfn=(nil) NO-ENTRY
+case5 cuGetProcAddress v=12000 rc=0 status=0 pfn=0x7ff6336be920 wrapper_v2=0x7ff6336be920 SUBSTITUTED-V2
+RESULT: PASS failures=0
+gate | FG-PROC-ADDRESS-SUBSTITUTED: cuLaunchKernel version=13040 entry=cuLaunchKernel
+gate | FG-PROC-ADDRESS-DECLINED: cuLaunchHostFunc version=13040 reason=entry-point-differs
+gate | FG-PROC-ADDRESS-SUBSTITUTED: cuGetProcAddress version=12000 entry=cuGetProcAddress_v2
+
+--- 4. real torch CUDA matmul, real driver vs shim
+real | torch 2.13.0+cu132 cuda_build 13.2 available True
+real | device NVIDIA GeForce RTX 5090
+real | b_sum 598783616.0 b_max 206976.0 equal_cpu True
+real | RESULT: PASS
+shim | torch 2.13.0+cu132 cuda_build 13.2 available True
+shim | device NVIDIA GeForce RTX 5090
+shim | b_sum 598783616.0 b_max 206976.0 equal_cpu True
+shim | RESULT: PASS
+shim | FG-PROC-ADDRESS-CENSUS: total_requests=1357 names=192 other=624
+shim | FG-LAUNCH-CENSUS: total=6 executed=0 not_ours=0 unknown=0 refused=0 unnamed=0 unavailable=6 forwarded=6
+shim launches forwarded=6 (launch-name substitutions=6)
+ASSERT ok: identical matmul through the shim, launches actually forwarded
+
+--- 5. 2-rank NCCL arm: the launch path becomes visible
+arm run dir: /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-ntf6/.lab/tmp/build-7q3w3-gpu/run-1796987229
+arm | /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-ntf6/.lab/tmp/build-7q3w3-gpu/run-1796987229/rank0.log:FG-KERNEL-LAUNCH: _Z32ncclDevKernel_AllReduce_f32_RING24ncclDevKernelArgsStorageILm4096EE via=cuLaunchKernelEx
+arm | /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-ntf6/.lab/tmp/build-7q3w3-gpu/run-1796987229/rank0.log:FG-LAUNCH-CENSUS: total=1 executed=0 not_ours=1 unknown=0 refused=0 unnamed=0 unavailable=0 forwarded=1
+arm | /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-ntf6/.lab/tmp/build-7q3w3-gpu/run-1796987229/rank0.log:FG-KERNEL-VARIANT-CENSUS: cuLaunchKernelEx=1
+arm | /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-ntf6/.lab/tmp/build-7q3w3-gpu/run-1796987229/rank1.log:FG-KERNEL-LAUNCH: _Z32ncclDevKernel_AllReduce_f32_RING24ncclDevKernelArgsStorageILm4096EE via=cuLaunchKernelEx
+arm | /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-ntf6/.lab/tmp/build-7q3w3-gpu/run-1796987229/rank1.log:FG-LAUNCH-CENSUS: total=1 executed=0 not_ours=1 unknown=0 refused=0 unnamed=0 unavailable=0 forwarded=1
+arm | /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-ntf6/.lab/tmp/build-7q3w3-gpu/run-1796987229/rank1.log:FG-KERNEL-VARIANT-CENSUS: cuLaunchKernelEx=1
+arm | /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-ntf6/.lab/tmp/build-7q3w3-gpu/run-1796987229/rank0.log:ARM FAILED: 2 failure(s)
+arm | /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-ntf6/.lab/tmp/build-7q3w3-gpu/run-1796987229/rank1.log:ARM FAILED: 2 failure(s)
+rank0 launch: _Z32ncclDevKernel_AllReduce_f32_RING24ncclDevKernelArgsStorageILm4096EE via=cuLaunchKernelEx
+rank1 launch: _Z32ncclDevKernel_AllReduce_f32_RING24ncclDevKernelArgsStorageILm4096EE via=cuLaunchKernelEx
+launch variant: cuLaunchKernelEx
+arm result unchanged: bad=1048576/1048576 post_send=0/0 bytes_written=0/0
+ASSERT ok: the launch is enumerated and the arm's failure is unchanged
+
+metrics written to /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-ntf6/experiments/gpu-sim-ntf6/metrics.json
+S2A RESULT: PASS (the launch is visible; the wire is still empty -- S2 is next)

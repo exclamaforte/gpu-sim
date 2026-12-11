@@ -219,6 +219,29 @@ test-fifo: $(FIFO_TEST_BIN)
 	@./$(FIFO_TEST_BIN)
 
 
+# gpu-sim-ntf6 S2a: the libcuda FORWARDER, installed as a libcuda.so.1 shadow
+# (never in SRCS: it defines driver symbols and must not be linked into
+# libfakegpu/libfakenccl). It deliberately does NOT link fakegpu_kernelexec.o:
+# fg_kernel_exec is resolved from the already-loaded fake runtime at launch
+# time, so the shim and the library that owns the fake pool share ONE executor
+# and one kernel-name census (a private copy would have its own pool registry).
+# The forwarding surface is GENERATED from the driver it forwards to (see
+# scripts/gen_cudaforward_tramps.py): one tail-jump trampoline per exported cu*
+# symbol, so a symbol a driver update adds is forwarded without editing source.
+# The generated files are build/ products, not committed: they describe THIS
+# host's driver, and the shim's runtime census prints what was resolved.
+FGCUDAFORWARD_REAL ?= /usr/lib/libcuda.so.1
+build/fgcudaforward_tramps.s build/fgcudaforward_table.h: scripts/gen_cudaforward_tramps.py $(FGCUDAFORWARD_REAL)
+	python3 scripts/gen_cudaforward_tramps.py $(FGCUDAFORWARD_REAL) build/fgcudaforward_tramps.s build/fgcudaforward_table.h
+
+build/fgcudaforward_tramps.o: build/fgcudaforward_tramps.s
+	$(CC) -fPIC -c -o $@ $<
+
+src/fakegpu_cudaforward.o: build/fgcudaforward_table.h
+
+libfgcudaforward.so: src/fakegpu_cudaforward.o build/fgcudaforward_tramps.o
+	$(CC) $(LDFLAGS) -shared -o $@ $^ -ldl
+
 libfakecuda.so: src/fakecuda.o src/fakegpu_config.o src/fakegpu_random.o src/fakegpu_pool.o src/fakegpu_latency.o src/fakegpu_topology.o build/own_cuda.o
 	$(CC) $(LDFLAGS) -o $@ $^ -ldl -lpthread -lm
 

@@ -1,0 +1,24 @@
+{
+  "bead": "gpu-sim-ntf6",
+  "stage": "S2a",
+  "branch": "lab/gpu-sim-ntf6",
+  "queue": "CPU-only (plus a foreground GPU control)",
+  "jobs": [],
+  "gpu_jobs": [
+    {
+      "job_id": "n/a (foreground control, not a queue job)",
+      "command": "LD_LIBRARY_PATH=<shim shadow> python3 experiments/gpu-sim-ntf6/matmul_control.py",
+      "why": "the PI-ordered control that a real consumer's numbers do not move through the forwarder; 512x512 fp32 matmul, 6 kernel launches, ~1 s on an idle card -- too small to hold a queue slot, recorded here rather than left implicit",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-ntf6/output.log"
+    }
+  ],
+  "cpu_runs": [
+    {
+      "command": "bash experiments/gpu-sim-ntf6/run.sh",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-ntf6/output.log"
+    }
+  ],
+  "gpu_job_ids": []
+}

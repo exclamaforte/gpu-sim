@@ -1,0 +1,207 @@
+#!/usr/bin/env bash
+# gpu-sim-ntf6 stage S2a: the libcuda forwarder -- controls and the kernel
+# enumeration. CPU-side work (the arm's device is the repo's fake CUDA layer);
+# run it directly, never through the GPU queue.
+#
+#   bash experiments/gpu-sim-ntf6/run.sh
+#
+# What it proves, in order, and every number is PARSED FROM THE OUTPUT AND
+# ASSERTED here (a run whose numbers do not appear fails, rather than writing a
+# record from memory):
+#
+#   1. The shim builds, and its forwarding surface covers every cu* symbol the
+#      driver exports (present=, missing= from the shim's own load-time census).
+#   2. cuDriverGetVersion is IDENTICAL through the shim and through the real
+#      driver, and each run's log names which library answered.
+#   3. The cuGetProcAddress gate substitutes where the driver's answer is the
+#      entry point the wrapper implements, declines where it is a different ABI,
+#      and passes every other name through bit-identically.
+#   4. A real torch CUDA matmul produces the SAME numbers with and without the
+#      shim on LD_LIBRARY_PATH (a forwarder that drops launches cannot).
+#   5. The 2-rank NCCL arm, with the shim installed as libcuda.so.1, now SEES
+#      the launch: FG-KERNEL-LAUNCH names NCCL's collective kernel -- and the
+#      arm's failure is otherwise UNCHANGED (bad=1048576, post_send=0,
+#      bytes_written=0), which is the control that S2a changed no behaviour.
+#
+# S2a is the prerequisite stage; S2 (make the wire carry bytes) is separate.
+set -euo pipefail
+
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+root="$(git -C "$here" rev-parse --show-toplevel)"
+EXP="$here"
+B="$root/.lab/tmp/s2a"
+SHADOW="$B/shadow"
+mkdir -p "$B" "$SHADOW"
+
+log() { echo "$*"; }
+fail() { log "S2A FAIL: $*"; exit 1; }
+
+# Re-exec once with stdout+stderr tee'd into output.log, so the committed log is
+# this script's own output and cannot be assembled by hand afterwards.
+if [[ -z "${S2A_TEE:-}" ]]; then
+    : > "$EXP/output.log"
+    S2A_TEE=1 bash "$0" "$@" 2>&1 | tee -a "$EXP/output.log"
+    rc=${PIPESTATUS[0]}
+    exit "$rc"
+fi
+
+log "=== gpu-sim-ntf6 S2a: libcuda forwarder controls ==="
+log "branch: $(git -C "$root" rev-parse --abbrev-ref HEAD) @ $(git -C "$root" rev-parse --short HEAD)"
+log ""
+
+# ---------------------------------------------------------------- 1. build ----
+log "--- 1. build"
+( cd "$root" && CUDA_VISIBLE_DEVICES= make -s libfgcudaforward.so ) \
+    || fail "make libfgcudaforward.so"
+[[ -f "$root/libfgcudaforward.so" ]] || fail "libfgcudaforward.so missing after make"
+log "shim: $root/libfgcudaforward.so sha256=$(sha256sum "$root/libfgcudaforward.so" | cut -d' ' -f1)"
+ln -sfn "$root/libfgcudaforward.so" "$SHADOW/libcuda.so.1"
+
+INC=/home/gabe/.local/cuda-sysroot/opt/cuda/targets/x86_64-linux/include
+cc -O2 -Wall -Wextra -I"$INC" -o "$B/driver_identity_probe" "$EXP/driver_identity_probe.c" -ldl \
+    || fail "build identity probe"
+cc -O2 -Wall -Wextra -I"$INC" -o "$B/proc_substitution_probe" "$EXP/proc_substitution_probe.c" -ldl \
+    || fail "build substitution probe"
+
+# ------------------------------------------------- 2. driver identity control ----
+log ""
+log "--- 2. cuDriverGetVersion through the shim vs the real driver"
+CUDA_VISIBLE_DEVICES= LD_LIBRARY_PATH= "$B/driver_identity_probe" > "$B/id_real.log" 2>&1 \
+    || fail "identity probe (real driver) exited non-zero"
+CUDA_VISIBLE_DEVICES= LD_LIBRARY_PATH="$SHADOW" "$B/driver_identity_probe" > "$B/id_shim.log" 2>&1 \
+    || fail "identity probe (shim) exited non-zero"
+real_lib=$(sed -n 's/^library: //p' "$B/id_real.log" | head -1)
+shim_lib=$(sed -n 's/^library: //p' "$B/id_shim.log" | head -1)
+real_ver=$(sed -n 's/^direct: rc=0 version=\([0-9]*\)$/\1/p' "$B/id_real.log" | head -1)
+shim_ver=$(sed -n 's/^direct: rc=0 version=\([0-9]*\)$/\1/p' "$B/id_shim.log" | head -1)
+shim_v1=$(sed -n 's/^v1: query_rc=0 pfn=found call_rc=0 version=\([0-9]*\)$/\1/p' "$B/id_shim.log" | head -1)
+shim_v2=$(sed -n 's/^v2: query_rc=0 status=0 pfn=found call_rc=0 version=\([0-9]*\)$/\1/p' "$B/id_shim.log" | head -1)
+present=$(sed -n 's/.*FG-CUDA-FORWARD-SYMBOL-CENSUS: present=\([0-9]*\) .*/\1/p' "$B/id_shim.log" | head -1)
+missing=$(sed -n 's/.*FG-CUDA-FORWARD-SYMBOL-CENSUS: .* missing=\([0-9]*\) .*/\1/p' "$B/id_shim.log" | head -1)
+forwarded=$(sed -n 's/.*FG-CUDA-FORWARD-SYMBOL-CENSUS: .* forwarded=\([0-9]*\) .*/\1/p' "$B/id_shim.log" | head -1)
+grep '^library:\|^dlsym\|^direct:\|^v[12]:' "$B/id_real.log" | sed 's/^/real | /'
+grep '^library:\|^dlsym\|^direct:\|^v[12]:' "$B/id_shim.log" | sed 's/^/shim | /'
+grep 'FG-CUDA-FORWARD-SYMBOL-CENSUS' "$B/id_shim.log" | sed 's/^/shim | /'
+[[ -n "$real_ver" && -n "$shim_ver" ]] || fail "could not parse a version from the identity logs"
+[[ "$real_ver" == "$shim_ver" && "$shim_v1" == "$real_ver" && "$shim_v2" == "$real_ver" ]] \
+    || fail "cuDriverGetVersion differs through the shim (real=$real_ver shim=$shim_ver v1=$shim_v1 v2=$shim_v2)"
+[[ "$shim_lib" == "$SHADOW/"* ]] || fail "the shim run did not load the shim ($shim_lib)"
+[[ "$real_lib" == "/usr/"* ]] || fail "the control run did not load the system driver ($real_lib)"
+[[ -n "$present" && "$missing" == "0" && "$present" -gt 0 ]] \
+    || fail "forwarding surface incomplete: present=$present missing=$missing"
+log "ASSERT ok: same version through both libraries; shim resolved $present/$present driver symbols"
+
+# ------------------------------------------------- 3. substitution gate control ----
+log ""
+log "--- 3. cuGetProcAddress substitution gate"
+CUDA_VISIBLE_DEVICES= LD_LIBRARY_PATH="$SHADOW" "$B/proc_substitution_probe" > "$B/subst.log" 2>&1 \
+    || fail "substitution probe exited non-zero"
+grep -E '^(case[0-9]|RESULT)' "$B/subst.log"
+grep -E 'FG-PROC-ADDRESS-(SUBSTITUTED|DECLINED)' "$B/subst.log" | sed 's/^/gate | /'
+grep -q '^RESULT: PASS failures=0$' "$B/subst.log" || fail "substitution probe did not PASS"
+grep -q 'case1 .* SUBSTITUTED$' "$B/subst.log" || fail "case1: cuLaunchKernel was not substituted"
+grep -q 'case2 .* DECLINED-REAL-POINTER$' "$B/subst.log" || fail "case2: differing entry point was not declined"
+grep -q 'case3 .* PASS-THROUGH$' "$B/subst.log" || fail "case3: unwrapped name was not passed through"
+grep -q 'case4 .* NO-ENTRY$' "$B/subst.log" || fail "case4: version without entry point was not NO-ENTRY"
+grep -q 'case5 .* SUBSTITUTED-V2$' "$B/subst.log" || fail "case5: v2 entry point of cuGetProcAddress was not substituted"
+grep -q 'FG-PROC-ADDRESS-DECLINED: cuLaunchHostFunc' "$B/subst.log" \
+    || fail "the decline was not announced by name"
+
+# ----------------------------------------------- 4. real torch matmul control ----
+log ""
+log "--- 4. real torch CUDA matmul, real driver vs shim"
+python3 -c "import torch" >/dev/null 2>&1 || fail "torch not importable; the real-consumer control cannot run"
+timeout 600 python3 "$EXP/matmul_control.py" > "$B/matmul_real.log" 2>&1 || fail "matmul control (real driver)"
+timeout 600 env LD_LIBRARY_PATH="$SHADOW" python3 "$EXP/matmul_control.py" > "$B/matmul_shim.log" 2>&1 \
+    || fail "matmul control (shim)"
+real_sum=$(sed -n 's/^b_sum \([^ ]*\) .*/\1/p' "$B/matmul_real.log" | head -1)
+shim_sum=$(sed -n 's/^b_sum \([^ ]*\) .*/\1/p' "$B/matmul_shim.log" | head -1)
+real_eq=$(sed -n 's/^b_sum [^ ]* b_max [^ ]* equal_cpu \([^ ]*\)$/\1/p' "$B/matmul_real.log" | head -1)
+shim_eq=$(sed -n 's/^b_sum [^ ]* b_max [^ ]* equal_cpu \([^ ]*\)$/\1/p' "$B/matmul_shim.log" | head -1)
+grep '^torch\|^device\|^b_sum\|^RESULT' "$B/matmul_real.log" | sed 's/^/real | /'
+grep '^torch\|^device\|^b_sum\|^RESULT' "$B/matmul_shim.log" | sed 's/^/shim | /'
+grep -E 'FG-LAUNCH-CENSUS|FG-PROC-ADDRESS-CENSUS: total' "$B/matmul_shim.log" | sed 's/^/shim | /'
+grep -q '^RESULT: PASS$' "$B/matmul_real.log" || fail "matmul control (real driver) did not PASS"
+grep -q '^RESULT: PASS$' "$B/matmul_shim.log" || fail "matmul control (shim) did not PASS"
+[[ -n "$real_sum" && "$real_sum" == "$shim_sum" && "$real_eq" == "True" && "$shim_eq" == "True" ]] \
+    || fail "matmul numbers moved through the shim (real=$real_sum shim=$shim_sum)"
+shim_forwarded=$(sed -n 's/.*FG-LAUNCH-CENSUS: .*forwarded=\([0-9]*\).*/\1/p' "$B/matmul_shim.log" | head -1)
+shim_subst=$(grep -c 'FG-PROC-ADDRESS-SUBSTITUTED' "$B/matmul_shim.log" || true)
+log "shim launches forwarded=$shim_forwarded (launch-name substitutions=$shim_subst)"
+[[ -n "$shim_forwarded" && "$shim_forwarded" -gt 0 ]] || fail "the shim forwarded no torch launch"
+log "ASSERT ok: identical matmul through the shim, launches actually forwarded"
+
+# --------------------------------------------- 5. 2-rank NCCL kernel enumeration ----
+log ""
+log "--- 5. 2-rank NCCL arm: the launch path becomes visible"
+timeout 900 bash "$EXP/run_arm2.sh" > "$B/arm.log" 2>&1 || true   # the ARM is EXPECTED red
+run_dir=$(sed -n 's/^--- run dir //p' "$B/arm.log" | head -1)
+[[ -n "$run_dir" && -d "$run_dir" ]] || fail "the arm did not report a run dir"
+log "arm run dir: $run_dir"
+# NCCL writes its own WARN lines to the same fd the shim writes to, so a shim
+# line can be glued onto the tail of an NCCL line mid-write ("... fFG-KERNEL-
+# LAUNCH: ..."). Extract the pattern, never anchor to column 0.
+launch_line() {
+    grep -oa 'FG-KERNEL-LAUNCH: [^ ]* via=[^ ]*' "$1" | head -1 || true
+}
+k0=$(launch_line "$run_dir/rank0.log" | sed 's/^FG-KERNEL-LAUNCH: //')
+k1=$(launch_line "$run_dir/rank1.log" | sed 's/^FG-KERNEL-LAUNCH: //')
+grep -oa 'FG-KERNEL-LAUNCH: [^ ]* via=[^ ]*\|FG-LAUNCH-CENSUS: .*\|FG-KERNEL-VARIANT-CENSUS: cu[^ ]*=[0-9]*' \
+    "$run_dir/rank0.log" "$run_dir/rank1.log" | sed 's/^/arm | /'
+grep -oa 'ARM ok allreduce[^\n]*bad=[0-9]*\|ARM FAILED: [0-9]* failure(s)' \
+    "$run_dir/rank0.log" "$run_dir/rank1.log" | sed 's/^/arm | /'
+log "rank0 launch: $k0"
+log "rank1 launch: $k1"
+[[ -n "$k0" && -n "$k1" ]] || fail "no kernel launch was observed on one of the ranks"
+case "$k0" in *ncclDevKernel_AllReduce*) : ;; *) fail "rank0 launch is not an NCCL AllReduce kernel: $k0" ;; esac
+case "$k1" in *ncclDevKernel_AllReduce*) : ;; *) fail "rank1 launch is not an NCCL AllReduce kernel: $k1" ;; esac
+variant=${k0##* via=}
+k0_name=${k0% via=*}
+k1_name=${k1% via=*}
+log "launch variant: $variant"
+[[ "$variant" == "cuLaunchKernelEx" ]] || fail "expected the launch via cuLaunchKernelEx, saw $variant"
+
+bad0=$(sed -n 's/.*ARM ok allreduce n=[0-9]* value=[^ ]* expected=[^ ]* bad=\([0-9]*\).*/\1/p' "$run_dir/rank0.log" | head -1)
+bad1=$(sed -n 's/.*ARM ok allreduce n=[0-9]* value=[^ ]* expected=[^ ]* bad=\([0-9]*\).*/\1/p' "$run_dir/rank1.log" | head -1)
+ps0=$(sed -n 's/.*"post_send_calls":\([0-9]*\).*/\1/p' "$run_dir/counters-rank0.json" | head -1)
+ps1=$(sed -n 's/.*"post_send_calls":\([0-9]*\).*/\1/p' "$run_dir/counters-rank1.json" | head -1)
+bw0=$(sed -n 's/.*"bytes_written":\([0-9]*\).*/\1/p' "$run_dir/counters-rank0.json" | head -1)
+bw1=$(sed -n 's/.*"bytes_written":\([0-9]*\).*/\1/p' "$run_dir/counters-rank1.json" | head -1)
+log "arm result unchanged: bad=$bad0/$bad1 post_send=$ps0/$ps1 bytes_written=$bw0/$bw1"
+[[ "$bad0" == "1048576" && "$bad1" == "1048576" ]] \
+    || fail "the arm's failure CHANGED (bad=$bad0/$bad1); S2a was supposed to change no behaviour"
+[[ "$ps0" == "0" && "$ps1" == "0" && "$bw0" == "0" && "$bw1" == "0" ]] \
+    || fail "the wire carried bytes already (post_send=$ps0/$ps1 bytes_written=$bw0/$bw1); the S2 control is invalid"
+grep -q 'ARM FAIL' "$run_dir/rank0.log" || fail "rank0 did not report the expected failure"
+log "ASSERT ok: the launch is enumerated and the arm's failure is unchanged"
+
+# ------------------------------------------------------------- 6. metrics ----
+cat > "$EXP/metrics.json" <<JSON
+{
+  "stage": "S2a",
+  "driver_version_real": $real_ver,
+  "driver_version_shim": $shim_ver,
+  "driver_version_shim_v1": $shim_v1,
+  "driver_version_shim_v2": $shim_v2,
+  "shim_symbols_present": $present,
+  "shim_symbols_missing": $missing,
+  "shim_symbols_forwarded": $forwarded,
+  "substitution_gate": "PASS",
+  "matmul_b_sum_real": $real_sum,
+  "matmul_b_sum_shim": $shim_sum,
+  "matmul_equal_cpu_real": "$real_eq",
+  "matmul_equal_cpu_shim": "$shim_eq",
+  "torch_launches_forwarded_through_shim": $shim_forwarded,
+  "launch_name_substitutions": $shim_subst,
+  "arm_rank0_kernel": "$k0_name",
+  "arm_rank1_kernel": "$k1_name",
+  "arm_launch_variant": "$variant",
+  "arm_bad_rank0": $bad0,
+  "arm_bad_rank1": $bad1,
+  "arm_post_send_calls": $ps0,
+  "arm_bytes_written": $bw0
+}
+JSON
+log ""
+log "metrics written to $EXP/metrics.json"
+log "S2A RESULT: PASS (the launch is visible; the wire is still empty -- S2 is next)"
