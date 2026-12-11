@@ -28,7 +28,7 @@
   "regime": "display label only (which side of hop_s == alpha the row sits on); it no longer selects a price",
   "rule": "src/fakegpu_nccl.c fg_nccl_predict ring branch and the enforced window: phase_total = steps*(alpha+hop_s), phase_lat = steps*alpha, one fg_fab_transfer_ex window per step"
  },
- "gate": "none -- generated on the bead's branch before it lands, so no gate run is claimed by this record; the pre-submit gate is requested separately and its receipt lives under .lab/gate-logs/, not in this file (gpu-sim-dliz citation schema)",
+ "gate": "none -- this record is generated on the bead's branch before it lands, so no gate run is claimed by the record itself; the pre-submit gate is requested separately and its receipt is stored under .lab/gate-logs/ keyed by the tip that carries it. UNVERIFIABLE FOR THIS TIP: handle none, no run log is cited here; delta unavailable: these are the bead's own measurements, not a gate output (Form C, gpu-sim-dliz)",
  "pre_fix": {
   "artifacts": [
    "experiments/gpu-sim-xyy1/metrics_pre_fix.json",
