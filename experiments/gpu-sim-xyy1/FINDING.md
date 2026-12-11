@@ -187,28 +187,61 @@ the reshape) and it is why a re-run of ae2v's `run.sh` today reports "formula
 This is the audit's sharpest case, and it never touches C. `experiments/gpu-sim-bch9/
 gen_metrics.py` prices through `epic_cluster/parallelism_search` -> `nccl_cost.py`,
 the mirror xyy1 collapsed, and `experiments/gpu-sim-elq2/metrics.json` was priced on
-the OLD mirror. Re-deriving bch9 on the fixed tree:
+the OLD mirror.
 
-| what | landed record | fixed tree |
+**DECISION-LEVEL RESULT:** a **3.38%** ring-phase error in the Python mirror changed
+the **chosen parallel configuration** for `('llama3-8b', 'ring all_to_all', 1)` from
+`tp=5 pp=10 cp=16` to `tp=2 pp=20 cp=20` — with no C involved. The row's margin
+between those two candidates is 2.30%, i.e. *smaller than the price error*, so the
+old ordering could not survive the correction; the test asserts that relation, so a
+flip from any other cause fails.
+
+**bch9/elq2 reproducibility is UNPINNED until `gpu-sim-bbx5` lands** a new record on
+the collapsed mirror (field-by-field delta vs both landed records, drift pin on the
+new record, hash assertion that neither landed record changed). `tests/test_bch9.py`
+now pins the SUPERSESSION rather than a reproduction: the landed bytes are unchanged
+(sha256 `199f0514...` for bch9, `d83880cb...` for elq2, recorded in
+`step2/bch9-superseded.json`), gen_metrics exits 1 with the known reason, the flipped
+row is asserted by name and direction, and the moved-field set must equal the
+enumerated table below EXACTLY — any drift outside it, in either direction, fails.
+Neither landed record is rewritten.
+
+**The delta table accounts for ALL 31 moved fields** (`step2/bch9-superseded.json`
+carries the same list, machine-readable):
+
+| path | landed | fixed tree |
 |---|---|---|
-| row 0 (`llama3-8b`, `ring all_to_all`) `base_winner` | `tp=5 pp=10 cp=16` | **`tp=2 pp=20 cp=20`** |
-| row 0 `base_margin_pct` | 1.57 | 2.30 |
-| rows 2,3,4,5,6,7,9 margins / regret / `distinct_winners` | — | moved (31 fields in total, enumerated with old and new in `step2/bch9-superseded.json`) |
-| `aggregates.worst_regret_pct_max` | 3.3173 | 3.3176 |
-| `elq2_cross_check.mismatches` | 0 | **1** (the row above) |
-
-**Why it flipped:** the margin between the two candidates on that row is 2.30%, and
-the mirror's ring-phase error is 3.38% — the error is LARGER than the margin that
-separated the old winner from the new one, so the old ordering could not survive the
-correction. The test asserts that relation (`base_margin_pct < 3.38`), not just the
-flip, so a flip from any other cause fails.
-
-The landed bch9 and elq2 records are **not rewritten**. `tests/test_bch9.py` now
-asserts: exactly ONE cross-check mismatch, by name and direction; the six unchanged
-rows still agree (a second mismatch fails); and `test_metrics_reproducible` compares
-against the enumerated superseded set EXACTLY — any drift outside it, in either
-direction, fails. The re-derivation of bch9 + elq2 on the fixed mirror is a NEW
-record for a follow-up bead, not an edit here.
+| `/aggregates/worst_regret_pct_max` | 3.3173 | 3.3176 |
+| `/elq2_cross_check/mismatches` | [] | ["base_winner mismatch ('llama3-8b', 'ring all_to_all',... |
+| `/rows[0]/base_margin_pct` | 1.57 | 2.3 |
+| `/rows[0]/base_winner` | tp=5 pp=10 cp=16 dp=1 zero=0 | tp=2 pp=20 cp=20 dp=1 zero=0 |
+| `/rows[0]/distinct_winners[0]/config` | tp=5 pp=10 cp=16 dp=1 zero=0 | tp=2 pp=20 cp=20 dp=1 zero=0 |
+| `/rows[0]/minimax_config` | tp=5 pp=10 cp=16 dp=1 zero=0 | tp=2 pp=20 cp=20 dp=1 zero=0 |
+| `/rows[2]/base_margin_pct` | 0.75 | 0.83 |
+| `/rows[2]/base_worst_case_regret_pct` | 0.6388 | 0.5563 |
+| `/rows[2]/distinct_winners[0]/factor_hi` | 0.89119 | 0.881906 |
+| `/rows[2]/distinct_winners[1]/factor_lo` | 0.900572 | 0.89119 |
+| `/rows[2]/minimax_worst_case_regret_pct` | 0.6388 | 0.5563 |
+| `/rows[3]/base_margin_pct` | 0.88 | 0.99 |
+| `/rows[3]/base_worst_case_regret_pct` | 0.9024 | 0.7957 |
+| `/rows[3]/distinct_winners[0]/factor_hi` | 0.900572 | 0.881906 |
+| `/rows[3]/distinct_winners[1]/factor_lo` | 0.909091 | 0.89119 |
+| `/rows[3]/minimax_worst_case_regret_pct` | 0.9024 | 0.7957 |
+| `/rows[4]/base_margin_pct` | 4.11 | 4.13 |
+| `/rows[5]/base_worst_case_regret_pct` | 2.7417 | 2.7843 |
+| `/rows[5]/minimax_worst_case_regret_pct` | 2.7417 | 2.7843 |
+| `/rows[6]/base_margin_pct` | 0.2 | 0.21 |
+| `/rows[6]/base_worst_case_regret_pct` | 0.7819 | 0.7727 |
+| `/rows[6]/distinct_winners[0]/factor_hi` | 0.958975 | 0.948985 |
+| `/rows[6]/distinct_winners[1]/factor_lo` | 0.969071 | 0.958975 |
+| `/rows[6]/minimax_worst_case_regret_pct` | 0.7819 | 0.7727 |
+| `/rows[7]/base_margin_pct` | 0.44 | 0.46 |
+| `/rows[7]/base_worst_case_regret_pct` | 0.8293 | 0.8172 |
+| `/rows[7]/distinct_winners[0]/factor_hi` | 0.929315 | 0.919633 |
+| `/rows[7]/distinct_winners[1]/factor_lo` | 0.939098 | 0.929315 |
+| `/rows[7]/minimax_worst_case_regret_pct` | 0.8293 | 0.8172 |
+| `/rows[9]/base_worst_case_regret_pct` | 3.3173 | 3.3176 |
+| `/rows[9]/minimax_worst_case_regret_pct` | 3.3173 | 3.3176 |
 
 ### The hkkh printed-vs-priced hop (PI-required note)
 
