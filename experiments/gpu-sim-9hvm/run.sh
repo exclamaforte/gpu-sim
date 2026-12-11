@@ -113,5 +113,5 @@ cat > "$EXP/metrics.json" <<JSON
 }
 JSON
 echo ""
-echo "metrics written to $EXP/metrics.json"
+echo "metrics written to ${LAB_TREE:-<tree>}/experiments/gpu-sim-9hvm/metrics.json"
 echo "9HVM RESULT: PASS (B/C/D refused with cudaErrorInvalidValue; A/E still correct)"
