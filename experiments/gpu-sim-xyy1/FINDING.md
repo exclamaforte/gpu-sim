@@ -166,9 +166,9 @@ Landed records carrying absolute time on this path (`grep '"t_\|enforced_s\|pred
 | `ae2v` | C path + legacy table | conflicted with 2 landed fixes; a6 inverts | **verified** (table above); record untouched |
 | `gj6k` | C path, enforced vs ring | +3.38% on the same row; test repointed | **verified** (commit 628ee696) |
 | `ugo9` | C path, latency-dominated rows | **no move** — below the switch both forms agree; its own numbers (46.7 vs 106.7 us) stand | **verified** by construction + the passing arm |
-| `m3d.10` | C path | to classify: regime and whether a ratio or an absolute time is the claim | **OPEN** |
-| `u2o.6.6.4` | C path sweep, crosses hop_s≈alpha | to classify: is any row inside the 4.9–5.1 us band (where the old price was 42% short)? | **OPEN** |
-| `u5r4` sweeps (u2o family) | C path sweep | same crossover question | **OPEN** |
+| `m3d.10` | `epic_cluster.link_model.predict(..., "ring_allreduce")` | **NO MOVE**: link_model's ring latency term is `hops_per_phase * alpha` per phase (link_model.py:207-208), not the one-hop branch; it never read xyy1's defect. Its `pieces_per_phase` fidelity question is separate (`gpu-sim-8nt`) | **verified** (no edit) |
+| `u2o.6.6.4` | nothing on either door (no `fg_nccl_predict`, `libfakenccl`, `probe.py`, `nccl_cost` or `epic_cluster` reference in the artifact) | **NO MOVE**: the record carries `inputs_used`/`verdict_summary`, no absolute time on this path | **verified** (no edit) |
+| `u5r4` sweeps (u2o family) | C path if they re-measure across the crossover | **OPEN**: classify each sweep row that sits inside 4.9–5.1 us (where the old price was 42% short) before citing it | **OPEN** |
 | `7q3w.4`, `3v6d.4/.5`, `5o4.4/.5/.6`, `43hn`, `4yw`, `54m`, `6bi`, `8nt`, `8sy` | Python mirror (`nccl_cost` / `epic_cluster`) | any record whose stated number came from `nccl_cost.predict` moves by the same 3.38% at A6's regime | **OPEN** |
 
 The open rows are the remaining STEP 3 work: for each, either its claim is a ratio
