@@ -40,7 +40,6 @@ case "${ARM_SHADOW:-forwarder}" in
         shimdir="$build/shim"
         mkdir -p "$shimdir"
         ln -sfn "$root/libfgcudaforward.so" "$shimdir/libcuda.so.1"
-        libpath_re='export LD_LIBRARY_PATH="\$FGCUDAFORWARD:\$FAKECUDA:\$RUN:\$LIBS:\$CUDA/lib"'
         libpath_new='export LD_LIBRARY_PATH="$FGCUDAFORWARD:$FAKECUDA:$RUN:$LIBS:$CUDA/lib"'
         ;;
     vdev)
@@ -49,7 +48,6 @@ case "${ARM_SHADOW:-forwarder}" in
         # The real cudart, not the fake one: with vdev every address is a real
         # device address, so a fake pool in the same process would be a lie the
         # driver cannot serve. $FAKECUDA is deliberately NOT on the path.
-        libpath_re='export LD_LIBRARY_PATH="\$FAKECUDA:\$RUN:\$LIBS:\$CUDA/lib"'
         libpath_new='export LD_LIBRARY_PATH="$FGCUDAFORWARD:$RUN:$LIBS:$CUDA/lib"'
         # Two shims, each for a MEASURED failure:
         #  * cudart: cudart resolves the driver by absolute path, so a libcuda
@@ -60,7 +58,6 @@ case "${ARM_SHADOW:-forwarder}" in
         #    real libnvidia-ml answers "Not Found" for the spec's B300 bus id
         #    (measured: nvmlwrap.cc:303 -> init.cc:586 commAlloc -> 2, which is
         #    exactly 'unhandled system error' from ncclCommInitRank).
-        preload_re='export LD_PRELOAD="\$RUN/sysfs_spoof.so"'
         preload_new='export LD_PRELOAD="$VDEV_CUDART:$VDEV_NVML:$RUN/sysfs_spoof.so"'
         ;;
     *) echo "FAIL: ARM_SHADOW=$ARM_SHADOW is not one of forwarder|vdev" >&2; exit 2 ;;
@@ -72,6 +69,20 @@ grep -qx 'FAKEGPU="$ROOT/libfakegpu.so"' "$patched" || {
     echo "      measure main's library by accident. Re-read the arm and update this." >&2
     exit 2
 }
+# Exact-substring patching with a count check: a regex that misses silently is
+# the failure mode this wrapper exists to prevent.
+patch_exact() {  # patch_exact <file> <old> <new> <what>
+    python3 - "$1" "$2" "$3" "$4" <<'PY'
+import sys
+path, old, new, what = sys.argv[1:5]
+s = open(path).read()
+if s.count(old) != 1:
+    sys.exit(f"FAIL: {what}: the line this wrapper knows appears {s.count(old)} "
+             f"times, not once; re-read the arm and update this.\n  saw: {old!r}")
+open(path, "w").write(s.replace(old, new))
+PY
+}
+
 # Per-rank modelled-device identity for the NVML shim.  NCCL asks NVML for the
 # bus id its DRIVER handle reports; on this box that is the real card's bus
 # (0x01..), not the spec's 0x0b..0x0c, because the real NVML that our NVML shim
@@ -80,31 +91,21 @@ grep -qx 'FAKEGPU="$ROOT/libfakegpu.so"' "$patched" || {
 # to THIS process's modelled device and prints VDEV_PCI_SUBSTITUTE on every use,
 # so the substitution is visible in the log rather than assumed.
 if [[ "${ARM_SHADOW:-forwarder}" == vdev ]]; then
-    rankenv_re='^    ARM_CUDA_DEV=\$r \\$'
-    rankenv_new='    ARM_CUDA_DEV=$r VDEV_FALLBACK_BUSID=1 VDEV_LOCAL_DEV=$r \\'
-    sed -i "s|$rankenv_re|$rankenv_new|" "$patched"
-    grep -qF 'VDEV_LOCAL_DEV=$r' "$patched" || {
-        echo "FAIL: the arm's per-rank env line is not the shape this wrapper knows; refusing." >&2
-        exit 2
-    }
+    patch_exact "$patched" \
+        '    ARM_CUDA_DEV=$r \' \
+        '    ARM_CUDA_DEV=$r VDEV_FALLBACK_BUSID=1 VDEV_LOCAL_DEV=$r \' \
+        "per-rank modelled-device identity (NVML shim)"
+    patch_exact "$patched" \
+        'export LD_PRELOAD="$RUN/sysfs_spoof.so"' "$preload_new" \
+        "LD_PRELOAD (cudart + NVML shims)"
 fi
-
-if [[ -n "${preload_re:-}" ]]; then  # only modes that need an extra preload
-    sed -i "s|^$preload_re\$|$preload_new|" "$patched"
-    grep -qxF "$preload_new" "$patched" || {
-        echo "FAIL: the arm's LD_PRELOAD line is not the shape this wrapper knows; refusing." >&2
-        exit 2
-    }
-fi
-# Same discipline for the shadow: patch exactly the arm's LD_LIBRARY_PATH line
-# and REFUSE if its shape changed, so a run can never silently measure the
-# real driver instead of the forwarder (or vice versa).
-sed -i "s|^$libpath_re\$|$libpath_new|" "$patched"
-grep -qxF "$libpath_new" "$patched" || {
-    echo "FAIL: the arm's LD_LIBRARY_PATH line is not the shape this wrapper knows;" >&2
-    echo "      the forwarder would not be on the path. Re-read the arm and update this." >&2
-    exit 2
-}
+# Same discipline for the shadow: patch exactly the arm's LD_LIBRARY_PATH line,
+# which is the SAME line in both modes (the arm's original), and REFUSE if its
+# shape changed -- so a run can never silently measure the real driver instead of
+# the shadow, or the fake runtime instead of the real one.
+patch_exact "$patched" \
+    'export LD_LIBRARY_PATH="$FAKECUDA:$RUN:$LIBS:$CUDA/lib"' "$libpath_new" \
+    "LD_LIBRARY_PATH (shadow first)"
 # The library under test must be the one this branch built, not a stale copy.
 echo "branch lib: $root/libfakegpu.so sha256=$(sha256sum "$root/libfakegpu.so" | cut -d' ' -f1)"
 echo "branch head: $(git -C "$root" rev-parse --short HEAD)"
