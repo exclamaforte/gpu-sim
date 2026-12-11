@@ -56,11 +56,28 @@ SHADOW="$B/shadow"
 mkdir -p "$B" "$SHADOW"
 
 log() { echo "$*"; }
-# (and the 9hvm pre-submit) refuses an artifact that cites the prunable worktree.
-# Emit <tree>, never its path.
+# Paths in the COMMITTED log must not name a prunable worktree: the lab harness
+# (and the 9hvm pre-submit) refuses an artifact that cites it.  Emit <tree>, never
+# its path.
 tree_tok() { printf '<tree>%s' "${1#"$root"}"; }
 scrub() { sed "s|$root|<tree>|g"; }
 fail() { log "S2A FAIL: $*"; exit 1; }
+
+# CPU MODE (the pre-submit's replay). The harness re-runs this script CPU-side in
+# the same worktree and THEN runs the unit suite; gpu-sim-hkro's gate-scope tests
+# refuse a DIRTY worktree, and this record cannot be reproduced without a device.
+# CUDA_VISIBLE_DEVICES set-but-empty is the harness's own marker (gpu-sim-9hvm's
+# convention), so: the log and any metrics go under .lab/tmp and never touch the
+# committed artifacts, arms that need a real context are SKIPPED with their
+# reason printed, and the CPU-provable arms still assert (build, driver identity,
+# substitution gate, the S1 recogniser arms).  A GPU host takes the full path and
+# asserts every skipped arm in the record; the skip can only be declared here
+# because the environment says so, and it names what it skipped.
+if [[ -n "${CUDA_VISIBLE_DEVICES+x}" && -z "${CUDA_VISIBLE_DEVICES}" ]]; then
+    cpu_mode=1
+else
+    cpu_mode=0
+fi
 
 # The committed log must be a function of the CODE. Measured 2026-12-11, the first
 # re-execution at a fixed code_sha differed on 24 lines, every one a host
@@ -80,8 +97,15 @@ lab_scrub() {
 # Re-exec once with stdout+stderr tee'd into output.log, so the committed log is
 # this script's own output and cannot be assembled by hand afterwards.
 if [[ -z "${S2A_TEE:-}" ]]; then
-    : > "$EXP/output.log"
-    S2A_TEE=1 bash "$0" "$@" 2>&1 | lab_scrub | tee -a "$EXP/output.log"
+    if [[ "$cpu_mode" == 1 ]]; then
+        tee_log="$B/output-cpu.log"
+        log "NOTE: CUDA_VISIBLE_DEVICES is empty: this CPU-side replay logs to .lab/tmp and"
+        log "      does NOT rewrite the committed GPU-host output.log or metrics.json."
+    else
+        tee_log="$EXP/output.log"
+    fi
+    : > "$tee_log"
+    S2A_TEE=1 bash "$0" "$@" 2>&1 | lab_scrub | tee -a "$tee_log"
     rc=${PIPESTATUS[0]}
     exit "$rc"
 fi
@@ -192,6 +216,25 @@ grep -q 'case5 .* SUBSTITUTED-V2$' "$B/subst.log" || fail "case5: v2 entry point
 grep -q 'FG-PROC-ADDRESS-DECLINED: cuLaunchHostFunc' "$B/subst.log" \
     || fail "the decline was not announced by name"
 
+if [[ "$cpu_mode" == 1 ]]; then
+    log ""
+    log "--- CPU MODE: the arms that need a real context are SKIPPED, by name and reason"
+    for why in \
+        "3b stream-ordering probe -- needs a CUDA context (cudaCreateContext through the shim)" \
+        "4 torch CUDA matmul -- needs a GPU" \
+        "5/5b 2-rank NCCL arm on real kernels and on vdev -- need a GPU" \
+        "5c the two-heap probe's foreign-destination case -- needs a real device allocation" \
+        "5d wire-corruption control -- needs the 5b arm's run" \
+        "5e/5f torch.distributed at 2 and 8 ranks -- need a GPU"; do
+        log "SKIP: $why (CUDA_VISIBLE_DEVICES is empty; the queued record run asserts it)"
+    done
+    log "--- CPU-mode recogniser replay: the S1 arms that do not need a device"
+    TMPDIR="${TMPDIR:-/var/tmp}" python3 -m pytest tests/test_ntf6_kernel_exec.py -q -p no:cacheprovider \
+        || fail "the S1 recogniser arms fail CPU-side"
+    log "CPU MODE RESULT: PASS -- build, driver identity, the substitution gate and the S1 arms"
+    log "ran and asserted; the record (metrics.json/output.log) was NOT written"
+    exit 0
+fi
 # ------------------------------------------ 3b. stream-ordering model semantics ----
 # docs/interposer-semantics.md claims the intercepted launch is STREAM-ordered,
 # not device-flushed, and that its wait is bounded and announced. Both claims are
