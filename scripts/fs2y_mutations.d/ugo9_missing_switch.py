@@ -40,6 +40,6 @@ def apply(root):
     # can answer "up to date" and leave the fixed library in place (gj6k measured
     # it).  Both libraries carry this object: the predictor is in libfakegpu.so and
     # the NCCL entry point the probe loads is libfakenccl.so.
-    subprocess.run(["make", "-B", "libfakegpu.so", "libfakenccl.so"], cwd=root,
+    subprocess.run(["make", "-B"], cwd=root,
                    capture_output=True, text=True, timeout=600)
     return backup, path

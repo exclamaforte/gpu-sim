@@ -176,6 +176,12 @@ The open rows are the remaining STEP 3 work: for each, either its claim is a rat
 the direction (+3.38% at A6's regime, +6.72% at the doubled rate) and where the
 corrected number lives. No landed record is edited by this bead.
 
+**A third copy of the retired branch, named and deliberately not edited:**
+`experiments/gpu-sim-ae2v/check.py:36-41` encodes the one-hop formula as the record's
+own assertion. It stays (it is the historical record's checker, and `gpu-sim-yc8k` is
+the reshape) and it is why a re-run of ae2v's `run.sh` today reports "formula
+0.001775335 vs predicted 0.001835335 (3.27%)" instead of passing.
+
 ### The hkkh printed-vs-priced hop (PI-required note)
 
 hkkh's FINDING derives `hop_s` from the **raw spec** 100 GB/s (63.05 us) while the code
