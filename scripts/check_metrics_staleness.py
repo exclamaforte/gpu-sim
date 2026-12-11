@@ -127,9 +127,10 @@ HISTORICAL_DECLARATION = "historical_record.json"
 def _historical_declaration(exp):
     """(declaration, problem): an artifact may declare its record HISTORICAL and append-only.
 
-    Contract (PI, 2026-12-11): `measured_at <commit>` + a sha256 per record file + `why`.  A historical
-    record is VERIFIED, never re-derived -- the commit must exist, the bytes must match, and the branch
-    must not touch the record itself.  A record that is correct as history cannot reproduce on a later
+    Contract (PI, 2026-12-11; tree pin per the a71c rework ruling): `measured_at <commit>` + a sha256
+    per record file + `why`.  A historical record is VERIFIED, never re-derived -- the commit must exist,
+    the artifact TREE at that commit must still be the tree on disk (every path, not only the hashed
+    files), and the bytes must match.  A record that is correct as history cannot reproduce on a later
     tree, and demanding that it do so forces a fabrication (gpu-sim-ae2v -> gpu-sim-bbx5).
     """
     p = exp / HISTORICAL_DECLARATION
@@ -151,7 +152,17 @@ def _historical_declaration(exp):
 
 
 def _verify_historical(root, exp, decl, changed_records=None):
-    """(ok, sentence) for an artifact that declares its record historical."""
+    """(ok, sentence) for an artifact that declares its record historical.
+
+    PI ruling (gpu-sim-a71c rework, 2026-12-11): pin the artifact TREE, not one
+    file.  `git diff <measured_at> -- experiments/<id>` fails on a changed
+    job.json, on a new .jsonl and on a rewritten metrics.json by construction,
+    and it cannot go stale by omission the way a hand-listed file set can.  The
+    record_sha256 map stays as the readable receipt, never as the only check.
+    Whitespace counts (the pin is bytes, not JSON semantics) and a rename counts
+    (the pin is path-level; both names are reported).  The declaration file
+    itself is the one path excluded: it is the audit record, not the record.
+    """
     import hashlib
     problems = []
     at = str(decl["measured_at"]).strip()
@@ -159,6 +170,39 @@ def _verify_historical(root, exp, decl, changed_records=None):
                             capture_output=True, text=True, timeout=120)
     if exists.returncode != 0:
         problems.append("measured_at %s is not a commit in this repository" % at)
+    else:
+        spec = "experiments/%s" % exp.name
+        decl_rel = "%s/%s" % (spec, HISTORICAL_DECLARATION)
+        diff = subprocess.run(
+            ["git", "-C", str(root), "diff", "--name-status", at, "--",
+             spec, ":(exclude)%s" % decl_rel],
+            capture_output=True, text=True, timeout=300)
+        if diff.returncode != 0:
+            problems.append("cannot diff the artifact against measured_at %s: %s"
+                            % (at[:12], (diff.stderr or "").strip()[:200]))
+        for line in (diff.stdout or "").splitlines():
+            parts = line.split("\t")
+            if len(parts) < 2:
+                continue
+            status = parts[0]
+            if status[:1] in ("R", "C") and len(parts) >= 3:
+                problems.append("%s was renamed to %s since measured_at %s (the record tree is "
+                                "pinned by path, so a rename is a change; file a NEW record)"
+                                % (parts[1], parts[2], at[:12]))
+            else:
+                problems.append("%s differs from measured_at %s (%s): the record TREE is pinned, "
+                                "not only the hashed files (file a NEW record)"
+                                % (parts[1], at[:12], status.strip()))
+        untracked = subprocess.run(
+            ["git", "-C", str(root), "ls-files", "--others", "--exclude-standard", "--", spec],
+            capture_output=True, text=True, timeout=120)
+        if untracked.returncode != 0:
+            problems.append("cannot list untracked files under %s" % spec)
+        for rel in (untracked.stdout or "").splitlines():
+            rel = rel.strip()
+            if rel and rel != decl_rel:
+                problems.append("%s is new under the artifact since measured_at %s (untracked; "
+                                "file a NEW record)" % (rel, at[:12]))
     for rel, want in sorted(decl["record_sha256"].items()):
         path = exp / rel
         if not path.exists():
@@ -174,8 +218,8 @@ def _verify_historical(root, exp, decl, changed_records=None):
                         % ", ".join(touched))
     if problems:
         return False, "%s: historical record NOT verified: %s" % (exp.name, "; ".join(problems))
-    return True, ("%s: HISTORICAL record verified (%s): measured_at %s exists, bytes unchanged, "
-                  "untouched by this branch; %s"
+    return True, ("%s: HISTORICAL record verified (%s): measured_at %s exists, record tree identical, "
+                  "bytes unchanged, untouched by this branch; %s"
                   % (exp.name, ", ".join(sorted(decl["record_sha256"])), at[:12], decl["why"]))
 
 
@@ -448,7 +492,11 @@ def main(argv=None):
         exps = [root / "experiments" / n
                 for n in sorted(set(records) | declared_hist)]
         if not exps:
-            print("OK: no artifact's RECORD is changed by this branch, so no record is being claimed")
+            # The landed f2wn pin asserts "no artifact is changed by this branch"; a71c narrows
+            # the scope to RECORDS, so the sentence keeps the pinned phrase in front and adds
+            # the new scope, rather than replacing a landed pin's words.
+            print("OK: no artifact is changed by this branch, so no record is being claimed "
+                  "(the stage is scoped to artifacts whose RECORD changes)")
             return 0
     checked = 0
     bad = 0

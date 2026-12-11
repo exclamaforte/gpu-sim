@@ -157,6 +157,7 @@ class A71cHistoricalRecordTest(unittest.TestCase):
         self.repo = _ScratchRepo(self._tmp.name)
         self.repo.write("experiments/demo/metrics.json", json.dumps({"n": 1}, indent=2) + "\n")
         self.repo.write("experiments/demo/run.sh", "#!/bin/bash\necho ran\n")
+        self.repo.write("experiments/demo/job.json", json.dumps({"job": "old"}, indent=2) + "\n")
         self.repo.commit("base")
 
     def tearDown(self):
@@ -170,16 +171,74 @@ class A71cHistoricalRecordTest(unittest.TestCase):
                         json.dumps({"measured_at": measured_at,
                                     "record_sha256": {"metrics.json": digest},
                                     "why": why}, indent=2) + "\n")
+        # the artifact is in scope (a declared artifact stays in scope even for code-only
+        # edits) while measured_at stays the base commit whose tree is pinned.
+        _git(self.repo.root, "checkout", "-q", "-b", "lab/declare")
         self.repo.commit("declare the record historical")
 
-    def test_a_historical_record_is_verified_not_re_derived(self):
+    def test_a_historical_record_is_verified_when_the_tree_is_untouched(self):
+        """PASS arm: nothing under the artifact moved; the declaration itself is excluded."""
         self._declare()
-        self.repo.branch_and_commit("experiments/demo/check.py", "print('checker edit')\n",
-                                    "edit the artifact's code only")
         r = self.repo.run_checker()
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("HISTORICAL record verified", r.stdout)
         self.assertNotIn("does not produce", r.stdout)
+
+    def test_a_code_edit_under_the_artifact_fails(self):
+        """The tree is pinned whole: check.py moving means the tree is not the measured one."""
+        self._declare()
+        self.repo.branch_and_commit("experiments/demo/check.py", "print('checker edit')\n",
+                                    "edit the artifact's code")
+        r = self.repo.run_checker()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("experiments/demo/check.py differs from measured_at", r.stdout)
+
+    def test_a_changed_job_json_fails_even_with_the_hashed_record_intact(self):
+        """The record TREE is pinned: job.json is not in record_sha256, and it still fails."""
+        self._declare()
+        self.repo.branch_and_commit("experiments/demo/job.json",
+                                    json.dumps({"job": "new"}, indent=2) + "\n",
+                                    "rewrite the queue record")
+        r = self.repo.run_checker()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("experiments/demo/job.json differs from measured_at", r.stdout)
+
+    def test_a_new_jsonl_fails(self):
+        self._declare()
+        self.repo.branch_and_commit("experiments/demo/rows.jsonl", '{"n": 2}\n', "add a row file")
+        r = self.repo.run_checker()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("experiments/demo/rows.jsonl differs from measured_at", r.stdout)
+
+    def test_an_untracked_file_under_the_artifact_fails(self):
+        """Untracked is still a tree change: the pin cannot be dodged by not committing."""
+        self._declare()
+        self.repo.branch_and_commit("experiments/demo/check.py", "print('x')\n", "code only")
+        self.repo.write("experiments/demo/notes.jsonl", '{"n": 3}\n')
+        r = self.repo.run_checker()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("experiments/demo/notes.jsonl is new under the artifact", r.stdout)
+
+    def test_a_whitespace_only_edit_fails(self):
+        """The pin is bytes, not JSON semantics: a reformat is a rewrite and says so."""
+        self._declare()
+        self.repo.branch_and_commit("experiments/demo/metrics.json",
+                                    json.dumps({"n": 1}) + "\n",
+                                    "reformat the record (same JSON, one line)")
+        r = self.repo.run_checker()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("experiments/demo/metrics.json differs from measured_at", r.stdout)
+
+    def test_a_rename_fails_naming_both_paths(self):
+        """The pin is path-level: a rename is a change, and both names are reported."""
+        self._declare()
+        _git(self.repo.root, "checkout", "-q", "-b", "lab/rename")
+        _git(self.repo.root, "mv", "experiments/demo/job.json", "experiments/demo/job2.json")
+        self.repo.commit("rename the queue record")
+        r = self.repo.run_checker()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("experiments/demo/job.json", r.stdout)
+        self.assertIn("experiments/demo/job2.json", r.stdout)
 
     def test_rewriting_the_historical_record_fails(self):
         self._declare()
@@ -202,10 +261,6 @@ class A71cHistoricalRecordTest(unittest.TestCase):
         r = self.repo.run_checker()
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertIn("is not a commit", r.stdout)
-
-
-if __name__ == "__main__":
-    unittest.main()
 
 
 if __name__ == "__main__":
