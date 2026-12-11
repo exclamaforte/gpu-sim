@@ -69,7 +69,7 @@ if [[ -n "$dirty" ]]; then
     printf '%s\n' "$dirty" | sed 's/^/    /'
     exit 1
 fi
-log "provenance: code_sha=$code_sha head=$head_sha tree=clean"
+log "provenance: code_sha=$code_sha tree=clean (the log names the CODE commit, never HEAD: an artifact-only commit moves HEAD and would change these bytes)"
 
 # ------------------------------------------------------------------ 1. build ----
 log ""
