@@ -16,12 +16,20 @@ rather than a dead experiment.  Verdicts the run.sh asserts:
   C pool start + 1 TiB count (range overrun)    REFUSED   (the range, not just the start)
   D host -> REAL device (cudaMemcpyAsync)       REFUSED
   E fake -> fake (cudaMemcpyDtoD)               COPIED-CORRECTLY  (no over-refusal)
+  F fake -> host (cudaMemcpyDefault)            COPIED-CORRECTLY  (D2H stays legal)
+  G fake -> REAL device (cudaMemcpyDefault)     REFUSED   (the reviewed Default hole)
+
+The fix is DESTINATION-side: it refuses a destination outside the pool that
+it cannot serve.  A DtoH from a real device pointer still reads foreign
+memory, and cudaMemcpyToSymbol/FromSymbol are the same class out of scope.
 
 B and D need a real device.  On the CPU-only gate host there is none, so they
 fall back to a foreign HOST pointer and say so (`dst_kind=host-fallback`); the
 refusal is about pool membership, which is the same property, and the committed
-GPU-host artifact shows `dst_kind=real-device`.  The probe never silently
-skips: it prints which destination it used.
+GPU-host artifact shows `dst_kind=real-device`.  G cannot be faked on a CPU
+host (a mapped host destination is exactly what must stay legal in default
+mode), so it reports `UNAVAILABLE` there and the GPU-host run asserts REFUSED.
+The probe never silently skips: it prints which destination it used.
 
     python3 experiments/gpu-sim-9hvm/two_heap_probe.py          # all cases
     python3 experiments/gpu-sim-9hvm/two_heap_probe.py b        # one case
@@ -38,6 +46,7 @@ REAL = os.environ.get("FG_CUDA_REAL_LIB", "/usr/lib/libcuda.so.1")
 PATTERN = b"\x5a" * 4096
 H2D = 1
 D2D = 3
+DEFAULT = 4
 
 
 def _real_driver():
@@ -147,7 +156,51 @@ def case(kind: str) -> int:
                                         else "WRONG"))
         return 0
 
-    raise SystemExit(f"usage: {sys.argv[0]} [a|b|c|d|e]")
+    if kind == "f":
+        # cudaMemcpyDefault with a fake SOURCE and a CPU destination is the
+        # legitimate D2H case; the rework must not over-refuse it.
+        dst = _fake_pool_buffer(rt, len(PATTERN))
+        rc1 = rt.cudaMemcpy(dst, src, ctypes.c_size_t(len(PATTERN)), H2D)
+        out = ctypes.create_string_buffer(len(PATTERN))
+        rc2 = rt.cudaMemcpy(out, dst, ctypes.c_size_t(len(PATTERN)), DEFAULT)
+        landed = out.raw == PATTERN
+        print(f"FG-9HVM F h2d_rc={rc1} default_d2h_rc={rc2} bytes_landed={int(landed)}")
+        print("FG-9HVM F VERDICT: " + ("COPIED-CORRECTLY" if rc1 == 0 and rc2 == 0 and landed
+                                       else "WRONG"))
+        return 0
+
+    if kind == "g":
+        # The reviewed Default hole: a fake device source copied to REAL device
+        # memory.  mincore() reports the destination as unmapped, so the runtime
+        # must refuse it before memcpy.  On a CPU-only host there is no device
+        # memory to point at and a host destination MUST stay legal, so this arm
+        # reports UNAVAILABLE (never a pass).
+        real = _real_driver()
+        addr, dst_kind = _real_device_buffer(real, len(PATTERN))
+        if addr is None:
+            print("FG-9HVM G dst_kind=unavailable (no real device; Default device-"
+                  "destination arm not exercisable on this host)")
+            print("FG-9HVM G VERDICT: UNAVAILABLE")
+            return 0
+        fake = _fake_pool_buffer(rt, len(PATTERN))
+        rc0 = rt.cudaMemcpy(fake, src, ctypes.c_size_t(len(PATTERN)), H2D)
+        print(f"FG-9HVM G dst_kind={dst_kind} foreign_dst={addr:#x}")
+        rc = rt.cudaMemcpy(ctypes.c_void_p(addr), fake, ctypes.c_size_t(len(PATTERN)), DEFAULT)
+        back = ctypes.create_string_buffer(len(PATTERN))
+        rb = real.cuMemcpyDtoH_v2(back, ctypes.c_ulonglong(addr), len(PATTERN))
+        landed = rb == 0 and back.raw == PATTERN
+        print(f"FG-9HVM G h2d_rc={rc0} cudaMemcpyDefault_rc={rc} readback_rc={rb} "
+              f"bytes_landed={int(landed)}")
+        if rc != 0 and not landed:
+            verdict = "REFUSED"
+        elif landed:
+            verdict = "COPIED-CORRECTLY"
+        else:
+            verdict = "REPORTS-SUCCESS-WITHOUT-PRODUCING-IT"
+        print(f"FG-9HVM G VERDICT: {verdict}")
+        return 0
+
+    raise SystemExit(f"usage: {sys.argv[0]} [a|b|c|d|e|f|g]")
 
 
 def run_child(kind: str) -> None:
@@ -172,7 +225,9 @@ def main() -> int:
                        ("b", "host -> REAL device memory (the measured defect)"),
                        ("c", "fake pool start + 1 TiB count (range overrun)"),
                        ("d", "host -> REAL device memory, cudaMemcpyAsync"),
-                       ("e", "fake -> fake DtoD (no over-refusal)")):
+                       ("e", "fake -> fake DtoD (no over-refusal)"),
+                       ("f", "fake -> host, cudaMemcpyDefault (D2H stays legal)"),
+                       ("g", "fake -> REAL device, cudaMemcpyDefault (review item 4)")):
         print(f"FG-9HVM case: {kind.upper()}) {what}")
         run_child(kind)
     return 0

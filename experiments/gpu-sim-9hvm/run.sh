@@ -10,14 +10,18 @@
 # attribution.  The fix checks the whole [dst, dst+count) range against the
 # runtime's own pool and returns cudaErrorInvalidValue naming the pointer.
 #
-# This record asserts FIVE verdicts, each measured in its own child process so a
+# This record asserts SEVEN verdicts, each measured in its own child process so a
 # fault is a measurement:
 #   A host -> fake pool                  COPIED-CORRECTLY (control)
 #   B host -> REAL device (cudaMemcpy)   REFUSED, rc=1, nothing landed, line names dst
 #   C pool start + 1 TiB count           REFUSED (the range, not just the start)
 #   D host -> REAL device (async)        REFUSED
 #   E fake -> fake DtoD                  COPIED-CORRECTLY (no over-refusal)
+#   F fake -> host (cudaMemcpyDefault)   COPIED-CORRECTLY (legitimate D2H)
+#   G fake -> REAL device (Default)      REFUSED on the GPU host; UNAVAILABLE on CPU
 # and runs the CPU-only suite arm (foreign HOST destination) as its second witness.
+# Scope is DESTINATION-side: a DtoH from a real device pointer still reads foreign
+# memory, and ToSymbol/FromSymbol are the same class out of this fix.
 set -euo pipefail
 # Thread pins: every experiments/*/run.sh must set them (tests/test_pin_coverage.py);
 # a CPU-only box must not spawn a BLAS thread pool per rank.
@@ -83,7 +87,13 @@ echo ""
 echo "--- 1. build the runtime under test"
 ( cd "$root" && CUDA_VISIBLE_DEVICES= make -s libfakegpu.so ) || fail "make libfakegpu.so"
 [[ -f "$root/libfakegpu.so" ]] || fail "libfakegpu.so missing after make"
-echo "libfakegpu.so sha256=$(sha256sum "$root/libfakegpu.so" | cut -d' ' -f1)"
+# gpu-sim-9hvm rework (review item 3): the .so's sha256 is build-PATH dependent
+# (-g embeds DW_AT_comp_dir), so a fresh clone rebuilds a different hash and a
+# committed metrics field would change without a source change.  The Makefile's
+# GPUSIM_SRCS_SHA is a content hash of SRCS and is stable everywhere.
+srcs_sha=$(sed -n 's/.*GPUSIM_SRCS_SHA "\([0-9a-f]*\)".*/\1/p' "$root/build/srcs_sha.h")
+[[ -n "$srcs_sha" ]] || fail "build/srcs_sha.h did not carry GPUSIM_SRCS_SHA"
+echo "libfakegpu.so srcs_sha=$srcs_sha (content hash of the Makefile SRCS; path-independent)"
 
 # ---------------------------------------------------------------- 2. probe ----
 echo ""
@@ -94,14 +104,18 @@ grep -a '^FG-9HVM\|^stderr | FG-RT-COPY-REFUSED' "$B/probe.log" || true
 
 verdict() { sed -n "s/^FG-9HVM $1 VERDICT: //p" "$B/probe.log" | head -1; }
 a_v=$(verdict A); b_v=$(verdict B); c_v=$(verdict C); d_v=$(verdict D); e_v=$(verdict E)
+f_v=$(verdict F); g_v=$(verdict G)
 b_rc=$(sed -n 's/^FG-9HVM B .*cudaMemcpy_rc=\([0-9-]*\).*/\1/p' "$B/probe.log" | head -1)
 b_landed=$(sed -n 's/^FG-9HVM B .*bytes_landed=\([0-9]*\).*/\1/p' "$B/probe.log" | head -1)
-b_named=$(grep -ac 'FG-RT-COPY-REFUSED: cudaMemcpy dst=0x' "$B/probe.log" || true)
+b_named=$(grep -ac 'FG-RT-COPY-REFUSED: cudaMemcpy dst=0x.*kind=1' "$B/probe.log" || true)
 b_kind=$(sed -n 's/^FG-9HVM B dst_kind=\([a-z-]*\).*/\1/p' "$B/probe.log" | head -1)
 c_rc=$(sed -n 's/^FG-9HVM C .*cudaMemcpyHtoD_rc=\([0-9-]*\).*/\1/p' "$B/probe.log" | head -1)
 d_rc=$(sed -n 's/^FG-9HVM D .*cudaMemcpyAsync_rc=\([0-9-]*\).*/\1/p' "$B/probe.log" | head -1)
-echo "verdicts: A=$a_v B=$b_v C=$c_v D=$d_v E=$e_v"
+f_rc=$(sed -n 's/^FG-9HVM F .*default_d2h_rc=\([0-9-]*\).*/\1/p' "$B/probe.log" | head -1)
+g_rc=$(sed -n 's/^FG-9HVM G .*cudaMemcpyDefault_rc=\([0-9-]*\).*/\1/p' "$B/probe.log" | head -1)
+g_landed=$(sed -n 's/^FG-9HVM G .*bytes_landed=\([0-9]*\).*/\1/p' "$B/probe.log" | head -1)
 echo "verdicts: A=$a_v B=$b_v C=$c_v D=$d_v E=$e_v (case B destination: ${b_kind:-missing})"
+echo "default: F=$f_v G=$g_v (G needs a real device; UNAVAILABLE on a CPU-only host)"
 
 [[ "$a_v" == "COPIED-CORRECTLY" ]] || fail "control A is not COPIED-CORRECTLY (got '$a_v')"
 [[ "$b_v" == "REFUSED" ]] || fail "case B is not REFUSED (got '$b_v'); the foreign destination still faults or is accepted"
@@ -117,7 +131,17 @@ fi
 [[ "$c_v" == "REFUSED" ]] || fail "range overrun C is not REFUSED (got '$c_v')"
 [[ "$d_v" == "REFUSED" ]] || fail "async case D is not REFUSED (got '$d_v')"
 [[ "$e_v" == "COPIED-CORRECTLY" ]] || fail "fake->fake control E was over-refused (got '$e_v')"
+[[ "$f_v" == "COPIED-CORRECTLY" ]] || fail "Default fake->host F is not COPIED-CORRECTLY (got '$f_v'); the Default arm over-refused the legal D2H case"
+if [[ "$g_v" == "UNAVAILABLE" ]]; then
+    echo "NOTE: no real device on this host, so the Default fake->real-device arm (G)"
+    echo "      could not be exercised; the GPU-host run asserts it REFUSED."
+else
+    [[ "$g_v" == "REFUSED" ]] || fail "Default fake->real-device G is not REFUSED (got '$g_v'); review item 4 is open"
+    [[ "$g_rc" == "1" ]] || fail "case G returned rc=$g_rc, want 1 (cudaErrorInvalidValue)"
+    [[ "$g_landed" == "0" ]] || fail "case G landed bytes into the real device destination (bytes_landed=$g_landed)"
+fi
 echo "ASSERT ok: the runtime refuses every foreign/overrun destination and still serves its own pool"
+echo "ASSERT ok: cudaMemcpyDefault keeps fake->host legal and refuses a real-device destination"
 
 # ---------------------------------------------------------- 3. suite witness ----
 echo ""
@@ -126,8 +150,8 @@ TMPDIR=$(python3 "$root/scripts/gate_tmpdir.py") CUDA_VISIBLE_DEVICES= \
     python3 -m pytest -q "$root/tests/test_9hvm_copy_bounds.py" > "$B/pytest.log" 2>&1 \
     || fail "tests/test_9hvm_copy_bounds.py failed (see $B/pytest.log)"
 tail -2 "$B/pytest.log" | sed 's/^/pytest | /'
-grep -q '4 passed' "$B/pytest.log" || fail "expected 4 passed in the suite arm"
-echo "ASSERT ok: the host-destination and range-overrun arms pass in the suite"
+grep -q '5 passed' "$B/pytest.log" || fail "expected 5 passed in the suite arm"
+echo "ASSERT ok: the host-destination, range-overrun and Default-D2H arms pass in the suite"
 
 # ---------------------------------------------------------------- 4. metrics ----
 cat > "$EXP/metrics.json" <<JSON
@@ -136,7 +160,8 @@ cat > "$EXP/metrics.json" <<JSON
   "gate": "none -- the pre-submit gate is requested for this record; no gate run is claimed by it",
   "git_head": "$code_sha",
   "git_tree_clean_at_start": true,
-  "libfakegpu_sha256": "$(sha256sum "$root/libfakegpu.so" | cut -d' ' -f1)",
+  "srcs_sha": "$srcs_sha",
+  "scope": "destination-side: a DtoH from a real device pointer and ToSymbol/FromSymbol are out of this fix",
   "case_a_fake_pool": "$a_v",
   "case_b_verdict": "$b_v",
   "case_b_rc": $b_rc,
@@ -147,7 +172,9 @@ cat > "$EXP/metrics.json" <<JSON
   "case_d_async_foreign": "$d_v",
   "case_d_rc": $d_rc,
   "case_e_fake_d2d": "$e_v",
-  "suite_arm": "4 passed (tests/test_9hvm_copy_bounds.py)"
+  "case_f_default_fake_to_host": "$f_v",
+  "case_f_rc": $f_rc,
+  "suite_arm": "5 passed (tests/test_9hvm_copy_bounds.py)"
 }
 JSON
 echo ""

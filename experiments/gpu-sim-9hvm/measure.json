@@ -1,0 +1,7 @@
+{
+  "command": ["bash", "run.sh"],
+  "gpu": false,
+  "wall_bound_s": 300,
+  "outputs": ["metrics.json"],
+  "note": "The COMMITTED output.log is the GPU-host record (case B dst_kind=real-device, case G REFUSED). The declared mode is CPU-only because that is the mode the pre-submit re-executes: it runs the same probe with a host-fallback destination, writes its log to .lab/tmp so the GPU-host artifact is not rewritten, and reproduces metrics.json byte-identically (verdicts, rcs, srcs_sha)."
+}
