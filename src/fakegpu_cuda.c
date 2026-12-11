@@ -6,6 +6,7 @@
  * success and, where a buffer is produced at an API boundary, fill it with
  * random bytes. Latency is injected through fg_simulate_*.
  */
+#define _GNU_SOURCE   /* process_vm_readv/writev */
 #include "fakegpu.h"
 #include "cuda_runtime.h"
 
@@ -14,7 +15,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/mman.h>
+#include <sys/uio.h>
 #include <unistd.h>
 
 /* ---- memory allocations -------------------------------------------------- */
@@ -182,35 +183,45 @@ static int fg_kind_is_device_dst(int kind)
 
 /* gpu-sim-9hvm rework (review item 4): cudaMemcpyDefault infers its kind.  A
  * fake device SOURCE with a destination OUTSIDE the pool is legitimate only
- * when that destination is CPU memory (the fake->host D2H case).  A real
- * device heap is addressable through UVA but is NOT mapped in this process's
- * page tables, so mincore() answers the question the memcpy will ask: mapped
- * -> host/CPU memory, allowed; ENOMEM -> not mapped -> the runtime cannot
- * serve it, so refuse before the dereference.  This closes the Default arm
- * that a source-side test alone left open (fake device -> real device).  The
- * syscall cost is paid only by Default copies whose destination is outside
- * the pool; explicitly-kinded H2D/D2D never reach it. */
-static int fg_range_is_mapped_host(const void *p, size_t len)
+ * when that destination is CPU memory (the fake->host D2H case).  The question
+ * is therefore "can the CPU write this range?", and the KERNEL is asked it
+ * with process_vm_writev: a real device heap answers EFAULT, a host page
+ * accepts the byte.  A failed probe returns EFAULT instead of killing the
+ * process, which is exactly what memcpy would do.  The byte is read first and
+ * written back unchanged, so the probe does not modify the destination.
+ *
+ * mincore() was tried first and is NOT sufficient: on this host a cuMemAlloc
+ * pointer sits inside a PROT_NONE VMA that covers the UVA reservation, so
+ * mincore reported the range as MAPPED (measured: pointer 0x7f0f99000000 in
+ * 7f0f80000000-7f0fa0000000 ---p, mincore rc=0) while process_vm_writev
+ * returned EFAULT there and 1 for a host byte.  Mapped is not writable.
+ *
+ * The cost is paid only by Default copies whose destination is outside the
+ * pool; explicitly-kinded H2D/D2D never reach it. */
+static int fg_byte_is_cpu_writable(const void *p)
 {
-    long pg = sysconf(_SC_PAGESIZE);
-    uintptr_t a, a0;
-    size_t len0, pages;
-    unsigned char small[256];
-    unsigned char *vec;
-    int rc;
+    struct iovec local, remote;
+    unsigned char probe = 0;
+    ssize_t n;
 
-    if (pg <= 0 || !p || !len) return 0;
-    a = (uintptr_t)p;
-    a0 = a & ~((uintptr_t)pg - 1);   /* mincore wants a page-aligned address */
-    if (len > UINTPTR_MAX - a) return 0;
-    len0 = len + (size_t)(a - a0);
-    pages = (len0 + (size_t)pg - 1) / (size_t)pg;
-    if (pages > (64u << 20)) return 0;   /* >256 GiB: not a host buffer */
-    vec = pages <= sizeof small ? small : malloc(pages);
-    if (!vec) return 0;                  /* cannot verify -> fail closed */
-    rc = mincore((void *)a0, len0, vec);
-    if (vec != small) free(vec);
-    return rc == 0;
+    local.iov_base = &probe;
+    local.iov_len = 1;
+    remote.iov_base = (void *)p;
+    remote.iov_len = 1;
+    n = process_vm_readv(getpid(), &local, 1, &remote, 1, 0);
+    if (n != 1) return 0;
+    n = process_vm_writev(getpid(), &local, 1, &remote, 1, 0);
+    return n == 1;
+}
+
+static int fg_range_is_cpu_writable(const void *p, size_t len)
+{
+    if (!p || !len) return 0;
+    if (len > UINTPTR_MAX - (uintptr_t)p) return 0;
+    if (!fg_byte_is_cpu_writable(p)) return 0;
+    /* the last byte catches a range that starts in a mapped page and runs off
+     * the end; both probes are safe (EFAULT, never a fault) */
+    return fg_byte_is_cpu_writable((const char *)p + len - 1);
 }
 
 cudaError_t cudaMemcpy(void *dst, const void *src, size_t count, int kind)
@@ -220,7 +231,7 @@ cudaError_t cudaMemcpy(void *dst, const void *src, size_t count, int kind)
         return fg_refuse_foreign_copy("cudaMemcpy", "dst", dst, count, kind);
     if (kind == cudaMemcpyDefault &&
         !fg_pool_range_is_fake(dst, count) &&
-        (!fg_pool_is_fake(src) || !fg_range_is_mapped_host(dst, count)))
+        (!fg_pool_is_fake(src) || !fg_range_is_cpu_writable(dst, count)))
         return fg_refuse_foreign_copy("cudaMemcpy", "dst", dst, count, kind);
     fg_simulate_memcpy(count);
     memcpy(dst, src, count);
@@ -236,7 +247,7 @@ cudaError_t cudaMemcpyAsync(void *dst, const void *src, size_t count, int kind,
         return fg_refuse_foreign_copy("cudaMemcpyAsync", "dst", dst, count, kind);
     if (kind == cudaMemcpyDefault &&
         !fg_pool_range_is_fake(dst, count) &&
-        (!fg_pool_is_fake(src) || !fg_range_is_mapped_host(dst, count)))
+        (!fg_pool_is_fake(src) || !fg_range_is_cpu_writable(dst, count)))
         return fg_refuse_foreign_copy("cudaMemcpyAsync", "dst", dst, count, kind);
     fg_simulate_memcpy(count);
     memcpy(dst, src, count);

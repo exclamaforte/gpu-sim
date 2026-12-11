@@ -104,8 +104,9 @@ def test_range_overrun_refused():
 def test_default_fake_to_host_allowed():
     """cudaMemcpyDefault with a fake source and a CPU destination is legal D2H.
 
-    The Default arm refuses an unmapped (device) destination; a mapped host
-    destination is exactly the case that must keep working, so this test guards
+    The Default arm refuses a destination the CPU cannot write (device memory);
+    a writable host destination is exactly the case that must keep working, so
+    this test guards
     against over-refusal when the review's Default hole is closed.
     """
     lib = _lib()

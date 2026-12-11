@@ -171,8 +171,9 @@ def case(kind: str) -> int:
 
     if kind == "g":
         # The reviewed Default hole: a fake device source copied to REAL device
-        # memory.  mincore() reports the destination as unmapped, so the runtime
-        # must refuse it before memcpy.  On a CPU-only host there is no device
+        # memory.  The kernel refuses CPU access to it (process_vm_writev
+        # returns EFAULT), so the runtime must refuse it before memcpy.  On a
+        # CPU-only host there is no device
         # memory to point at and a host destination MUST stay legal, so this arm
         # reports UNAVAILABLE (never a pass).
         real = _real_driver()
