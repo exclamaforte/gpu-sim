@@ -1,28 +1,38 @@
-"""gpu-sim-ugo9: the enforced calendar must switch regimes where the analytical does.
+"""gpu-sim-ugo9: the enforced calendar must price EVERY hop's latency, at every size.
 
-gj6k made the ring phases PIPELINED -- one contiguous window per phase, priced
-alpha + steps*hop -- and that is the physical form while hop_s > alpha_s.  When
-hop_s <= alpha_s the hops serialise instead, and the analytical model charges
-steps*(alpha + hop).  The enforced calendar kept the single window in both
-regimes, so a 1 MiB allreduce paid ONE hop latency where the model pays seven
-and the calendar ran FAST by (steps-1)*alpha = 30 us per phase (60 us per
-allreduce at n=8).  Every gj6k row sits at 50.4 MB, deep in the
-bandwidth-dominated regime, so the missing branch was invisible by construction.
+gpu-sim-xyy1 collapsed the ring-phase price to ONE form in both regimes:
+T_phase = steps * (alpha + hop_s).  Pipelining overlaps the TRANSFERS at the
+head of the ring, never the pipeline's latencies, so a ring of `steps` hops pays
+`steps` alphas before its last byte lands, whatever the message size.
+
+The RETIRED bandwidth-bound form -- alpha + steps*hop_s, what gj6k's arm used to
+pin -- charged ONE alpha for the whole phase: short by (steps-1)*alpha = 30 us
+per phase (60 us per allreduce at n=8) and 3.27% at A6's regime, and it made the
+price JUMP 75% at hop_s == alpha, where a faster link predicted a SLOWER phase.
+The enforced calendar kept the single window per phase in both regimes, so a
+1 MiB allreduce paid ONE hop latency where the model paid seven and the
+calendar ran FAST by the same 30 us/phase.  Every gj6k row sits at 50.4 MB, so
+the calendar's missing hop latencies were invisible by construction there.
 
 This test runs the real fake-NCCL allreduce (not a formula) on a NIC ring, with
-the message size as the only variable that changes the regime:
+the message size as the only variable:
 
   1. 1 MiB at 100 Gb/s (hop_s = 2.62 us < alpha = 5 us): the enforced time must
-     equal the analytical serialised form 2*steps*(alpha + hop) within 1%, and
-     the analytical prediction must ALSO equal that form -- so the arm cannot
-     pass by both sides being wrong together.  The pre-ugo9 code lands at
+     equal the collapsed form 2*steps*(alpha + hop) within 1%, and the
+     analytical prediction must ALSO equal that form -- so the arm cannot pass
+     by both sides being wrong together.  The retained one-alpha price lands at
      46.70 us against 106.70 us (56% fast) and fails here.
   2. 1 MiB at 200 Gb/s (hop_s = 1.31 us): 88.35 us, same bounds.
-  3. 50.4 MB at 100 Gb/s stays on the pipelined branch: 2*alpha + 2*steps*hop,
-     so gj6k's rows do not move.
+  3. 50.4 MB at 100 Gb/s (hop_s = 126 us > alpha): the collapsed model charges
+     2*steps*(alpha + hop).  The RETIRED one-alpha price would have charged
+     2*(alpha + steps*hop), i.e. 60 us (3.27%) less; this arm pins the
+     collapsed value, so restoring the branch moves it and the arm goes red.
 
-The mutation ugo9_missing_switch removes the switch; arms 1 and 2 must then
-fail by the same 30 us/phase gap.
+The mutation ugo9_missing_switch restores the retired two-branch price on the
+ANALYTICAL side.  Arm 3 (the bandwidth regime) must then go red; arms 1 and 2
+cannot see it, because below the switch the retired form reduces to the
+collapsed one -- which is why xyy1 moved the bound arm to the bandwidth regime
+instead of keeping ugo9's original one.
 """
 import ctypes
 import json
@@ -128,7 +138,13 @@ def _run_once(bw_gbs, counts, nranks=8, tag=""):
 
 
 def _forms(meta, counts):
-    """(serialised, pipelined) phase x2 times, in seconds, from the topology."""
+    """(collapsed, retired_one_alpha) phase x2 times, in seconds, from the topology.
+
+    `serialised` is the model's ONE form now (steps*(alpha+hop) per phase, so
+    2*steps*(alpha+hop) for the allreduce); `pipelined` is kept under its old name
+    because every arm below contrasts the two: it is the RETIRED one-alpha price
+    (2*alpha + 2*steps*hop), which undercharged by (steps-1)*alpha per phase.
+    """
     n = meta["nranks"]
     b = meta["eff_bw_gbs"] * 1e9
     alpha = meta["latency_us"] * 1e-6
@@ -139,7 +155,12 @@ def _forms(meta, counts):
 
 
 def test_small_message_takes_the_serialised_branch():
-    """hop_s < alpha_s: steps alphas, one per hop -- 106.70 us, not 46.70 us."""
+    """Small message: the collapsed model charges steps alphas -- 106.70 us.
+
+    The name is historical (there is no branch any more); the arm's job is that
+    both sides price the collapsed form at hop_s < alpha, and the retired
+    one-alpha price (46.70 us) is REJECTED rather than produced.
+    """
     for bw in (100.0, 200.0):
         rec, meta = _run_once(bw, COUNTS_SMALL, tag="-small")
         serialised, pipelined = _forms(meta, COUNTS_SMALL)
@@ -148,27 +169,51 @@ def test_small_message_takes_the_serialised_branch():
             "({0:.6f}s vs {1:.6f}s): the arm would not see the missing "
             "switch".format(pipelined, serialised))
         assert abs(rec["predicted_s"] - serialised) <= 0.01 * serialised, (
-            "the ANALYTICAL side is not the serialised form at hop_s < alpha: "
+            "the ANALYTICAL side is not the collapsed form steps*(alpha+hop): "
             "{0:.6f}s vs {1:.6f}s -- the reference moved".format(
                 rec["predicted_s"], serialised))
         assert abs(rec["enforced_s"] - serialised) <= 0.01 * serialised, (
-            "enforced {0:.6f}s != serialised {1:.6f}s at {2:.0f} Gb/s "
-            "(the pipelined form would be {3:.6f}s: the calendar is fast by "
+            "enforced {0:.6f}s != collapsed form {1:.6f}s at {2:.0f} Gb/s "
+            "(the RETIRED one-alpha form would be {3:.6f}s: the calendar is fast by "
             "(steps-1)*alpha per phase)".format(
                 rec["enforced_s"], serialised, bw, pipelined))
 
 
-def test_bandwidth_dominated_rows_stay_pipelined():
-    """gj6k's regime is untouched: 50.4 MB at 100 Gb/s is still 2*alpha+2*steps*hop."""
+def test_bandwidth_dominated_rows_charge_every_hop():
+    """xyy1: the ring phase pays steps*(alpha+hop_s) in BOTH regimes.
+
+    The retired form (alpha + steps*hop_s, what gj6k's arm used to pin) charged
+    ONE alpha here, short by (steps-1)*alpha per phase -- 60.0 us = 3.27% at this
+    regime -- and it made the price JUMP 75% at hop_s == alpha.  This arm is the
+    pin the plant (ugo9_missing_switch) kills: restoring the branch sends both
+    times back to the pipelined form, which this arm must reject.
+    """
     rec, meta = _run_once(100.0, COUNTS_BIG, tag="-big")
     serialised, pipelined = _forms(meta, COUNTS_BIG)
-    assert abs(rec["predicted_s"] - pipelined) <= 0.01 * pipelined, (
-        "the analytical side left the pipelined branch at 50.4 MB")
-    assert abs(rec["enforced_s"] - pipelined) <= 0.01 * pipelined, (
-        "enforced {0:.6f}s != pipelined {1:.6f}s at 50.4 MB ({2:.2f}%): the "
-        "single-window reservation must not move in the bandwidth-dominated "
-        "regime".format(rec["enforced_s"], pipelined,
-                        100.0 * abs(rec["enforced_s"] - pipelined) / pipelined))
-    assert abs(rec["enforced_s"] - serialised) > 0.01 * serialised, (
-        "the enforced time landed on the serialised form at 50.4 MB -- the switch "
-        "is firing in the wrong regime")
+    # The two forms must be distinguishable here, or the arm proves nothing.
+    assert serialised > 1.01 * pipelined, (
+        "the two forms are indistinguishable at this message size "
+        "({0:.6f}s vs {1:.6f}s): the arm would not see a restored branch"
+        .format(serialised, pipelined))
+    for side in ("predicted_s", "enforced_s"):
+        assert abs(rec[side] - serialised) <= 0.01 * serialised, (
+            "{0} is not the ring form steps*(alpha+hop) at 50.4 MB: {1:.6f}s vs "
+            "{2:.6f}s (the retired one-hop form would be {3:.6f}s)".format(
+                side, rec[side], serialised, pipelined))
+
+    # The bead's acceptance table, pinned where a re-score will see it: the
+    # committed record's two assertions and its continuity bound must hold, so a
+    # hand-edit or a model drift cannot quietly retire them.
+    doc = json.loads((REPO / "experiments" / "gpu-sim-xyy1" / "metrics.json").read_text())
+    assert doc["assert_monotone"]["holds"] is True, (
+        "the record's table is not monotone in hop_s: %r" % (doc["assert_monotone"],))
+    assert doc["assert_phase_ge_steps_alpha"]["holds"] is True, (
+        "a row is below steps*alpha: %r" % (doc["assert_phase_ge_steps_alpha"],))
+    assert doc["boundary"]["within_tolerance"] is True, (
+        "the boundary pair moves %.2f%% (> %.1f%%): a faster link predicts a slower"
+        " phase" % (doc["boundary"]["faster_link_is_slower_pct"],
+                    doc["boundary"]["tolerance_pct"]))
+    times = [r["allreduce_us_code"] for r in doc["rows"]]
+    assert times == sorted(times), "the record's allreduce times are not monotone: %r" % (times,)
+    assert min(r["phase_total_us_code"] for r in doc["rows"]) >= 35.0 - 1e-9, (
+        "the record has a phase below steps*alpha = 35.0 us")

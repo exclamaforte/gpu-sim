@@ -1,0 +1,135 @@
+{
+ "assert_monotone": {
+  "holds": true,
+  "violations": []
+ },
+ "assert_phase_ge_steps_alpha": {
+  "floor_us": 35.0,
+  "holds": true,
+  "rows_below_floor_us": []
+ },
+ "bead": "gpu-sim-xyy1",
+ "boundary": {
+  "allreduce_us_code": [
+   139.98600000000002,
+   140.01399999999998
+  ],
+  "faster_link_is_slower_pct": -0.019998000199950017,
+  "hop_s_us": [
+   4.999,
+   5.001
+  ],
+  "link_speedup_pct": 0.040008001600333465,
+  "tolerance_pct": 1.0,
+  "within_tolerance": true
+ },
+ "code": {
+  "nccl_ring_model": "T = 2(n-1)*alpha + 2(n-1)/n * S/B",
+  "regime": "display label only (which side of hop_s == alpha the row sits on); it no longer selects a price",
+  "rule": "src/fakegpu_nccl.c fg_nccl_predict ring branch and the enforced window: phase_total = steps*(alpha+hop_s), phase_lat = steps*alpha, one fg_fab_transfer_ex window per step"
+ },
+ "gate": "none -- this record is generated on the bead's branch before it lands, so no gate run is claimed by the record itself; the pre-submit gate is requested separately and its receipt is stored under .lab/gate-logs/ keyed by the tip that carries it. UNVERIFIABLE FOR THIS TIP: handle none, no run log is cited here; delta unavailable: these are the bead's own measurements, not a gate output (Form C, gpu-sim-dliz)",
+ "pre_fix": {
+  "artifacts": [
+   "experiments/gpu-sim-xyy1/metrics_pre_fix.json",
+   "experiments/gpu-sim-xyy1/output_pre_fix.log"
+  ],
+  "boundary_faster_link_slower_pct": 74.95251117876325,
+  "commit": "c9e4d434",
+  "monotone": false,
+  "phase_lat_us_in_the_bandwidth_branch": 5.0,
+  "shortfall_at_A6_regime_us": 60.0,
+  "violation": "hop_s 4.9 -> 5.0 us: allreduce 138.600 -> 80.000 us (-42.28%)"
+ },
+ "regime": {
+  "alpha_us": 5.0,
+  "eff_bw_gbs": 25.0,
+  "nic_bw_gbs_bidirectional": 50.0,
+  "nranks": 8,
+  "steps": 7
+ },
+ "rows": [
+  {
+   "allreduce_us_code": 70.14,
+   "bytes": 2000,
+   "code_matches_ring_formula": true,
+   "hop_s_us": 0.01,
+   "phase_lat_us": 35.0,
+   "phase_total_us_code": 35.07,
+   "phase_total_us_ring_formula": 35.06999999999999,
+   "regime": "analytical_latency"
+  },
+  {
+   "allreduce_us_code": 84.0,
+   "bytes": 200000,
+   "code_matches_ring_formula": true,
+   "hop_s_us": 1.0,
+   "phase_lat_us": 35.0,
+   "phase_total_us_code": 42.0,
+   "phase_total_us_ring_formula": 42.0,
+   "regime": "analytical_latency"
+  },
+  {
+   "allreduce_us_code": 138.6,
+   "bytes": 980000,
+   "code_matches_ring_formula": true,
+   "hop_s_us": 4.9,
+   "phase_lat_us": 35.0,
+   "phase_total_us_code": 69.3,
+   "phase_total_us_ring_formula": 69.3,
+   "regime": "analytical_latency"
+  },
+  {
+   "allreduce_us_code": 140.0,
+   "bytes": 1000000,
+   "code_matches_ring_formula": true,
+   "hop_s_us": 5.0,
+   "phase_lat_us": 35.0,
+   "phase_total_us_code": 70.0,
+   "phase_total_us_ring_formula": 70.0,
+   "regime": "analytical_bandwidth"
+  },
+  {
+   "allreduce_us_code": 141.4,
+   "bytes": 1020000,
+   "code_matches_ring_formula": true,
+   "hop_s_us": 5.1,
+   "phase_lat_us": 35.0,
+   "phase_total_us_code": 70.7,
+   "phase_total_us_ring_formula": 70.69999999999999,
+   "regime": "analytical_bandwidth"
+  },
+  {
+   "allreduce_us_code": 210.0,
+   "bytes": 2000000,
+   "code_matches_ring_formula": true,
+   "hop_s_us": 10.0,
+   "phase_lat_us": 35.0,
+   "phase_total_us_code": 105.0,
+   "phase_total_us_ring_formula": 104.99999999999999,
+   "regime": "analytical_bandwidth"
+  },
+  {
+   "allreduce_us_code": 952.7,
+   "bytes": 12610000,
+   "code_matches_ring_formula": true,
+   "hop_s_us": 63.05,
+   "phase_lat_us": 35.0,
+   "phase_total_us_code": 476.35,
+   "phase_total_us_ring_formula": 476.3499999999999,
+   "regime": "analytical_bandwidth"
+  },
+  {
+   "allreduce_us_code": 1834.0,
+   "bytes": 25200000,
+   "code_matches_ring_formula": true,
+   "hop_s_us": 126.0,
+   "phase_lat_us": 35.0,
+   "phase_total_us_code": 917.0,
+   "phase_total_us_ring_formula": 916.9999999999999,
+   "regime": "analytical_bandwidth"
+  }
+ ],
+ "step": "STEP 1: the ring phase charges steps*(alpha+hop_s) in both regimes; STEP 0's table, re-measured on the fixed tree",
+ "verdict": "monotone across the boundary and continuous within 1.0%: the collapsed ring form passes the assertion the two-branch form failed"
+}

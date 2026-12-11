@@ -9,16 +9,20 @@ produced them, so a reader can check the arithmetic instead of trusting it.
 THE MODEL, and why it looks like this
 -------------------------------------
 A ring collective runs `steps` sequential hops. On each hop a rank sends
-`bytes_per_step` to its neighbour. Two regimes:
+`bytes_per_step` to its neighbour, paying the link latency AND the transfer:
 
-  latency-bound   each hop's transfer is shorter than the link latency, so hops do
-                  not overlap:      T = steps * (alpha + bytes_per_step / B)
-  bandwidth-bound the transfer is long enough that the next hop starts while the
-                  previous is still moving:   T = alpha + steps * bytes_per_step / B
+  every hop, both regimes:   hop_price = alpha + bytes_per_step / B
+  one phase:                 T_phase   = steps * (alpha + bytes_per_step / B)
 
-The crossover between them is a real property of the fabric, not a tuned threshold,
-and it is what makes a model useful: it predicts WHERE a collective stops being
-latency-dominated.
+gpu-sim-xyy1 collapsed the old two-branch price into this ONE form. Pipelining
+overlaps the TRANSFER at the head of the ring, never the pipeline's latencies: a
+ring of `steps` hops still pays `steps` latencies before its last byte lands.
+The RETIRED bandwidth-bound branch charged `alpha + steps * bytes_per_step / B`
+-- one latency for the whole phase -- which was short by `(steps-1)*alpha`
+(60 us = 3.27% at A6's 8-rank regime) and made the price JUMP 75% at
+`hop_s == alpha`, where a faster link predicted a SLOWER phase. `regime`
+survives on the result only as a description of which term dominates, never as
+a branch: both regimes charge `steps * alpha + steps * hop_s`.
 
 Ring all-reduce is two phases (reduce-scatter, then all-gather), each of which moves
 (n-1)/n of the buffer along n-1 hops. That is the source of the familiar 2(n-1)/n
@@ -73,14 +77,18 @@ def _ring_phase(n: int, size_bytes: int, alpha: float, bw_bps: float,
     per_step = size_bytes / n
     hop_s = per_step / bw_bps
 
-    no_pipe_s = steps * (alpha + hop_s)
-    pipelined_s = alpha + steps * hop_s
-    # Pipelining only helps once a hop outlasts the latency; below that the hops
-    # serialise and the latency term is paid on every one.
-    if hop_s > alpha:
-        total, lat, regime = pipelined_s, alpha, "bandwidth"
-    else:
-        total, lat, regime = no_pipe_s, steps * alpha, "latency"
+    # gpu-sim-xyy1: NCCL's ring cost model is T = steps*(alpha + hop_s) per
+    # phase, in BOTH regimes.  Pipelining overlaps the TRANSFER, never the pipeline
+    # fill: the last chunk still crosses steps hops and each link still carries
+    # steps chunks, so a phase pays steps*alpha of latency whether or not a hop's
+    # transfer outlasts it.  The former two-branch form charged ONE alpha when
+    # hop_s > alpha (alpha + steps*hop_s), which was short by (steps-1)*alpha --
+    # 60 us = 3.27% at A6's regime -- and it JUMPED 75% at hop_s == alpha because
+    # a faster link switched into the cheaper branch.  `regime` survives as a
+    # display label; it no longer selects a price.
+    total = steps * (alpha + hop_s)
+    lat = steps * alpha
+    regime = "bandwidth" if hop_s > alpha else "latency"
 
     return Prediction(
         total_s=total, latency_s=lat, bandwidth_s=total - lat,

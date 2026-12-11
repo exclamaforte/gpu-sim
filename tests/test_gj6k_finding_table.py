@@ -223,9 +223,14 @@ def test_finding_ratio_sentence_matches_metrics():
 def test_the_measured_rows_are_in_the_bandwidth_dominated_regime():
     """The two-regime statement must describe the rows it labels.
 
-    The analytical path switches at hop_s <= alpha_s (src/fakegpu_nccl.c:648-657),
-    and the enforced path implements only the hop_s > alpha_s branch, so a row on
-    the other side would make this record's 5.86e-05% agreement the wrong kind.
+    The analytical path USED to switch at hop_s == alpha_s (the retired two-branch
+    form, gpu-sim-xyy1); it now prices steps*(alpha+hop_s) in both regimes, and the
+    enforced path reserves one window per ring step, so the two sides agree on
+    either side of the switch.  The regime label still matters for this record's
+    claim: its rows are bandwidth-dominated (hop >> alpha), which is what makes the
+    5.86e-05% agreement a same-regime statement rather than an accident.  A third
+    copy of the retired branch survives in experiments/gpu-sim-ae2v/check.py:36-41;
+    it is the historical record's checker, named here and deliberately not edited.
     n ranks and the hop latency are recovered from the artifact itself -- the
     two "after" rows at different eff_bw solve
     absolute_s = 2(n-1)/n*S/eff_bw + 2*lat -- so neither is typed in, and the

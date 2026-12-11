@@ -1,0 +1,145 @@
+{
+ "assert_monotone": {
+  "holds": false,
+  "violations": [
+   [
+    4.9,
+    5.0,
+    138.6,
+    80.0
+   ]
+  ]
+ },
+ "assert_phase_ge_steps_alpha": {
+  "floor_us": 35.0,
+  "holds": true,
+  "rows_below_floor_us": []
+ },
+ "bead": "gpu-sim-xyy1",
+ "boundary": {
+  "allreduce_us_code": [
+   139.98600000000002,
+   80.014
+  ],
+  "faster_link_is_slower_pct": 74.95188342040147,
+  "hop_s_us": [
+   4.999,
+   5.001
+  ],
+  "link_speedup_pct": 0.040008001600333465,
+  "tolerance_pct": 1.0,
+  "within_tolerance": false
+ },
+ "code": {
+  "formula_as_coded": "hop_s > alpha: phase_total = alpha + steps*hop_s, phase_lat = alpha; else phase_total = steps*(alpha+hop_s), phase_lat = steps*alpha",
+  "nccl_ring_model": "T = 2(n-1)*alpha + 2(n-1)/n * S/B  (steps*alpha + steps*hop_s per phase)",
+  "ring_branch": "src/fakegpu_nccl.c:650-656 (predictor) and the matching enforced window"
+ },
+ "regime": {
+  "alpha_us": 5.0,
+  "eff_bw_gbs": 25.0,
+  "nic_bw_gbs_bidirectional": 50.0,
+  "nranks": 8,
+  "steps": 7
+ },
+ "rows": [
+  {
+   "allreduce_us_code": 70.14,
+   "branch": "serialised",
+   "bytes": 2000,
+   "code_matches_a_branch_formula": true,
+   "hop_s_us": 0.01,
+   "phase_lat_us": 35.0,
+   "phase_total_us_code": 35.07,
+   "phase_total_us_pipelined": 5.069999999999999,
+   "phase_total_us_serialised": 35.06999999999999,
+   "regime": "analytical_latency"
+  },
+  {
+   "allreduce_us_code": 84.0,
+   "branch": "serialised",
+   "bytes": 200000,
+   "code_matches_a_branch_formula": true,
+   "hop_s_us": 1.0,
+   "phase_lat_us": 35.0,
+   "phase_total_us_code": 42.0,
+   "phase_total_us_pipelined": 12.0,
+   "phase_total_us_serialised": 42.0,
+   "regime": "analytical_latency"
+  },
+  {
+   "allreduce_us_code": 138.6,
+   "branch": "serialised",
+   "bytes": 980000,
+   "code_matches_a_branch_formula": true,
+   "hop_s_us": 4.9,
+   "phase_lat_us": 35.0,
+   "phase_total_us_code": 69.3,
+   "phase_total_us_pipelined": 39.300000000000004,
+   "phase_total_us_serialised": 69.3,
+   "regime": "analytical_latency"
+  },
+  {
+   "allreduce_us_code": 80.0,
+   "branch": "pipelined",
+   "bytes": 1000000,
+   "code_matches_a_branch_formula": true,
+   "hop_s_us": 5.0,
+   "phase_lat_us": 5.0,
+   "phase_total_us_code": 40.0,
+   "phase_total_us_pipelined": 40.0,
+   "phase_total_us_serialised": 70.0,
+   "regime": "analytical_bandwidth"
+  },
+  {
+   "allreduce_us_code": 81.4,
+   "branch": "pipelined",
+   "bytes": 1020000,
+   "code_matches_a_branch_formula": true,
+   "hop_s_us": 5.1,
+   "phase_lat_us": 5.0,
+   "phase_total_us_code": 40.7,
+   "phase_total_us_pipelined": 40.699999999999996,
+   "phase_total_us_serialised": 70.69999999999999,
+   "regime": "analytical_bandwidth"
+  },
+  {
+   "allreduce_us_code": 150.0,
+   "branch": "pipelined",
+   "bytes": 2000000,
+   "code_matches_a_branch_formula": true,
+   "hop_s_us": 10.0,
+   "phase_lat_us": 5.0,
+   "phase_total_us_code": 75.0,
+   "phase_total_us_pipelined": 75.0,
+   "phase_total_us_serialised": 104.99999999999999,
+   "regime": "analytical_bandwidth"
+  },
+  {
+   "allreduce_us_code": 892.6999999999999,
+   "branch": "pipelined",
+   "bytes": 12610000,
+   "code_matches_a_branch_formula": true,
+   "hop_s_us": 63.05,
+   "phase_lat_us": 5.0,
+   "phase_total_us_code": 446.34999999999997,
+   "phase_total_us_pipelined": 446.3499999999999,
+   "phase_total_us_serialised": 476.3499999999999,
+   "regime": "analytical_bandwidth"
+  },
+  {
+   "allreduce_us_code": 1774.0,
+   "branch": "pipelined",
+   "bytes": 25200000,
+   "code_matches_a_branch_formula": true,
+   "hop_s_us": 126.0,
+   "phase_lat_us": 5.0,
+   "phase_total_us_code": 887.0,
+   "phase_total_us_pipelined": 887.0,
+   "phase_total_us_serialised": 916.9999999999999,
+   "regime": "analytical_bandwidth"
+  }
+ ],
+ "step": "STEP 0: monotonicity + phase >= steps*alpha across hop_s = alpha",
+ "verdict": "PRE-FIX: the model is NOT monotone in hop_s and the boundary jump is 74.95% for a 0.04% faster link"
+}

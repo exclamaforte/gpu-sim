@@ -1,0 +1,31 @@
+=== HEAD ===
+628ee696a3a15efefdd4bdf1bc14f153e7e387ed
+=== build (libfakegpu.so, libfakenccl.so) ===
+=== D1 variants (800 -> 1600 Gb/s per NIC; only the line rate differs) ===
+=== allreduce runs (nranks=8, 50.4 MB bucket, both models x both rates) ===
+base-analytical    pred=0.001835335 enf=0.001835330 delta=   0.000% regime=analytical_bandwidth
+base-legacy        pred=0.004775335 enf=0.001835330 delta=  61.566% regime=latency
+doubled-analytical pred=0.000952668 enf=0.000952658 delta=   0.001% regime=analytical_bandwidth
+doubled-legacy     pred=0.003892668 enf=0.000952658 delta=  75.527% regime=latency
+=== latency terms (STEP 0 discriminator) + metrics ===
+{
+  "latency_us_per_phase_enforced": 5.0,
+  "latency_us_per_allreduce_legacy_model": 3010.0,
+  "ratio_enforced": 0.5190663259468324,
+  "ratio_analytical": 0.5190700876064569,
+  "within_tolerance": true
+}
+=== job record ===
+{
+  "bead": "gpu-sim-hkkh",
+  "gpu_used": false,
+  "ts_jobs": [],
+  "cpu_runs": [
+    {
+      "command": "bash experiments/gpu-sim-hkkh/run.sh",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-hkkh/output.log",
+      "what": "hkkh A6 re-derivation: 8 ranks, 50.4 MB bucket, 800 -> 1600 Gb/s, calendar vs analytical vs legacy table, both rates"
+    }
+  ],
+  "why_no_gpu": "the arm simulates th

@@ -647,13 +647,22 @@ double fg_nccl_predict(const fg_topo_t *t, const char *algo, size_t count, int d
             double per_step = S / (double)n;
             double hop_s = per_step / B_Bps;
             double phase_total, phase_lat;
-            if (hop_s > alpha_s) {
-                phase_total = alpha_s + (double)steps * hop_s;
-                phase_lat = alpha_s;
-            } else {
-                phase_total = (double)steps * (alpha_s + hop_s);
-                phase_lat = (double)steps * alpha_s;
-            }
+            /* gpu-sim-xyy1: a ring phase pays steps hops of latency AND steps
+             * hop-times of transfer -- NCCL's own ring model is
+             * T = 2(n-1)*alpha + 2(n-1)/n * S/B, i.e. steps*(alpha+hop_s) per
+             * phase.  The former two-branch form charged ONE alpha in the
+             * bandwidth-dominated branch (alpha + steps*hop_s), short by
+             * (steps-1)*alpha per phase: 60.0 us = 3.27% at A6's regime (50.4 MB,
+             * 50 GB/s), ~42% just above hop_s == alpha, and non-monotone at the
+             * switch (hop_s 4.999 us -> 69.993 us, 5.001 us -> 40.007 us -- a
+             * FASTER link predicting a SLOWER phase).  Pipelining overlaps the
+             * TRANSFER, never the pipeline fill: the last chunk still crosses
+             * steps hops and each link still carries steps chunks per phase, so
+             * the fill is steps*alpha in both regimes.  The switch is gone; the
+             * `regime` label below still reports which side of hop_s == alpha a
+             * row sits on, as a display label only. */
+            phase_total = (double)steps * (alpha_s + hop_s);
+            phase_lat = (double)steps * alpha_s;
             double phase_bw = phase_total - phase_lat;
             dur = phase_total * (double)phases;
             bw_term = phase_bw * (double)phases;
@@ -957,14 +966,17 @@ ncclResult_t ncclAllReduce(const void *sendbuff, void *recvbuff, size_t count,
                  * here, so a hop's seconds are per_step / (bw * 1e9). */
                 double _hop_s = (bw > 0.0) ? ((double)_per_step / (bw * 1e9)) : 0.0;
                 double _alpha_s = (lat > 0.0) ? (lat * 1e-6) : 0.0;
-                int _windows = 1;
-                size_t _window_bytes = _phase_bytes;
-                if (!(_hop_s > _alpha_s)) {
-                    /* Hops serialise: one window per step, each paying its own
-                     * hop latency (ugo9). */
-                    _windows = _steps;
-                    _window_bytes = _per_step;
-                }
+                /* gpu-sim-xyy1: ONE window per ring step, always.  ugo9 reserved
+                 * steps windows only when hops serialised (hop_s <= alpha) and a
+                 * single window otherwise, mirroring the analytical switch -- and
+                 * that switch was the defect: the single-window form prices the
+                 * phase's fill as ONE alpha where NCCL's ring model charges
+                 * steps*alpha.  A window per step charges each hop its own alpha
+                 * and its own per_step/bw in BOTH regimes, which is the ring
+                 * model's steps*(alpha+hop_s); fg_nccl_predict is collapsed the
+                 * same way, so the calendar and the predictor are one formula. */
+                int _windows = _steps;
+                size_t _window_bytes = _per_step;
                 int _link = (bl >= 0) ? bl : 0;
                 int _trc = 0;
                 for (int _phase = 0; _phase < 2; _phase++) {

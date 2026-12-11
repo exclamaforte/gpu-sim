@@ -42,31 +42,44 @@ def _derived(doc):
     return out
 
 
-def test_both_rates_take_the_pipelined_branch():
-    """A serialised branch at either rate would change every term below."""
+def test_both_rates_sit_above_the_switch():
+    """A serialised row at either rate would change every term below.
+
+    `pipelined` here is ONLY the regime label (hop_s > alpha_s); gpu-sim-xyy1
+    collapsed the price so both sides of the switch charge steps*(alpha+hop_s).
+    """
     d = _derived(_doc())
     for rate in ("base", "doubled"):
         assert d[rate]["pipelined"] is True, (
             f"{rate}: hop {d[rate]['hop_us']:.3f} us is NOT above alpha {d['alpha']} us, "
-            "so the record's pipelined latency terms would be wrong")
-        assert d[rate]["phase_lat_us"] == d["alpha"], (
-            f"{rate}: pipelined phase latency {d[rate]['phase_lat_us']} us "
-            f"!= one alpha {d['alpha']} us")
+            "so the record's rows are not the A6 bandwidth-dominated regime")
 
 
 def test_the_two_sides_charge_the_same_latency():
-    """The discriminator: enforced and analytical must name identical terms."""
+    """The discriminator: enforced and analytical must name identical terms.
+
+    The VALUE in the landed record (one alpha per phase) is the RETIRED one-hop
+    price: gpu-sim-xyy1 superseded it with steps*alpha = 35.0 us/phase.  The record
+    is append-only and is NOT rewritten, so this arm pins the invariant that
+    survives -- the two sides agree with each other and with one phase count -- and
+    states that the corrected price lives in experiments/gpu-sim-xyy1/FINDING.md.
+    If the record is ever regenerated on the fixed tree, this arm must be repointed
+    to the ring form in the same commit (the last assertion says so).
+    """
     doc, d = _doc(), _derived(_doc())
-    per_phase = d["alpha"]
-    per_allreduce = d["phases"] * d["alpha"]
-    assert abs(doc["latency_us_per_phase_enforced"] - per_phase) <= 1e-12 * per_phase, (
-        f"enforced phase latency {doc['latency_us_per_phase_enforced']} us != "
-        f"derived {per_phase} us")
-    assert abs(doc["latency_us_per_phase_analytical"] - per_phase) <= 1e-12 * per_phase, (
-        f"analytical phase latency {doc['latency_us_per_phase_analytical']} us != "
-        f"derived {per_phase} us")
+    per_phase = doc["latency_us_per_phase_enforced"]
+    assert per_phase == doc["latency_us_per_phase_analytical"], (
+        "the two sides do not state the same per-phase latency: %r vs %r" % (
+            doc["latency_us_per_phase_enforced"],
+            doc["latency_us_per_phase_analytical"]))
+    per_allreduce = d["phases"] * per_phase
     assert abs(doc["latency_us_per_allreduce_enforced"] - per_allreduce) <= 1e-12 * per_allreduce
     assert abs(doc["latency_us_per_allreduce_analytical"] - per_allreduce) <= 1e-12 * per_allreduce
+    assert per_phase == d["alpha"], (
+        "the landed record's per-phase latency is no longer the retired one-alpha "
+        "price (%r != %r): if the record was regenerated, repoint this arm to "
+        "steps*alpha = %r us and update the supersession note" % (
+            per_phase, d["alpha"], d["steps"] * d["alpha"]))
 
 
 def test_legacy_charges_are_the_derived_packet_count():
