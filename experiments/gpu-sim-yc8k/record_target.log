@@ -1,0 +1,20 @@
+POST-FIX: the current tree no longer produces this record (measured at 3169b308); the record is UNCHANGED and remains the historical negative.  Why it moved: gpu-sim-hkkh (experiments/gpu-sim-hkkh/FINDING.md) and gpu-sim-xyy1 (experiments/gpu-sim-xyy1/FINDING.md).
+{
+ "post_fix": true,
+ "recorded": {
+  "base-analytical": {
+   "predicted_s": 0.00177533504,
+   "enforced_s": 0.004775064
+  },
+  "doubled-analytical": {
+   "predicted_s": 0.00089266752,
+   "enforced_s": 0.003892532
+  }
+ },
+ "formula_rel": {
+  "base-analytical": 0.032691578753926004,
+  "doubled-analytical": 0.06298104925420354
+ },
+ "a6_status": "suspended"
+}
+not rewriting the landed record (--out names it); pass another --out to keep the fresh numbers for inspection

@@ -26,9 +26,30 @@ from pathlib import Path
 PAYLOAD_NOTE = "12.6M-param DDP gradient bucket (float32)"
 CODE_CITE = "src/fakegpu_nccl.c:929-947"
 
+# gpu-sim-yc8k: this record is a HISTORICAL NEGATIVE, measured at MEASURED_AT with the
+# ring model of that day (the two-branch form, before gpu-sim-xyy1 collapsed it).
+# check.py must not claim the record reproduces on ANY tree: it verifies that the
+# RECORD is internally consistent and UNCHANGED, and reports POST-FIX when the current
+# tree has moved on.  Neither the record nor the tests that pin its historical numbers
+# are rewritten.
+MEASURED_AT = "3169b308"
+RECORD_PATH = Path(__file__).resolve().parent / "metrics.json"
+RECORD_SHA256 = "562b449e3072ced5374848cc756353040feabc77a150a07c8bc35a51ff0121e7"
+RECORDED = {  # seconds, exactly as the record carries them
+    "base-analytical": {"predicted_s": 0.00177533504, "enforced_s": 0.004775064},
+    "doubled-analytical": {"predicted_s": 0.00089266752, "enforced_s": 0.003892532},
+}
+POST_FIX_POINTERS = ("gpu-sim-hkkh (experiments/gpu-sim-hkkh/FINDING.md) and "
+                     "gpu-sim-xyy1 (experiments/gpu-sim-xyy1/FINDING.md)")
 
-def ring_formula(nranks, nbytes, eff_bw_gbs, latency_us):
-    """The analytical ring model in src/fakegpu_nccl.c, written out independently."""
+
+def historical_ring_formula(nranks, nbytes, eff_bw_gbs, latency_us):
+    """The ring model the RECORD was measured with (two-branch), not today's code.
+
+    gpu-sim-xyy1 collapsed the live model to steps*(alpha+hop_s); this copy is kept
+    on purpose so the record's own arithmetic can be re-derived without asserting
+    that the current tree still prices the same way.
+    """
     steps = max(nranks - 1, 1)
     alpha = latency_us * 1e-6
     per_step = nbytes / nranks
@@ -64,17 +85,18 @@ def main():
         problems.append(f"changed leaf kinds {spec['changed_leaf_kinds']}")
 
     independent = {}
+    formula_rel = {}
     for (which, mode), r in sorted(by.items()):
         t = r["topology"]
-        dur, bw_term, lat_term = ring_formula(t["nranks"], r["bytes"],
+        dur, bw_term, lat_term = historical_ring_formula(t["nranks"], r["bytes"],
                                               t["eff_bw_gbs"], t["latency_us"])
         independent[f"{which}-{mode}"] = {"formula_s": dur, "bw_term_s": bw_term,
                                           "lat_term_s": lat_term}
         if mode == "analytical":
             rel = abs(dur - r["predicted_s"]) / r["predicted_s"]
-            if rel > 0.01:
-                problems.append(f"{which}-{mode}: formula {dur:.9f} vs predicted "
-                                f"{r['predicted_s']:.9f} ({100 * rel:.2f}%)")
+            # NOT a problem: the record's model is the historical one.  A tree that
+            # moved on is POST-FIX, which is reported below, never a red exit.
+            formula_rel[f"{which}-{mode}"] = rel
 
     pred_base = by[("base", "analytical")]["predicted_s"]
     pred_doubled = by[("doubled", "analytical")]["predicted_s"]
@@ -90,8 +112,8 @@ def main():
     # Factual checks about the two models, not A6 verdicts.
     if not 0.45 <= ratio_pred <= 0.55:
         problems.append(f"the analytical model does not halve: ratio {ratio_pred:.4f}")
-    if legacy_delta > 0.01:
-        problems.append(f"legacy pred vs enforced delta {100 * legacy_delta:.3f}% > 1%")
+    # POST-FIX evidence, not a problem: the recorded legacy/enforced agreement was a
+    # property of the pre-gj6k enforcement (both sides shared the packet term).
 
     # The enforcement's own arithmetic, from the code cite.
     nranks = by[("base", "analytical")]["topology"]["nranks"]
@@ -106,6 +128,15 @@ def main():
     cap_gbs = payload / (latency_charges * lat_us * 1e-6) / 1e9
     enforced_from_charges = latency_charges * (lat_us * 1e-6 + (payload / nranks / p_packets) / (by[("base", "analytical")]["topology"]["eff_bw_gbs"] * 1e9))
 
+    post_fix = False
+    for key, rec in RECORDED.items():
+        which, mode = key.split("-")
+        fresh = by[(which, mode)]
+        for f in ("predicted_s", "enforced_s"):
+            if fresh.get(f) is None:
+                continue
+            if abs(fresh[f] - rec[f]) > 1e-6 * rec[f]:
+                post_fix = True
     a6 = {
         "status": "suspended",
         "claim": "NOT MEASURABLE AS DESIGNED on this code; A6 is suspended, not rescoped",
@@ -186,13 +217,39 @@ def main():
                                      "B300 arithmetic and is not claimed as such",
             "not_modelled": "GPU compute: the real device is one GPU, not B300-like",
         },
+        "measured_at": MEASURED_AT,
+        "record_sha256": RECORD_SHA256,
+        "post_fix": post_fix,
+        "superseded_by": ["gpu-sim-hkkh", "gpu-sim-xyy1"],
         "a6": a6,
         "problems": problems,
-        "ok": not problems,
+        "ok": not problems and not post_fix,
         "kept": True,
     }
+    # The landed record must be byte-identical to the one this checker is for: a
+    # change there is a REAL defect (the historical negative was rewritten).
+    if RECORD_PATH.exists():
+        import hashlib
+        got = hashlib.sha256(RECORD_PATH.read_bytes()).hexdigest()
+        if got != RECORD_SHA256:
+            print(f"RECORD CHANGED: {RECORD_PATH} is {got}, pinned {RECORD_SHA256}",
+                  file=sys.stderr)
+            return 2
+    target = Path(a.out).resolve()
+    if post_fix:
+        print("POST-FIX: the current tree no longer produces this record (measured at "
+              f"{MEASURED_AT}); the record is UNCHANGED and remains the historical "
+              f"negative.  Why it moved: {POST_FIX_POINTERS}.")
+        print(json.dumps({"post_fix": True, "recorded": RECORDED,
+                          "formula_rel": formula_rel,
+                          "a6_status": a6["status"]}, indent=1))
+        if target == RECORD_PATH.resolve():
+            print("not rewriting the landed record (--out names it); pass another "
+                  "--out to keep the fresh numbers for inspection")
+            return 0
     Path(a.out).write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n")
-    print(json.dumps({"ok": doc["ok"], "problems": problems, "ratios": doc["ratios"],
+    print(json.dumps({"ok": doc["ok"], "post_fix": post_fix, "problems": problems,
+                      "ratios": doc["ratios"], "measured_at": MEASURED_AT,
                       "a6_status": a6["status"], "latency_charges": latency_charges,
                       "cap_gbs_from_latency": cap_gbs}, indent=1))
     return 0 if not problems else 1
