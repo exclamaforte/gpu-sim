@@ -46,6 +46,10 @@ set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root="$(git -C "$here" rev-parse --show-toplevel)"
+# Pin BLAS/OMP thread pools: this run drives torch and NCCL at up to 8 ranks on
+# one host, and an unpinned pool oversubscribes the CPU budget (tests/test_pin_coverage.py).
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+export VECLIB_MAXIMUM_THREADS=1 NUMEXPR_NUM_THREADS=1
 EXP="$here"
 B="$root/.lab/tmp/s2a"
 SHADOW="$B/shadow"
@@ -682,6 +686,7 @@ cat > "$EXP/metrics.json" <<JSON
   "stage": "S2+S3 (vdev arm) + byte accounting + wire-corruption control + torch.distributed",
   "git_head": "$code_sha",
   "git_tree_clean_at_start": true,
+  "gate": "none -- the pre-submit gate is requested for this record; no gate run is claimed by it",
   "driver_version_real": $real_ver,
   "driver_version_shim": $shim_ver,
   "driver_version_shim_v1": $shim_v1,
