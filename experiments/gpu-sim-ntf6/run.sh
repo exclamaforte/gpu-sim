@@ -243,7 +243,9 @@ ARM_SHADOW=vdev timeout 900 bash "$EXP/run_arm2.sh" > "$B/arm_vdev.log" 2>&1 || 
 vdev_run=$(sed -n 's/^--- run dir //p' "$B/arm_vdev.log" | head -1)
 [[ -n "$vdev_run" && -d "$vdev_run" ]] || fail "the vdev arm did not report a run dir"
 log "vdev run dir: $vdev_run"
-grep -oa 'Channel 0[01]/0 : [^[]*via NET[^[]*' "$vdev_run/rank0.log" | sed 's/^/vdev | /' | head -4
+# Both ranks' four channel lines, verbatim: the transport is the finding.
+grep -oa 'Channel 0[01]/0 .*via NET[^ ]*' "$vdev_run/rank0.log" "$vdev_run/rank1.log" \
+    | sed 's/^/vdev | /' | head -8 || true
 # Transport: this is the finding the ruling asked to be reported if it changed.
 for r in 0 1; do
     grep -q 'via NET/IB' "$vdev_run/rank$r.log" \
