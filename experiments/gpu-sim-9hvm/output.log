@@ -1,5 +1,5 @@
 === gpu-sim-9hvm: fake-runtime copy bounds ===
-branch: lab/gpu-sim-9hvm @ 7eebec3f674a7d01b6ecab44c6b9d3f69e6ed1b1
+branch: lab/gpu-sim-9hvm @ 6948658e6882b1fe3c71aadc3f3236ae6539a26f
 tree: CLEAN at start
 
 --- 1. build the runtime under test
@@ -10,19 +10,19 @@ FG-9HVM case: A) host -> fake pool (control)
 FG-9HVM A cudaMemcpy_rc=0 bytes_landed=1
 FG-9HVM A VERDICT: COPIED-CORRECTLY
 FG-9HVM case: B) host -> REAL device memory (the measured defect)
-FG-9HVM B dst_kind=real-device foreign_dst=0x7f1e79000000
+FG-9HVM B dst_kind=real-device foreign_dst=0x7f6179000000
 FG-9HVM B cudaMemcpy_rc=1 readback_rc=0 bytes_landed=0
 FG-9HVM B VERDICT: REFUSED
-stderr | FG-RT-COPY-REFUSED: cudaMemcpy dst=0x7f1e79000000 count=4096 kind=1 is not in the fake runtime's pool; it cannot serve real device memory (cudaErrorInvalidValue)
+stderr | FG-RT-COPY-REFUSED: cudaMemcpy dst=0x7f6179000000 count=4096 kind=1 is not in the fake runtime's pool; it cannot serve real device memory (cudaErrorInvalidValue)
 FG-9HVM case: C) fake pool start + 1 TiB count (range overrun)
 FG-9HVM C pool_start=0x700000000000 count=1099511627776 cudaMemcpyHtoD_rc=1
 FG-9HVM C VERDICT: REFUSED
 stderr | FG-RT-COPY-REFUSED: cudaMemcpyHtoD dst=0x700000000000 count=1099511627776 kind=1 is not in the fake runtime's pool; it cannot serve real device memory (cudaErrorInvalidValue)
 FG-9HVM case: D) host -> REAL device memory, cudaMemcpyAsync
-FG-9HVM D dst_kind=real-device foreign_dst=0x7f0c59000000
+FG-9HVM D dst_kind=real-device foreign_dst=0x7f3039000000
 FG-9HVM D cudaMemcpyAsync_rc=1
 FG-9HVM D VERDICT: REFUSED
-stderr | FG-RT-COPY-REFUSED: cudaMemcpyAsync dst=0x7f0c59000000 count=4096 kind=1 is not in the fake runtime's pool; it cannot serve real device memory (cudaErrorInvalidValue)
+stderr | FG-RT-COPY-REFUSED: cudaMemcpyAsync dst=0x7f3039000000 count=4096 kind=1 is not in the fake runtime's pool; it cannot serve real device memory (cudaErrorInvalidValue)
 FG-9HVM case: E) fake -> fake DtoD (no over-refusal)
 FG-9HVM E h2d_rc=0 d2d_rc=0 bytes_landed=1
 FG-9HVM E VERDICT: COPIED-CORRECTLY
