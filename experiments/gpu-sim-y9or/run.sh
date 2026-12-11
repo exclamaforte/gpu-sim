@@ -206,6 +206,12 @@ metrics = {
         "arms": "idle | every core saturated by a busy loop",
         "runs_per_arm": K,
     },
+    # The 10 runs themselves, so a TEST can recompute the independence claim
+    # instead of trusting a boolean (each entry is a model input/output pair, not
+    # a host observation: the wall clock is deliberately not here).
+    "runs": [{"arm": r["tag"].rstrip("0123456789"),
+              "predicted_s": r["predicted_s"], "enforced_s": r["enforced_s"],
+              "rc": r["rc"]} for r in runs],
     "modelled_s": enforced,
     "modelled_us": round(modelled_s * 1e6, 6),
     "modelled_predicted_s": pred,
