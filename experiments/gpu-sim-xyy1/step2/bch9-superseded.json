@@ -1,0 +1,162 @@
+{
+ "changed": [
+  {
+   "committed": [],
+   "fresh": [
+    "base_winner mismatch ('llama3-8b', 'ring all_to_all', 1): elq2=tp=5 pp=10 cp=16 dp=1 zero=0 vs bch9=tp=2 pp=20 cp=20 dp=1 zero=0"
+   ],
+   "path": "/elq2_cross_check/mismatches"
+  },
+  {
+   "committed": 3.3173,
+   "fresh": 3.3176,
+   "path": "/aggregates/worst_regret_pct_max"
+  },
+  {
+   "committed": "tp=5 pp=10 cp=16 dp=1 zero=0",
+   "fresh": "tp=2 pp=20 cp=20 dp=1 zero=0",
+   "path": "/rows[0]/base_winner"
+  },
+  {
+   "committed": "tp=5 pp=10 cp=16 dp=1 zero=0",
+   "fresh": "tp=2 pp=20 cp=20 dp=1 zero=0",
+   "path": "/rows[0]/minimax_config"
+  },
+  {
+   "committed": 1.57,
+   "fresh": 2.3,
+   "path": "/rows[0]/base_margin_pct"
+  },
+  {
+   "committed": "tp=5 pp=10 cp=16 dp=1 zero=0",
+   "fresh": "tp=2 pp=20 cp=20 dp=1 zero=0",
+   "path": "/rows[0]/distinct_winners[0]/config"
+  },
+  {
+   "committed": 0.6388,
+   "fresh": 0.5563,
+   "path": "/rows[2]/base_worst_case_regret_pct"
+  },
+  {
+   "committed": 0.6388,
+   "fresh": 0.5563,
+   "path": "/rows[2]/minimax_worst_case_regret_pct"
+  },
+  {
+   "committed": 0.75,
+   "fresh": 0.83,
+   "path": "/rows[2]/base_margin_pct"
+  },
+  {
+   "committed": 0.89119,
+   "fresh": 0.881906,
+   "path": "/rows[2]/distinct_winners[0]/factor_hi"
+  },
+  {
+   "committed": 0.900572,
+   "fresh": 0.89119,
+   "path": "/rows[2]/distinct_winners[1]/factor_lo"
+  },
+  {
+   "committed": 0.9024,
+   "fresh": 0.7957,
+   "path": "/rows[3]/base_worst_case_regret_pct"
+  },
+  {
+   "committed": 0.9024,
+   "fresh": 0.7957,
+   "path": "/rows[3]/minimax_worst_case_regret_pct"
+  },
+  {
+   "committed": 0.88,
+   "fresh": 0.99,
+   "path": "/rows[3]/base_margin_pct"
+  },
+  {
+   "committed": 0.900572,
+   "fresh": 0.881906,
+   "path": "/rows[3]/distinct_winners[0]/factor_hi"
+  },
+  {
+   "committed": 0.909091,
+   "fresh": 0.89119,
+   "path": "/rows[3]/distinct_winners[1]/factor_lo"
+  },
+  {
+   "committed": 4.11,
+   "fresh": 4.13,
+   "path": "/rows[4]/base_margin_pct"
+  },
+  {
+   "committed": 2.7417,
+   "fresh": 2.7843,
+   "path": "/rows[5]/base_worst_case_regret_pct"
+  },
+  {
+   "committed": 2.7417,
+   "fresh": 2.7843,
+   "path": "/rows[5]/minimax_worst_case_regret_pct"
+  },
+  {
+   "committed": 0.7819,
+   "fresh": 0.7727,
+   "path": "/rows[6]/base_worst_case_regret_pct"
+  },
+  {
+   "committed": 0.7819,
+   "fresh": 0.7727,
+   "path": "/rows[6]/minimax_worst_case_regret_pct"
+  },
+  {
+   "committed": 0.2,
+   "fresh": 0.21,
+   "path": "/rows[6]/base_margin_pct"
+  },
+  {
+   "committed": 0.958975,
+   "fresh": 0.948985,
+   "path": "/rows[6]/distinct_winners[0]/factor_hi"
+  },
+  {
+   "committed": 0.969071,
+   "fresh": 0.958975,
+   "path": "/rows[6]/distinct_winners[1]/factor_lo"
+  },
+  {
+   "committed": 0.8293,
+   "fresh": 0.8172,
+   "path": "/rows[7]/base_worst_case_regret_pct"
+  },
+  {
+   "committed": 0.8293,
+   "fresh": 0.8172,
+   "path": "/rows[7]/minimax_worst_case_regret_pct"
+  },
+  {
+   "committed": 0.44,
+   "fresh": 0.46,
+   "path": "/rows[7]/base_margin_pct"
+  },
+  {
+   "committed": 0.929315,
+   "fresh": 0.919633,
+   "path": "/rows[7]/distinct_winners[0]/factor_hi"
+  },
+  {
+   "committed": 0.939098,
+   "fresh": 0.929315,
+   "path": "/rows[7]/distinct_winners[1]/factor_lo"
+  },
+  {
+   "committed": 3.3173,
+   "fresh": 3.3176,
+   "path": "/rows[9]/base_worst_case_regret_pct"
+  },
+  {
+   "committed": 3.3173,
+   "fresh": 3.3176,
+   "path": "/rows[9]/minimax_worst_case_regret_pct"
+  }
+ ],
+ "why": "gpu-sim-xyy1 collapsed the ring phase in epic_cluster/nccl_cost.py, the mirror bch9's gen_metrics prices through; the landed record is NOT rewritten and these are the only fields that move"
+}

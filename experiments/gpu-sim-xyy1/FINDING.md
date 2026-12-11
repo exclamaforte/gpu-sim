@@ -182,6 +182,34 @@ own assertion. It stays (it is the historical record's checker, and `gpu-sim-yc8
 the reshape) and it is why a re-run of ae2v's `run.sh` today reports "formula
 0.001775335 vs predicted 0.001835335 (3.27%)" instead of passing.
 
+### bch9 / elq2 — the Python door changed a CHOSEN PARALLEL CONFIG
+
+This is the audit's sharpest case, and it never touches C. `experiments/gpu-sim-bch9/
+gen_metrics.py` prices through `epic_cluster/parallelism_search` -> `nccl_cost.py`,
+the mirror xyy1 collapsed, and `experiments/gpu-sim-elq2/metrics.json` was priced on
+the OLD mirror. Re-deriving bch9 on the fixed tree:
+
+| what | landed record | fixed tree |
+|---|---|---|
+| row 0 (`llama3-8b`, `ring all_to_all`) `base_winner` | `tp=5 pp=10 cp=16` | **`tp=2 pp=20 cp=20`** |
+| row 0 `base_margin_pct` | 1.57 | 2.30 |
+| rows 2,3,4,5,6,7,9 margins / regret / `distinct_winners` | — | moved (31 fields in total, enumerated with old and new in `step2/bch9-superseded.json`) |
+| `aggregates.worst_regret_pct_max` | 3.3173 | 3.3176 |
+| `elq2_cross_check.mismatches` | 0 | **1** (the row above) |
+
+**Why it flipped:** the margin between the two candidates on that row is 2.30%, and
+the mirror's ring-phase error is 3.38% — the error is LARGER than the margin that
+separated the old winner from the new one, so the old ordering could not survive the
+correction. The test asserts that relation (`base_margin_pct < 3.38`), not just the
+flip, so a flip from any other cause fails.
+
+The landed bch9 and elq2 records are **not rewritten**. `tests/test_bch9.py` now
+asserts: exactly ONE cross-check mismatch, by name and direction; the six unchanged
+rows still agree (a second mismatch fails); and `test_metrics_reproducible` compares
+against the enumerated superseded set EXACTLY — any drift outside it, in either
+direction, fails. The re-derivation of bch9 + elq2 on the fixed mirror is a NEW
+record for a follow-up bead, not an edit here.
+
 ### The hkkh printed-vs-priced hop (PI-required note)
 
 hkkh's FINDING derives `hop_s` from the **raw spec** 100 GB/s (63.05 us) while the code
