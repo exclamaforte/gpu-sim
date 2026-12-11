@@ -1,19 +1,25 @@
-"""gpu-sim-gj6k: the fabric-calendar enforcement must be PIPELINED.
+"""gpu-sim-gj6k: the fabric-calendar enforcement must price every hop of a ring phase.
 
 The old loop charged the hop latency once per 1 MiB packet (_nhops * _P
 transfers: 602 at 8 ranks x 50.4 MB), so an 8-node ring paid 602 latencies and
 could not see a doubled line rate (ratio 0.815 instead of ~0.5).  The fix
-reserves each phase as one contiguous window: one latency + steps*per-step/bw.
+reserves each phase as one contiguous window; gpu-sim-xyy1 then collapsed the
+price to NCCL's ring form: T_phase = steps*(alpha + per-step/bw), i.e. `steps`
+latencies AND `steps` transfers per phase.  Pipelining overlaps the transfers,
+never the latencies.  The RETIRED pipelined price (one latency +
+steps*per-step/bw, gj6k's original pin) was short by (steps-1)*alpha per phase
+-- 60 us = 3.27% at this regime.
 
 This test runs the real fake-NCCL allreduce (not a formula) on a NIC ring whose
 ONLY variable is the line rate, and asserts the physics:
 
   1. doubling the line rate gives an enforced ratio <= 0.55 (bandwidth term
-     halves; the remaining latency floor is 2*latency);
+     halves; the remaining latency floor is 2*(n-1)*latency);
   2. |enforced - analytical prediction| <= 5% at BOTH rates;
-  3. the absolute value equals 2*(n-1)/n*S/bw + 2*latency within 1%, with
-     bw = the topology's effective per-direction rate -- so a per-packet
-     latency loop, or a missing bandwidth term, fails here.
+  3. the absolute value equals 2*(n-1)/n*S/bw + 2*(n-1)*latency within 1%,
+     with bw = the topology's effective per-direction rate -- so a per-packet
+     latency loop, an undercharged latency term, or a missing bandwidth term
+     fails here.
 
 The mutation gj6k_packet_latency restores the per-packet loop; this test must
 then fail.
