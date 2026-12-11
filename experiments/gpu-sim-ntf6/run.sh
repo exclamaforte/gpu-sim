@@ -307,7 +307,9 @@ log "--- 5b. 2-rank arm on vdev (real kernels, our wire)"
 # `deliver_inbound ... nbytes=N` line per WR, so the 16 MB counter below is
 # DECOMPOSED from this run's own bytes instead of explained from memory.
 ARM_TRACE=1 ARM_N=20 ARM_SHADOW=vdev timeout 900 bash "$EXP/run_arm2.sh" > "$B/arm_vdev.log" 2>&1 || true
-vdev_run=$(sed -n 's/^--- run dir //p' "$B/arm_vdev.log" | head -1)
+# With ARM_N=20 the OUTER gpu_arm.sh prints its own (empty) run dir first; the
+# per-rank logs live in run 1's dir, which is cat'd last under "full output of run 1".
+vdev_run=$(sed -n 's/^--- run dir //p' "$B/arm_vdev.log" | tail -1)
 [[ -n "$vdev_run" && -d "$vdev_run" ]] || fail "the vdev arm did not report a run dir"
 log "vdev run dir: $vdev_run"
 # PI 2026-12-11T12:34Z fix (3): PARSE the transport, do not assert it by substring.
