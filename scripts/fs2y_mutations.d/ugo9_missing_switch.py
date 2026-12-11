@@ -1,4 +1,4 @@
-MUTATIONS = {"ugo9_missing_switch": "ugo9/xyy1: restore the RETIRED regime switch in the analytical ring price (gpu-sim-ugo9, gpu-sim-xyy1)"}
+MUTATIONS = {"ugo9_missing_switch": "ugo9: remove the latency-dominated regime switch from the NCCL enforcement (gpu-sim-ugo9)"}
 
 def apply(root):
     """Put back the retired pre-xyy1 price: ONE alpha above hop_s == alpha.
