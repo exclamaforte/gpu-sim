@@ -277,7 +277,10 @@ log "THE OLD ARM'S NEGATIVE, COMPLETED: launch accepted (rc=0), FORWARDED to the
 # and assert the value the record states.
 h2d_of() { sed -n 's/.*FG-H2D-CENSUS: copies=\([0-9]*\).*/\1/p' "$1" | head -1; }
 h2d0=$(h2d_of "$run_dir/rank0.log"); h2d1=$(h2d_of "$run_dir/rank1.log")
-grep -oa 'FG-H2D-CENSUS: copies=[0-9]*.*' "$run_dir/rank0.log" "$run_dir/rank1.log" | sed 's/^/arm | /' || true
+for r in 0 1; do
+    grep -hoa 'FG-H2D-CENSUS: copies=[0-9]*.*' "$run_dir/rank$r.log" \
+        | sed "s/^/arm rank$r | /"
+done
 [[ -n "$h2d0" && -n "$h2d1" ]] || fail "no FG-H2D-CENSUS line in the forwarder arm's logs; the driver copy census was not measured"
 [[ "$h2d0" == "0" && "$h2d1" == "0" ]] \
     || fail "the driver HtoD census is not zero (copies=$h2d0/$h2d1); every copy NCCL issues here is a RUNTIME call, so a driver copy means a change in the arm"
