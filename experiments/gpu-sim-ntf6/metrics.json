@@ -1,6 +1,6 @@
 {
   "stage": "S2+S3 (vdev arm)",
-  "git_head": "ef2a0a06958f093533479fe17956b7a2943e58bf",
+  "git_head": "fd7d7e948454175df6f4b2191bc5c0f25ca27281",
   "git_tree_clean_at_start": true,
   "driver_version_real": 13040,
   "driver_version_shim": 13040,
@@ -35,5 +35,9 @@
   "vdev_bytes_written_rank1": 16779264,
   "vdev_arm_assertion_failures": "1",
   "vdev_arm_assertion_failure_names": "rank1 exited 0",
-  "vdev_launch_census": "not available: vdev mode has no interposer in the path; the kernel run is evidenced by bad=0"
+  "vdev_launch_census": "not available: vdev mode has no interposer in the path; the kernel run is evidenced by bad=0",
+  "forwarder_arm_runtime_copies": 2,
+  "forwarder_arm_driver_htod_copies": 0,
+  "two_heap_fake_pool_copy": "COPIED-CORRECTLY",
+  "two_heap_foreign_destination_copy": "FAULTED-SIGNAL=11"
 }
