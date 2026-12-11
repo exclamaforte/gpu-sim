@@ -1,8 +1,10 @@
 === gpu-sim-ntf6 S2a: libcuda forwarder controls ===
-branch: lab/gpu-sim-ntf6 @ baec86ea
+branch: lab/gpu-sim-ntf6 @ 36791c5b1c6dea61f887786f6ab01f61a5ba9099
+tree: CLEAN at start (only this script's own outputs may differ; see the
+      provenance gate in run.sh and the artifact-only commit that follows)
 
 --- 1. build
-shim: /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-ntf6/libfgcudaforward.so sha256=4a5181c1a8770a8de97989da66070da140403b2c342b72f386ebaeeddd63bce9
+shim: /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-ntf6/libfgcudaforward.so sha256=1d6c0f6c3ce53d74a63aa334eed83e40cf65bab87e0103c1cb3a3247c2f4beb0
 
 --- 2. cuDriverGetVersion through the shim vs the real driver
 real | library: /usr/lib/libcuda.so.1
@@ -21,15 +23,23 @@ shim | FG-CUDA-FORWARD-SYMBOL-CENSUS: present=736 missing=0 requested=736 forwar
 ASSERT ok: same version through both libraries; shim resolved 736/736 driver symbols
 
 --- 3. cuGetProcAddress substitution gate
-case1 cuLaunchKernel v=13040 rc=0 status=0 pfn=0x7f3ff29e8200 wrapper=0x7f3ff29e8200 SUBSTITUTED
-case2 cuLaunchHostFunc v=13040 rc=0 status=0 pfn=0x7f3febdf47f0 wrapper=0x7f3ff29e8190 real_v2=0x7f3febdf47f0 DECLINED-REAL-POINTER
-case3 cuMemAlloc v=13040 shim_rc=0 shim_status=0 real_rc=0 real_status=0 pfn=0x7f3febd920e0 real=0x7f3febd920e0 PASS-THROUGH
+case1 cuLaunchKernel v=13040 rc=0 status=0 pfn=0x7fba323e3200 wrapper=0x7fba323e3200 SUBSTITUTED
+case2 cuLaunchHostFunc v=13040 rc=0 status=0 pfn=0x7fba2b7f47f0 wrapper=0x7fba323e3190 real_v2=0x7fba2b7f47f0 DECLINED-REAL-POINTER
+case3 cuMemAlloc v=13040 shim_rc=0 shim_status=0 real_rc=0 real_status=0 pfn=0x7fba2b7920e0 real=0x7fba2b7920e0 PASS-THROUGH
 case4 cuLaunchKernelEx v=11000 rc=0 status=2 pfn=(nil) NO-ENTRY
-case5 cuGetProcAddress v=12000 rc=0 status=0 pfn=0x7f3ff29e8a30 wrapper_v2=0x7f3ff29e8a30 SUBSTITUTED-V2
+case5 cuGetProcAddress v=12000 rc=0 status=0 pfn=0x7fba323e3a50 wrapper_v2=0x7fba323e3a50 SUBSTITUTED-V2
 RESULT: PASS failures=0
 gate | FG-PROC-ADDRESS-SUBSTITUTED: cuLaunchKernel version=13040 entry=cuLaunchKernel
 gate | FG-PROC-ADDRESS-DECLINED: cuLaunchHostFunc version=13040 reason=entry-point-differs
 gate | FG-PROC-ADDRESS-SUBSTITUTED: cuGetProcAddress version=12000 entry=cuGetProcAddress_v2
+
+--- 3b. stream ordering vs a device-wide flush, and the bounded wait
+stream | phaseA same-stream copy -> FG-KERNEL-CONN: none with a fifo in this launch (no proxied connection on any channel) | FG-KERNEL-SEEN: _Z32ncclDevKernel_AllReduce_f32_RING24ncclDevKernelArgsStorageILm4096EE is not in the pinned table for NCCL version 2.32.6+cuda13.5; timed only (set FAKEGPU_KERNELEXEC_STRICT=1 to refuse) | rank found rank=7 (want rank=7)
+stream | phaseB other-stream PENDING copy -> FG-KERNEL-CONN: none with a fifo in this launch (no proxied connection on any channel) | rank found rank=5 in 1 ms (want rank=5)
+stream | phaseD blocked-stream launch -> WARNED after 7001 ms (want the FG-KERNEL-SYNC-SLOW warning, ~7 s)
+stream | phaseD captured: FG-KERNEL-SYNC-SLOW: the INTERPOSER (not NCCL) has been waiting 5 s for launch _Z32ncclDevKernel_AllReduce_f32_RING24ncclDevKernelArgsStorageILm4096EE on stream 0x55d5c7edd0e0; the launch is stream-synchronous by design (see docs/interposer-semantics.md) | FG-KERNEL-CONN: none with a fifo in this launch (no proxied connection on any channel) | rank found rank=7
+stream | phaseC after sync -> FG-KERNEL-CONN: none with a fifo in this launch (no proxied connection on any channel) | rank found rank=7 (want rank=7)
+ASSERT ok: stream-scoped reads (not a device flush) and a bounded, attributed wait
 
 --- 4. real torch CUDA matmul, real driver vs shim
 real | torch 2.13.0+cu132 cuda_build 13.2 available True
@@ -46,15 +56,15 @@ shim launches forwarded=6 (launch-name substitutions=6)
 ASSERT ok: identical matmul through the shim, launches actually forwarded
 
 --- 5. 2-rank NCCL arm: the launch path becomes visible
-arm run dir: /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-ntf6/.lab/tmp/build-7q3w3-gpu/run-1796988074
-arm | /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-ntf6/.lab/tmp/build-7q3w3-gpu/run-1796988074/rank0.log:FG-KERNEL-LAUNCH: _Z32ncclDevKernel_AllReduce_f32_RING24ncclDevKernelArgsStorageILm4096EE via=cuLaunchKernelEx
-arm | /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-ntf6/.lab/tmp/build-7q3w3-gpu/run-1796988074/rank0.log:FG-LAUNCH-CENSUS: total=1 executed=0 not_ours=1 unknown=0 refused=0 unnamed=0 unavailable=0 forwarded=1
-arm | /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-ntf6/.lab/tmp/build-7q3w3-gpu/run-1796988074/rank0.log:FG-KERNEL-VARIANT-CENSUS: cuLaunchKernelEx=1
-arm | /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-ntf6/.lab/tmp/build-7q3w3-gpu/run-1796988074/rank1.log:FG-KERNEL-LAUNCH: _Z32ncclDevKernel_AllReduce_f32_RING24ncclDevKernelArgsStorageILm4096EE via=cuLaunchKernelEx
-arm | /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-ntf6/.lab/tmp/build-7q3w3-gpu/run-1796988074/rank1.log:FG-LAUNCH-CENSUS: total=1 executed=0 not_ours=1 unknown=0 refused=0 unnamed=0 unavailable=0 forwarded=1
-arm | /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-ntf6/.lab/tmp/build-7q3w3-gpu/run-1796988074/rank1.log:FG-KERNEL-VARIANT-CENSUS: cuLaunchKernelEx=1
-arm | /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-ntf6/.lab/tmp/build-7q3w3-gpu/run-1796988074/rank0.log:ARM FAILED: 2 failure(s)
-arm | /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-ntf6/.lab/tmp/build-7q3w3-gpu/run-1796988074/rank1.log:ARM FAILED: 2 failure(s)
+arm run dir: /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-ntf6/.lab/tmp/build-7q3w3-gpu/run-1796989047
+arm | /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-ntf6/.lab/tmp/build-7q3w3-gpu/run-1796989047/rank0.log:FG-KERNEL-LAUNCH: _Z32ncclDevKernel_AllReduce_f32_RING24ncclDevKernelArgsStorageILm4096EE via=cuLaunchKernelEx
+arm | /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-ntf6/.lab/tmp/build-7q3w3-gpu/run-1796989047/rank0.log:FG-LAUNCH-CENSUS: total=1 executed=0 not_ours=1 unknown=0 refused=0 unnamed=0 unavailable=0 forwarded=1
+arm | /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-ntf6/.lab/tmp/build-7q3w3-gpu/run-1796989047/rank0.log:FG-KERNEL-VARIANT-CENSUS: cuLaunchKernelEx=1
+arm | /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-ntf6/.lab/tmp/build-7q3w3-gpu/run-1796989047/rank1.log:FG-KERNEL-LAUNCH: _Z32ncclDevKernel_AllReduce_f32_RING24ncclDevKernelArgsStorageILm4096EE via=cuLaunchKernelEx
+arm | /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-ntf6/.lab/tmp/build-7q3w3-gpu/run-1796989047/rank1.log:FG-LAUNCH-CENSUS: total=1 executed=0 not_ours=1 unknown=0 refused=0 unnamed=0 unavailable=0 forwarded=1
+arm | /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-ntf6/.lab/tmp/build-7q3w3-gpu/run-1796989047/rank1.log:FG-KERNEL-VARIANT-CENSUS: cuLaunchKernelEx=1
+arm | /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-ntf6/.lab/tmp/build-7q3w3-gpu/run-1796989047/rank0.log:ARM FAILED: 2 failure(s)
+arm | /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-ntf6/.lab/tmp/build-7q3w3-gpu/run-1796989047/rank1.log:ARM FAILED: 2 failure(s)
 rank0 launch: _Z32ncclDevKernel_AllReduce_f32_RING24ncclDevKernelArgsStorageILm4096EE via=cuLaunchKernelEx
 rank1 launch: _Z32ncclDevKernel_AllReduce_f32_RING24ncclDevKernelArgsStorageILm4096EE via=cuLaunchKernelEx
 launch variant: cuLaunchKernelEx

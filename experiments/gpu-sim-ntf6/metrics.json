@@ -1,5 +1,7 @@
 {
   "stage": "S2a",
+  "git_head": "36791c5b1c6dea61f887786f6ab01f61a5ba9099",
+  "git_tree_clean_at_start": true,
   "driver_version_real": 13040,
   "driver_version_shim": 13040,
   "driver_version_shim_v1": 13040,
@@ -8,6 +10,8 @@
   "shim_symbols_missing": 0,
   "shim_symbols_forwarded": 728,
   "substitution_gate": "PASS",
+  "model_semantics": "launch is stream-synchronous (docs/interposer-semantics.md); overlap with other streams not modelled; wait announced after 5 s",
+  "stream_ordering_control": "PASS",
   "matmul_b_sum_real": 598783616.0,
   "matmul_b_sum_shim": 598783616.0,
   "matmul_equal_cpu_real": "True",
