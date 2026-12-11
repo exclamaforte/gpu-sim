@@ -162,8 +162,12 @@ log "ASSERT ok: exit 1 is the exhausted case, and it still fails loudly"
 # ------------------------------------------------------------- 6. the bound arm ----
 log ""
 log "--- 6. the ledger row's bound test"
-pytest_out="$(python3 -m pytest tests/test_o4ke_shm_preflight_path.py -q -p no:cacheprovider 2>&1)" \
-    || fail "the bound pytest arm failed"
+# Absolute path + a temp dir OUTSIDE every work tree: the pre-submit re-executes
+# this declaration with cwd=experiments/gpu-sim-o4ke, so a relative tests/ path
+# would not resolve, and gpu-sim-89mu refuses a TMPDIR inside the repository.
+pytest_tmp="$(python3 "$root/scripts/gate_tmpdir.py")"
+pytest_out="$(TMPDIR="$pytest_tmp" python3 -m pytest "$root/tests/test_o4ke_shm_preflight_path.py" \
+    -q -p no:cacheprovider 2>&1)" || fail "the bound pytest arm failed"
 log "$pytest_out"
 pytest_passed="$(printf '%s\n' "$pytest_out" | sed -n 's/^\([0-9]\+\) passed.*/\1/p' | tail -1)"
 [[ "$pytest_passed" == 3 ]] || fail "expected 3 passing arms, parsed '$pytest_passed'"
