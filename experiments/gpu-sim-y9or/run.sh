@@ -33,6 +33,16 @@
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# The declared command produces BOTH outputs: metrics.json is written below and
+# output.log is this run's own stdout/stderr, scrubbed.  Re-exec under tee once
+# (o4ke's pattern) so `bash run.sh` really creates the declared file; pipefail
+# keeps the record's exit status.
+if [ -z "${Y9OR_TEE:-}" ]; then
+    export Y9OR_TEE=1
+    : > "$here/output.log"
+    bash "$0" "$@" 2>&1 | sed -E -e "s|$(git -C "$here" rev-parse --show-toplevel)|<tree>|g" -e "s|$here|<exp>|g" | tee -a "$here/output.log"
+    exit "${PIPESTATUS[0]}"
+fi
 root="$(git -C "$here" rev-parse --show-toplevel)"
 EXP="$here"
 B="$root/.lab/tmp/y9or"
@@ -183,6 +193,7 @@ finding = ("7q3w clause 3 -- timing comes from the fabric calendar and is "
 metrics = {
     "bead": "gpu-sim-y9or",
     "git_head": sha,
+    "gate": "none -- the pre-submit gate is requested for this record; no gate run is claimed by it",
     "epic_clause": "7q3w clause 3: timing comes from the fabric calendar and is "
                    "independent of the wall clock",
     "calendar_params": {
