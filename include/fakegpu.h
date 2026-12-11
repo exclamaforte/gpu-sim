@@ -112,6 +112,11 @@ void fg_simulate_kernel_resolved(const char *kernel_name,
 #define FG_KEXEC_UNKNOWN  (-1)
 #define FG_KEXEC_REFUSED  (-2)
 int         fg_kernel_exec(const char *name, void **params);
+/* The form a real NCCL reaches: it launches with the CU_LAUNCH_PARAM_BUFFER
+ * "extra" list (src/enqueue/enqueue.cc:1963), so `params` is NULL and the
+ * kernel's arguments live in the buffer `extra` names. Both are passed
+ * through; fg_kernel_exec() is this call with extra == NULL. */
+int         fg_kernel_exec_ex(const char *name, void **params, void **extra);
 /* Enumeration, not judgement (the PI's warning: NCCL launches variant kernels,
  * so an incomplete table must be DISCOVERABLE, not fatal). Every ncclDevKernel_*
  * seen but not pinned is recorded once, printed as FG-KERNEL-SEEN, and TIMED --

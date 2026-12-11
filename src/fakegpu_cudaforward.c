@@ -60,6 +60,11 @@
 #define FG_KEXEC_NOT_OURS   0
 #define FG_KEXEC_UNKNOWN  (-1)
 #define FG_KEXEC_REFUSED  (-2)
+/* NCCL does not pass kernelParams: enqueue.cc launches with the
+ * CU_LAUNCH_PARAM_BUFFER "extra" form, so a name+params executor sees NULL
+ * params on exactly the launches this bead exists for. The preferred entry
+ * takes both; the params-only one is the fallback for an older fake runtime. */
+typedef int (*fg_kexec_ex_fn)(const char *name, void **params, void **extra);
 typedef int (*fg_kexec_fn)(const char *name, void **params);
 
 /* ---- the real driver ----------------------------------------------------- *
@@ -139,27 +144,38 @@ static void *real_sym(const char *name)
  * not be seen (or refused) by the library that allocated the buffer. Present
  * only where the simulation is running; a real-Driver consumer (the torch
  * matmul control) simply gets NOT_OURS, i.e. a transparent pass-through. */
+static fg_kexec_ex_fn g_kexec_ex;
 static fg_kexec_fn g_kexec;
 static int g_kexec_state;           /* 0 = untried, 1 = ok, -1 = unavailable */
 
-static fg_kexec_fn kexec(void)
+static int kexec_ready(void)
 {
     void *h = NULL;
     const char *lib;
 
-    if (g_kexec_state) return g_kexec;
+    if (g_kexec_state) return g_kexec_state > 0;
     lib = getenv("FG_KERNEL_EXEC_LIB");
     if (lib && *lib) h = dlopen(lib, RTLD_NOW | RTLD_LOCAL);
+    g_kexec_ex = h ? (fg_kexec_ex_fn)dlsym(h, "fg_kernel_exec_ex")
+                   : (fg_kexec_ex_fn)dlsym(RTLD_DEFAULT, "fg_kernel_exec_ex");
     g_kexec = h ? (fg_kexec_fn)dlsym(h, "fg_kernel_exec")
-                 : (fg_kexec_fn)dlsym(RTLD_DEFAULT, "fg_kernel_exec");
-    if (!g_kexec) {
+                : (fg_kexec_fn)dlsym(RTLD_DEFAULT, "fg_kernel_exec");
+    if (!g_kexec_ex && !g_kexec) {
         g_kexec_state = -1;
         fprintf(stderr, "FG-KERNEL-EXEC-UNAVAILABLE: fg_kernel_exec not found "
                         "(no fake runtime loaded; launches pass through)\n");
-        return NULL;
+        return 0;
     }
     g_kexec_state = 1;
-    return g_kexec;
+    return 1;
+}
+
+/* -3 = no executor in this process (as opposed to the executor's own codes). */
+static int kexec_call(const char *name, void **params, void **extra)
+{
+    if (!kexec_ready()) return -3;
+    if (g_kexec_ex) return g_kexec_ex(name, params, extra);
+    return g_kexec(name, params);
 }
 
 /* ---- the private name table ---------------------------------------------- *
@@ -254,19 +270,18 @@ static void launch_name_seen(const char *name, const char *via)
 
 /* 1 = handled by the fake executor, result is *out; 0 = forward to the real
  * driver (NOT_OURS, an unnamed handle, or no executor in this process). */
-static int launch_decide(CUfunction f, void **params, CUresult *out,
-                        const char *via)
+static int launch_decide(CUfunction f, void **params, void **extra,
+                         CUresult *out, const char *via)
 {
-    fg_kexec_fn fn = kexec();
     const char *name;
     int kx;
 
     g_launch_total++;
-    if (!fn) { g_launch_unavailable++; return 0; }
+    if (!kexec_ready()) { g_launch_unavailable++; return 0; }
     name = name_of_any(f);
     if (!name) { g_unnamed_launches++; return 0; }
     launch_name_seen(name, via);
-    kx = fn(name, params);
+    kx = kexec_call(name, params, extra);
     switch (kx) {
     case FG_KEXEC_EXECUTED: g_launch_executed++; *out = CUDA_SUCCESS; return 1;
     case FG_KEXEC_REFUSED:  g_launch_refused++;  *out = CUDA_ERROR_INVALID_VALUE; return 1;
@@ -555,7 +570,7 @@ CUresult CUDAAPI cuLaunchKernel(CUfunction f, unsigned int gx, unsigned int gy,
 {
     CUresult out;
     variant_seen("cuLaunchKernel");
-    if (launch_decide(f, kernelParams, &out, "cuLaunchKernel")) return out;
+    if (launch_decide(f, kernelParams, extra, &out, "cuLaunchKernel")) return out;
     REAL_OR_FAIL(pf_launch, real, "cuLaunchKernel", CUDA_ERROR_NOT_SUPPORTED);
     g_launch_forwarded++;
     return real(f, gx, gy, gz, bx, by, bz, shmem, st, kernelParams, extra);
@@ -570,7 +585,7 @@ static CUresult CUDAAPI fg_launch_kernel_ptsz(CUfunction f, unsigned int gx,
 {
     CUresult out;
     variant_seen("cuLaunchKernel_ptsz");
-    if (launch_decide(f, kernelParams, &out, "cuLaunchKernel_ptsz")) return out;
+    if (launch_decide(f, kernelParams, extra, &out, "cuLaunchKernel_ptsz")) return out;
     REAL_OR_FAIL(pf_launch_ptsz, real, "cuLaunchKernel_ptsz",
                  CUDA_ERROR_NOT_SUPPORTED);
     g_launch_forwarded++;
@@ -582,7 +597,7 @@ CUresult CUDAAPI cuLaunchKernelEx(const CUlaunchConfig *cfg, CUfunction f,
 {
     CUresult out;
     variant_seen("cuLaunchKernelEx");
-    if (launch_decide(f, kernelParams, &out, "cuLaunchKernelEx")) return out;
+    if (launch_decide(f, kernelParams, extra, &out, "cuLaunchKernelEx")) return out;
     REAL_OR_FAIL(pf_launch_ex, real, "cuLaunchKernelEx", CUDA_ERROR_NOT_SUPPORTED);
     g_launch_forwarded++;
     return real(cfg, f, kernelParams, extra);
@@ -594,7 +609,7 @@ static CUresult CUDAAPI fg_launch_kernel_ex_ptsz(const CUlaunchConfig *cfg,
 {
     CUresult out;
     variant_seen("cuLaunchKernelEx_ptsz");
-    if (launch_decide(f, kernelParams, &out, "cuLaunchKernelEx_ptsz")) return out;
+    if (launch_decide(f, kernelParams, extra, &out, "cuLaunchKernelEx_ptsz")) return out;
     REAL_OR_FAIL(pf_launch_ex_ptsz, real, "cuLaunchKernelEx_ptsz",
                  CUDA_ERROR_NOT_SUPPORTED);
     g_launch_forwarded++;

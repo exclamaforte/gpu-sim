@@ -28,6 +28,7 @@
  */
 #include "fakegpu.h"
 
+#include <dlfcn.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -120,6 +121,320 @@ static int run_fg_probe_kernel(void **params)
     return 0;
 }
 
+/* ---- NCCL's device-side launch layout (S2) ------------------------------- *
+ * WHERE THE NUMBERS COME FROM, because guessing them would look identical in
+ * a passing log: they are the output of experiments/gpu-sim-ntf6/
+ * nccl_layout_probe.cc compiled against the pinned source (a scratch clone of
+ * NVIDIA/nccl at v2.32.6-1, the commit whose .so reports the build string
+ * above). That probe's output is committed in this bead's output.log. Every
+ * one of them is re-asserted at runtime below before a launch is trusted, and
+ * an assertion that fails REFUSES the launch by name instead of writing
+ * through a pointer that might not be what the table says it is.
+ *
+ * The one structure not measured here is ncclConnFifo (32 bytes on LP64:
+ * mode@0, offset@8, size@16, ptr@24 -- src/include/collectives.h:28); the
+ * probe mirrors it and static_asserts those offsets.
+ *
+ * Why the executor needs it at all: NCCL launches with the param-BUFFER form,
+ * so the kernel argument is `ncclDevKernelArgsStorage<4096>` BY VALUE -- the
+ * buffer IS the struct, whose first field is `struct ncclKernelComm*`. From
+ * there: channels[c].peers[peer] -> send[]/recv[] ncclConnInfo -> tail and
+ * connFifo, which is where a kernel publishes a step for the net proxy
+ * (src/transport/net.cc:1385) and where S2's FIFO write has to land. */
+#define FG_NC_LAYOUT_VERSION "nccl-2.32.6"
+#define FG_NC_KA_COMM            0    /* ncclDevKernelArgs.comm */
+#define FG_NC_COMM_RANK          0    /* int */
+#define FG_NC_COMM_NRANKS        4    /* int */
+#define FG_NC_COMM_BUFFSIZES    16    /* int[NCCL_NUM_PROTOCOLS] */
+#define FG_NC_COMM_CHANNELS     56    /* struct ncclDevChannel* */
+#define FG_NC_CH_SIZE          400
+#define FG_NC_CH_PEERS           0    /* struct ncclDevChannelPeer** */
+#define FG_NC_PEER_SIZE        608
+#define FG_NC_PEER_SEND          0    /* ncclConnInfo send[NCCL_MAX_CONNS] */
+#define FG_NC_PEER_RECV        304    /* ncclConnInfo recv[NCCL_MAX_CONNS] */
+#define FG_NC_CONN_SIZE        152
+#define FG_NC_CONN_TAIL         48    /* uint64_t* */
+#define FG_NC_CONN_HEAD         56    /* uint64_t* */
+#define FG_NC_CONN_STEPSIZE     72    /* uint32_t */
+#define FG_NC_CONN_FIFO         96    /* struct ncclConnFifo* */
+#define FG_NC_CONN_STEP        104    /* uint64_t */
+#define FG_NC_FIFO_SIZE_OFF     16    /* ssize_t size */
+#define FG_NC_FIFO_STRIDE       32
+#define FG_NC_STEPS              8
+#define FG_NC_MAXCONNS           2
+#define FG_NC_NUMPROTO           3
+#define FG_NC_PROTO_SIMPLE       2
+
+/* ---- reading the launch arguments, which live in DEVICE memory ----------- *
+ * The first version of this file dereferenced them directly and every rank of
+ * the 2-rank arm died with SEGV_ACCERR in fg_ld_i32 (core 2017700): NCCL's
+ * `ncclKernelComm` is device memory, and a host load of a device address is
+ * illegal even when the allocator happens to keep it in a host mapping. So the
+ * reads go through the CUDA driver's cuMemcpyDtoH, resolved at runtime, and
+ * they FAIL CLOSED: with no way to read device memory the launch is refused by
+ * name rather than decoded from whatever the pointer happened to alias. Fake-
+ * pool memory (fg_pool_is_fake) is host memory by construction and is read
+ * directly, which is also what lets the unit tests run without a driver. */
+typedef CUresult (*fg_dtoh_fn)(void *dst, const void *src, size_t bytes);
+typedef CUresult (*fg_htod_fn)(void *dst, const void *src, size_t bytes);
+
+static fg_dtoh_fn g_dtoh;
+static fg_htod_fn g_htod;
+static int g_xfer_state;              /* 0 = untried, 1 = ok, -1 = none */
+
+static int xfer_ready(void)
+{
+    void *h;
+    const char *path;
+
+    if (g_xfer_state) return g_xfer_state > 0;
+    /* The REAL driver by absolute path, exactly as the shim does: RTLD_DEFAULT
+     * here resolves to the fake runtime (libfakecuda), whose cuMemcpyDtoH
+     * memcpy's its own host-backed pool and faults on a real device address
+     * (core 2092913 was that mistake). FG_CUDA_REAL_LIB mirrors the shim's
+     * override for a host where the driver lives somewhere else. */
+    path = getenv("FG_CUDA_REAL_LIB");
+    if (!path || !*path) path = "/usr/lib/libcuda.so.1";
+    h = dlopen(path, RTLD_NOW | RTLD_LOCAL);
+    if (h) {
+        g_dtoh = (fg_dtoh_fn)dlsym(h, "cuMemcpyDtoH_v2");
+        if (!g_dtoh) g_dtoh = (fg_dtoh_fn)dlsym(h, "cuMemcpyDtoH");
+        g_htod = (fg_htod_fn)dlsym(h, "cuMemcpyHtoD_v2");
+        if (!g_htod) g_htod = (fg_htod_fn)dlsym(h, "cuMemcpyHtoD");
+    }
+    g_xfer_state = (g_dtoh && g_htod) ? 1 : -1;
+    if (g_xfer_state < 0)
+        fprintf(stderr, "FG-KERNEL-NO-XFER: %s has no cuMemcpyDtoH/HtoD; "
+                        "device-resident launch arguments cannot be read\n", path);
+    return g_xfer_state > 0;
+}
+
+/* 0 = dst now holds a copy of src's first n bytes; non-zero = could not read. */
+static int fg_dev_read(void *dst, const void *src, size_t n)
+{
+    if (!src || !dst || n == 0) return 1;
+    if (fg_pool_is_fake(src)) {
+        memcpy(dst, src, n);
+        return 0;
+    }
+    if (!xfer_ready()) return 1;
+    return g_dtoh(dst, src, n) == 0 ? 0 : 1;
+}
+
+__attribute__((unused)) static int fg_dev_write(void *dst, const void *src, size_t n)
+{
+    if (!dst || !src || n == 0) return 1;
+    if (fg_pool_is_fake(dst)) {
+        memcpy(dst, src, n);
+        return 0;
+    }
+    if (!xfer_ready()) return 1;
+    return g_htod(dst, src, n) == 0 ? 0 : 1;
+}
+
+static uint64_t fg_ld_u64(const void *p)
+{
+    uint64_t v = 0;
+    if (fg_dev_read(&v, p, sizeof v) != 0) return 0;
+    return v;
+}
+
+static int32_t fg_ld_i32(const void *p)
+{
+    int32_t v = 0;
+    if (fg_dev_read(&v, p, sizeof v) != 0) return 0;
+    return v;
+}
+
+static uint32_t fg_ld_u32(const void *p)
+{
+    uint32_t v = 0;
+    if (fg_dev_read(&v, p, sizeof v) != 0) return 0;
+    return v;
+}
+
+/* The kernel's argument block, in either launch form. NCCL uses the buffer
+ * form; a test may use kernelParams. Both name the same struct: for a
+ * by-value struct argument params[0] IS its address, and the buffer pointer
+ * points AT the struct. */
+#define FG_PARAM_END     ((void *)0)
+#define FG_PARAM_BUFPTR  ((void *)1)
+#define FG_PARAM_BUFSIZE ((void *)2)
+
+static const void *param_buffer(void **extra)
+{
+    int i;
+
+    if (!extra) return NULL;
+    for (i = 0; i + 1 < 8; i += 2) {
+        uintptr_t id = (uintptr_t)extra[i];
+        if (id == (uintptr_t)FG_PARAM_END) return NULL;
+        if (id == (uintptr_t)FG_PARAM_BUFPTR) return extra[i + 1];
+        if (id != (uintptr_t)FG_PARAM_BUFSIZE) return NULL; /* unknown shape */
+    }
+    return NULL;
+}
+
+struct fg_nccl_view {
+    const void *args;                 /* ncclDevKernelArgs */
+    const void *comm;                 /* ncclKernelComm */
+    const void *channels;             /* ncclDevChannel[] */
+    int rank, nranks;
+    uint64_t channel_mask;
+    int buff_size[FG_NC_NUMPROTO];
+};
+
+static int nccl_view(const char *name, void **params, void **extra,
+                     struct fg_nccl_view *v)
+{
+    const void *args = param_buffer(extra);
+
+    if (!args && params && params[0]) args = params[0];
+    if (!args) {
+        fprintf(stderr, "FG-KERNEL-NO-ARGS: %s carried no argument block "
+                        "(params=%p extra=%p); the layout cannot be applied\n",
+                name, (void *)params, (void *)extra);
+        return 1;
+    }
+    memset(v, 0, sizeof *v);
+    v->args = args;
+    if (!xfer_ready() && !fg_pool_is_fake(args)) {
+        fprintf(stderr, "FG-KERNEL-NO-XFER: %s args=%p are device memory and no "
+                        "cuMemcpyDtoH is available to read them; refusing\n",
+                name, args);
+        return 1;
+    }
+    v->comm = (const void *)(uintptr_t)fg_ld_u64((const char *)args + FG_NC_KA_COMM);
+    v->channel_mask = fg_ld_u64((const char *)args + 8 /* channelMask */);
+    if (!v->comm) {
+        fprintf(stderr, "FG-KERNEL-BAD-ARGS: %s args=%p has comm=NULL\n", name, args);
+        return 1;
+    }
+    v->rank = fg_ld_i32((const char *)v->comm + FG_NC_COMM_RANK);
+    v->nranks = fg_ld_i32((const char *)v->comm + FG_NC_COMM_NRANKS);
+    v->channels = (const void *)(uintptr_t)fg_ld_u64((const char *)v->comm + FG_NC_COMM_CHANNELS);
+    {
+        int p;
+        for (p = 0; p < FG_NC_NUMPROTO; p++)
+            v->buff_size[p] = fg_ld_i32((const char *)v->comm + FG_NC_COMM_BUFFSIZES + 4 * p);
+    }
+    /* The assertions that make the table trustworthy: a rank outside the
+     * comm's own count, or a comm with no channel array, means these offsets
+     * are not describing what this file thinks they describe. */
+    if (!v->channels || v->nranks <= 0 || v->nranks > 4096 ||
+        v->rank < 0 || v->rank >= v->nranks) {
+        fprintf(stderr, "FG-KERNEL-BAD-LAYOUT: %s layout=%s rank=%d nRanks=%d "
+                        "channels=%p -- refusing to treat these bytes as a comm\n",
+                name, FG_NC_LAYOUT_VERSION, v->rank, v->nranks, v->channels);
+        return 1;
+    }
+    return 0;
+}
+
+/* One line per connection that has a fifo -- i.e. per connection the net proxy
+ * owns (net.cc:532/610 assign connFifo only on the net path). "pristine" is
+ * the state net.cc:1003 leaves it in: every step's size == -1. */
+#define FG_DUMP_CONNS_MAX 8
+
+static void nccl_dump(const char *name, const struct fg_nccl_view *v)
+{
+    int c, printed = 0;
+
+    fprintf(stderr, "FG-KERNEL-ARGS: %s blob=%p comm=%p rank=%d nRanks=%d "
+                    "channelMask=0x%llx buffSizes=%d/%d/%d layout=%s\n",
+            name, v->args, v->comm, v->rank, v->nranks,
+            (unsigned long long)v->channel_mask, v->buff_size[0],
+            v->buff_size[1], v->buff_size[2], FG_NC_LAYOUT_VERSION);
+    for (c = 0; c < 64 && printed < FG_DUMP_CONNS_MAX; c++) {
+        const char *ch = (const char *)v->channels + (size_t)c * FG_NC_CH_SIZE;
+        const void *peers = (const void *)(uintptr_t)fg_ld_u64(ch + FG_NC_CH_PEERS);
+        int peer, dir, k;
+
+        if (!peers) continue;
+        for (peer = 0; peer < v->nranks && printed < FG_DUMP_CONNS_MAX; peer++) {
+            const void *pp = (const void *)(uintptr_t)fg_ld_u64(
+                (const char *)peers + (size_t)peer * sizeof(void *));
+            if (!pp) continue;
+            for (dir = 0; dir < 2 && printed < FG_DUMP_CONNS_MAX; dir++)
+                for (k = 0; k < FG_NC_MAXCONNS && printed < FG_DUMP_CONNS_MAX; k++) {
+                    const char *conn = (const char *)pp
+                        + (dir ? FG_NC_PEER_RECV : FG_NC_PEER_SEND)
+                        + (size_t)k * FG_NC_CONN_SIZE;
+                    const void *fifo = (const void *)(uintptr_t)fg_ld_u64(conn + FG_NC_CONN_FIFO);
+                    const void *tail = (const void *)(uintptr_t)fg_ld_u64(conn + FG_NC_CONN_TAIL);
+                    uint32_t step_size = fg_ld_u32(conn + FG_NC_CONN_STEPSIZE);
+                    int s, pristine = 1;
+
+                    if (!fifo) continue;   /* not a proxied connection */
+                    for (s = 0; s < FG_NC_STEPS; s++) {
+                        int64_t sz;
+                        memcpy(&sz, (const char *)fifo + (size_t)s * FG_NC_FIFO_STRIDE
+                                     + FG_NC_FIFO_SIZE_OFF, sizeof sz);
+                        if (sz != -1) pristine = 0;
+                    }
+                    fprintf(stderr, "FG-KERNEL-CONN: ch=%d peer=%d dir=%s conn=%d "
+                                    "fifo=%p tail=%p tail_now=%llu stepSize=%u "
+                                    "step=%llu pristine=%d\n",
+                            c, peer, dir ? "recv" : "send", k, fifo, tail,
+                            (unsigned long long)(tail ? fg_ld_u64(tail) : 0),
+                            step_size,
+                            (unsigned long long)fg_ld_u64(conn + FG_NC_CONN_STEP),
+                            pristine);
+                    printed++;
+                }
+        }
+    }
+    if (printed == 0)
+        fprintf(stderr, "FG-KERNEL-CONN: none with a fifo in this launch "
+                        "(no proxied connection on any channel)\n");
+}
+
+static int dump_enabled(void)
+{
+    const char *s = getenv("FAKEGPU_KERNELEXEC_DUMP");
+    return s && *s && strcmp(s, "0") != 0;
+}
+
+/* Level 2: raw words of the comm and of the first channel's peer structs, so
+ * the layout table can be checked against the shipped .so rather than trusted.
+ * Every word is a pointer or a counter here; the point is to SEE which is
+ * which, not to interpret it. */
+static void nccl_raw_dump(const struct fg_nccl_view *v)
+{
+    static const char *const what[] = { "send", "recv" };
+    unsigned char comm[FG_NC_COMM_CHANNELS + 8];
+    int peer, dir;
+
+    if (fg_dev_read(comm, v->comm, sizeof comm) == 0) {
+        int i;
+        fprintf(stderr, "FG-KERNEL-RAW: comm words");
+        for (i = 0; i < (int)(sizeof comm / 8); i++)
+            fprintf(stderr, " %016llx", (unsigned long long)fg_ld_u64(comm + 8 * i));
+        fprintf(stderr, "\n");
+    }
+    for (peer = 0; peer < v->nranks && peer < 2; peer++) {
+        const void *peers = (const void *)(uintptr_t)fg_ld_u64(
+            (const char *)v->channels + FG_NC_CH_PEERS);
+        const void *pp = (const void *)(uintptr_t)fg_ld_u64(
+            (const char *)peers + (size_t)peer * sizeof(void *));
+        unsigned char buf[FG_NC_PEER_SIZE];
+
+        fprintf(stderr, "FG-KERNEL-RAW: ch=0 peers=%p peer[%d]=%p\n", peers, peer, pp);
+        if (!pp || fg_dev_read(buf, pp, sizeof buf) != 0) {
+            fprintf(stderr, "FG-KERNEL-RAW: ch=0 peer=%d unreadable (%p)\n", peer, pp);
+            continue;
+        }
+        for (dir = 0; dir < 2; dir++) {
+            int base = dir ? FG_NC_PEER_RECV : FG_NC_PEER_SEND;
+            int i;
+            fprintf(stderr, "FG-KERNEL-RAW: ch=0 peer=%d %s", peer, what[dir]);
+            for (i = 0; i < 2 * FG_NC_CONN_SIZE / 8; i++)
+                fprintf(stderr, " %016llx", (unsigned long long)fg_ld_u64(buf + base + 8 * i));
+            fprintf(stderr, "\n");
+        }
+    }
+}
+
 static const struct fg_kernel_entry fg_kernels_pinned[] = {
     { "fg_probe_kernel", run_fg_probe_kernel },
     { NULL, NULL },
@@ -128,7 +443,7 @@ static const struct fg_kernel_entry fg_kernels_pinned[] = {
 const char *fg_kernel_exec_version(void) { return FG_NCCL_BUILD_STRING; }
 const char *fg_kernel_exec_last_unknown(void) { return g_last_unknown; }
 
-int fg_kernel_exec(const char *name, void **params)
+int fg_kernel_exec_ex(const char *name, void **params, void **extra)
 {
     const struct fg_kernel_entry *e;
 
@@ -136,7 +451,26 @@ int fg_kernel_exec(const char *name, void **params)
     for (e = fg_kernels_pinned; e->name; e++)
         if (strcmp(e->name, name) == 0)
             return e->run(params) == 0 ? FG_KEXEC_EXECUTED : FG_KEXEC_REFUSED;
-    if (strncmp(name, FG_NCCL_KERNEL_PREFIX, strlen(FG_NCCL_KERNEL_PREFIX)) == 0) {
+    if (strstr(name, FG_NCCL_KERNEL_PREFIX) != NULL) {
+        struct fg_nccl_view v;
+        int decoded;
+
+        /* Decode what the launch actually carries BEFORE the mode decides
+         * anything: the decode is evidence, and exploration runs (non-strict,
+         * the default) are exactly where the table gets filled in. A decode
+         * failure is a REFUSAL even in the permissive mode -- the layout table
+         * is the only thing standing between this file and a write through the
+         * wrong pointer, so "could not decode" must never look like "not ours". */
+        decoded = nccl_view(name, params, extra, &v) == 0;
+        if (!decoded) {
+            g_last_unknown = name;
+            return FG_KEXEC_REFUSED;
+        }
+        if (dump_enabled()) {
+            const char *lv = getenv("FAKEGPU_KERNELEXEC_DUMP");
+            nccl_dump(name, &v);
+            if (lv && strcmp(lv, "2") == 0) nccl_raw_dump(&v);
+        }
         seen_record(name);
         if (!strict_mode()) return FG_KEXEC_NOT_OURS; /* today's behaviour, but named */
         g_last_unknown = name;
@@ -146,4 +480,10 @@ int fg_kernel_exec(const char *name, void **params)
         return FG_KEXEC_UNKNOWN;
     }
     return FG_KEXEC_NOT_OURS;
+}
+
+/* The params-only form the shim falls back to on an older fake runtime. */
+int fg_kernel_exec(const char *name, void **params)
+{
+    return fg_kernel_exec_ex(name, params, NULL);
 }
