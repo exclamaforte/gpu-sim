@@ -11,6 +11,7 @@ Every arm here drives the CHECKER'S CLI in a scratch git repo and asserts its ve
 sentence it prints -- because the property is about what the gate refuses, not about a helper's return value
 (the lesson from gpu-sim-hyhk).
 """
+import hashlib
 import json
 import os
 import subprocess
@@ -141,6 +142,70 @@ class A71cStalenessScopeTest(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertTrue(why.strip(), "%s must state why it is a record" % name)
         self.assertEqual(sorted(S.RECORD_SUFFIXES), [".csv", ".jsonl"])
+
+
+class A71cHistoricalRecordTest(unittest.TestCase):
+    """The declaration contract (PI, 2026-12-11): a historical record is VERIFIED, never re-derived.
+
+    measured_at <commit> + a sha256 per record file + why.  The commit must exist, the bytes must match,
+    and the branch must not touch the record itself.  This is what lets an append-only record (ae2v) be
+    audited on a later tree without being forced to reproduce there (which would be a fabrication).
+    """
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory(prefix="a71c-hist-")
+        self.repo = _ScratchRepo(self._tmp.name)
+        self.repo.write("experiments/demo/metrics.json", json.dumps({"n": 1}, indent=2) + "\n")
+        self.repo.write("experiments/demo/run.sh", "#!/bin/bash\necho ran\n")
+        self.repo.commit("base")
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def _declare(self, measured_at=None, digest=None, why="history measured before the model moved"):
+        rec = self.repo.root / "experiments" / "demo" / "metrics.json"
+        digest = digest or hashlib.sha256(rec.read_bytes()).hexdigest()
+        measured_at = measured_at or _git(self.repo.root, "rev-parse", "HEAD").strip()
+        self.repo.write("experiments/demo/historical_record.json",
+                        json.dumps({"measured_at": measured_at,
+                                    "record_sha256": {"metrics.json": digest},
+                                    "why": why}, indent=2) + "\n")
+        self.repo.commit("declare the record historical")
+
+    def test_a_historical_record_is_verified_not_re_derived(self):
+        self._declare()
+        self.repo.branch_and_commit("experiments/demo/check.py", "print('checker edit')\n",
+                                    "edit the artifact's code only")
+        r = self.repo.run_checker()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("HISTORICAL record verified", r.stdout)
+        self.assertNotIn("does not produce", r.stdout)
+
+    def test_rewriting_the_historical_record_fails(self):
+        self._declare()
+        self.repo.branch_and_commit("experiments/demo/metrics.json",
+                                    json.dumps({"n": 2}, indent=2) + "\n", "rewrite the record")
+        r = self.repo.run_checker()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("changes the historical record itself", r.stdout)
+
+    def test_a_wrong_hash_fails(self):
+        self._declare(digest="0" * 64)
+        self.repo.branch_and_commit("experiments/demo/check.py", "print('x')\n", "code only")
+        r = self.repo.run_checker()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("hashes to", r.stdout)
+
+    def test_a_measured_at_that_is_not_a_commit_fails(self):
+        self._declare(measured_at="f" * 40)
+        self.repo.branch_and_commit("experiments/demo/check.py", "print('x')\n", "code only")
+        r = self.repo.run_checker()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("is not a commit", r.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()
 
 
 if __name__ == "__main__":

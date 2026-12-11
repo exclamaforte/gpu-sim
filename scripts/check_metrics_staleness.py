@@ -121,6 +121,64 @@ def _declared_outputs(exp):
         return set()
 
 
+HISTORICAL_DECLARATION = "historical_record.json"
+
+
+def _historical_declaration(exp):
+    """(declaration, problem): an artifact may declare its record HISTORICAL and append-only.
+
+    Contract (PI, 2026-12-11): `measured_at <commit>` + a sha256 per record file + `why`.  A historical
+    record is VERIFIED, never re-derived -- the commit must exist, the bytes must match, and the branch
+    must not touch the record itself.  A record that is correct as history cannot reproduce on a later
+    tree, and demanding that it do so forces a fabrication (gpu-sim-ae2v -> gpu-sim-bbx5).
+    """
+    p = exp / HISTORICAL_DECLARATION
+    if not p.exists():
+        return None, ""
+    try:
+        d = json.loads(p.read_text())
+    except Exception as e:                               # noqa: BLE001 - a bad declaration is reported
+        return None, "unreadable (%s)" % e
+    if not isinstance(d, dict):
+        return None, "not a JSON object"
+    missing = [k for k in ("measured_at", "record_sha256", "why") if k not in d]
+    if missing:
+        return None, "missing %s" % ", ".join(missing)
+    hashes = d.get("record_sha256")
+    if not isinstance(hashes, dict) or not hashes:
+        return None, "record_sha256 must be a non-empty map of record file -> sha256"
+    return d, ""
+
+
+def _verify_historical(root, exp, decl, changed_records=None):
+    """(ok, sentence) for an artifact that declares its record historical."""
+    import hashlib
+    problems = []
+    at = str(decl["measured_at"]).strip()
+    exists = subprocess.run(["git", "-C", str(root), "cat-file", "-e", at + "^{commit}"],
+                            capture_output=True, text=True, timeout=120)
+    if exists.returncode != 0:
+        problems.append("measured_at %s is not a commit in this repository" % at)
+    for rel, want in sorted(decl["record_sha256"].items()):
+        path = exp / rel
+        if not path.exists():
+            problems.append("%s is declared but absent" % rel)
+            continue
+        got = hashlib.sha256(path.read_bytes()).hexdigest()
+        if got != want:
+            problems.append("%s hashes to %s, declared %s (a historical record may not be rewritten; "
+                            "file a NEW record)" % (rel, got[:12], str(want)[:12]))
+    touched = sorted(set(changed_records or []) & set(decl["record_sha256"]))
+    if touched:
+        problems.append("this branch changes the historical record itself: %s (file a NEW record)"
+                        % ", ".join(touched))
+    if problems:
+        return False, "%s: historical record NOT verified: %s" % (exp.name, "; ".join(problems))
+    return True, ("%s: HISTORICAL record verified (%s): measured_at %s exists, bytes unchanged, "
+                  "untouched by this branch; %s"
+                  % (exp.name, ", ".join(sorted(decl["record_sha256"])), at[:12], decl["why"]))
+
+
 def _changed_records(root, base):
     """({artifact: [changed records]}, {artifact: [changed code]}) or (None, error).
 
@@ -377,22 +435,41 @@ def main(argv=None):
             print("UNVERIFIABLE: cannot diff against %r (%s); refusing to pass" % (base, err))
             return 2
         records, code_only = scoped
+        # An artifact that DECLARES its record historical stays in scope even when the branch only
+        # touches its code: the declaration is a positive claim to verify (measured_at, bytes, the
+        # branch's own hands off the record), not a way to be skipped.
+        declared_hist = {n for n in set(records) | set(code_only)
+                         if (root / "experiments" / n / HISTORICAL_DECLARATION).exists()}
         for name in sorted(code_only):
-            if name in records:
+            if name in records or name in declared_hist:
                 continue
             print("code-only: %s/%s changes no record (%s), so there is nothing to re-measure"
                   % (("experiments"), name, ", ".join(code_only[name][:4])))
-        exps = [root / "experiments" / n for n in sorted(records)]
+        exps = [root / "experiments" / n
+                for n in sorted(set(records) | declared_hist)]
         if not exps:
             print("OK: no artifact's RECORD is changed by this branch, so no record is being claimed")
             return 0
     checked = 0
     bad = 0
+    historical = 0
     for exp in exps:
         if not exp.is_dir():
             print("skip: %s is not a directory" % exp)
             continue
         checked += 1
+        decl, why = _historical_declaration(exp)
+        if decl is not None:
+            ok, msg = _verify_historical(root, exp, decl, (records or {}).get(exp.name))
+            print(("PASS: " if ok else "FAIL: ") + msg)
+            bad += 0 if ok else 1
+            historical += 1
+            continue
+        if why:
+            print("FAIL: %s: %s is not a valid declaration (%s)"
+                  % (exp.name, HISTORICAL_DECLARATION, why))
+            bad += 1
+            continue
         ok, msgs = check(root, exp, a.verbose, base, (records or {}).get(exp.name))
         for m in msgs:
             print(("PASS: " if ok else "FAIL: ") + m)
@@ -403,7 +480,11 @@ def main(argv=None):
         return 1
     # THE COUNT IS IN THE PASS, so a zero is visible in the sentence itself rather than inferred from
     # the absence of a skip line (gpu-sim-f2wn).
-    print("OK: %d artifact(s) checked, 0 stale" % checked)
+    if historical:
+        print("OK: %d artifact(s) checked, 0 stale (%d historical record(s) verified as unchanged, "
+              "%d re-measured)" % (checked, historical, checked - historical))
+    else:
+        print("OK: %d artifact(s) checked, 0 stale" % checked)
     return 0
 
 
