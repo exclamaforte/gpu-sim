@@ -22,7 +22,7 @@
         ],
         "command_pid": 1483757,
         "created_at": "2026-12-12T14:39:26+00:00",
-        "cwd": "/home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-ox7m",
+        "cwd": "<tree>",
         "description": "ox7m-a1-probe-vdev-node3-unmasked",
         "exit_code": 0,
         "finished_at": "2026-12-12T14:39:28+00:00",
@@ -55,14 +55,17 @@
         "submitter": {
           "agent": "pi",
           "agent_key": "lab-gpu-sim-implementer",
-          "cwd": "/home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-ox7m"
+          "cwd": "<tree>"
         },
         "timed_out": false,
         "tmpdir": "/home/gabe/.local/state/gpqueue/tmp/20261212t143926-6b329107",
         "underuse_grace_seconds": 300.0,
         "worker_pid": 1483695
       },
-      "job_record_sha256": "06466bf722e62d16661ca7d1920c3d0997a441eea6c0917bcd5116fd7d5de3af"
+      "job_record_sha256": "63cf66f5391437dfdc4745d02563fb81017e582bb80ca5f4f12c2018ce81fa0a",
+      "command": "env -u CUDA_VISIBLE_DEVICES python3 experiments/gpu-sim-7q3w.4/probe_vdev.py --node 3",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-ox7m/output.log"
     }
   ],
   "masked_control_job": {
@@ -72,10 +75,12 @@
       "nvml_private_count": 1,
       "cudart_count": 8
     },
-    "why": "same probe, same command, the queue's CUDA_VISIBLE_DEVICES mask left in place: torch and NVML see the 1 assigned device while the shim's cudart override still reports 8. Recorded so a future reader cannot mistake the mask for a wiring regression."
+    "why": "same probe, same command, the queue's CUDA_VISIBLE_DEVICES mask left in place: torch and NVML see the 1 assigned device while the shim's cudart override still reports 8. Recorded so a future reader cannot mistake the mask for a wiring regression.",
+    "note": "not a claimed capture: exit 1 is the mask's observable, its log is not committed"
   },
   "demo_control_job": {
     "job_id": "20261212t145235-096cfe73",
     "what": "the NCCL demo control (experiments/gpu-sim-7q3w.5/run.sh) re-run because ox7m changes probe_vdev.py, one of the control's digest inputs; exit 0, 18 asserts ok, numerics exact. Its record is experiments/gpu-sim-7q3w.5/control_record.json."
-  }
+  },
+  "job_record_scrub": "the store record's cwd fields (top-level and submitter) are rewritten to <tree> because a prunable worktree path is not evidence; every other field is verbatim and job_record_sha256 binds the scrubbed object"
 }

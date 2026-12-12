@@ -63,6 +63,11 @@ def parse(text):
 
 def derive():
     text = OUT.read_text()
+    # gfs7m: a committed artifact must not cite the worktree the land prunes.
+    # The capture path is real during the run; it is scrubbed to <tree> before
+    # commit, and this refusal makes a forgotten scrub impossible to commit.
+    if ".lab/" + "wt" in text:
+        fail("the transcript cites a prunable worktree path; scrub it to <tree> before committing")
     if 'FAIL:' in text.splitlines()[-1]:
         fail("the committed transcript ends in FAIL")
     doc = parse(text)

@@ -71,6 +71,14 @@ the pre-s2vc tree it was measured on; on main before this fix the record's own
 re-run fails the five count/uuid checks. `stored_claim.check_name_map` maps the
 record's older check names onto today's.
 
+## Committed transcript
+
+`output.log` is the queue log with the RUNNING TREE PATH scrubbed to `<tree>`
+(gfs7m): the capture necessarily names the worktree it ran in, and that path is
+deleted by the land, so a committed artifact must not depend on it.
+`gen_metrics.py` refuses to derive a record from a transcript that still cites
+the prunable path, so a forgotten scrub cannot be committed.
+
 ## Reproduce
 
     bash experiments/gpu-sim-ox7m/run.sh --check     # CPU: record reproduces byte-for-byte
