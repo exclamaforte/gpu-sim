@@ -1,0 +1,26 @@
+# The REVIEWED environment-sensitive ids: the ones that can flip with the
+# HOST rather than with the tree.
+#
+# ONE id per line:
+#
+#   <module.Class.method>  <kind>  -- <reason>  (<YYYY-MM-DD>)
+#
+# kind: location-dependent | flake
+#
+# The gate reads MAIN's copy of this file, never the branch's own: an id
+# NOT in this list is a FAILURE, and if this file is MISSING the strict
+# default holds -- every new id is a failure. An id LEAVES this list
+# when the defect that made it sensitive is FIXED, not when it is
+# observed.
+#
+# Each entry's reason names ITS OWN measurement and its scope -- which
+# review, which side, on which tree, and the date -- so no entry's reason
+# can be read as a claim about the class of ids rather than about one id.
+#
+# WHY THIS FILE EXISTS (gpu-sim-vxle, 2026-12-12): without it, an id that
+# reads the DEVELOPER'S checkout is a CANDIDATE, so the gate must also
+# measure the paired base side -- and a single tracked modification in that
+# checkout (measured 2026-12-05: ' M lab.config.json', a key no code reads)
+# made the candidate fail on BOTH sides for a reason unrelated to any
+# branch, costing a full extra ~25-minute suite and a GATE-DEFERRED.
+test_94pp_read_only_integration.test_read_only_mode_is_not_refused_in_the_integration_tree  location-dependent  -- reads the DEVELOPER'S checkout (/home/gabe/Documents/gpu-sim, hardcoded INTEGRATION) and asserts the read-only dirty backstop does not refuse there; scripts/check_append_only.py:1328 legitimately exits 2 on any TRACKED modification in that tree, so a working developer's edit fails the test on every gate, branch AND base, for a reason that is not a property of the branch (measured 2026-12-05T09:33Z by the implementer, confirmed by the PI; base side 1413s against presubmit.timeout 3000 -> GATE-DEFERRED with nothing latched)  (2026-12-12)
