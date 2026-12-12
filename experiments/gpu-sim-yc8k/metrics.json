@@ -1,0 +1,53 @@
+{
+ "bead": "gpu-sim-yc8k",
+ "binding": {
+  "ledger_row": "tests/fs2y_ledger.d/yc8k_postfix_reported.json",
+  "mutation": "scripts/fs2y_mutations.d/yc8k_postfix_red_exit.py",
+  "note": "the mutation restores the retired red exit (a post-fix tree exits nonzero; --out naming the record returns nonzero) and the two post-fix tests then FAIL by assertion while the control passes",
+  "test": "tests/test_yc8k_postfix.py"
+ },
+ "cases": [
+  {
+   "exit_code": 0,
+   "name": "recorded",
+   "ok": true,
+   "post_fix": false,
+   "problems": 0,
+   "superseded_by": [
+    "gpu-sim-hkkh",
+    "gpu-sim-xyy1"
+   ],
+   "verdict": "json-doc"
+  },
+  {
+   "exit_code": 0,
+   "name": "postfix",
+   "ok": false,
+   "post_fix": true,
+   "problems": 0,
+   "superseded_by": [
+    "gpu-sim-hkkh",
+    "gpu-sim-xyy1"
+   ],
+   "verdict": "POST-FIX"
+  }
+ ],
+ "gate": "none -- CPU-only checker verification; no gate run is claimed by this record (the pre-submit gate is requested for this branch separately and its outcome is cited in the bead comment)",
+ "inputs": "run sets DERIVED FROM THE LANDED RECORD itself: its `runs` (recorded) and the same cells with enforced_s moved 2% (postfix, what a post-fix tree produces), plus its `d1` spec; no scratch inputs from another bead's run are needed",
+ "record_pinned": {
+  "measured_at": "3169b308",
+  "path": "experiments/gpu-sim-ae2v/metrics.json",
+  "sha256": "562b449e3072ced5374848cc756353040feabc77a150a07c8bc35a51ff0121e7",
+  "superseded_by": [
+   "gpu-sim-hkkh",
+   "gpu-sim-xyy1"
+  ]
+ },
+ "record_target": {
+  "exit_code": 0,
+  "not_rewriting": true
+ },
+ "record_unchanged": true,
+ "transcript": "experiments/gpu-sim-yc8k/output.log",
+ "what": "ae2v's checker reports a post-fix tree instead of failing it: it verifies the RECORD is unchanged and internally consistent and prints POST-FIX when today's code no longer produces the historical numbers"
+}
