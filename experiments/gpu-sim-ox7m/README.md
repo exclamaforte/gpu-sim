@@ -84,3 +84,40 @@ the prunable path, so a forgotten scrub cannot be committed.
     bash experiments/gpu-sim-ox7m/run.sh --check     # CPU: record reproduces byte-for-byte
     bash experiments/gpu-sim-ox7m/run.sh --measure   # CPU: re-derive metrics.json
     python3 -m pytest tests/test_ox7m_vdev_view_wiring.py -q
+
+## Rework after the first review (2026-12-12)
+
+The reviewer's probes found the guard's criterion was still prose: an allowlist
+entry was a REASON STRING (`"<rel>": "nccl_numerics.c:122-126 reads ..."`) and
+`_sets()` matched `VDEV_VIEW_NODE=` anywhere in the file. Two holes, both
+reproduced by the reviewer in a disposable tree:
+
+  (a) a future arm (`experiments/gpu-sim-zvoid/run.sh`, `VDEV_NODE=1` only) was
+      exempted by adding one word: `".../run.sh": "ok"`;
+  (b) a COMMENT (`# VDEV_VIEW_NODE=0`) counted as wiring, so a run.sh that never
+      sets the view passed the guard.
+
+Both are now impossible, and the criterion's own negatives are tested:
+
+  * each ALLOW entry is a structured measured citation `{reads, asserts, cite:
+    (path, first, last), why}`; the test READS the cited lines and requires the
+    declared `reads` to be present in them (so a void reason, a bare string, or a
+    cite that does not carry the read fails);
+  * `_sets()` strips comment tails before matching, so a commented-out
+    assignment is not wiring;
+  * `test_a_void_reason_or_an_uncited_entry_is_rejected` and
+    `test_a_comment_only_view_is_not_wiring` pin both negative directions, while
+    the live allowlist must pass the same criterion.
+
+MEASURED after the rework (all 5 tests in `tests/test_ox7m_vdev_view_wiring.py`):
+the reviewer's arm (b) as a real file fails the scanning test (1 failed / 4
+passed); the reviewer's arm (a) is rejected by name ("entry is not a measured
+citation ('ok')", and a structured-but-void entry reports each empty field); the
+A1 plant (`ox7m_probe_vdev_unwired`) still fails `test_probe_vdev_wires_the_view_
+to_its_own_node` (1 failed / 4 passed) and the tree is green when restored.
+
+Nothing in the record moved: `experiments/gpu-sim-7q3w.4/` is byte-identical to
+jg22's land (the reviewer confirmed this is the same capture, not a second
+delta), and `experiments/gpu-sim-ox7m/metrics.json` still derives from
+`output.log` + `job.json` (A1 re-measurement: 14/14 checks, identity fields
+identical to the a_item_map/A1 claim).
