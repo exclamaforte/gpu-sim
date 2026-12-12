@@ -1,0 +1,25 @@
+$ TMPDIR=$(python3 scripts/gate_tmpdir.py) python3 -m pytest tests/test_bbx5.py
+[conftest] suite lane: fast -- 0 slow-marked item(s) deselected; GPUSIM_FULL_SUITE=1 runs every test
+[conftest] per-test wall total 48.1s over 5 tests; fast-lane budget 1100s
+
+5 passed in 48.16s
+exit=0
+---
+$ python3 experiments/gpu-sim-bbx5/gen_record.py
+{
+  "n_moved_vs_bch9": 32,
+  "n_moved_vs_elq2": 10,
+  "base_winner_flips": 1,
+  "aggregate": "worst_regret_pct_max 3.3173 -> 3.3176",
+  "elq2_mismatches": 1
+}
+exit=0
+---
+$ bash experiments/gpu-sim-bbx5/run.sh
+OK: landed bch9+elq2 records are byte-identical to their pins
+OK: record regenerates byte-identically
+OK: the mirror charges the collapsed price; 1b4f1f80 is an ancestor
+OK: counts, the named flip, the aggregate and the cross-check agree
+
+WORKING: bch9+elq2 are re-pinned on the collapsed price (32 fields vs bch9, 10 vs elq2)
+exit=0

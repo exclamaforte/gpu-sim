@@ -1,0 +1,7 @@
+{
+  "command": ["python3", "gen_record.py", "metrics.json"],
+  "gpu": false,
+  "wall_bound_s": 300,
+  "outputs": ["metrics.json"],
+  "note": "metrics.json is a pure function of the tree: gen_record.py re-runs bch9's and elq2's OWN generators, which price through epic_cluster/nccl_cost.py (the fixed steps*(alpha+hop_s) formula), and writes the corrected table, the field-by-field deltas and the sha256 pins of the landed records. No clock, host value, queue state or hand-entered number enters it, so the declared command recreates the committed bytes; verify.py additionally asserts the landed records are byte-identical to their pins and that the declared base is an ancestor of HEAD."
+}
