@@ -1051,6 +1051,20 @@ void fg_fab_unlink(const char *run_id) {
     char name[256];
     shm_name(name, sizeof(name), run_id);
     shm_unlink(name);
+    /* d47g: a shim STALE relative to these sources created segments under the
+       pre-ga1b name, with NO owner suffix. The current library computes a
+       DIFFERENT name, so the unlink above cannot reach what the old shim made and
+       every sample leaks ~604 MB (measured: /dev/shm 3.1M -> 13G, then SIGBUS).
+       When the run id carries no pid the unsuffixed spelling is the only legacy
+       name that exists; unlink it too. ENOENT is the normal case and harmless.
+       This makes an old shim LEAK-FREE instead of poisoning the box for the next
+       20-minute gate, even when nobody rebuilt it. */
+    pid_t in_id = 0;
+    if (!fg_trailing_pid(run_id, &in_id)) {
+        char legacy[256];
+        snprintf(legacy, sizeof(legacy), "/gpusim-%s", run_id);
+        if (strcmp(legacy, name) != 0) shm_unlink(legacy);
+    }
 }
 
 int fg_fab_nranks(const fg_fab_t *f) { return f ? f->nranks : 0; }

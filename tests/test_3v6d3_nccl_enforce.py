@@ -1,5 +1,5 @@
 """Guard: ncclAllReduce enforces through the fabric calendar (gpu-sim-3v6d.3)."""
-import ctypes, json, os, tempfile, statistics, time
+import ctypes, json, os, subprocess, tempfile, statistics, time
 import pytest
 from pathlib import Path
 
@@ -43,6 +43,29 @@ def _restore_environ():
 
 _FABRIC = None
 
+_SHIMS_ENSURED = False
+
+
+def _ensure_shims():
+    """d47g: build-if-STALE, not build-if-absent.
+
+    Measured on a reused worktree (2026-12-03): the shims were present but
+    libfakenccl.so predated the source change that gave fabric segments an
+    owner suffix. `if not LIB.exists(): make` never rebuilt it, so the shim
+    CREATED /dev/shm/gpusim-<rid> while the current unlink path asked for
+    /gpusim-<rid>-<ppid> -- 604 MB leaked per sample until /dev/shm filled and
+    the suite died with SIGBUS. `make -q` asks whether the tree is up to date;
+    only then is `make` allowed to do nothing.
+    """
+    global _SHIMS_ENSURED
+    if _SHIMS_ENSURED:
+        return
+    if subprocess.run(["make", "-q", "all"], cwd=str(REPO)).returncode != 0:
+        subprocess.run(["make", "all"], cwd=str(REPO), check=True)
+    _SHIMS_ENSURED = True
+
+
+
 
 def _fabric():
     """The fabric library, which owns the segment name (the NCCL shim does not export this)."""
@@ -74,9 +97,7 @@ def _unlink_rid(_unused, rid):
 
 
 def _run_once(N, nrank=2, rid=None, keep_segment=False, topo=None, return_rec=False, legacy=True):
-    if not LIB.exists():
-        import subprocess
-        subprocess.run(["make"], cwd=str(REPO), check=True)
+    _ensure_shims()
     lib = ctypes.CDLL(str(LIB))
     os.environ["GPUSIM_TOPOLOGY"] = str(topo if topo is not None else TOPO)
     os.environ["GPUSIM_NCCL_LEGACY_TABLE"] = "1" if legacy else "0"
@@ -138,9 +159,7 @@ def test_allreduce_trace_has_enforced_within_5pct():
 
 def test_contention_shared_link():
     """Contention: pre-set busy_until so second collective must wait."""
-    if not LIB.exists():
-        import subprocess
-        subprocess.run(["make"], cwd=str(REPO), check=True)
+    _ensure_shims()
     lib = ctypes.CDLL(str(LIB))
     os.environ["GPUSIM_TOPOLOGY"] = str(TOPO)
     os.environ["GPUSIM_NCCL_LEGACY_TABLE"] = "1"
