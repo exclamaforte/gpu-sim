@@ -1,0 +1,107 @@
+=== increment 1: eight concurrent node processes + RAM preflight ===
+gen_spec: REPO=/home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-jg22 SPEC=/home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-jg22/specs/b300_8x8.json
+wrote b300_spec.h from /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-jg22/specs/b300_8x8.json: name=NVIDIA B300 devs=8 nodes=8
+712 forwarded + 27 overridden
+395 NVML forwards + 36 overrides
+445 cudart forwards + 7 overrides (real: /home/gabe/pi-research-lab/lib/python3.14/site-packages/nvidia/cu13/lib/libcudart.so.13)
+{
+  "nodes": [
+    {
+      "node": 0,
+      "device_count": 64,
+      "device_name": "NVIDIA B300",
+      "params": 12609536,
+      "rss_mib": 1125,
+      "mem_available_mib": 9714
+    },
+    {
+      "node": 1,
+      "device_count": 64,
+      "device_name": "NVIDIA B300",
+      "params": 12609536,
+      "rss_mib": 1133,
+      "mem_available_mib": 9472
+    },
+    {
+      "node": 2,
+      "device_count": 64,
+      "device_name": "NVIDIA B300",
+      "params": 12609536,
+      "rss_mib": 1124,
+      "mem_available_mib": 9739
+    },
+    {
+      "node": 3,
+      "device_count": 64,
+      "device_name": "NVIDIA B300",
+      "params": 12609536,
+      "rss_mib": 1140,
+      "mem_available_mib": 9380
+    },
+    {
+      "node": 4,
+      "device_count": 64,
+      "device_name": "NVIDIA B300",
+      "params": 12609536,
+      "rss_mib": 1125,
+      "mem_available_mib": 9713
+    },
+    {
+      "node": 5,
+      "device_count": 64,
+      "device_name": "NVIDIA B300",
+      "params": 12609536,
+      "rss_mib": 1147,
+      "mem_available_mib": 10161
+    },
+    {
+      "node": 6,
+      "device_count": 64,
+      "device_name": "NVIDIA B300",
+      "params": 12609536,
+      "rss_mib": 1133,
+      "mem_available_mib": 9810
+    },
+    {
+      "node": 7,
+      "device_count": 64,
+      "device_name": "NVIDIA B300",
+      "params": 12609536,
+      "rss_mib": 1128,
+      "mem_available_mib": 9466
+    }
+  ],
+  "rss_per_node_mib": [
+    1125,
+    1133,
+    1124,
+    1140,
+    1125,
+    1147,
+    1133,
+    1128
+  ],
+  "rss_sum_mib": 9055,
+  "budget_mib": {
+    "per_node": 1148,
+    "nodes": 8,
+    "sum": 9184,
+    "margin": 1024,
+    "required": 10208
+  },
+  "mem_available_mib_start": 15547,
+  "mem_available_mib_end": 15309,
+  "mem_available_delta_mib": -238,
+  "min_child_mem_available_mib": 9380,
+  "checks": {
+    "eight_processes": true,
+    "every_process_sees_8": false,
+    "every_process_names_D1": true,
+    "nodes_are_0_to_7": true,
+    "per_node_rss_measured": true,
+    "rss_sum_recorded": true,
+    "mem_available_recorded": true,
+    "preflight_passed": true
+  }
+}
+FAIL: every_process_sees_8

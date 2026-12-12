@@ -127,6 +127,10 @@ def main():
             pinned = (args.all_node if args.all_node is not None
                       else (0 if args.disable_isolation else n))
             e["VDEV_NODE"] = str(pinned)
+            # s2vc (9acafbe5): the per-node view is OPT-IN via VDEV_VIEW_NODE;
+            # without it the shim presents all 64 devices and the isolation
+            # checks below cannot measure what they claim (jg22 re-measure).
+            e["VDEV_VIEW_NODE"] = str(pinned)
             procs.append(
                 subprocess.Popen(
                     [sys.executable, "-c", CHILD],
