@@ -35,12 +35,16 @@ mid-suite: the test lives in a late-finishing shard, in-process.
 * `watch_lab_gate.py` — the 0.5s identity watcher used to prove the root's
   inode disappears/reappears (all-process + fd dump at event).
 
-## Fix (harness branch `lab/gpu-sim-y1e0`)
+## Fix direction (carried by the HARNESS lab's branch, not this one)
+
+This repo's branch carries only the instruments, the measured diagnosis and the
+reproducer. The code fix lives in the harness repo (`pi-research-lab`) on that
+lab's own branch:
 
 1. the w4odr cleanup removes only the mkdtemp child it created;
 2. the preflight fallback parent is a fresh per-call `lab-gate-*` sandbox, not
    the fixed shared name;
-3. regression arms + fs2y row/shard/evidence before the first submit.
+3. regression arms there before its first submit.
 
 ## The reproducer (`reproduce_foreign_land.py`)
 
