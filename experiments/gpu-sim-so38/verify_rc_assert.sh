@@ -21,6 +21,10 @@ set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root="$(git -C "$here" rev-parse --show-toplevel)"
+# u6j5: scratch NEVER defaults to /tmp (quota-limited tmpfs); a project-local
+# directory is the contract, and TMPDIR still wins when the harness sets one.
+scratch="${TMPDIR:-$root/.lab/tmp/so38}"
+mkdir -p "$scratch" || { echo "FAIL: cannot create scratch $scratch"; exit 2; }
 arm="$root/experiments/gpu-sim-7q3w.3/gpu_arm.sh"
 [[ -f "$arm" ]] || { echo "FAIL: arm missing at $arm"; exit 2; }
 
@@ -35,27 +39,37 @@ need "chk \"grep -qx 'rank1 rc=0' '\$RUN/rank1.rc'\""
 
 # ---- the exercised snippet, identical to the arm's --------------------------
 # shellcheck disable=SC2317  # run_rank is a stub here on purpose
-run_rank() { return "${FAKE_RC:-0}"; }
+# FAKE_RC1 sets rank1's exit status alone, so the arm's own lines can be driven
+# with ONE rank crashing -- the acceptance's "force rank1 to exit 3" case.
+run_rank() { if [[ "${1:-}" == "1" ]]; then return "${FAKE_RC1:-${FAKE_RC:-0}}"; fi; return "${FAKE_RC:-0}"; }
 
-case_block() {   # $1 = expected failures (0 or 2), $2 = label
-    local want=$1 label=$2 failures=0 RUN
-    RUN="$(mktemp -d "${TMPDIR:-/tmp}/so38-rc-XXXXXX")"
+case_block() {   # $1 = expected failures, $2 = label, $3 = required FAIL substring
+    local want=$1 label=$2 need_sub=${3:-} failures=0 RUN tf
+    RUN="$(mktemp -d "$scratch/so38-rc-XXXXXX")"
     chk() { if eval "$1"; then echo "ASSERT ok: $2"; else echo "ASSERT FAIL: $2"; failures=$((failures+1)); fi; }
     ( rc=0; run_rank 1 || rc=$?; echo "rank1 rc=$rc" > "$RUN/rank1.rc" ) &
     local R1=$!
     rc=0; run_rank 0 || rc=$?; echo "rank0 rc=$rc" > "$RUN/rank0.rc"
     wait $R1 || true
-    chk "grep -qx 'rank0 rc=0' '$RUN/rank0.rc'" \
-        "rank0 exited 0 (recorded: $(cat "$RUN/rank0.rc" 2>/dev/null || echo 'rank0.rc MISSING'))"
-    chk "grep -qx 'rank1 rc=0' '$RUN/rank1.rc'" \
-        "rank1 exited 0 (recorded: $(cat "$RUN/rank1.rc" 2>/dev/null || echo 'rank1.rc MISSING'))"
+    tf="$RUN/transcript.txt"
+    {
+        chk "grep -qx 'rank0 rc=0' '$RUN/rank0.rc'" \
+            "rank0 exited 0 (recorded: $(cat "$RUN/rank0.rc" 2>/dev/null || echo 'rank0.rc MISSING'))"
+        chk "grep -qx 'rank1 rc=0' '$RUN/rank1.rc'" \
+            "rank1 exited 0 (recorded: $(cat "$RUN/rank1.rc" 2>/dev/null || echo 'rank1.rc MISSING'))"
+    } > "$tf"
+    cat "$tf"
+    if [[ -n "$need_sub" ]] && ! grep -Fq -- "$need_sub" "$tf"; then
+        echo "FAIL($label): the FAIL line does not NAME the rank: missing '$need_sub'"
+        fail=1
+    fi
     echo "$label: failures=$failures (want $want), rank0.rc=$(cat "$RUN/rank0.rc" 2>/dev/null || echo MISSING), rank1.rc=$(cat "$RUN/rank1.rc" 2>/dev/null || echo MISSING)"
     [[ "$failures" == "$want" ]] || { echo "FAIL($label): got $failures, want $want"; fail=1; }
     rm -rf "$RUN"
 }
 
 # ---- C first: reproduce the OLD inversion -----------------------------------
-RUN="$(mktemp -d "${TMPDIR:-/tmp}/so38-old-XXXXXX")"
+RUN="$(mktemp -d "$scratch/so38-old-XXXXXX")"
 oldfail=0
 chk() { if eval "$1"; then echo "ASSERT ok: $2"; else echo "ASSERT FAIL: $2"; oldfail=$((oldfail+1)); fi; }
 FAKE_RC=1
@@ -70,12 +84,16 @@ echo "OLD predicate on a rank1 crash: failures=$oldfail (the bug is: 0 = crash r
 [[ "$oldfail" == "0" ]] || { echo "FAIL(old): the old absence predicate did not reproduce the inversion"; fail=1; }
 rm -rf "$RUN"
 
-# ---- A and B: the fixed snippet --------------------------------------------
+# ---- A, B and D: the fixed snippet ------------------------------------------
 FAKE_RC=0 case_block 0 "FIXED/pass"
 FAKE_RC=1 case_block 2 "FIXED/crash"
+# D (so38 acceptance 2): rank1 ALONE exits 3 -- the summary must name exactly
+# that failure, with the recorded code, and rank0's own assertion must pass.
+FAKE_RC=0 FAKE_RC1=3 case_block 1 "FIXED/rank1-only" \
+    "ASSERT FAIL: rank1 exited 0 (recorded: rank1 rc=3)"
 
 if (( fail )); then
     echo "SO38 VERIFY FAILED"
     exit 1
 fi
-echo "SO38 VERIFY OK: old predicate passed a crash; fixed predicate is green on rc=0 and red (with the code) on rc=1"
+echo "SO38 VERIFY OK: old predicate passed a crash; fixed predicate is green on rc=0, red (with the code) on rc=1, and names rank1 ALONE when only rank1 fails (forced rc=3)"

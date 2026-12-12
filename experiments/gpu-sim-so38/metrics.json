@@ -1,0 +1,54 @@
+{
+  "bead": "gpu-sim-so38",
+  "what": "the 7q3w.3 arm's rank exit-status assertion is read from the RECORDED code, never from a file's absence; the verification exercises the arm's own launcher/assertion lines with a stubbed rank",
+  "gate": "none -- CPU-only shell verification; no gate run is claimed by this record (the pre-submit gate is requested for this branch separately and its outcome is cited in the bead comment)",
+  "predicate": "grep -qx 'rankN rc=0' \"$RUN/rankN.rc\"",
+  "old_predicate": "[[ ! -e \"$RUN/rankN.rc\" ]]",
+  "arm": "experiments/gpu-sim-7q3w.3/gpu_arm.sh",
+  "transcript": "experiments/gpu-sim-so38/output.log",
+  "cases": [
+    {
+      "name": "OLD predicate on a rank1 crash",
+      "observed_failures": 0,
+      "expected_failures": null,
+      "rank0_rc": null,
+      "rank1_rc": null,
+      "assert_fail_lines": []
+    },
+    {
+      "name": "FIXED/pass",
+      "observed_failures": 0,
+      "expected_failures": 0,
+      "rank0_rc": "0",
+      "rank1_rc": "0",
+      "assert_fail_lines": []
+    },
+    {
+      "name": "FIXED/crash",
+      "observed_failures": 2,
+      "expected_failures": 2,
+      "rank0_rc": "1",
+      "rank1_rc": "1",
+      "assert_fail_lines": [
+        "ASSERT FAIL: rank0 exited 0 (recorded: rank0 rc=1)",
+        "ASSERT FAIL: rank1 exited 0 (recorded: rank1 rc=1)"
+      ]
+    },
+    {
+      "name": "FIXED/rank1-only",
+      "observed_failures": 1,
+      "expected_failures": 1,
+      "rank0_rc": "0",
+      "rank1_rc": "3",
+      "assert_fail_lines": [
+        "ASSERT FAIL: rank1 exited 0 (recorded: rank1 rc=3)"
+      ]
+    }
+  ],
+  "assertions": {
+    "old_form_reads_a_crash_green": true,
+    "clean_run_zero_failures": true,
+    "rank1_crash_reports_two_named_failures": true,
+    "rank1_only_crash_named_alone": true
+  }
+}
