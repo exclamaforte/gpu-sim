@@ -20,6 +20,24 @@ cd "$(git rev-parse --show-toplevel)"
 EXP="$PWD/experiments/gpu-sim-7q3w.4"
 ONLY="${1:-all}"
 
+# jg22: the artifact's MEASURING MODE (measure.json).
+#   --measure / --check   re-emit metrics.json from the committed output.log +
+#                         job.json, asserting five PASS increments, a PASS
+#                         REFUSE control, and job.json's ATTEMPT lines.
+#                         It writes the record and exits nonzero when the
+#                         committed transcript and the record disagree.
+#   --measure-check       the same, into a scratch path, leaving metrics.json
+#                         untouched (run.sh --check uses this).
+case "$ONLY" in
+    --measure)
+        exec python3 "$EXP/capture.py" --rebuild
+        ;;
+    --measure-check)
+        OUT="${2:?usage: run.sh --measure-check <out.json>}"
+        exec python3 "$EXP/capture.py" --rebuild --out "$OUT"
+        ;;
+esac
+
 export OMP_NUM_THREADS=1
 export OPENBLAS_NUM_THREADS=1
 export MKL_NUM_THREADS=1

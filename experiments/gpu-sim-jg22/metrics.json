@@ -1,0 +1,414 @@
+{
+  "bead": "gpu-sim-jg22",
+  "what": "the 7q3w.4 8-node deliverable re-measured on current main; the field-by-field delta against the stored record",
+  "gate": "none -- CPU-only re-measurement; no gate run is claimed by this record (the pre-submit gate is requested for this branch separately and its outcome is cited in the bead comment)",
+  "old_record": {
+    "rev": "1b4f1f802c51c0f587035b2671ed0f41b200081f",
+    "path": "experiments/gpu-sim-7q3w.4/metrics.json",
+    "sha256": "310407a57ed59539cac30dccafc798bb950da49a36638191f889d4e4eb337447",
+    "captured_at_utc": "2026-11-22T22:13:05.976829+00:00"
+  },
+  "new_record": {
+    "path": "experiments/gpu-sim-7q3w.4/metrics.json",
+    "sha256": "4e50a9b0980f1531657fd27dbb38748c9515280be6d41a89c30ce2c964f032da",
+    "captured_at_utc": "2026-12-12T11:00:52.192813+00:00"
+  },
+  "run_identity": {
+    "job_json": "experiments/gpu-sim-7q3w.4/job.json",
+    "captured_at_utc": "2026-12-12T11:00:52.192813+00:00",
+    "equal_to_new_record": true,
+    "cpu_runs_exit_codes": [
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "ts_jobs": [],
+    "gpu_used": false
+  },
+  "classification": "superseded",
+  "named": [
+    {
+      "cell": "all_reduce agreement + per-rank bus ids (the checks dict)",
+      "path": "/result/increment_2_torch_distributed/checks",
+      "stored": {
+        "eight_ranks": true,
+        "each_rank_is_its_node": true,
+        "process_group_world_size_8": true,
+        "every_rank_sees_8": true,
+        "every_rank_names_b300": true,
+        "nvml_and_cudart_agree": true,
+        "64_distinct_pci_bus_ids": true,
+        "bus_set_is_d1_exact": true,
+        "all_gather_sees_every_node": true,
+        "all_reduce_agrees": true
+      },
+      "fresh": {
+        "eight_ranks": true,
+        "each_rank_is_its_node": true,
+        "process_group_world_size_8": true,
+        "every_rank_sees_8": true,
+        "every_rank_names_b300": true,
+        "nvml_and_cudart_agree": true,
+        "64_distinct_pci_bus_ids": true,
+        "bus_set_is_d1_exact": true,
+        "all_gather_sees_every_node": true,
+        "all_reduce_agrees": true
+      },
+      "verdict": "identical"
+    },
+    {
+      "cell": "the DIST OK line (all_reduce value, bus-id formula, rss)",
+      "path": "/result/increment_2_torch_distributed/ok_line",
+      "stored": "DIST OK: 8 ranks x 8 B300, 64 distinct bus ids (0x0b+n*0x20), all_reduce=36.0 on every rank, rss_sum=4728 MiB, mem_available_start=13431 MiB end=12948 MiB preflight_required=5824 MiB",
+      "fresh": "DIST OK: 8 ranks x 8 B300, 64 distinct bus ids (0x0b+n*0x20), all_reduce=36.0 on every rank, rss_sum=4707 MiB, mem_available_start=14144 MiB end=14537 MiB preflight_required=5824 MiB",
+      "verdict": "identical"
+    },
+    {
+      "cell": "canonical checkpoint hash",
+      "path": "/result/increment_3_training/checkpoint_agreement",
+      "stored": {
+        "agrees": true,
+        "distinct": [
+          "f30a6a97343ded9c45d86f37421435680031cfd64152069e7b605e12e8afc555"
+        ],
+        "values": [
+          "f30a6a97343ded9c45d86f37421435680031cfd64152069e7b605e12e8afc555",
+          "f30a6a97343ded9c45d86f37421435680031cfd64152069e7b605e12e8afc555",
+          "f30a6a97343ded9c45d86f37421435680031cfd64152069e7b605e12e8afc555",
+          "f30a6a97343ded9c45d86f37421435680031cfd64152069e7b605e12e8afc555",
+          "f30a6a97343ded9c45d86f37421435680031cfd64152069e7b605e12e8afc555",
+          "f30a6a97343ded9c45d86f37421435680031cfd64152069e7b605e12e8afc555",
+          "f30a6a97343ded9c45d86f37421435680031cfd64152069e7b605e12e8afc555",
+          "f30a6a97343ded9c45d86f37421435680031cfd64152069e7b605e12e8afc555"
+        ],
+        "reason": "all ranks agree"
+      },
+      "fresh": {
+        "agrees": true,
+        "distinct": [
+          "f30a6a97343ded9c45d86f37421435680031cfd64152069e7b605e12e8afc555"
+        ],
+        "values": [
+          "f30a6a97343ded9c45d86f37421435680031cfd64152069e7b605e12e8afc555",
+          "f30a6a97343ded9c45d86f37421435680031cfd64152069e7b605e12e8afc555",
+          "f30a6a97343ded9c45d86f37421435680031cfd64152069e7b605e12e8afc555",
+          "f30a6a97343ded9c45d86f37421435680031cfd64152069e7b605e12e8afc555",
+          "f30a6a97343ded9c45d86f37421435680031cfd64152069e7b605e12e8afc555",
+          "f30a6a97343ded9c45d86f37421435680031cfd64152069e7b605e12e8afc555",
+          "f30a6a97343ded9c45d86f37421435680031cfd64152069e7b605e12e8afc555",
+          "f30a6a97343ded9c45d86f37421435680031cfd64152069e7b605e12e8afc555"
+        ],
+        "reason": "all ranks agree"
+      },
+      "verdict": "identical"
+    },
+    {
+      "cell": "the TRAIN OK line (params, steps, checkpoint, rss)",
+      "path": "/result/increment_3_training/ok_line",
+      "stored": "TRAIN OK: 8 ranks x 12,609,536 params, 3 real AdamW steps, rank-sharded data, checkpoint_sha256=f30a6a97343ded9c45d86f37421435680031cfd64152069e7b605e12e8afc555 equal on all 8 ranks; rss_sum=9921 MiB, mem_available_start=13471 MiB end=14026 MiB preflight_required=10576 MiB",
+      "fresh": "TRAIN OK: 8 ranks x 12,609,536 params, 3 real AdamW steps, rank-sharded data, checkpoint_sha256=f30a6a97343ded9c45d86f37421435680031cfd64152069e7b605e12e8afc555 equal on all 8 ranks; rss_sum=9953 MiB, mem_available_start=14512 MiB end=14943 MiB preflight_required=10576 MiB",
+      "verdict": "identical"
+    },
+    {
+      "cell": "d1_latency (modelling choice)",
+      "path": "/d1_latency",
+      "stored": {
+        "marking": "MODELLING CHOICE (not a vendor figure)",
+        "nvlink_us": 1.0,
+        "nic_us": 5.0,
+        "source": {
+          "nic_latency_us": "MODELLING CHOICE, not a vendor figure: derived from the fabric calendar's per-hop alpha for IB/NIC, 5.0 us (epic_cluster/nccl_cost.py FABRICS['ib_400g']). The ConnectX-8 per-hop latency is unsourced; this is a model parameter, not a measurement.",
+          "nvlink_latency_us": "MODELLING CHOICE, not a vendor figure: derived from the fabric calendar's per-hop alpha for NVLink, 1.0 us (epic_cluster/nccl_cost.py FABRICS['nvlink4_h100']). The B300 NVLink per-link latency is unsourced; this is a model parameter, not a measurement."
+        }
+      },
+      "fresh": {
+        "marking": "MODELLING CHOICE (not a vendor figure)",
+        "nvlink_us": 1.0,
+        "nic_us": 5.0,
+        "source": {
+          "nic_latency_us": "MODELLING CHOICE, not a vendor figure: derived from the fabric calendar's per-hop alpha for IB/NIC, 5.0 us (epic_cluster/nccl_cost.py FABRICS['ib_400g']). The ConnectX-8 per-hop latency is unsourced; this is a model parameter, not a measurement.",
+          "nvlink_latency_us": "MODELLING CHOICE, not a vendor figure: derived from the fabric calendar's per-hop alpha for NVLink, 1.0 us (epic_cluster/nccl_cost.py FABRICS['nvlink4_h100']). The B300 NVLink per-link latency is unsourced; this is a model parameter, not a measurement."
+        }
+      },
+      "verdict": "identical"
+    },
+    {
+      "cell": "error_budget",
+      "path": "/error_budget",
+      "stored": {
+        "ram": {
+          "preflight_required_mib": 10576,
+          "this_run_mem_available_start_mib": 13471,
+          "this_run_mem_available_end_mib": 14026,
+          "pi_passing_run_start_mib": 10633,
+          "pi_refusal_start_mib": 10496,
+          "pi_refusal_required_mib": 10576,
+          "statement": "fits on a quiet box with a few hundred MiB of margin; does not fit on a busy one, and the preflight refuses rather than OOM-killing. The PI measured a passing start at 10633 MiB (57 MiB above 10576) and a refusal at 10496 MiB; this capture's start/end are above."
+        },
+        "what_is_real": [
+          "torch float32 forward/backward/AdamW on the host",
+          "gloo all_reduce and DDP gradient averaging",
+          "the 12,609,536-parameter model and its losses/checkpoint bytes"
+        ],
+        "what_is_modelled": [
+          "B300 name/capacity/SM count/UUID/PCI bus ids from D1",
+          "64 virtual devices over 8 OS processes",
+          "per-hop NVLink/NIC latency (fabric-calendar modelling choice)"
+        ],
+        "not_modelled": [
+          "NCCL data path (gpu-sim-7q3w.5)",
+          "NCCL topology XML/IB choice (gpu-sim-s2vc)",
+          "fabric timing (gpu-sim-ae2v)",
+          "SASS execution, real PCIe/NVLink protocol behaviour, hardware errors"
+        ],
+        "a5": {
+          "tolerance": {
+            "absolute": 0.0005,
+            "applies_to": "final mean loss and each parameter"
+          },
+          "final_loss_delta": 1.4901161193847656e-08,
+          "max_abs_param_delta": 0.0003294789930805564
+        }
+      },
+      "fresh": {
+        "ram": {
+          "preflight_required_mib": 10576,
+          "this_run_mem_available_start_mib": 14512,
+          "this_run_mem_available_end_mib": 14943,
+          "pi_passing_run_start_mib": 10633,
+          "pi_refusal_start_mib": 10496,
+          "pi_refusal_required_mib": 10576,
+          "statement": "fits on a quiet box with a few hundred MiB of margin; does not fit on a busy one, and the preflight refuses rather than OOM-killing. The PI measured a passing start at 10633 MiB (57 MiB above 10576) and a refusal at 10496 MiB; this capture's start/end are above."
+        },
+        "what_is_real": [
+          "torch float32 forward/backward/AdamW on the host",
+          "gloo all_reduce and DDP gradient averaging",
+          "the 12,609,536-parameter model and its losses/checkpoint bytes"
+        ],
+        "what_is_modelled": [
+          "B300 name/capacity/SM count/UUID/PCI bus ids from D1",
+          "64 virtual devices over 8 OS processes",
+          "per-hop NVLink/NIC latency (fabric-calendar modelling choice)"
+        ],
+        "not_modelled": [
+          "NCCL data path (gpu-sim-7q3w.5)",
+          "NCCL topology XML/IB choice (gpu-sim-s2vc)",
+          "fabric timing (gpu-sim-ae2v)",
+          "SASS execution, real PCIe/NVLink protocol behaviour, hardware errors"
+        ],
+        "a5": {
+          "tolerance": {
+            "absolute": 0.0005,
+            "applies_to": "final mean loss and each parameter"
+          },
+          "final_loss_delta": 1.4901161193847656e-08,
+          "max_abs_param_delta": 0.0003294789930805564
+        }
+      },
+      "verdict": "identical"
+    },
+    {
+      "cell": "A5 DDP-vs-reference checks",
+      "path": "/result/a5_reference/checks",
+      "stored": {
+        "eight_way_run_ok": true,
+        "eight_checkpoint_hashes_equal": true,
+        "one_way_reference_ran": true,
+        "final_loss_within_tolerance": true,
+        "max_param_delta_within_tolerance": true
+      },
+      "fresh": {
+        "eight_way_run_ok": true,
+        "eight_checkpoint_hashes_equal": true,
+        "one_way_reference_ran": true,
+        "final_loss_within_tolerance": true,
+        "max_param_delta_within_tolerance": true
+      },
+      "verdict": "identical"
+    },
+    {
+      "cell": "the REFUSE control line",
+      "path": "/result/refuse_control/ok_line",
+      "stored": "REFUSE: MemAvailable 10496 MiB < required 10576 MiB (8*1194 + 1024 margin); no rank launched. measured_start=10496 MiB (forced control)",
+      "fresh": "REFUSE: MemAvailable 10496 MiB < required 10576 MiB (8*1194 + 1024 margin); no rank launched. measured_start=10496 MiB (forced control)",
+      "verdict": "identical"
+    },
+    {
+      "cell": "NCCL_DEBUG plugin/ABI lines",
+      "path": "(output.log)",
+      "stored": [],
+      "fresh": [],
+      "verdict": "identical"
+    }
+  ],
+  "moved": [
+    {
+      "path": "/captured_at_utc",
+      "stored": "2026-11-22T22:13:05.976829+00:00",
+      "fresh": "2026-12-12T11:00:52.192813+00:00",
+      "classification": "environment"
+    },
+    {
+      "path": "/error_budget/ram/this_run_mem_available_end_mib",
+      "stored": 14026,
+      "fresh": 14943,
+      "classification": "environment"
+    },
+    {
+      "path": "/error_budget/ram/this_run_mem_available_start_mib",
+      "stored": 13471,
+      "fresh": 14512,
+      "classification": "environment"
+    },
+    {
+      "path": "/result/a5_reference/mem_available_mib_start",
+      "stored": 13522,
+      "fresh": 14880,
+      "classification": "environment"
+    },
+    {
+      "path": "/result/increment_1_concurrent_nodes/mem_available_mib_end",
+      "stored": 13675,
+      "fresh": 14114,
+      "classification": "environment"
+    },
+    {
+      "path": "/result/increment_1_concurrent_nodes/mem_available_mib_start",
+      "stored": 13101,
+      "fresh": 14589,
+      "classification": "environment"
+    },
+    {
+      "path": "/result/increment_1_concurrent_nodes/min_child_mem_available_mib",
+      "stored": 7112,
+      "fresh": 8182,
+      "classification": "environment"
+    },
+    {
+      "path": "/result/increment_1_concurrent_nodes/ok_line",
+      "stored": "CONCURRENT OK: 8 processes device_count=8 name=NVIDIA B300 rss_sum=8999 MiB (budget 9184 MiB) mem_available_start=13101 MiB end=13675 MiB preflight_required=10208 MiB",
+      "fresh": "CONCURRENT OK: 8 processes device_count=8 name=NVIDIA B300 rss_sum=8983 MiB (budget 9184 MiB) mem_available_start=14589 MiB end=14114 MiB preflight_required=10208 MiB",
+      "classification": "host-only (OK line differs only in rss/mem)"
+    },
+    {
+      "path": "/result/increment_1_concurrent_nodes/rss_sum_mib",
+      "stored": 8999,
+      "fresh": 8983,
+      "classification": "environment"
+    },
+    {
+      "path": "/result/increment_2_torch_distributed/mem_available_mib_end",
+      "stored": 12948,
+      "fresh": 14537,
+      "classification": "environment"
+    },
+    {
+      "path": "/result/increment_2_torch_distributed/mem_available_mib_start",
+      "stored": 13431,
+      "fresh": 14144,
+      "classification": "environment"
+    },
+    {
+      "path": "/result/increment_2_torch_distributed/min_child_mem_available_mib",
+      "stored": 10321,
+      "fresh": 11287,
+      "classification": "environment"
+    },
+    {
+      "path": "/result/increment_2_torch_distributed/ok_line",
+      "stored": "DIST OK: 8 ranks x 8 B300, 64 distinct bus ids (0x0b+n*0x20), all_reduce=36.0 on every rank, rss_sum=4728 MiB, mem_available_start=13431 MiB end=12948 MiB preflight_required=5824 MiB",
+      "fresh": "DIST OK: 8 ranks x 8 B300, 64 distinct bus ids (0x0b+n*0x20), all_reduce=36.0 on every rank, rss_sum=4707 MiB, mem_available_start=14144 MiB end=14537 MiB preflight_required=5824 MiB",
+      "classification": "host-only (OK line differs only in rss/mem)"
+    },
+    {
+      "path": "/result/increment_2_torch_distributed/rss_sum_mib",
+      "stored": 4728,
+      "fresh": 4707,
+      "classification": "environment"
+    },
+    {
+      "path": "/result/increment_3_training/mem_available_mib_end",
+      "stored": 14026,
+      "fresh": 14943,
+      "classification": "environment"
+    },
+    {
+      "path": "/result/increment_3_training/mem_available_mib_start",
+      "stored": 13471,
+      "fresh": 14512,
+      "classification": "environment"
+    },
+    {
+      "path": "/result/increment_3_training/min_child_mem_available_mib",
+      "stored": 6685,
+      "fresh": 7687,
+      "classification": "environment"
+    },
+    {
+      "path": "/result/increment_3_training/ok_line",
+      "stored": "TRAIN OK: 8 ranks x 12,609,536 params, 3 real AdamW steps, rank-sharded data, checkpoint_sha256=f30a6a97343ded9c45d86f37421435680031cfd64152069e7b605e12e8afc555 equal on all 8 ranks; rss_sum=9921 MiB, mem_available_start=13471 MiB end=14026 MiB preflight_required=10576 MiB",
+      "fresh": "TRAIN OK: 8 ranks x 12,609,536 params, 3 real AdamW steps, rank-sharded data, checkpoint_sha256=f30a6a97343ded9c45d86f37421435680031cfd64152069e7b605e12e8afc555 equal on all 8 ranks; rss_sum=9953 MiB, mem_available_start=14512 MiB end=14943 MiB preflight_required=10576 MiB",
+      "classification": "host-only (OK line differs only in rss/mem)"
+    },
+    {
+      "path": "/result/increment_3_training/rss_sum_mib",
+      "stored": 9921,
+      "fresh": 9953,
+      "classification": "environment"
+    }
+  ],
+  "compared": {
+    "named": 9,
+    "leaves": 137,
+    "moved": 19,
+    "identical": 118,
+    "host_only_ok_lines": 3,
+    "claim_moved": 0
+  },
+  "claims": {
+    "increments": {
+      "a2_node_isolation": "PASS",
+      "increment_1_concurrent_nodes": "PASS",
+      "increment_2_torch_distributed": "PASS",
+      "increment_3_training": "PASS",
+      "a5_reference": "PASS",
+      "refuse_control": "PASS"
+    },
+    "all_increments_pass": true,
+    "checkpoint_sha256": {
+      "stored": [
+        "f30a6a97343ded9c45d86f37421435680031cfd64152069e7b605e12e8afc555",
+        "f30a6a97343ded9c45d86f37421435680031cfd64152069e7b605e12e8afc555",
+        "f30a6a97343ded9c45d86f37421435680031cfd64152069e7b605e12e8afc555",
+        "f30a6a97343ded9c45d86f37421435680031cfd64152069e7b605e12e8afc555",
+        "f30a6a97343ded9c45d86f37421435680031cfd64152069e7b605e12e8afc555",
+        "f30a6a97343ded9c45d86f37421435680031cfd64152069e7b605e12e8afc555",
+        "f30a6a97343ded9c45d86f37421435680031cfd64152069e7b605e12e8afc555",
+        "f30a6a97343ded9c45d86f37421435680031cfd64152069e7b605e12e8afc555"
+      ],
+      "fresh": [
+        "f30a6a97343ded9c45d86f37421435680031cfd64152069e7b605e12e8afc555",
+        "f30a6a97343ded9c45d86f37421435680031cfd64152069e7b605e12e8afc555",
+        "f30a6a97343ded9c45d86f37421435680031cfd64152069e7b605e12e8afc555",
+        "f30a6a97343ded9c45d86f37421435680031cfd64152069e7b605e12e8afc555",
+        "f30a6a97343ded9c45d86f37421435680031cfd64152069e7b605e12e8afc555",
+        "f30a6a97343ded9c45d86f37421435680031cfd64152069e7b605e12e8afc555",
+        "f30a6a97343ded9c45d86f37421435680031cfd64152069e7b605e12e8afc555",
+        "f30a6a97343ded9c45d86f37421435680031cfd64152069e7b605e12e8afc555"
+      ]
+    },
+    "checkpoint_agree": true,
+    "d1_latency": {
+      "marking": "MODELLING CHOICE (not a vendor figure)",
+      "nvlink_us": 1.0,
+      "nic_us": 5.0,
+      "source": {
+        "nic_latency_us": "MODELLING CHOICE, not a vendor figure: derived from the fabric calendar's per-hop alpha for IB/NIC, 5.0 us (epic_cluster/nccl_cost.py FABRICS['ib_400g']). The ConnectX-8 per-hop latency is unsourced; this is a model parameter, not a measurement.",
+        "nvlink_latency_us": "MODELLING CHOICE, not a vendor figure: derived from the fabric calendar's per-hop alpha for NVLink, 1.0 us (epic_cluster/nccl_cost.py FABRICS['nvlink4_h100']). The B300 NVLink per-link latency is unsourced; this is a model parameter, not a measurement."
+      }
+    },
+    "distinct_bus_ids": 10
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "command": ["bash", "run.sh", "--measure"],
+  "gpu": false,
+  "wall_bound_s": 120,
+  "outputs": ["metrics.json"],
+  "note": "The delta record is a function of two COMMITTED records: the stored 7q3w.4 record pinned by sha256 in old-record.json (read out of git at that rev, never from a copy), and the fresh 7q3w.4 record this branch re-measured. No host clock, memory value or wall time enters it, so the declared command reproduces metrics.json byte-for-byte; it refuses when a CLAIM moved, when an increment is not PASS, or when job.json's identity disagrees with the record. The mode also cross-checks that the 7q3w.4 record itself is reproducible from its committed transcript (capture.py --rebuild) and runs the three negative controls."
+}

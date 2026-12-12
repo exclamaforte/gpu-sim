@@ -12,6 +12,22 @@ sequential shell: increment 1's peak would otherwise lower MemAvailable below
 increment 3's floor before increment 3 starts.  The probes still re-check their
 own floor; a refusal (rc=2) is retried after the memory wait, and every attempt
 is visible in output.log.
+
+TWO MODES (jg22):
+
+* the default mode above -- run the measurement and write output.log, job.json
+  and metrics.json from the runs;
+* `--rebuild` -- re-emit metrics.json from the COMMITTED output.log and
+  job.json, with the ASSERTIONS that make it fail (five PASS increments, a PASS
+  REFUSE control, and job.json's per-increment attempts must be the ATTEMPT
+  lines the transcript carries).  This is the artifact's measuring mode
+  (measure.json): the record is a function of the transcript and the run
+  identity, so the committed bytes are reproducible at the tip without asking
+  a loaded two-CPU box to fit 10.6 GiB again.
+
+The generator also writes the tree as `<tree>` rather than as a prunable
+worktree path (gfs7m): a record that names `.lab/wt/<id>/` cannot be copied
+into another bead's artifact and cannot survive the land's prune.
 """
 import json
 import re
@@ -140,79 +156,45 @@ def increment_entry(section, token):
     return entry
 
 
-def main():
-    started = datetime.now(timezone.utc).isoformat()
-    cpu_runs = []
-    with open(OUT, "w") as log:
-        for number, label, required, token in INCREMENTS:
-            print(f"=== increment {number}: {label} ===", file=log, flush=True)
-            attempts = 0
-            before = after = None
-            rc = None
-            elapsed = 0.0
-            while attempts < MAX_ATTEMPTS:
-                attempts += 1
-                try:
-                    before = wait_for(required, label, log)
-                except TimeoutError as exc:
-                    print(f"TIMEOUT {exc}", file=log, flush=True)
-                    rc = 2
-                    break
-                t0 = time.monotonic()
-                rc = subprocess.run(
-                    ["bash", str(RUN_SH), str(number)],
-                    cwd=str(ROOT),
-                    stdout=log,
-                    stderr=subprocess.STDOUT,
-                    text=True,
-                ).returncode
-                elapsed += time.monotonic() - t0
-                after = mem_available_mib()
-                print(
-                    f"ATTEMPT {number}.{attempts}: rc={rc} "
-                    f"MemAvailable {before} -> {after} MiB",
-                    file=log,
-                    flush=True,
-                )
-                if rc == 0:
-                    break
-                if rc != 2:
-                    break
-                print(
-                    f"RETRY {label}: preflight refused (rc=2); waiting for memory",
-                    file=log,
-                    flush=True,
-                )
-            cpu_runs.append({
-                "command": f"bash experiments/gpu-sim-7q3w.4/run.sh {number}",
-                "exit_code": rc,
-                "log": "experiments/gpu-sim-7q3w.4/output.log",
-                "what": label,
-                "wall_s": round(elapsed, 1),
-                "attempts": attempts,
-                "preflight_required_mib": required,
-                "mem_available_mib_before": before,
-                "mem_available_mib_after": after,
-            })
-            print("", file=log, flush=True)
-        # A refusal is evidence, not a failed increment: force the PI's measured
-        # 10496 MiB start through the same preflight and record the line.
-        print("=== increment 5: REFUSE control (10496 < 10576) ===", file=log, flush=True)
-        refuse_before = mem_available_mib()
-        refuse_rc = subprocess.run(
-            ["bash", str(RUN_SH), "5"],
-            cwd=str(ROOT),
-            stdout=log,
-            stderr=subprocess.STDOUT,
-            text=True,
-        ).returncode
-        print(
-            f"REFUSE CONTROL: rc={refuse_rc} MemAvailable_now={refuse_before} MiB",
-            file=log,
-            flush=True,
-        )
+def scrub_log():
+    """gfs7m: write the tree as a TOKEN, never as a prunable worktree path.
 
+    The probes print absolute paths (the checkpoint directory, the spec they
+    built from).  A record committed with `.lab/wt/<id>/` in it fails the
+    gate's prunable-citation check the moment it is copied into another bead's
+    directory, and the land prunes that tree -- so the generator writes
+    `<tree>` where the path was.  Deterministic: the same code and inputs
+    produce the same token, and no other word of the run moves.
+    """
     text = OUT.read_text()
+    roots = [str(ROOT)]
+    try:
+        common = subprocess.run(
+            ["git", "-C", str(ROOT), "rev-parse", "--path-format=absolute",
+             "--git-common-dir"],
+            capture_output=True, text=True, timeout=60).stdout.strip()
+        if common.endswith("/.git"):
+            roots.append(common[:-len("/.git")])
+    except OSError:
+        pass
+    scrubbed = text
+    for root in sorted(set(roots), key=len, reverse=True):
+        scrubbed = scrubbed.replace(root, "<tree>")
+    if scrubbed != text:
+        OUT.write_text(scrubbed)
+
+
+def build_metrics(text, captured_at_utc, refuse_rc):
+    """The record, as a function of the transcript and the run identity.
+
+    jg22: `--rebuild` calls this with the committed output.log and job.json, so
+    the committed metrics.json must be byte-identical to a rebuild.  Every
+    number in it comes from these bytes (the probes' own JSON blocks and OK
+    lines), never from a hand edit.  The capture path and the rebuild path
+    share ONE generator: a second copy could drift and only a byte diff would
+    show it.
+    """
+    started = captured_at_utc
     sections = split_sections(text)
     result = {
         "a2_node_isolation": increment_entry(sections.get(0, ""), "A2 OK"),
@@ -330,6 +312,85 @@ def main():
         "d4": "probe_training.py + probe_reference.py + run.sh + capture.py, as above; this is the model/launcher pair, not a claim of GPU kernels.",
     }
 
+    return metrics, result, refuse_line
+
+
+def measure():
+    started = datetime.now(timezone.utc).isoformat()
+    cpu_runs = []
+    with open(OUT, "w") as log:
+        for number, label, required, token in INCREMENTS:
+            print(f"=== increment {number}: {label} ===", file=log, flush=True)
+            attempts = 0
+            before = after = None
+            rc = None
+            elapsed = 0.0
+            while attempts < MAX_ATTEMPTS:
+                attempts += 1
+                try:
+                    before = wait_for(required, label, log)
+                except TimeoutError as exc:
+                    print(f"TIMEOUT {exc}", file=log, flush=True)
+                    rc = 2
+                    break
+                t0 = time.monotonic()
+                rc = subprocess.run(
+                    ["bash", str(RUN_SH), str(number)],
+                    cwd=str(ROOT),
+                    stdout=log,
+                    stderr=subprocess.STDOUT,
+                    text=True,
+                ).returncode
+                elapsed += time.monotonic() - t0
+                after = mem_available_mib()
+                print(
+                    f"ATTEMPT {number}.{attempts}: rc={rc} "
+                    f"MemAvailable {before} -> {after} MiB",
+                    file=log,
+                    flush=True,
+                )
+                if rc == 0:
+                    break
+                if rc != 2:
+                    break
+                print(
+                    f"RETRY {label}: preflight refused (rc=2); waiting for memory",
+                    file=log,
+                    flush=True,
+                )
+            cpu_runs.append({
+                "command": f"bash experiments/gpu-sim-7q3w.4/run.sh {number}",
+                "exit_code": rc,
+                "log": "experiments/gpu-sim-7q3w.4/output.log",
+                "what": label,
+                "wall_s": round(elapsed, 1),
+                "attempts": attempts,
+                "preflight_required_mib": required,
+                "mem_available_mib_before": before,
+                "mem_available_mib_after": after,
+            })
+            print("", file=log, flush=True)
+        # A refusal is evidence, not a failed increment: force the PI's measured
+        # 10496 MiB start through the same preflight and record the line.
+        print("=== increment 5: REFUSE control (10496 < 10576) ===", file=log, flush=True)
+        refuse_before = mem_available_mib()
+        refuse_rc = subprocess.run(
+            ["bash", str(RUN_SH), "5"],
+            cwd=str(ROOT),
+            stdout=log,
+            stderr=subprocess.STDOUT,
+            text=True,
+        ).returncode
+        print(
+            f"REFUSE CONTROL: rc={refuse_rc} MemAvailable_now={refuse_before} MiB",
+            file=log,
+            flush=True,
+        )
+
+    scrub_log()
+    text = OUT.read_text()
+    metrics, result, refuse_line = build_metrics(text, started, refuse_rc)
+
     job = {
         "bead": "gpu-sim-7q3w.4",
         # jg22: a CPU-only capture has no gpqueue job id (ts_jobs is the
@@ -371,6 +432,78 @@ def main():
         "increments": {k: v["verdict"] for k, v in result.items()},
     }, indent=2))
     return 0 if all(r["exit_code"] == 0 for r in cpu_runs) else 1
+
+
+def rebuild(argv):
+    """Re-emit metrics.json from the committed output.log + job.json.
+
+    The measuring mode declared in measure.json.  It CAN fail: the transcript
+    must parse into five PASS increments and a PASS REFUSE control, and
+    job.json's per-increment attempts (exit code and MemAvailable before/after)
+    must be the ATTEMPT lines the transcript carries.  A record whose numbers do
+    not come from this transcript therefore fails here, and the committed bytes
+    are what the gate compares against.
+    """
+    out = METRICS
+    if "--out" in argv:
+        out = Path(argv[argv.index("--out") + 1])
+    problems = []
+    try:
+        job = json.loads(JOB.read_text())
+        text = OUT.read_text()
+    except (OSError, json.JSONDecodeError) as exc:
+        print("REBUILD FAIL: cannot read %s/output.log: %s" % (JOB, exc))
+        return 1
+    if job.get("bead") != "gpu-sim-7q3w.4":
+        problems.append("job.json bead is %r, not gpu-sim-7q3w.4" % job.get("bead"))
+    started = job.get("captured_at_utc")
+    if not started:
+        problems.append("job.json has no captured_at_utc: no run identity to reproduce")
+    cpu_runs = job.get("cpu_runs") or []
+    if len(cpu_runs) != len(INCREMENTS):
+        problems.append("job.json has %d cpu_runs, output.log has %d increments"
+                        % (len(cpu_runs), len(INCREMENTS)))
+    for idx, run in enumerate(cpu_runs):
+        try:
+            want = ("ATTEMPT %d.%d: rc=%d MemAvailable %d -> %d MiB"
+                    % (idx, run["attempts"], run["exit_code"],
+                       run["mem_available_mib_before"],
+                       run["mem_available_mib_after"]))
+        except (KeyError, TypeError):
+            problems.append("job.json cpu_runs[%d] lacks its attempt fields" % idx)
+            continue
+        if want not in text:
+            problems.append("job.json's cpu_runs[%d] (%r) is not in output.log"
+                            % (idx, want))
+    refuse_rc = (job.get("refuse_control") or {}).get("exit_code")
+    metrics, result, refuse_line = build_metrics(text, started, refuse_rc)
+    bad = {k: v["verdict"] for k, v in result.items() if v["verdict"] != "PASS"}
+    if bad:
+        problems.append("increment verdicts are not PASS: %s" % bad)
+    if metrics["result"]["refuse_control"]["verdict"] != "PASS":
+        problems.append("the REFUSE control does not parse as PASS")
+    if (job.get("refuse_control") or {}).get("ok_line") != refuse_line:
+        problems.append("job.json's refuse ok_line differs from output.log's")
+    if problems:
+        for problem in problems:
+            print("REBUILD FAIL: %s" % problem)
+        return 1
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(metrics, indent=2) + "\n")
+    print(json.dumps({
+        "rebuild": "ok",
+        "out": str(out),
+        "captured_at_utc": started,
+        "increments": {k: v["verdict"] for k, v in result.items()},
+    }, indent=2))
+    return 0
+
+
+def main(argv=None):
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if "--rebuild" in argv:
+        return rebuild(argv)
+    return measure()
 
 
 if __name__ == "__main__":

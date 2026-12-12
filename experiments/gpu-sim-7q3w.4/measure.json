@@ -1,0 +1,7 @@
+{
+  "command": ["bash", "run.sh", "--measure"],
+  "gpu": false,
+  "wall_bound_s": 120,
+  "outputs": ["metrics.json"],
+  "note": "jg22 re-measured this record on main 1b4f1f80 and found it could not be reproduced by a re-capture: metrics.json carried the run's own host observations (captured_at_utc, MemAvailable, RSS) and the OK lines embed them, so a second capture could never be byte-identical. The measuring mode is therefore the RECORD's generator over the RECORD's own live artifacts: capture.py --rebuild re-derives metrics.json from the committed output.log (the probes' JSON blocks and OK lines) and job.json (the run identity), and FAILS when the transcript does not parse into five PASS increments plus a PASS REFUSE control, or when job.json's ATTEMPT lines are not in the transcript. A hand-edited record and a transcript/identity disagreement are both refused; the full five-increment capture (the default mode) remains the way to produce a NEW record."
+}
