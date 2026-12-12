@@ -89,6 +89,43 @@ def snapshot(log, why, prev):
     log.write("--- lab/pytest/reap/clean processes (%d) ---\n" % len(labprocs))
     for line in labprocs[:150]:
         log.write(line + "\n")
+    # y1e0 rework: EVERY process, not only the lab-ish ones. A deleter that is
+    # 'rm -rf' or a short python/teardown lives for a fraction of a second, so
+    # the filter above can miss it entirely even when the 0.5s sample lands on
+    # it. Print all cmdlines (truncated), with ppid, so the actor and its
+    # parent chain are in the record. fds are scanned too: an open fd under the
+    # root names a process holding it even when its env/cwd do not.
+    allprocs = []
+    fdrefs = []
+    for pid in pids:
+        if pid == os.getpid():
+            continue
+        cl = cmdline(pid)
+        if not cl:
+            continue
+        try:
+            with open("/proc/%d/stat" % pid) as fh:
+                stat = fh.read()
+            ppid = stat[stat.rfind(")") + 2:].split()[1]
+        except OSError:
+            ppid = "?"
+        allprocs.append("ALL pid=%d ppid=%s cmd=%s" % (pid, ppid, cl[:220]))
+        try:
+            for fd in os.listdir("/proc/%d/fd" % pid):
+                try:
+                    tgt = os.readlink("/proc/%d/fd/%s" % (pid, fd))
+                except OSError:
+                    continue
+                if ROOT in tgt:
+                    fdrefs.append("FD pid=%d %s -> %s" % (pid, fd, tgt[:200]))
+        except OSError:
+            continue
+    log.write("--- ALL processes (%d) ---\n" % len(allprocs))
+    for line in allprocs[:400]:
+        log.write(line + "\n")
+    log.write("--- open fds under %s (%d) ---\n" % (ROOT, len(fdrefs)))
+    for line in fdrefs[:80]:
+        log.write(line + "\n")
     try:
         entries = []
         for name in sorted(os.listdir("/var/tmp")):
