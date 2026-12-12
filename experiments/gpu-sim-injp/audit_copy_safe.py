@@ -60,13 +60,13 @@ EXCLUSIONS = {
     # --- the record embeds the TREE's own state, so it cannot reproduce on a branch
     # that adds tests or lands anything (the stage is diff-scoped: it only bites when
     # that record itself changes, which is why none of these blocked their own landing).
-    "gpu-sim-9hvm": ("not what this tree measures", "its record carries git_head/srcs_sha of the tree it was measured on", "gpu-sim-uei5"),
-    "gpu-sim-o4ke": ("not what this tree measures", "its record carries git_head of the tree it was measured on", "gpu-sim-uei5"),
+    "gpu-sim-9hvm": ("no visible GPU", "its provenance gate REFUSES a dirty tree, and the audit's own transcript (plus the checker's scratch copy) is a dirty path; on a clean tree it proceeds and then reports a stale git_head/srcs_sha record (measured in this audit's first full run: STALE, git_head)", "gpu-sim-uei5"),
+    "gpu-sim-o4ke": ("the tree is dirty", "it refuses a dirty tree, and the CHECKER'S OWN scratch copy (experiments/.c55k-*) is untracked, so the stage that runs it makes the tree dirty; on a clean tree it reports a stale git_head record (measured in this audit's first full run: STALE, git_head)", "gpu-sim-uei5"),
     "gpu-sim-y9or": ("not what this tree measures", "its record carries git_head of the tree it was measured on", "gpu-sim-uei5"),
     "gpu-sim-hyhk": ("not what this tree measures", "its record counts the project's TESTS (17 when measured), so any branch that adds a test moves it", "gpu-sim-uei5"),
     "gpu-sim-qf7c": ("not what this tree measures", "its record counts the project's TESTS, so any branch that adds a test moves it", "gpu-sim-uei5"),
     "gpu-sim-yesa": ("not what this tree measures", "its record counts the project's TESTS, so any branch that adds a test moves it", "gpu-sim-uei5"),
-    "gpu-sim-kk5b": ("not what this tree measures", "its record counts every mutation registry row in the tree (214 when measured)", "gpu-sim-uei5"),
+    "gpu-sim-kk5b": ("MEASUREMENT FAILED for replay_plant_bit", "its measuring mode replays a plant and asserts the restored-clean bit; that replay fails from a copy (measured here), and on a clean tree the record is stale anyway (214 registry rows vs the tree, measured in the first full run)", "gpu-sim-uei5"),
     "gpu-sim-yq4z": ("not what this tree measures", "its record counts shards on disk in the tree", "gpu-sim-uei5"),
     "gpu-sim-21no": ("not what this tree measures", "its record cites a value CALLED from another artifact's module, which the tree has since changed", "gpu-sim-uei5"),
     "gpu-sim-a71c": ("not what this tree measures", "its record embeds the checker's per-arm rc, and the arms' verdicts changed after it landed", "gpu-sim-uei5"),

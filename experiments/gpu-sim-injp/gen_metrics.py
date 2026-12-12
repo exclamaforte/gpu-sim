@@ -24,7 +24,7 @@ EXP = Path(__file__).resolve().parent
 OUT = EXP / "output.log"
 METRICS = EXP / "metrics.json"
 
-ROW = re.compile(r"^(PASS|FAIL|SKIP|STALE|COPY-UNSAFE)\s+(\S+)\s+(.*)$")
+ROW = re.compile(r"^(PASS|FAIL|SKIP|STALE|COPY-UNSAFE|EXCLUDED)\s+(\S+)\s+(.*)$")
 AUDITED = re.compile(
     r"^AUDITED (\d+) artifact\(s\) with a measure\.json: (\d+) PASS, (\d+) FAIL, "
     r"(\d+) SKIP, (\d+) STALE, (\d+) COPY-UNSAFE, (\d+) EXCLUDED$")
