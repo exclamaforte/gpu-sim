@@ -138,7 +138,6 @@ def acceptance(doc):
 
 
 def record(doc):
-    before = doc["record_sha256_before"]
     cases = []
     for name in ("recorded", "postfix"):
         c = doc["cases"][name]
