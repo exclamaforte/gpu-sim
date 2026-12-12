@@ -73,5 +73,9 @@
       "cudart_count": 8
     },
     "why": "same probe, same command, the queue's CUDA_VISIBLE_DEVICES mask left in place: torch and NVML see the 1 assigned device while the shim's cudart override still reports 8. Recorded so a future reader cannot mistake the mask for a wiring regression."
+  },
+  "demo_control_job": {
+    "job_id": "20261212t145235-096cfe73",
+    "what": "the NCCL demo control (experiments/gpu-sim-7q3w.5/run.sh) re-run because ox7m changes probe_vdev.py, one of the control's digest inputs; exit 0, 18 asserts ok, numerics exact. Its record is experiments/gpu-sim-7q3w.5/control_record.json."
   }
 }

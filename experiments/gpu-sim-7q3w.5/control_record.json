@@ -1,16 +1,17 @@
 {
   "bead": "gpu-sim-tbc7",
-  "job_id": "20261204t054832-6f30023f",
-  "commit": "90598b18",
-  "date": "2026-12-04",
+  "job_id": "20261212t145235-096cfe73",
+  "commit": "6e9e002d",
+  "date": "2026-12-12",
   "verdict": "NUMERICS RUN OK: exact 2-rank allreduce through genuine NCCL on the modelled IB wire",
-  "note": "the demo pair's FIX-TIP arm: 18 asserts ok, exit 0, bad=0; the pre-fix arm at main dee7293a segfaults (job 20261204t054832-dc51d0dc)",
-  "inputs_digest": "bd4c29ff55003b2884082be97a27ae3f05ae7ecc2569ff9561c49fb40c96d03d",
+  "note": "re-run for gpu-sim-ox7m (probe_vdev.py adopted VDEV_VIEW_NODE, which changes this control's input digest). 18 asserts ok, exit 0, bad=0, with this arm still setting only VDEV_NODE -- its per-rank assertions read numerics/bytes and its only device read is cudaGetDeviceCount for CHECK(ndev >= 1) (nccl_numerics.c:122-126), so the whole-cluster view is harmless here; the ox7m guard keeps any future per-node consumer from silently taking it.",
+  "inputs_digest": "23ee2aa53ba383ec287e3b991fac89e5714165e3e8f85cc7cab44fbda03a493f",
   "per_input": {
-    "experiments/gpu-sim-7q3w.4/probe_vdev.py": "cc5fc7c96422505fa0dc169941c51973fe77de89fe4428172a9f4ebf6ae7bec0",
+    "experiments/gpu-sim-7q3w.4/probe_vdev.py": "d6d0922b6350a15f4b1902b6121eae76a31e3ffb12e3974054540577b61cda6d",
     "experiments/gpu-sim-7q3w.4/shim/vdev.c": "d50cbb2cdeaf82bc04504d6ae27c149cd0921c41b1455e068cc1906d627120e2",
     "experiments/gpu-sim-7q3w.4/shim/cudart.c": "028da107a03580e568ec05ffcbefdccf7bef397fc75bf56fe088326b0374c77f",
     "experiments/gpu-sim-7q3w.5/run.sh": "fd06b4d3799b7425d7285993b12bf311d745fa30bf10d0f5bca116bde338c037",
     "experiments/gpu-sim-7q3w.5/nccl_numerics.c": "ecfb9f44262a962beabf5baf87acca6d8853623035515aaaecab76f12b2dddc5"
-  }
+  },
+  "rerun_for": "gpu-sim-ox7m"
 }
