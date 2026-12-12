@@ -52,3 +52,18 @@ $ python3 -m pytest -q tests/test_ae2v_negative_result.py
 
 How the gate's staleness stage should treat a pinned historical record is
 `gpu-sim-a71c`; no `measure.json` knob was added here.
+
+## Bound so the fix cannot rot
+
+`tests/test_yc8k_postfix.py` drives the checker with run sets built from the landed
+record itself (its `runs` and `d1`): the recorded numbers must take the ordinary
+path, a run set whose enforced numbers moved 2% (what a post-fix tree produces)
+must be reported POST-FIX with rc=0 and no invented problems, and naming the
+landed record as `--out` must leave its bytes untouched. Every test compares the
+record's sha256 before/after.
+
+The mutation `scripts/fs2y_mutations.d/yc8k_postfix_red_exit.py` puts the retired
+behaviour back -- a post-fix tree exits nonzero, and `--out` naming the record
+returns nonzero instead of refusing to rewrite it -- and the two post-fix tests
+then FAIL by assertion (the control still passes, which is the point). Ledger row:
+`yc8k_postfix_reported`.
