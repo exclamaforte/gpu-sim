@@ -16,6 +16,13 @@ ART="$PWD/experiments/gpu-sim-7q3w.6"
 mkdir -p "$PWD/.lab/tmp/c55k"
 fail() { echo "C55K FAIL: $*" >&2; exit 1; }
 
+# gpu-sim-89mu: the daemon/caller TMPDIR may be INSIDE a work tree (conftest
+# refuses that), so use the scratch base gate_tmpdir.py proves outside every
+# work tree and remove it on exit -- the replay must work under the gate's env.
+SCRATCH="$(python3 scripts/gate_tmpdir.py)" || fail "no TMPDIR outside every work tree"
+export TMPDIR="$SCRATCH" TEMP="$SCRATCH" TMP="$SCRATCH"
+trap 'rm -rf "$SCRATCH"' EXIT
+
 python3 -m pytest -q tests/test_c55k_checker_does_not_mutate.py 2>&1 | tail -1 \
     | sed 's/ in [0-9.]*s$//' | sed 's/^/test_c55k: /'
 python3 -m pytest -q tests/test_96l8_metrics_staleness.py 2>&1 | tail -1 \

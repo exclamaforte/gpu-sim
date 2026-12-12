@@ -104,8 +104,18 @@ def record_reason(name):
 
 def _trunk(root):
     try:
+        # gpu-sim-c55k: do NOT let an inherited relative PYTHONPYCACHEPREFIX create
+        # .lab/tmp/pycache inside the tree being inspected: resolve_trunk.py runs with
+        # cwd=root, so the checker itself would dirty a clean --root tree before any
+        # check runs (measured under the gate's tests.command, PYTHONPYCACHEPREFIX=
+        # .lab/tmp/pycache: tests/test_c55k asserted 'the check dirtied the tree it
+        # inspected: ?? .lab/'). Bytecode writing is unnecessary here.
+        env = dict(os.environ)
+        env.pop("PYTHONPYCACHEPREFIX", None)
+        env["PYTHONDONTWRITEBYTECODE"] = "1"
         out = subprocess.run([sys.executable, str(root / "scripts" / "resolve_trunk.py")],
-                             capture_output=True, text=True, cwd=str(root), timeout=60)
+                             capture_output=True, text=True, cwd=str(root), timeout=60,
+                             env=env)
         name = out.stdout.strip().splitlines()[-1].strip() if out.stdout.strip() else ""
     except Exception:                                   # noqa: BLE001 - fall back, never crash
         name = ""
@@ -740,7 +750,9 @@ def check(root, exp, verbose=False, base=None, changed_records=None):
         want = committed_outputs.get(out)
         if after_out is None or want is None or after_out == want:
             continue
-        if out == "metrics.json" and not same:
+        if out == "metrics.json":
+            if same:
+                continue
             before_lines = want.decode("utf-8", "replace").splitlines()
             after_lines = after_out.decode("utf-8", "replace").splitlines()
             diffs = [l for l in after_lines if l not in before_lines][:6]

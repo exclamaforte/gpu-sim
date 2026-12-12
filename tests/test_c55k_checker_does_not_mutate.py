@@ -18,6 +18,7 @@ check passes, a declared output that the command does not produce is still a nam
 command that names a repo-root-relative path is refused by name instead of dying as 'exited 2'.
 """
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -56,8 +57,12 @@ def _repo(tmp_path, committed, working=None, extra_measure=None, gen=GEN):
 
 
 def _check(root, art):
+    # The gate's tests.command sets a RELATIVE PYTHONPYCACHEPREFIX=.lab/tmp/pycache;
+    # run the checker under that shape so a helper that inherits it cannot create a
+    # bytecode cache inside the inspected tree without failing the cleanliness arm.
+    env = dict(os.environ, PYTHONPYCACHEPREFIX=".lab/tmp/pycache")
     run = subprocess.run([sys.executable, str(SCRIPT), "--root", str(root), str(art)],
-                         capture_output=True, text=True, timeout=300)
+                         capture_output=True, text=True, timeout=300, env=env)
     return run.returncode, run.stdout + run.stderr
 
 
@@ -74,6 +79,13 @@ def test_a_failing_check_leaves_the_regenerated_bytes_on_disk(tmp_path):
         "with the committed ones, which is what made a commit-after-check carry the old record")
     # and the failure must say the tree was not modified, so an operator knows a commit is safe
     assert "was NOT modified" in out, out
+    # Acceptance (b): a commit made immediately after the FAILING check carries the REGENERATED
+    # bytes, not the old record the pre-fix checker used to restore over them.
+    _git(root, "add", "experiments/art/metrics.json")
+    _git(root, "commit", "-qm", "commit immediately after the failing check")
+    committed_now = _git(root, "show", "HEAD:experiments/art/metrics.json").stdout
+    assert committed_now == "fresh\n", (
+        "the commit after a failing check carried the OLD record: %r" % committed_now)
 
 
 def test_a_passing_check_leaves_the_tree_byte_identical_and_clean(tmp_path):
@@ -85,6 +97,8 @@ def test_a_passing_check_leaves_the_tree_byte_identical_and_clean(tmp_path):
     assert (art / "metrics.json").read_bytes() == before
     status = _git(root, "status", "--porcelain").stdout.strip()
     assert status == "", "the check dirtied the tree it inspected: %r" % status
+    assert not (root / ".lab").exists(), (
+        "the checker left a .lab/ bytecode cache inside the inspected repo")
 
 
 def test_the_scratch_copy_is_cleaned_up(tmp_path):

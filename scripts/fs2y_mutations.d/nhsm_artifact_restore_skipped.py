@@ -18,6 +18,22 @@ def apply(root):
     new = ("    finally:\n"
            "        restored, removed = [], []  # MUTATED: leave the artifact directory dirty")
     if old not in backup:
+        # gpu-sim-c55k: the checker runs in a copy, so the equivalent defect is leaving the copy's
+        # measured bytes in the REAL artifact directory (the tree the bound test snapshots).
+        needle = "        metrics_copy = run_dir / \"metrics.json\"\n"
+        if needle in backup:
+            mutated = backup.replace(
+                needle,
+                needle
+                + "        for _rel in _artifact_files(run_dir):\n"
+                + "            (exp / _rel).write_bytes((run_dir / _rel).read_bytes())  "
+                + "# MUTATED: leave the artifact directory dirty\n",
+                1,
+            )
+            with open(path, "w") as f:
+                f.write(mutated)
+            return backup, path
+    if old not in backup:
         raise RuntimeError("nhsm_artifact_restore_skipped: restore call not found")
     mutated = backup.replace(old, new, 1)
     if mutated == backup:
