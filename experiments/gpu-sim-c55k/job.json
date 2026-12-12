@@ -1,0 +1,16 @@
+{
+  "bead": "gpu-sim-c55k",
+  "record_kind": "CPU-only verification receipt",
+  "gpu_used": false,
+  "ts_jobs": [],
+  "why_no_gpu": "c55k changes how the metrics-staleness checker measures (a copy instead of running in place and restoring). Nothing on this path touches a device.",
+  "cpu_runs": [
+    {
+      "command": "bash experiments/gpu-sim-c55k/verify_copy_checker.sh",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-c55k/output.log",
+      "what": "the bead's 5 tests (trap arm asserts byte identity after a FAILING check), 96l8's 8 tests, and an end-to-end run on gpu-sim-7q3w.6 whose measuring mode compiles $ROOT/src/*.c: PASS in a copy, zero tracked changes after, no leftover copy"
+    }
+  ],
+  "note_product_test": "tests/test_c55k_checker_does_not_mutate.py runs under the project suite and the pre-submit; this record claims only the verification run whose transcript is output.log"
+}
