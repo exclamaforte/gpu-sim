@@ -48,15 +48,67 @@ usage() {
     exit 2
 }
 
-# Quota preflight (gpu-sim-u6j5): refuse if the log/target dir has < 1 GiB free.
+# Headroom preflight (gpu-sim-u6j5 + gpu-sim-lx7h): refuse if the log/target dir
+# has < 1 GiB of DATA free, or if the filesystem's btrfs METADATA is in the band
+# where rename() dies.
+#
+# WHY BOTH QUANTITIES (gpu-sim-lx7h, measured 2026-12-07T05:10Z on this box):
+# df's `$4` is the DATA profile and cannot see a full metadata block group. At the
+# moment the filesystem's writes were BLOCKING, df read 149 GiB available
+# (156,324,536 KiB) while metadata was 96.80% used (519-525 MiB free) and 16-17
+# processes sat in D state, the lab daemon blocked 4.2h. A run started under that
+# reading does not fail fast -- it hangs on its own log write, which reads like a
+# hung job rather than a refused one.
+#
+# THE METADATA FLOOR IS MEASURED, NOT GUESSED HERE. scripts/check_fs_headroom.py
+# owns the metadata math and the floor: 0.512 GiB free metadata was the measured
+# rename() failure point and the lab suite's peak is 0.542 GiB, so free minus
+# peak must stay above the failure point (>= 1.054 GiB; the checker uses 1.05
+# GiB -- gpu-sim-cywp2/36ug). That checker is already a hard gate stage, so the
+# GPU lane and the gate agree on the same measured number instead of defining a
+# second one.
+#
+# BOTH numbers are printed on every refusal, because the remedies differ: data
+# means "use a project-local dir, not /tmp"; metadata means user-space reclaim is
+# measurably insufficient (gpu-sim-z8ux) and the fix needs root (balance/usage).
 gpu_run_preflight() {
     local dir="${1:-.}"
-    local avail_kb
+    local avail_kb headroom hout hline hrc data_ok=1 meta_ok=1
     avail_kb=$(df -kP "$dir" 2>/dev/null | awk 'NR==2{print $4}')
-    if [[ -z "$avail_kb" || "$avail_kb" -lt 1048576 ]]; then
-        echo "gpu_run: refusing to start: less than 1 GiB free in $dir (avail=${avail_kb:-unknown} KiB). Use a project-local dir, not /tmp." >&2
+    # Fail closed on an unreadable/unknown df reading too: "could not measure"
+    # is not evidence of 1 GiB of free data.
+    if [[ ! "${avail_kb:-}" =~ ^[0-9]+$ ]] || [ "$avail_kb" -lt 1048576 ]; then
+        data_ok=0
+    fi
+    # Resolve the checker from THIS script's directory (the o4ke lesson: a
+    # preflight that cannot be RUN is not a full filesystem, so that case is
+    # named separately below).
+    headroom="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/check_fs_headroom.py"
+    hout=$(python3 "$headroom" --path "$dir" 2>&1)
+    hrc=$?
+    hline=$(printf '%s\n' "$hout" | head -n 1)
+    [ -n "$hline" ] || hline="(no output from check_fs_headroom.py)"
+    if [ "$hrc" -eq 1 ]; then
+        meta_ok=0
+    elif [ "$hrc" -ne 0 ]; then
+        echo "gpu_run: refusing to start: the btrfs metadata preflight could not run ($headroom exited $hrc from $(pwd)); a preflight that cannot run is not headroom." >&2
+        echo "  data profile    : avail=${avail_kb:-unknown} KiB (floor 1048576 KiB) -> $([ "$data_ok" -eq 1 ] && echo ok || echo TRIPPED)" >&2
+        echo "  metadata profile: unavailable (check_fs_headroom.py exited $hrc)" >&2
         exit 2
     fi
+    if [ "$data_ok" -eq 0 ] || [ "$meta_ok" -eq 0 ]; then
+        echo "gpu_run: refusing to start: no headroom in $dir." >&2
+        echo "  data profile    : avail=${avail_kb:-unknown} KiB (floor 1048576 KiB) -> $([ "$data_ok" -eq 1 ] && echo ok || echo TRIPPED)" >&2
+        echo "  metadata profile: $hline" >&2
+        if [ "$data_ok" -eq 0 ]; then
+            echo "gpu_run: the DATA profile tripped: free space in $dir is below 1 GiB (or df could not report an available KiB count). Use a project-local dir, not /tmp." >&2
+        fi
+        if [ "$meta_ok" -eq 0 ]; then
+            echo "gpu_run: the METADATA profile tripped: the btrfs metadata block group cannot absorb this run's writes (df's data number is not authoritative on btrfs, gpu-sim-cywp/gpu-sim-lx7h). The remedy is the checker's REMEDY text (needs root), not more data-space cleanup." >&2
+        fi
+        exit 2
+    fi
+    echo "gpu_run: preflight OK: data avail=${avail_kb} KiB; metadata profile: $hline" >&2
 }
 
 # /dev/shm preflight (gpu-sim-e5w2): refuse if tmpfs is exhausted.
@@ -93,8 +145,8 @@ LOGFILE=""
 JOBFILE=""
 JOBRECFILE=""
 LABEL=""
-gpu_run_preflight "."
 gpu_shm_preflight
+gpu_run_preflight "."
 while [ $# -gt 0 ]; do
     case "$1" in
         --log) LOGFILE="${2:-}"; shift 2 ;;

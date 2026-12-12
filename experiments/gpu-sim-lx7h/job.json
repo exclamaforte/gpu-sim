@@ -1,0 +1,16 @@
+{
+  "bead": "gpu-sim-lx7h",
+  "record_kind": "CPU-only verification receipt",
+  "gpu_used": false,
+  "ts_jobs": [],
+  "why_no_gpu": "lx7h fixes the headroom preflight that runs BEFORE a GPU submission; the fix and its measurement are entirely CPU-side (the preflight refuses or passes, it never touches a device). No GPU job is submitted by this bead, and the queue is not touched.",
+  "cpu_runs": [
+    {
+      "command": "bash experiments/gpu-sim-lx7h/verify_preflight.sh",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-lx7h/output.log",
+      "what": "nine preflight cases on the extracted function, including a 1.5 GiB healthy loopback btrfs image (real df + real checker -> rc 0) and a 256 MiB loopback btrfs image whose metadata is xattr-filled until the real checker refuses, with df reporting the incident's 156,324,536 KiB (-> rc 2 named METADATA, both numbers printed); plus data shortfall named DATA, unreadable df fail-closed, the 1 GiB data floor boundary, warm-but-writable 92.5% metadata, an unrunnable checker, real non-btrfs target acceptance, and the preflight-called-before-parsing guard"
+    }
+  ],
+  "note_product_test": "tests/test_lx7h_gpu_preflight.py runs under the project suite and the pre-submit; this record claims only the verification run whose transcript is output.log"
+}

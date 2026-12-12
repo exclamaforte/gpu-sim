@@ -1,0 +1,46 @@
+{
+ "bead": "gpu-sim-lx7h",
+ "binding": {
+  "ledger_row": "tests/fs2y_ledger.d/lx7h_preflight_reads_metadata.json",
+  "mutation": "scripts/fs2y_mutations.d/lx7h_df_only_preflight.py",
+  "note": "the plant restores the df-only preflight: the extraction drift assertion (checker consulted, both profiles named, 1 GiB floor kept) fails first, so 8 of 9 arms fail by assertion (only the call-order source check still passes); restored, 9 passed",
+  "test": "tests/test_lx7h_gpu_preflight.py"
+ },
+ "cases": {
+  "arms": [
+   "healthy 1.5 GiB loopback btrfs: real df + real checker -> rc 0, both numbers printed",
+   "metadata-low 256 MiB loopback btrfs (xattr-filled until checker rc 1) + df reports 149 GiB -> rc 2, named METADATA, both numbers printed",
+   "data shortfall on healthy loopback btrfs -> rc 2, named DATA, metadata number still printed",
+   "unreadable df (header only) -> rc 2, named DATA with avail=unknown",
+   "existing 1 GiB data floor boundary: 1048576 KiB passes, 1048575 KiB refuses",
+   "warm-but-writable 92.5% metadata (checker rc 0) -> preflight follows rc and passes",
+   "unrunnable checker (exit 2) -> separate refusal with both lines, neither quantity claimed",
+   "real non-btrfs target (/dev/shm): rc 0, 'not btrfs'",
+   "preflight is CALLED before argument parsing"
+  ],
+  "count": 9
+ },
+ "fix": {
+  "data": "df -kP <dir> $4, floor 1048576 KiB (unchanged from gpu-sim-u6j5); empty/non-numeric reading fails closed",
+  "df_unreadable": "a df that reports no numeric available KiB is refused as DATA (avail=unknown), not treated as enough space",
+  "floor_justification": "check_fs_headroom.py's 1.05 GiB free-metadata floor (gpu-sim-cywp2/36ug): 0.512 GiB free was the measured rename() failure point and the lab suite's peak is 0.542 GiB, so free minus peak must stay above the failure point (>= 1.054 GiB; the checker uses 1.05); the preflight does not re-guess it",
+  "healthy_negative_arm": "1.5 GiB loopback btrfs image: real df reports >= 1 GiB available and real check_fs_headroom.py rc 0 -> preflight rc 0, both numbers printed",
+  "loopback_positive_arm": "256 MiB loopback btrfs image filled through real xattr writes until check_fs_headroom.py rc 1 (metadata in its failure band), df stubbed to the incident's 156,324,536 KiB -> preflight rc 2 names METADATA and prints both numbers",
+  "metadata": "python3 scripts/check_fs_headroom.py --path <dir>; rc 1 is a refusal (that stage is also a hard gate stage, so the GPU lane and the gate agree on the number)",
+  "unrunnable_preflight": "a checker that cannot run (rc not 0/1) is refused and named separately from a full filesystem -- the o4ke lesson -- and claims neither quantity tripped"
+ },
+ "gate": "none -- CPU-only tooling verification; no gate run and no GPU job are claimed by this record (the pre-submit gate is requested for this branch separately and its outcome is cited in the bead comment)",
+ "incident": {
+  "df_data_available_kib": 156324536,
+  "measured_at": "2026-12-07T05:10Z",
+  "metadata_used_pct": 96.8,
+  "processes_in_D_state": "16-17",
+  "why_it_matters": "df's data number read 149 GiB free while the metadata block group could not allocate; writes were BLOCKING, not erroring, so a run started then hangs on its own log write and reads as a hung job, not a refused one"
+ },
+ "non_btrfs_target": {
+  "line": "not btrfs (tmpfs at /dev/shm): metadata headroom is a btrfs property, nothing to check here",
+  "rc": 0
+ },
+ "transcript": "experiments/gpu-sim-lx7h/output.log",
+ "what": "gpu_run.sh's headroom preflight reads BOTH profiles: df's data available (kept, right for non-btrfs/quota'd dirs) and the btrfs METADATA headroom via scripts/check_fs_headroom.py, whose 1.05 GiB free-metadata floor is the measured one. A refusal names which quantity tripped and prints both numbers."
+}
