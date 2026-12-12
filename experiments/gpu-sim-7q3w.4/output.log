@@ -1,8 +1,10 @@
 === increment 0: A2 node isolation + negative control ===
 === increment 0: A2 node isolation + its negative control ===
-wrote b300_spec.h from /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-7q3w.4/specs/b300_8x8.json: name=NVIDIA B300 devs=8 nodes=8
-714 forwarded + 23 overridden
-396 NVML forwards + 35 overrides
+gen_spec: REPO=/home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-jg22 SPEC=/home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-jg22/specs/b300_8x8.json
+wrote b300_spec.h from /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-jg22/specs/b300_8x8.json: name=NVIDIA B300 devs=8 nodes=8
+712 forwarded + 27 overridden
+395 NVML forwards + 36 overrides
+445 cudart forwards + 7 overrides (real: /home/gabe/pi-research-lab/lib/python3.14/site-packages/nvidia/cu13/lib/libcudart.so.13)
 {
   "nodes": {
     "0": {
@@ -29,8 +31,8 @@ wrote b300_spec.h from /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-7q3w.4/specs
         18
       ],
       "first_bus": 11,
-      "peak_rss_mib": 586,
-      "mem_available_mib": 10620
+      "peak_rss_mib": 585,
+      "mem_available_mib": 12592
     },
     "1": {
       "count": 8,
@@ -56,8 +58,8 @@ wrote b300_spec.h from /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-7q3w.4/specs
         50
       ],
       "first_bus": 43,
-      "peak_rss_mib": 577,
-      "mem_available_mib": 10855
+      "peak_rss_mib": 583,
+      "mem_available_mib": 12586
     },
     "2": {
       "count": 8,
@@ -83,8 +85,8 @@ wrote b300_spec.h from /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-7q3w.4/specs
         82
       ],
       "first_bus": 75,
-      "peak_rss_mib": 580,
-      "mem_available_mib": 10703
+      "peak_rss_mib": 577,
+      "mem_available_mib": 12532
     },
     "3": {
       "count": 8,
@@ -110,8 +112,8 @@ wrote b300_spec.h from /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-7q3w.4/specs
         114
       ],
       "first_bus": 107,
-      "peak_rss_mib": 580,
-      "mem_available_mib": 10703
+      "peak_rss_mib": 579,
+      "mem_available_mib": 12530
     },
     "4": {
       "count": 8,
@@ -137,8 +139,8 @@ wrote b300_spec.h from /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-7q3w.4/specs
         146
       ],
       "first_bus": 139,
-      "peak_rss_mib": 575,
-      "mem_available_mib": 10703
+      "peak_rss_mib": 581,
+      "mem_available_mib": 12586
     },
     "5": {
       "count": 8,
@@ -164,8 +166,8 @@ wrote b300_spec.h from /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-7q3w.4/specs
         178
       ],
       "first_bus": 171,
-      "peak_rss_mib": 586,
-      "mem_available_mib": 10506
+      "peak_rss_mib": 580,
+      "mem_available_mib": 12586
     },
     "6": {
       "count": 8,
@@ -192,7 +194,7 @@ wrote b300_spec.h from /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-7q3w.4/specs
       ],
       "first_bus": 203,
       "peak_rss_mib": 577,
-      "mem_available_mib": 10703
+      "mem_available_mib": 12465
     },
     "7": {
       "count": 8,
@@ -218,8 +220,8 @@ wrote b300_spec.h from /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-7q3w.4/specs
         242
       ],
       "first_bus": 235,
-      "peak_rss_mib": 587,
-      "mem_available_mib": 10437
+      "peak_rss_mib": 584,
+      "mem_available_mib": 12531
     }
   },
   "expected_bus_ids": [
@@ -299,8 +301,8 @@ wrote b300_spec.h from /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-7q3w.4/specs
     "nodes_have_distinct_first_bus": true,
     "node_n_first_bus": true
   },
-  "total_peak_rss_mib": 4648,
-  "min_mem_available_mib": 10437
+  "total_peak_rss_mib": 4646,
+  "min_mem_available_mib": 12465
 }
 NODE 0 pci_bus_ids: 0x0b 0x0c 0x0d 0x0e 0x0f 0x10 0x11 0x12
 NODE 1 pci_bus_ids: 0x2b 0x2c 0x2d 0x2e 0x2f 0x30 0x31 0x32
@@ -310,10 +312,12 @@ NODE 4 pci_bus_ids: 0x8b 0x8c 0x8d 0x8e 0x8f 0x90 0x91 0x92
 NODE 5 pci_bus_ids: 0xab 0xac 0xad 0xae 0xaf 0xb0 0xb1 0xb2
 NODE 6 pci_bus_ids: 0xcb 0xcc 0xcd 0xce 0xcf 0xd0 0xd1 0xd2
 NODE 7 pci_bus_ids: 0xeb 0xec 0xed 0xee 0xef 0xf0 0xf1 0xf2
-NODES OK: 8 processes x 8 B300, 64 distinct bus ids (0x0b+n*0x20); total_peak_rss=4648 MiB min_mem_available=10437 MiB
-wrote b300_spec.h from /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-7q3w.4/specs/b300_8x8.json: name=NVIDIA B300 devs=8 nodes=8
-714 forwarded + 23 overridden
-396 NVML forwards + 35 overrides
+NODES OK: 8 processes x 8 B300, 64 distinct bus ids (0x0b+n*0x20); total_peak_rss=4646 MiB min_mem_available=12465 MiB
+gen_spec: REPO=/home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-jg22 SPEC=/home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-jg22/specs/b300_8x8.json
+wrote b300_spec.h from /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-jg22/specs/b300_8x8.json: name=NVIDIA B300 devs=8 nodes=8
+712 forwarded + 27 overridden
+395 NVML forwards + 36 overrides
+445 cudart forwards + 7 overrides (real: /home/gabe/pi-research-lab/lib/python3.14/site-packages/nvidia/cu13/lib/libcudart.so.13)
 {
   "nodes": {
     "0": {
@@ -340,8 +344,8 @@ wrote b300_spec.h from /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-7q3w.4/specs
         18
       ],
       "first_bus": 11,
-      "peak_rss_mib": 586,
-      "mem_available_mib": 10506
+      "peak_rss_mib": 577,
+      "mem_available_mib": 12266
     }
   },
   "expected_bus_ids": [
@@ -421,8 +425,8 @@ wrote b300_spec.h from /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-7q3w.4/specs
     "nodes_have_distinct_first_bus": false,
     "node_n_first_bus": false
   },
-  "total_peak_rss_mib": 586,
-  "min_mem_available_mib": 10506
+  "total_peak_rss_mib": 577,
+  "min_mem_available_mib": 12266
 }
 NODE 0 pci_bus_ids: 0x0b 0x0c 0x0d 0x0e 0x0f 0x10 0x11 0x12
 NEGATIVE CONTROL: expected failure observed, distinct ids = 8 != 64
@@ -458,8 +462,8 @@ A2 NEGATIVE CONTROL OK: isolation disabled (all VDEV_NODE=0) -> 64_distinct_pci_
           18
         ],
         "first_bus": 11,
-        "peak_rss_mib": 586,
-        "mem_available_mib": 10620
+        "peak_rss_mib": 585,
+        "mem_available_mib": 12592
       },
       "1": {
         "count": 8,
@@ -485,8 +489,8 @@ A2 NEGATIVE CONTROL OK: isolation disabled (all VDEV_NODE=0) -> 64_distinct_pci_
           50
         ],
         "first_bus": 43,
-        "peak_rss_mib": 577,
-        "mem_available_mib": 10855
+        "peak_rss_mib": 583,
+        "mem_available_mib": 12586
       },
       "2": {
         "count": 8,
@@ -512,8 +516,8 @@ A2 NEGATIVE CONTROL OK: isolation disabled (all VDEV_NODE=0) -> 64_distinct_pci_
           82
         ],
         "first_bus": 75,
-        "peak_rss_mib": 580,
-        "mem_available_mib": 10703
+        "peak_rss_mib": 577,
+        "mem_available_mib": 12532
       },
       "3": {
         "count": 8,
@@ -539,8 +543,8 @@ A2 NEGATIVE CONTROL OK: isolation disabled (all VDEV_NODE=0) -> 64_distinct_pci_
           114
         ],
         "first_bus": 107,
-        "peak_rss_mib": 580,
-        "mem_available_mib": 10703
+        "peak_rss_mib": 579,
+        "mem_available_mib": 12530
       },
       "4": {
         "count": 8,
@@ -566,8 +570,8 @@ A2 NEGATIVE CONTROL OK: isolation disabled (all VDEV_NODE=0) -> 64_distinct_pci_
           146
         ],
         "first_bus": 139,
-        "peak_rss_mib": 575,
-        "mem_available_mib": 10703
+        "peak_rss_mib": 581,
+        "mem_available_mib": 12586
       },
       "5": {
         "count": 8,
@@ -593,8 +597,8 @@ A2 NEGATIVE CONTROL OK: isolation disabled (all VDEV_NODE=0) -> 64_distinct_pci_
           178
         ],
         "first_bus": 171,
-        "peak_rss_mib": 586,
-        "mem_available_mib": 10506
+        "peak_rss_mib": 580,
+        "mem_available_mib": 12586
       },
       "6": {
         "count": 8,
@@ -621,7 +625,7 @@ A2 NEGATIVE CONTROL OK: isolation disabled (all VDEV_NODE=0) -> 64_distinct_pci_
         ],
         "first_bus": 203,
         "peak_rss_mib": 577,
-        "mem_available_mib": 10703
+        "mem_available_mib": 12465
       },
       "7": {
         "count": 8,
@@ -647,8 +651,8 @@ A2 NEGATIVE CONTROL OK: isolation disabled (all VDEV_NODE=0) -> 64_distinct_pci_
           242
         ],
         "first_bus": 235,
-        "peak_rss_mib": 587,
-        "mem_available_mib": 10437
+        "peak_rss_mib": 584,
+        "mem_available_mib": 12531
       }
     },
     "expected_bus_ids": [
@@ -728,8 +732,8 @@ A2 NEGATIVE CONTROL OK: isolation disabled (all VDEV_NODE=0) -> 64_distinct_pci_
       "nodes_have_distinct_first_bus": true,
       "node_n_first_bus": true
     },
-    "total_peak_rss_mib": 4648,
-    "min_mem_available_mib": 10437
+    "total_peak_rss_mib": 4646,
+    "min_mem_available_mib": 12465
   },
   "negative_control": {
     "nodes": {
@@ -757,8 +761,8 @@ A2 NEGATIVE CONTROL OK: isolation disabled (all VDEV_NODE=0) -> 64_distinct_pci_
           18
         ],
         "first_bus": 11,
-        "peak_rss_mib": 586,
-        "mem_available_mib": 10506
+        "peak_rss_mib": 577,
+        "mem_available_mib": 12266
       }
     },
     "expected_bus_ids": [
@@ -838,20 +842,22 @@ A2 NEGATIVE CONTROL OK: isolation disabled (all VDEV_NODE=0) -> 64_distinct_pci_
       "nodes_have_distinct_first_bus": false,
       "node_n_first_bus": false
     },
-    "total_peak_rss_mib": 586,
-    "min_mem_available_mib": 10506
+    "total_peak_rss_mib": 577,
+    "min_mem_available_mib": 12266
   },
   "normal_rc": 0,
   "negative_rc": 1
 }
 A2 OK: normal run has 64 distinct D1 bus ids; with --all-node 0 the same checks fail (64_distinct_pci_bus_ids=False, bus_set_is_d1_exact=False, nodes_have_distinct_first_bus=False); probe_nodes exits nonzero (1), as expected.
-ATTEMPT 0.1: rc=0 MemAvailable 13128 -> 13227 MiB
+ATTEMPT 0.1: rc=0 MemAvailable 14842 -> 15170 MiB
 
 === increment 1: eight concurrent node processes + RAM preflight ===
 === increment 1: eight concurrent node processes + RAM preflight ===
-wrote b300_spec.h from /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-7q3w.4/specs/b300_8x8.json: name=NVIDIA B300 devs=8 nodes=8
-714 forwarded + 23 overridden
-396 NVML forwards + 35 overrides
+gen_spec: REPO=/home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-jg22 SPEC=/home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-jg22/specs/b300_8x8.json
+wrote b300_spec.h from /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-jg22/specs/b300_8x8.json: name=NVIDIA B300 devs=8 nodes=8
+712 forwarded + 27 overridden
+395 NVML forwards + 36 overrides
+445 cudart forwards + 7 overrides (real: /home/gabe/pi-research-lab/lib/python3.14/site-packages/nvidia/cu13/lib/libcudart.so.13)
 {
   "nodes": [
     {
@@ -859,56 +865,56 @@ wrote b300_spec.h from /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-7q3w.4/specs
       "device_count": 8,
       "device_name": "NVIDIA B300",
       "params": 12609536,
-      "rss_mib": 1123,
-      "mem_available_mib": 7211
+      "rss_mib": 1124,
+      "mem_available_mib": 9144
     },
     {
       "node": 1,
       "device_count": 8,
       "device_name": "NVIDIA B300",
       "params": 12609536,
-      "rss_mib": 1120,
-      "mem_available_mib": 7595
+      "rss_mib": 1128,
+      "mem_available_mib": 9159
     },
     {
       "node": 2,
       "device_count": 8,
       "device_name": "NVIDIA B300",
       "params": 12609536,
-      "rss_mib": 1124,
-      "mem_available_mib": 7112
+      "rss_mib": 1126,
+      "mem_available_mib": 9499
     },
     {
       "node": 3,
       "device_count": 8,
       "device_name": "NVIDIA B300",
       "params": 12609536,
-      "rss_mib": 1132,
-      "mem_available_mib": 7785
+      "rss_mib": 1130,
+      "mem_available_mib": 9150
     },
     {
       "node": 4,
       "device_count": 8,
       "device_name": "NVIDIA B300",
       "params": 12609536,
-      "rss_mib": 1124,
-      "mem_available_mib": 7735
+      "rss_mib": 1128,
+      "mem_available_mib": 9500
     },
     {
       "node": 5,
       "device_count": 8,
       "device_name": "NVIDIA B300",
       "params": 12609536,
-      "rss_mib": 1124,
-      "mem_available_mib": 7706
+      "rss_mib": 1125,
+      "mem_available_mib": 10049
     },
     {
       "node": 6,
       "device_count": 8,
       "device_name": "NVIDIA B300",
       "params": 12609536,
-      "rss_mib": 1125,
-      "mem_available_mib": 7124
+      "rss_mib": 1127,
+      "mem_available_mib": 9251
     },
     {
       "node": 7,
@@ -916,20 +922,20 @@ wrote b300_spec.h from /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-7q3w.4/specs
       "device_name": "NVIDIA B300",
       "params": 12609536,
       "rss_mib": 1127,
-      "mem_available_mib": 7353
+      "mem_available_mib": 9136
     }
   ],
   "rss_per_node_mib": [
-    1123,
-    1120,
     1124,
-    1132,
-    1124,
-    1124,
+    1128,
+    1126,
+    1130,
+    1128,
     1125,
+    1127,
     1127
   ],
-  "rss_sum_mib": 8999,
+  "rss_sum_mib": 9015,
   "budget_mib": {
     "per_node": 1148,
     "nodes": 8,
@@ -937,10 +943,10 @@ wrote b300_spec.h from /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-7q3w.4/specs
     "margin": 1024,
     "required": 10208
   },
-  "mem_available_mib_start": 13101,
-  "mem_available_mib_end": 13675,
-  "mem_available_delta_mib": 574,
-  "min_child_mem_available_mib": 7112,
+  "mem_available_mib_start": 15074,
+  "mem_available_mib_end": 14619,
+  "mem_available_delta_mib": -455,
+  "min_child_mem_available_mib": 9136,
   "checks": {
     "eight_processes": true,
     "every_process_sees_8": true,
@@ -952,14 +958,16 @@ wrote b300_spec.h from /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-7q3w.4/specs
     "preflight_passed": true
   }
 }
-CONCURRENT OK: 8 processes device_count=8 name=NVIDIA B300 rss_sum=8999 MiB (budget 9184 MiB) mem_available_start=13101 MiB end=13675 MiB preflight_required=10208 MiB
-ATTEMPT 1.1: rc=0 MemAvailable 13227 -> 13668 MiB
+CONCURRENT OK: 8 processes device_count=8 name=NVIDIA B300 rss_sum=9015 MiB (budget 9184 MiB) mem_available_start=15074 MiB end=14619 MiB preflight_required=10208 MiB
+ATTEMPT 1.1: rc=0 MemAvailable 15170 -> 14634 MiB
 
 === increment 2: torch.distributed world_size 8, one rank per node ===
 === increment 2: torch.distributed world_size 8, one rank per node ===
-wrote b300_spec.h from /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-7q3w.4/specs/b300_8x8.json: name=NVIDIA B300 devs=8 nodes=8
-714 forwarded + 23 overridden
-396 NVML forwards + 35 overrides
+gen_spec: REPO=/home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-jg22 SPEC=/home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-jg22/specs/b300_8x8.json
+wrote b300_spec.h from /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-jg22/specs/b300_8x8.json: name=NVIDIA B300 devs=8 nodes=8
+712 forwarded + 27 overridden
+395 NVML forwards + 36 overrides
+445 cudart forwards + 7 overrides (real: /home/gabe/pi-research-lab/lib/python3.14/site-packages/nvidia/cu13/lib/libcudart.so.13)
 {
   "per_rank": {
     "0": {
@@ -1112,8 +1120,8 @@ wrote b300_spec.h from /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-7q3w.4/specs
           "value": 36.0
         }
       ],
-      "peak_rss_mib": 590,
-      "mem_available_mib": 10361
+      "peak_rss_mib": 587,
+      "mem_available_mib": 12322
     },
     "1": {
       "node": 1,
@@ -1265,8 +1273,8 @@ wrote b300_spec.h from /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-7q3w.4/specs
           "value": 36.0
         }
       ],
-      "peak_rss_mib": 590,
-      "mem_available_mib": 10361
+      "peak_rss_mib": 586,
+      "mem_available_mib": 12333
     },
     "2": {
       "node": 2,
@@ -1419,7 +1427,7 @@ wrote b300_spec.h from /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-7q3w.4/specs
         }
       ],
       "peak_rss_mib": 589,
-      "mem_available_mib": 10356
+      "mem_available_mib": 12332
     },
     "3": {
       "node": 3,
@@ -1571,8 +1579,8 @@ wrote b300_spec.h from /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-7q3w.4/specs
           "value": 36.0
         }
       ],
-      "peak_rss_mib": 589,
-      "mem_available_mib": 10333
+      "peak_rss_mib": 586,
+      "mem_available_mib": 12331
     },
     "4": {
       "node": 4,
@@ -1724,8 +1732,8 @@ wrote b300_spec.h from /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-7q3w.4/specs
           "value": 36.0
         }
       ],
-      "peak_rss_mib": 590,
-      "mem_available_mib": 10324
+      "peak_rss_mib": 587,
+      "mem_available_mib": 12331
     },
     "5": {
       "node": 5,
@@ -1877,8 +1885,8 @@ wrote b300_spec.h from /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-7q3w.4/specs
           "value": 36.0
         }
       ],
-      "peak_rss_mib": 590,
-      "mem_available_mib": 10322
+      "peak_rss_mib": 587,
+      "mem_available_mib": 12328
     },
     "6": {
       "node": 6,
@@ -2030,8 +2038,8 @@ wrote b300_spec.h from /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-7q3w.4/specs
           "value": 36.0
         }
       ],
-      "peak_rss_mib": 596,
-      "mem_available_mib": 10321
+      "peak_rss_mib": 587,
+      "mem_available_mib": 12327
     },
     "7": {
       "node": 7,
@@ -2183,8 +2191,8 @@ wrote b300_spec.h from /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-7q3w.4/specs
           "value": 36.0
         }
       ],
-      "peak_rss_mib": 594,
-      "mem_available_mib": 10321
+      "peak_rss_mib": 588,
+      "mem_available_mib": 12327
     }
   },
   "expected_bus_ids": [
@@ -2275,21 +2283,23 @@ wrote b300_spec.h from /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-7q3w.4/specs
     "all_gather_sees_every_node": true,
     "all_reduce_agrees": true
   },
-  "rss_sum_mib": 4728,
-  "min_child_mem_available_mib": 10321,
-  "mem_available_mib_start": 13431,
-  "mem_available_mib_end": 12948,
+  "rss_sum_mib": 4697,
+  "min_child_mem_available_mib": 12322,
+  "mem_available_mib_start": 14622,
+  "mem_available_mib_end": 15179,
   "preflight_required_mib": 5824,
   "injected_disagreement": false
 }
-DIST OK: 8 ranks x 8 B300, 64 distinct bus ids (0x0b+n*0x20), all_reduce=36.0 on every rank, rss_sum=4728 MiB, mem_available_start=13431 MiB end=12948 MiB preflight_required=5824 MiB
-ATTEMPT 2.1: rc=0 MemAvailable 13668 -> 12947 MiB
+DIST OK: 8 ranks x 8 B300, 64 distinct bus ids (0x0b+n*0x20), all_reduce=36.0 on every rank, rss_sum=4697 MiB, mem_available_start=14622 MiB end=15179 MiB preflight_required=5824 MiB
+ATTEMPT 2.1: rc=0 MemAvailable 14634 -> 15190 MiB
 
 === increment 3: 12.6M transformer + AdamW, 8 DDP ranks, equal checkpoints ===
 === increment 3: 12.6M transformer + AdamW, 8 DDP ranks, equal checkpoints ===
-wrote b300_spec.h from /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-7q3w.4/specs/b300_8x8.json: name=NVIDIA B300 devs=8 nodes=8
-714 forwarded + 23 overridden
-396 NVML forwards + 35 overrides
+gen_spec: REPO=/home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-jg22 SPEC=/home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-jg22/specs/b300_8x8.json
+wrote b300_spec.h from /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-jg22/specs/b300_8x8.json: name=NVIDIA B300 devs=8 nodes=8
+712 forwarded + 27 overridden
+395 NVML forwards + 36 overrides
+445 cudart forwards + 7 overrides (real: /home/gabe/pi-research-lab/lib/python3.14/site-packages/nvidia/cu13/lib/libcudart.so.13)
 {
   "per_rank": {
     "0": {
@@ -2312,8 +2322,8 @@ wrote b300_spec.h from /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-7q3w.4/specs
         0.9929448366165161
       ],
       "checkpoint_sha256": "f30a6a97343ded9c45d86f37421435680031cfd64152069e7b605e12e8afc555",
-      "peak_rss_mib": 1229,
-      "mem_available_mib": 7189
+      "peak_rss_mib": 1250,
+      "mem_available_mib": 8363
     },
     "1": {
       "node": 1,
@@ -2335,8 +2345,8 @@ wrote b300_spec.h from /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-7q3w.4/specs
         0.992943286895752
       ],
       "checkpoint_sha256": "f30a6a97343ded9c45d86f37421435680031cfd64152069e7b605e12e8afc555",
-      "peak_rss_mib": 1234,
-      "mem_available_mib": 7205
+      "peak_rss_mib": 1248,
+      "mem_available_mib": 8649
     },
     "2": {
       "node": 2,
@@ -2359,7 +2369,7 @@ wrote b300_spec.h from /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-7q3w.4/specs
       ],
       "checkpoint_sha256": "f30a6a97343ded9c45d86f37421435680031cfd64152069e7b605e12e8afc555",
       "peak_rss_mib": 1247,
-      "mem_available_mib": 7116
+      "mem_available_mib": 8607
     },
     "3": {
       "node": 3,
@@ -2381,8 +2391,8 @@ wrote b300_spec.h from /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-7q3w.4/specs
         0.9929491877555847
       ],
       "checkpoint_sha256": "f30a6a97343ded9c45d86f37421435680031cfd64152069e7b605e12e8afc555",
-      "peak_rss_mib": 1245,
-      "mem_available_mib": 6823
+      "peak_rss_mib": 1229,
+      "mem_available_mib": 8598
     },
     "4": {
       "node": 4,
@@ -2404,8 +2414,8 @@ wrote b300_spec.h from /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-7q3w.4/specs
         0.9929506182670593
       ],
       "checkpoint_sha256": "f30a6a97343ded9c45d86f37421435680031cfd64152069e7b605e12e8afc555",
-      "peak_rss_mib": 1227,
-      "mem_available_mib": 7383
+      "peak_rss_mib": 1246,
+      "mem_available_mib": 8291
     },
     "5": {
       "node": 5,
@@ -2427,8 +2437,8 @@ wrote b300_spec.h from /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-7q3w.4/specs
         0.992946207523346
       ],
       "checkpoint_sha256": "f30a6a97343ded9c45d86f37421435680031cfd64152069e7b605e12e8afc555",
-      "peak_rss_mib": 1243,
-      "mem_available_mib": 6685
+      "peak_rss_mib": 1246,
+      "mem_available_mib": 8235
     },
     "6": {
       "node": 6,
@@ -2450,8 +2460,8 @@ wrote b300_spec.h from /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-7q3w.4/specs
         0.9929487705230713
       ],
       "checkpoint_sha256": "f30a6a97343ded9c45d86f37421435680031cfd64152069e7b605e12e8afc555",
-      "peak_rss_mib": 1252,
-      "mem_available_mib": 6720
+      "peak_rss_mib": 1245,
+      "mem_available_mib": 8666
     },
     "7": {
       "node": 7,
@@ -2473,8 +2483,8 @@ wrote b300_spec.h from /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-7q3w.4/specs
         0.9929395914077759
       ],
       "checkpoint_sha256": "f30a6a97343ded9c45d86f37421435680031cfd64152069e7b605e12e8afc555",
-      "peak_rss_mib": 1244,
-      "mem_available_mib": 6764
+      "peak_rss_mib": 1239,
+      "mem_available_mib": 8687
     }
   },
   "checkpoint_hashes": [
@@ -2526,15 +2536,15 @@ wrote b300_spec.h from /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-7q3w.4/specs
     "checkpoint_hash_equal": true,
     "all_checkpoint_files_saved": true
   },
-  "rss_sum_mib": 9921,
-  "min_child_mem_available_mib": 6685,
-  "mem_available_mib_start": 13471,
-  "mem_available_mib_end": 14026,
+  "rss_sum_mib": 9950,
+  "min_child_mem_available_mib": 8235,
+  "mem_available_mib_start": 15183,
+  "mem_available_mib_end": 14999,
   "preflight_required_mib": 10576,
   "injected_checkpoint_difference": false,
-  "checkpoint_dir": "/home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-7q3w.4/.lab/tmp/tmpormtwji7/checkpoints"
+  "checkpoint_dir": "/home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-jg22/.lab/tmp/tmp8exq8ze1/checkpoints"
 }
-TRAIN OK: 8 ranks x 12,609,536 params, 3 real AdamW steps, rank-sharded data, checkpoint_sha256=f30a6a97343ded9c45d86f37421435680031cfd64152069e7b605e12e8afc555 equal on all 8 ranks; rss_sum=9921 MiB, mem_available_start=13471 MiB end=14026 MiB preflight_required=10576 MiB
+TRAIN OK: 8 ranks x 12,609,536 params, 3 real AdamW steps, rank-sharded data, checkpoint_sha256=f30a6a97343ded9c45d86f37421435680031cfd64152069e7b605e12e8afc555 equal on all 8 ranks; rss_sum=9950 MiB, mem_available_start=15183 MiB end=14999 MiB preflight_required=10576 MiB
   rank 0: losses=[0.9999922513961792, 0.997550368309021, 0.9929448366165161]
   rank 1: losses=[0.9999922513961792, 0.9975721836090088, 0.992943286895752]
   rank 2: losses=[0.999992311000824, 0.9975559711456299, 0.9929413795471191]
@@ -2543,13 +2553,15 @@ TRAIN OK: 8 ranks x 12,609,536 params, 3 real AdamW steps, rank-sharded data, ch
   rank 5: losses=[0.999992311000824, 0.9975476861000061, 0.992946207523346]
   rank 6: losses=[0.999992311000824, 0.9975311160087585, 0.9929487705230713]
   rank 7: losses=[0.9999923706054688, 0.9975270628929138, 0.9929395914077759]
-ATTEMPT 3.1: rc=0 MemAvailable 12946 -> 14000 MiB
+ATTEMPT 3.1: rc=0 MemAvailable 15190 -> 15004 MiB
 
 === increment 4: A5 8-way DDP vs single-rank reference ===
 === increment 4: A5 8-way DDP vs single-rank reference ===
-wrote b300_spec.h from /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-7q3w.4/specs/b300_8x8.json: name=NVIDIA B300 devs=8 nodes=8
-714 forwarded + 23 overridden
-396 NVML forwards + 35 overrides
+gen_spec: REPO=/home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-jg22 SPEC=/home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-jg22/specs/b300_8x8.json
+wrote b300_spec.h from /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-jg22/specs/b300_8x8.json: name=NVIDIA B300 devs=8 nodes=8
+712 forwarded + 27 overridden
+395 NVML forwards + 36 overrides
+445 cudart forwards + 7 overrides (real: /home/gabe/pi-research-lab/lib/python3.14/site-packages/nvidia/cu13/lib/libcudart.so.13)
 {
   "per_rank": {
     "0": {
@@ -2572,8 +2584,8 @@ wrote b300_spec.h from /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-7q3w.4/specs
         0.992905855178833
       ],
       "checkpoint_sha256": "096f6c58b584c5e110e533b90a1672dadf08efd2d129607e1388fbc6b49e727a",
-      "peak_rss_mib": 1190,
-      "mem_available_mib": 6188
+      "peak_rss_mib": 1210,
+      "mem_available_mib": 9162
     },
     "1": {
       "node": 1,
@@ -2595,8 +2607,8 @@ wrote b300_spec.h from /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-7q3w.4/specs
         0.9929051995277405
       ],
       "checkpoint_sha256": "096f6c58b584c5e110e533b90a1672dadf08efd2d129607e1388fbc6b49e727a",
-      "peak_rss_mib": 1221,
-      "mem_available_mib": 5937
+      "peak_rss_mib": 1184,
+      "mem_available_mib": 8852
     },
     "2": {
       "node": 2,
@@ -2618,8 +2630,8 @@ wrote b300_spec.h from /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-7q3w.4/specs
         0.9929038286209106
       ],
       "checkpoint_sha256": "096f6c58b584c5e110e533b90a1672dadf08efd2d129607e1388fbc6b49e727a",
-      "peak_rss_mib": 1228,
-      "mem_available_mib": 6035
+      "peak_rss_mib": 1184,
+      "mem_available_mib": 9092
     },
     "3": {
       "node": 3,
@@ -2641,8 +2653,8 @@ wrote b300_spec.h from /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-7q3w.4/specs
         0.9929102063179016
       ],
       "checkpoint_sha256": "096f6c58b584c5e110e533b90a1672dadf08efd2d129607e1388fbc6b49e727a",
-      "peak_rss_mib": 1224,
-      "mem_available_mib": 6076
+      "peak_rss_mib": 1194,
+      "mem_available_mib": 9158
     },
     "4": {
       "node": 4,
@@ -2664,8 +2676,8 @@ wrote b300_spec.h from /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-7q3w.4/specs
         0.9929115772247314
       ],
       "checkpoint_sha256": "096f6c58b584c5e110e533b90a1672dadf08efd2d129607e1388fbc6b49e727a",
-      "peak_rss_mib": 1207,
-      "mem_available_mib": 5900
+      "peak_rss_mib": 1200,
+      "mem_available_mib": 8954
     },
     "5": {
       "node": 5,
@@ -2687,8 +2699,8 @@ wrote b300_spec.h from /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-7q3w.4/specs
         0.9929069876670837
       ],
       "checkpoint_sha256": "096f6c58b584c5e110e533b90a1672dadf08efd2d129607e1388fbc6b49e727a",
-      "peak_rss_mib": 1222,
-      "mem_available_mib": 6026
+      "peak_rss_mib": 1212,
+      "mem_available_mib": 9214
     },
     "6": {
       "node": 6,
@@ -2710,8 +2722,8 @@ wrote b300_spec.h from /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-7q3w.4/specs
         0.9929096102714539
       ],
       "checkpoint_sha256": "096f6c58b584c5e110e533b90a1672dadf08efd2d129607e1388fbc6b49e727a",
-      "peak_rss_mib": 1184,
-      "mem_available_mib": 6151
+      "peak_rss_mib": 1189,
+      "mem_available_mib": 9214
     },
     "7": {
       "node": 7,
@@ -2733,8 +2745,8 @@ wrote b300_spec.h from /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-7q3w.4/specs
         0.9929018020629883
       ],
       "checkpoint_sha256": "096f6c58b584c5e110e533b90a1672dadf08efd2d129607e1388fbc6b49e727a",
-      "peak_rss_mib": 1214,
-      "mem_available_mib": 5982
+      "peak_rss_mib": 1227,
+      "mem_available_mib": 9211
     }
   },
   "checkpoint_hashes": [
@@ -2786,15 +2798,15 @@ wrote b300_spec.h from /home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-7q3w.4/specs
     "checkpoint_hash_equal": true,
     "all_checkpoint_files_saved": true
   },
-  "rss_sum_mib": 9690,
-  "min_child_mem_available_mib": 5900,
-  "mem_available_mib_start": 13452,
-  "mem_available_mib_end": 12663,
+  "rss_sum_mib": 9600,
+  "min_child_mem_available_mib": 8852,
+  "mem_available_mib_start": 14462,
+  "mem_available_mib_end": 14924,
   "preflight_required_mib": 10576,
   "injected_checkpoint_difference": false,
-  "checkpoint_dir": "/home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-7q3w.4/.lab/tmp/tmp8125j2w2/ckpt"
+  "checkpoint_dir": "/home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-jg22/.lab/tmp/tmp8ao7giwn/ckpt"
 }
-TRAIN OK: 8 ranks x 12,609,536 params, 3 real AdamW steps, rank-sharded data, checkpoint_sha256=096f6c58b584c5e110e533b90a1672dadf08efd2d129607e1388fbc6b49e727a equal on all 8 ranks; rss_sum=9690 MiB, mem_available_start=13452 MiB end=12663 MiB preflight_required=10576 MiB
+TRAIN OK: 8 ranks x 12,609,536 params, 3 real AdamW steps, rank-sharded data, checkpoint_sha256=096f6c58b584c5e110e533b90a1672dadf08efd2d129607e1388fbc6b49e727a equal on all 8 ranks; rss_sum=9600 MiB, mem_available_start=14462 MiB end=14924 MiB preflight_required=10576 MiB
   rank 0: losses=[0.9999922513961792, 0.997552216053009, 0.992905855178833]
   rank 1: losses=[0.999992311000824, 0.9975735545158386, 0.9929051995277405]
   rank 2: losses=[0.999992311000824, 0.9975516200065613, 0.9929038286209106]
@@ -2852,12 +2864,12 @@ TRAIN OK: 8 ranks x 12,609,536 params, 3 real AdamW steps, rank-sharded data, ch
   ],
   "steps": 3,
   "n_shards": 8,
-  "mem_available_mib_start": 13522
+  "mem_available_mib_start": 14479
 }
 A5 OK: 8-way_final_loss=0.988969415 1-way_final_loss=0.988969430 loss_delta=1.490e-08 max_abs_param_delta=3.295e-04 tolerance=5e-04 worst_param=layers.1.linear1.weight
-ATTEMPT 4.1: rc=0 MemAvailable 13987 -> 12966 MiB
+ATTEMPT 4.1: rc=0 MemAvailable 15004 -> 15768 MiB
 
 === increment 5: REFUSE control (10496 < 10576) ===
 === REFUSE control: 10496 < 10576 ===
 REFUSE: MemAvailable 10496 MiB < required 10576 MiB (8*1194 + 1024 margin); no rank launched. measured_start=10496 MiB (forced control)
-REFUSE CONTROL: rc=2 MemAvailable_now=12966 MiB
+REFUSE CONTROL: rc=2 MemAvailable_now=15768 MiB

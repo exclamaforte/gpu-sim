@@ -113,6 +113,12 @@ def main():
         for n in range(NODES):
             e = dict(env)
             e["VDEV_NODE"] = str(n)
+            # s2vc (9acafbe5) made the per-node view OPT-IN: without
+            # VDEV_VIEW_NODE the shim presents the whole 64-device cluster, so
+            # this probe saw all 64 ids per child and every isolation check
+            # failed on main (jg22 re-measure). The identity is unchanged; the
+            # wiring must name the view the probe claims to test.
+            e["VDEV_VIEW_NODE"] = str(n)
             procs.append(
                 subprocess.Popen(
                     [sys.executable, "-c", CHILD],

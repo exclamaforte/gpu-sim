@@ -248,8 +248,11 @@ def main():
             "A4 remains gpu-sim-7q3w.5: no NCCL data-path or topology claim is made."
         ),
         "gate": (
-            "none -- CPU-only capture artifact; the final gate result is "
-            "recorded in the bead submission comment"
+            # main's committed record carries this wording (a77968e9). Keep it
+            # GENERATED instead of reverting main's prose on every re-capture
+            # (jg22 re-measured and found the two texts disagreed).
+            "none -- the final gate is cited in the submission comment; no "
+            "earlier gate is claimed here"
         ),
         "result": result,
         "evidence": {
@@ -309,7 +312,7 @@ def main():
         },
     }
     metrics["a_item_map"] = {
-        "A1": "probe_vdev.py: 8 virtual B300 devices via NVML; checks device_count_is_N, name_is_D1, total_mem_is_D1, sm_count_is_D1, uuid_prefix, nvml_private_count, matmul_err. Run = increment 1.",
+        "A1": "probe_vdev.py: 8 virtual B300 devices via NVML; checks device_count_is_N, name_is_D1, total_mem_is_D1, sm_count_is_D1, uuid_prefix, nvml_private_count, matmul_err. The A1 run was posted at 211fb8e2 (findings section 8; VDEV OK node=3); this capture's node children re-assert the same identity but do not rerun the full A1 probe.",
         "A2": "probe_a2.py: probe_nodes.py normal run must have 64 distinct D1 PCI bus ids and each child exactly 8; the --all-node 0 run must FAIL the same checks (distinct ids = 8 != 64) and exit nonzero, as expected. Run = increment 0.",
         "A3": "moved to gpu-sim-s2vc (NCCL topology XML/IB choice); not claimed here.",
         "A4": "gpu-sim-7q3w.5 owns NCCL numerics; increment 2 is a gloo control-plane all_reduce only.",
@@ -329,6 +332,11 @@ def main():
 
     job = {
         "bead": "gpu-sim-7q3w.4",
+        # jg22: a CPU-only capture has no gpqueue job id (ts_jobs is the
+        # contract and stays empty); its run identity is the UTC start, written
+        # here AND in metrics.captured_at_utc from the same value, so two
+        # captures of this record cannot claim the same identity.
+        "captured_at_utc": started,
         "ts_jobs": [],
         "gpu_used": False,
         "cpu_only": True,

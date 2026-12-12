@@ -1,5 +1,6 @@
 {
   "bead": "gpu-sim-7q3w.4",
+  "captured_at_utc": "2026-12-12T09:10:26.045248+00:00",
   "ts_jobs": [],
   "gpu_used": false,
   "cpu_only": true,
@@ -10,55 +11,55 @@
       "exit_code": 0,
       "log": "experiments/gpu-sim-7q3w.4/output.log",
       "what": "A2 node isolation + negative control",
-      "wall_s": 15.5,
+      "wall_s": 12.7,
       "attempts": 1,
       "preflight_required_mib": 6000,
-      "mem_available_mib_before": 13128,
-      "mem_available_mib_after": 13227
+      "mem_available_mib_before": 14842,
+      "mem_available_mib_after": 15170
     },
     {
       "command": "bash experiments/gpu-sim-7q3w.4/run.sh 1",
       "exit_code": 0,
       "log": "experiments/gpu-sim-7q3w.4/output.log",
       "what": "eight concurrent node processes + RAM preflight",
-      "wall_s": 17.8,
+      "wall_s": 14.4,
       "attempts": 1,
       "preflight_required_mib": 10208,
-      "mem_available_mib_before": 13227,
-      "mem_available_mib_after": 13668
+      "mem_available_mib_before": 15170,
+      "mem_available_mib_after": 14634
     },
     {
       "command": "bash experiments/gpu-sim-7q3w.4/run.sh 2",
       "exit_code": 0,
       "log": "experiments/gpu-sim-7q3w.4/output.log",
       "what": "torch.distributed world_size 8, one rank per node",
-      "wall_s": 7.5,
+      "wall_s": 6.0,
       "attempts": 1,
       "preflight_required_mib": 5824,
-      "mem_available_mib_before": 13668,
-      "mem_available_mib_after": 12947
+      "mem_available_mib_before": 14634,
+      "mem_available_mib_after": 15190
     },
     {
       "command": "bash experiments/gpu-sim-7q3w.4/run.sh 3",
       "exit_code": 0,
       "log": "experiments/gpu-sim-7q3w.4/output.log",
       "what": "12.6M transformer + AdamW, 8 DDP ranks, equal checkpoints",
-      "wall_s": 21.8,
+      "wall_s": 21.4,
       "attempts": 1,
       "preflight_required_mib": 10576,
-      "mem_available_mib_before": 12946,
-      "mem_available_mib_after": 14000
+      "mem_available_mib_before": 15190,
+      "mem_available_mib_after": 15004
     },
     {
       "command": "bash experiments/gpu-sim-7q3w.4/run.sh 4",
       "exit_code": 0,
       "log": "experiments/gpu-sim-7q3w.4/output.log",
       "what": "A5 8-way DDP vs single-rank reference",
-      "wall_s": 30.6,
+      "wall_s": 26.7,
       "attempts": 1,
       "preflight_required_mib": 10576,
-      "mem_available_mib_before": 13987,
-      "mem_available_mib_after": 12966
+      "mem_available_mib_before": 15004,
+      "mem_available_mib_after": 15768
     }
   ],
   "refuse_control": {
