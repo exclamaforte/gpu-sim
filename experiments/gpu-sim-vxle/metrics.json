@@ -1,0 +1,33 @@
+{
+ "ab": {
+  "meaning": "0/1: before this bead the workspace test was an ordinary id, so it was a CANDIDATE and the gate measured the paired base side too",
+  "with_entry": 1,
+  "without_entry": 0
+ },
+ "bead": "gpu-sim-vxle",
+ "binding": {
+  "ledger_row": "tests/fs2y_ledger.d/vxle_workspace_test_declared.json",
+  "mutation": "scripts/fs2y_mutations.d/vxle_undeclared_workspace_test.py",
+  "note": "the mutation removes the entry (the pre-vxle state): the guard tests FAIL by assertion; the staleness test independently refuses an entry whose hardcoded path is gone",
+  "test": "tests/test_vxle_env_sensitive_ids.py"
+ },
+ "clean_tree": {
+  "guard": 3,
+  "why": "on a clean checkout the workspace test still passes; the entry does not hide a real branch failure, it stops the HOST's tree from deciding the verdict",
+  "workspace_test": 2
+ },
+ "gate": "none -- CPU-only list verification; no gate run is claimed by this record (the pre-submit gate is requested for this branch separately and its outcome is cited in the bead comment)",
+ "measured_cost_of_the_defect": "2026-12-05T09:33Z, implementer + PI: main carried ' M lab.config.json' (a key no code reads); the test failed on branch AND base; base side 1413s against presubmit.timeout 3000 -> GATE-DEFERRED with nothing latched; branch suite 1491.75s",
+ "mechanism": {
+  "entry": {
+   "id": "test_94pp_read_only_integration.test_read_only_mode_is_not_refused_in_the_integration_tree",
+   "kind": "location-dependent",
+   "window": "2026-12-12"
+  },
+  "file": "tests/environment_sensitive_ids.txt",
+  "parse": "one id per line; first token is the id (dotted OR canonical); a (YYYY-MM-DD) window is the last date on the line",
+  "read_by": "the gate reads MAIN's copy (lab.py reviewed_environment_sensitive_map: 'git show main:tests/environment_sensitive_ids.txt'), never the branch's own"
+ },
+ "transcript": "experiments/gpu-sim-vxle/output.log",
+ "what": "a test that reads the DEVELOPER'S checkout is declared environment-sensitive, so the gate stops treating one tracked edit in that checkout as a verdict about the branch (no candidate, no forced paired base side)"
+}

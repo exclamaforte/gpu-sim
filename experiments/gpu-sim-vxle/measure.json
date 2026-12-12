@@ -1,0 +1,7 @@
+{
+  "command": ["bash", "run.sh", "--measure"],
+  "gpu": false,
+  "wall_bound_s": 120,
+  "outputs": ["metrics.json"],
+  "note": "metrics.json is a function of the COMMITTED output.log alone (no clock, no host value), parsed by gen_metrics.py, which REFUSES when the A/B does not move (0 entries before the bead, 1 after), when the window is not the entry's (2026-12-12), when the guard or workspace suites are not green on this clean tree, or when the workspace test no longer hardcodes the developer's path (a stale exemption). `bash run.sh --check` additionally re-runs the verification into scratch and compares transcript and metrics byte for byte."
+}

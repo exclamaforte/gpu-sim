@@ -1,0 +1,16 @@
+{
+  "bead": "gpu-sim-vxle",
+  "record_kind": "CPU-only verification receipt",
+  "gpu_used": false,
+  "ts_jobs": [],
+  "why_no_gpu": "vxle declares a workspace-dependent test environment-sensitive so the gate stops treating the developer's checkout as a verdict about the branch. Nothing on this path touches a device: the verification A/B-tests the reviewed list with the gate's own parse and runs the two CPU suites.",
+  "cpu_runs": [
+    {
+      "command": "bash experiments/gpu-sim-vxle/verify_env_sensitive.sh",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-vxle/output.log",
+      "what": "parse the reviewed list without and with the entry (0 -> 1 ids naming the workspace test, window 2026-12-12), then the guard tests and the workspace test on this clean tree"
+    }
+  ],
+  "note_product_test": "tests/test_vxle_env_sensitive_ids.py runs under the project suite and the pre-submit; this record claims only the verification run whose transcript is output.log"
+}
