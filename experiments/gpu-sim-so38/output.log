@@ -1,0 +1,12 @@
+ASSERT ok: rank1 exited 0
+OLD predicate on a rank1 crash: failures=0 (the bug is: 0 = crash reads green)
+ASSERT ok: rank0 exited 0 (recorded: rank0 rc=0)
+ASSERT ok: rank1 exited 0 (recorded: rank1 rc=0)
+FIXED/pass: failures=0 (want 0), rank0.rc=rank0 rc=0, rank1.rc=rank1 rc=0
+ASSERT FAIL: rank0 exited 0 (recorded: rank0 rc=1)
+ASSERT FAIL: rank1 exited 0 (recorded: rank1 rc=1)
+FIXED/crash: failures=2 (want 2), rank0.rc=rank0 rc=1, rank1.rc=rank1 rc=1
+ASSERT ok: rank0 exited 0 (recorded: rank0 rc=0)
+ASSERT FAIL: rank1 exited 0 (recorded: rank1 rc=3)
+FIXED/rank1-only: failures=1 (want 1), rank0.rc=rank0 rc=0, rank1.rc=rank1 rc=3
+SO38 VERIFY OK: old predicate passed a crash; fixed predicate is green on rc=0, red (with the code) on rc=1, and names rank1 ALONE when only rank1 fails (forced rc=3)

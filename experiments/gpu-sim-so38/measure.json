@@ -1,0 +1,7 @@
+{
+  "command": ["bash", "run.sh", "--measure"],
+  "gpu": false,
+  "wall_bound_s": 120,
+  "outputs": ["metrics.json"],
+  "note": "metrics.json is a function of the COMMITTED output.log alone (no clock, no host value, no queue state), parsed and cross-checked by gen_metrics.py. The measuring mode re-derives it from that transcript and REFUSES when a case did not come out as the bead's acceptance requires (OLD form reads a crash green; clean run zero failures; both-crash two named failures; rank1-alone exactly one failure naming rank1), or when the arm carries an absence predicate or lacks a fixed line. `bash run.sh --check` additionally re-runs verify_rc_assert.sh into scratch and compares it with the committed transcript byte for byte."
+}

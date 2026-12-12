@@ -218,9 +218,15 @@ run_rank() {
 }
 
 note "launching rank1 then rank0 (each in its own UTS namespace)"
-( sleep 0.3; run_rank 1; echo "rank1 rc=$?" > "$RUN/rank1.rc" ) &
+# so38: BOTH ranks ALWAYS record their exit status, and the recording cannot be
+# skipped by `set -e`. The old launcher wrote rank1.rc unconditionally and
+# rank0.rc only on failure, and the assertions read their ABSENCE as success:
+# a rank1 crash killed the subshell before the write, so a crash PASSED while a
+# clean run FAILED. `|| rc=$?` both captures the code and keeps -e from
+# aborting before the write.
+( sleep 0.3; rc=0; run_rank 1 || rc=$?; echo "rank1 rc=$rc" > "$RUN/rank1.rc" ) &
 R1=$!
-run_rank 0 || echo "rank0 rc=$?" > "$RUN/rank0.rc"
+rc=0; run_rank 0 || rc=$?; echo "rank0 rc=$rc" > "$RUN/rank0.rc"
 wait $R1 || true
 
 note "--- rank0 (last 40 lines) ---"; tail -40 "$(rank_log 0)"
@@ -266,8 +272,14 @@ for r in 0 1; do
     chk "python3 -c 'import json,sys; d=json.load(open(\"$C\")); sys.exit(0 if d[\"dmabuf_registrations\"]==0 else 1)'" \
         "rank$r: NOT EXERCISED: dmabuf registration needs a driver that exports dma-buf; the capability probe returned fd<0, so nothing was registered (NOT a red and NOT an ok -- owner: gpu-sim-7q3w.6)"
 done
-chk "[[ ! -e '$RUN/rank0.rc' ]]" "rank0 exited 0"
-chk "[[ ! -e '$RUN/rank1.rc' ]]" "rank1 exited 0"
+# so38: assert on the RECORDED CODE, never on a file's absence. Both rc files
+# are written unconditionally above, so a missing or malformed file is itself a
+# launcher defect that must read RED (grep exits 2/1), and the message prints
+# what was actually recorded so a crash is visible in the REDS summary.
+chk "grep -qx 'rank0 rc=0' '$RUN/rank0.rc'" \
+    "rank0 exited 0 (recorded: $(cat "$RUN/rank0.rc" 2>/dev/null || echo 'rank0.rc MISSING'))"
+chk "grep -qx 'rank1 rc=0' '$RUN/rank1.rc'" \
+    "rank1 exited 0 (recorded: $(cat "$RUN/rank1.rc" 2>/dev/null || echo 'rank1.rc MISSING'))"
 
 echo
 if (( failures )); then

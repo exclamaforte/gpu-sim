@@ -1,0 +1,16 @@
+{
+  "bead": "gpu-sim-so38",
+  "record_kind": "CPU-only verification receipt",
+  "gpu_used": false,
+  "ts_jobs": [],
+  "why_no_gpu": "so38 changes shell control flow (how each rank's exit status is recorded and asserted). Nothing on this path touches a device: verify_rc_assert.sh stubs run_rank, and tests/test_so38_rank_rc.py extracts the arm's own launcher/assertion lines and runs them with the same stub. The one real-arm run on this box (ARM_N=2, no vdev shim) failed at NCCL cuda init before any kernel -- cited in the bead comment as a demonstration of the fixed assertion on a real rank1 crash, not as a green run.",
+  "cpu_runs": [
+    {
+      "command": "bash experiments/gpu-sim-so38/verify_rc_assert.sh",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-so38/output.log",
+      "what": "exercise the 7q3w.3 arm's own rank launcher + assertion lines with a stubbed run_rank: OLD form on a crash (inversion reproduced), FIXED rc=0 (green), FIXED rc=1 (two named failures), FIXED rank1-only rc=3 (exactly one failure, naming rank1)"
+    }
+  ],
+  "note_product_test": "tests/test_so38_rank_rc.py runs under the project suite and the pre-submit; this record claims only the verification run whose transcript is output.log"
+}

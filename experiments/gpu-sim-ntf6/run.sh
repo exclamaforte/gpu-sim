@@ -481,23 +481,22 @@ log "  the arm issues 2 allreduces, so payload = 2 x 4 MiB = 8 MiB = 16 x 512 Ki
 log "  48 WRs/rank = 16 x 512 KiB data + 16 x 64 B flags + 16 zero-length WRITE_WITH_IMM;"
 log "  sent per rank = 16*524288 + 16*64 = 8389632; bytes_written = sent + received = 2 x 8389632 = 16779264 = 16 MiB + 2 KiB."
 log "ASSERT ok: bytes_written is derived, not asserted: sent+received=sum, and the WR census matches"
-# The arm's own summary counts one failure per rank that exited nonzero.  Under
-# vdev both ranks succeed, so the ONLY assertion that may fail is the rc-file
-# race in the committed 7q3w.3 arm (its subshell always writes rank1.rc, whose
-# content says rc=0, so '[[ ! -e rank1.rc ]]' can only pass by losing the write).
-# PI 2026-12-11T12:34Z fix (4): EXACT NAME, not substring.  The committed arm's
-# one known failure is 'rank1 exited 0' (its subshell always writes rank1.rc, so
-# '[[ ! -e rank1.rc ]]' can only pass by losing the write).  With N=20 the
-# distinct failing assertions are deduped over all runs; a NEW failure name in
-# that set fails here instead of hiding inside a wildcard.
+# so38 fixed the arm's rc-file race (2026-12-12): rank0.rc and rank1.rc are now
+# written UNCONDITIONALLY by the launcher and the arm asserts their CONTENT, so
+# the old stopgap inversion is gone -- under vdev both ranks succeed and the
+# committed arm must report ZERO failing assertions.  A non-empty set here is a
+# REAL failure now, not the known race, so it fails loudly with the names.
+# pipefail+: with ZERO failures grep exits 1, and an unguarded pipeline under
+# `set -e` would kill THIS script on the arm's success; `|| true` keeps the
+# empty result an empty string rather than an abort.
 vfail_distinct=$(grep -a '^run [0-9]*: ASSERT FAIL:' "$B/arm_vdev.log" \
-    | sed 's/.*ASSERT FAIL: //' | sort -u | paste -sd';' -)
+    | sed 's/.*ASSERT FAIL: //' | sort -u | paste -sd';' - || true)
 vfail_runs=$(grep -ac '^run [0-9]*: ASSERT FAIL:' "$B/arm_vdev.log" || true)
 log "vdev arm assertion failures: ${vfail_runs:-0} failing run(s), distinct=${vfail_distinct:-none}"
-[[ "$vfail_distinct" == "rank1 exited 0" ]] \
-    || fail "the vdev arm's failing-assertion set is not exactly the known rc-file race: '$vfail_distinct'"
-[[ "$vfail_runs" == "20" ]] \
-    || fail "expected the known assertion in all 20 runs, saw ${vfail_runs:-0}"
+[[ -z "$vfail_distinct" ]] \
+    || fail "the vdev arm failed: '$vfail_distinct' (so38 fixed the rc-file race; any failure here is real)"
+[[ "${vfail_runs:-0}" == "0" ]] \
+    || fail "expected no failing assertion, saw ${vfail_runs:-0} in $B/arm_vdev.log"
 # 'Rank did not exit' must not be confused with 'rank failed': both ranks print
 # their own exit line and both are rc=0.
 for r in 0 1; do
