@@ -187,6 +187,13 @@ def main():
                         + str(BUILD / "libcudart-vdev.so.1"))
     env["VDEV_NVDEV"] = str(args.n)
     env["VDEV_NODE"] = str(args.node)
+    # gpu-sim-ox7m: s2vc made the per-node view OPT-IN (shim/vdev.c
+    # vdev_view_count: VDEV_VIEW_NODE set ? 8 : 64; unset is "the earlier
+    # behaviour", the whole cluster). Without this line the child enumerates all
+    # 64 devices and every count/uuid check below fails on main -- measured:
+    # device_count_is_N, cudart_count_is_N, nvml_count_is_N,
+    # nvml_private_count_is_N, nvml_uuids_distinct all false.
+    env["VDEV_VIEW_NODE"] = str(args.node)
     with tempfile.TemporaryDirectory(dir=str(REPO / ".lab" / "tmp")) as td:
         cp = subprocess.run([sys.executable, "-c", CHILD], env=env, cwd=td,
                             capture_output=True, text=True, timeout=300)

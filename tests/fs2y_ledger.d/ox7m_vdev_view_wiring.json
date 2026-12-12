@@ -1,0 +1,11 @@
+{
+  "name": "ox7m_vdev_view_wiring",
+  "beads": [
+    "gpu-sim-ox7m"
+  ],
+  "state": "passing",
+  "test": "tests/test_ox7m_vdev_view_wiring.py::test_probe_vdev_wires_the_view_to_its_own_node",
+  "bound_calls": 1,
+  "mutation": "ox7m_probe_vdev_unwired",
+  "verification": "mutation_plant"
+}

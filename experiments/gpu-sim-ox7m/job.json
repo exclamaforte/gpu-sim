@@ -1,0 +1,77 @@
+{
+  "bead": "gpu-sim-ox7m",
+  "ts_jobs": [
+    "20261212t143926-6b329107"
+  ],
+  "gpu_used": true,
+  "why_gpu": "the A1 alias probe runs ONE 512x512 float matmul on the real device to prove the aliased identity is usable; everything else it measures is NVML/cudart identity. It is submitted through scripts/gpu_run.sh (gpqueue), never spawned directly. The capture unsets the queue's CUDA_VISIBLE_DEVICES mask INSIDE the job (`env -u`): with the mask on, a second job (20261212t143859-b6c8288a) measured device_count=1 and nvml_private_count=1, which is the mask's observable, not the vdev view's.",
+  "jobs": [
+    {
+      "job_id": "20261212t143926-6b329107",
+      "job_record": {
+        "attempts": 1,
+        "canceled": false,
+        "command": [
+          "env",
+          "-u",
+          "CUDA_VISIBLE_DEVICES",
+          "python3",
+          "experiments/gpu-sim-7q3w.4/probe_vdev.py",
+          "--node",
+          "3"
+        ],
+        "command_pid": 1483757,
+        "created_at": "2026-12-12T14:39:26+00:00",
+        "cwd": "/home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-ox7m",
+        "description": "ox7m-a1-probe-vdev-node3-unmasked",
+        "exit_code": 0,
+        "finished_at": "2026-12-12T14:39:28+00:00",
+        "gpu_index": "0",
+        "id": "20261212t143926-6b329107",
+        "inbox_key": "lab-gpu-sim-implementer",
+        "kill_after_seconds": 30.0,
+        "kill_reason": null,
+        "lab": "gpu-sim",
+        "log": "/home/gabe/.local/state/gpqueue/jobs/20261212t143926-6b329107.log",
+        "max_memory_bytes": 15449354240,
+        "max_runtime_seconds": 600.0,
+        "mean_gpu_util": null,
+        "min_gpu_util": 10.0,
+        "min_gpu_util_source": "policy",
+        "oom_killed": false,
+        "peak_gpu_mem_mb": null,
+        "preempt_count": 0,
+        "preempt_grace_expired": false,
+        "preempt_requested_at": null,
+        "preempt_runtimes": [],
+        "preempt_stall": false,
+        "preemptible": false,
+        "recovery_count": 0,
+        "resume_next": false,
+        "signal": null,
+        "started_at": "2026-12-12T14:39:26+00:00",
+        "starting_at": "2026-12-12T14:39:26+00:00",
+        "state": "finished",
+        "submitter": {
+          "agent": "pi",
+          "agent_key": "lab-gpu-sim-implementer",
+          "cwd": "/home/gabe/Documents/gpu-sim/.lab/wt/gpu-sim-ox7m"
+        },
+        "timed_out": false,
+        "tmpdir": "/home/gabe/.local/state/gpqueue/tmp/20261212t143926-6b329107",
+        "underuse_grace_seconds": 300.0,
+        "worker_pid": 1483695
+      },
+      "job_record_sha256": "06466bf722e62d16661ca7d1920c3d0997a441eea6c0917bcd5116fd7d5de3af"
+    }
+  ],
+  "masked_control_job": {
+    "job_id": "20261212t143859-b6c8288a",
+    "measured": {
+      "device_count": 1,
+      "nvml_private_count": 1,
+      "cudart_count": 8
+    },
+    "why": "same probe, same command, the queue's CUDA_VISIBLE_DEVICES mask left in place: torch and NVML see the 1 assigned device while the shim's cudart override still reports 8. Recorded so a future reader cannot mistake the mask for a wiring regression."
+  }
+}

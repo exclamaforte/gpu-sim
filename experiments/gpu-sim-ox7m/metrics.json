@@ -1,0 +1,75 @@
+{
+  "bead": "gpu-sim-ox7m",
+  "what": "A1 (probe_vdev.py) re-measured with s2vc's per-node view wired: the child sees its own 8 virtual B300 devices and all 14 identity checks pass",
+  "gate": "none -- CPU-only re-derivation of the committed transcript; the capture is gpqueue job 20261212t143926-6b329107, cited with its store record in job.json",
+  "job": "20261212t143926-6b329107",
+  "node": 3,
+  "n": 8,
+  "checks": {
+    "capability_is_real_12_0": true,
+    "cuda_available": true,
+    "cudart_count_is_N": true,
+    "device_count_is_N": true,
+    "every_device_named_D1": true,
+    "identity_memory_is_D1": true,
+    "matmul_ran_on_the_alias": true,
+    "nvml_count_is_N": true,
+    "nvml_name_matches_cudart": true,
+    "nvml_preloaded_object_mapped": true,
+    "nvml_private_count_is_N": true,
+    "nvml_total_matches": true,
+    "nvml_uuids_are_node_local": true,
+    "nvml_uuids_distinct": true
+  },
+  "identity": {
+    "device_count": 8,
+    "cudart_count": 8,
+    "nvml_count": 8,
+    "nvml_private_count": 8,
+    "name": "NVIDIA B300",
+    "total_memory_gib": 288.0,
+    "nvml_uuids": [
+      "GPU-VDEV-N3-D00",
+      "GPU-VDEV-N3-D01",
+      "GPU-VDEV-N3-D02",
+      "GPU-VDEV-N3-D03",
+      "GPU-VDEV-N3-D04",
+      "GPU-VDEV-N3-D05",
+      "GPU-VDEV-N3-D06",
+      "GPU-VDEV-N3-D07"
+    ],
+    "sm_capability": "12.0"
+  },
+  "stored_claim": {
+    "where": "experiments/gpu-sim-7q3w.4/metrics.json a_item_map/A1",
+    "says": "8 virtual B300 devices via NVML; checks device_count_is_N, name_is_D1, total_mem_is_D1, sm_count_is_D1, uuid_prefix, nvml_private_count, matmul_err; VDEV OK node=3",
+    "delta": "IDENTICAL on every identity field once the view is wired: device_count=8, nvml_private=8, name=NVIDIA B300, total=288.0 GiB, uuids N3-D00..D07. Before the wiring this record's own re-run fails the five count/uuid checks, so the stored claim was true only for the pre-s2vc tree it was measured on.",
+    "check_name_map": {
+      "device_count_is_N": "device_count_is_N",
+      "every_device_named_D1": "name_is_D1",
+      "identity_memory_is_D1": "total_mem_is_D1",
+      "capability_is_real_12_0": "sm_count_is_D1",
+      "nvml_uuids_are_node_local": "uuid_prefix",
+      "nvml_private_count_is_N": "nvml_private_count",
+      "matmul_ran_on_the_alias": "matmul_err"
+    }
+  },
+  "excluded_host_values": [
+    "peak_rss_mib",
+    "mem_available_mib",
+    "nvml_free_gib",
+    "matmul_max_abs_err",
+    "torch",
+    "fake_device",
+    "nvml_maps_paths",
+    "nvml_count_rc",
+    "nvml_handle_rc",
+    "nvml_init_rc",
+    "nvml_mem_rc",
+    "nvml_name_rc",
+    "is_available",
+    "compute_capability"
+  ],
+  "probe": "experiments/gpu-sim-7q3w.4/probe_vdev.py",
+  "transcript": "experiments/gpu-sim-ox7m/output.log"
+}
