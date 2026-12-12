@@ -61,6 +61,9 @@ def parse(text):
     facts_asserted = len(runs[0][1]) if ok_runs else 0
     metrics = {
         "bead": "gpu-sim-y1e0",
+        "gate": "none -- the pre-submit gate for this record is requested for "
+                "this branch by lab review-request; its outcome is cited in "
+                "this bead's comment",
         "source": "experiments/gpu-sim-y1e0/output.log",
         "reproduction_runs": len(runs),
         "reproduced_runs": len(ok_runs),
