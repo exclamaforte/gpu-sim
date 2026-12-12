@@ -1,0 +1,7 @@
+{
+  "command": ["bash", "run.sh", "--measure"],
+  "gpu": false,
+  "wall_bound_s": 120,
+  "outputs": ["metrics.json"],
+  "note": "metrics.json is a function of two COMMITTED records: output.log (the probe's transcript, printer output from gpqueue job 20261212t143926-6b329107) and job.json (that job id). No clock, host value or hand-entered number enters it: the probe's environment observations (peak RSS, MemAvailable, free memory, matmul error, torch version, the real libcudart path) are excluded by gen_metrics.py, which REFUSES to write when any of the 14 checks is not true, when the identity is not D1's, when the uuids are not node 3's, or when probe_vdev.py has lost either wiring line."
+}

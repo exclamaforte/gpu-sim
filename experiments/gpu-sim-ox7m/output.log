@@ -1,0 +1,89 @@
+gen_spec: REPO=<tree> SPEC=<tree>/specs/b300_8x8.json
+wrote b300_spec.h from <tree>/specs/b300_8x8.json: name=NVIDIA B300 devs=8 nodes=8
+712 forwarded + 27 overridden
+395 NVML forwards + 36 overrides
+445 cudart forwards + 7 overrides (real: /home/gabe/pi-research-lab/lib/python3.14/site-packages/nvidia/cu13/lib/libcudart.so.13)
+{
+  "measured": {
+    "torch": "2.13.0+cu132",
+    "device_count": 8,
+    "cudart_count": 8,
+    "_device_count_nvml": 8,
+    "node": 3,
+    "names": [
+      "NVIDIA B300",
+      "NVIDIA B300",
+      "NVIDIA B300",
+      "NVIDIA B300",
+      "NVIDIA B300",
+      "NVIDIA B300",
+      "NVIDIA B300",
+      "NVIDIA B300"
+    ],
+    "total_memory_gib": [
+      288.0,
+      288.0,
+      288.0,
+      288.0,
+      288.0,
+      288.0,
+      288.0,
+      288.0
+    ],
+    "compute_capability": [
+      "12.0",
+      "12.0",
+      "12.0",
+      "12.0",
+      "12.0",
+      "12.0",
+      "12.0",
+      "12.0"
+    ],
+    "is_available": true,
+    "nvml_init_rc": 0,
+    "nvml_count_rc": 0,
+    "nvml_count": 8,
+    "nvml_handle_rc": 0,
+    "nvml_name_rc": 0,
+    "nvml_name": "NVIDIA B300",
+    "nvml_mem_rc": 0,
+    "nvml_total_gib": 288.0,
+    "nvml_free_gib": 30.8,
+    "nvml_uuids": [
+      "GPU-VDEV-N3-D00",
+      "GPU-VDEV-N3-D01",
+      "GPU-VDEV-N3-D02",
+      "GPU-VDEV-N3-D03",
+      "GPU-VDEV-N3-D04",
+      "GPU-VDEV-N3-D05",
+      "GPU-VDEV-N3-D06",
+      "GPU-VDEV-N3-D07"
+    ],
+    "nvml_maps_paths": [
+      "<tree>/.lab/tmp/vdev-build/libnvidia-ml.so.1\n",
+      "/usr/lib/libnvidia-ml.so.615.78.08\n"
+    ],
+    "matmul_max_abs_err": 4.00543212890625e-05,
+    "fake_device": "cuda:0",
+    "peak_rss_mib": 940,
+    "mem_available_mib": 10294
+  },
+  "checks": {
+    "device_count_is_N": true,
+    "cudart_count_is_N": true,
+    "nvml_count_is_N": true,
+    "nvml_private_count_is_N": true,
+    "every_device_named_D1": true,
+    "nvml_name_matches_cudart": true,
+    "identity_memory_is_D1": true,
+    "nvml_total_matches": true,
+    "nvml_uuids_distinct": true,
+    "nvml_uuids_are_node_local": true,
+    "nvml_preloaded_object_mapped": true,
+    "capability_is_real_12_0": true,
+    "cuda_available": true,
+    "matmul_ran_on_the_alias": true
+  }
+}
+VDEV OK: node=3 device_count=8 nvml_private=8 name=NVIDIA B300 total=288.0 GiB peak_rss=940 MiB mem_available=10294 MiB matmul_err=4.01e-05
