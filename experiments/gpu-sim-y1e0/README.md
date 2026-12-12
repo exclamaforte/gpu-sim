@@ -62,3 +62,15 @@ the real `/var/tmp/lab-gate`.
 `scripts/fs2y_mutations.d/y1e0_safe_cleanup.py` changes the reproducer to the
 SAFE shape (remove the mkdtemp child), which makes the reproduction fail -- a
 reproducer that no longer reproduces is not evidence.
+
+## Artifacts (the record the pre-submit requires)
+
+`bash run.sh` (CPU-only, ~40 s) runs the reproducer three times on throwaway
+roots and once with the SAFE cleanup shape; the transcript is `output.log`, and
+`metrics.json` is derived from it by `gen_metrics.py` (never hand-edited). The
+record asserts 3/3 exact reproductions (identity change seen, bystander sentinel
+gone, shared root gone, both directories real before) and 1/1 mutant killed (the
+safe shape does not reproduce, so the record can fail). `run.sh --check` replays
+the record and compares the transcript and metrics byte for byte; `run.sh
+--measure` is the staleness mode and re-derives `metrics.json` from the
+committed transcript. `job.json` carries the CPU provenance; no GPU was used.
