@@ -1,0 +1,723 @@
+{
+  "bead": "gpu-sim-bbx5",
+  "what": "successor to bch9+elq2 on the collapsed ring price (steps*(alpha+hop_s)): the landed tables were priced through the retired Python mirror and are no longer reproducible",
+  "code": {
+    "price": "steps * (alpha + hop_s) in both regimes",
+    "xyy1_land": "322a25cb",
+    "python_mirror": "epic_cluster/nccl_cost.py",
+    "main": "1b4f1f80"
+  },
+  "regime": {
+    "n_gpus": 800,
+    "fabric": "100x8",
+    "band": {
+      "lo": 0.81103,
+      "hi": 1.233,
+      "n_log_spaced": 41,
+      "n_elq2": 5,
+      "n_total": 43
+    },
+    "elq2_factors": [
+      0.8110300081103,
+      0.9090909090909091,
+      1.0,
+      1.1,
+      1.233
+    ]
+  },
+  "pareto": {
+    "bead": "gpu-sim-bch9",
+    "band": {
+      "lo": 0.81103,
+      "hi": 1.233,
+      "n_factors": 43
+    },
+    "grid": {
+      "n_log_spaced": 41,
+      "n_elq2": 5,
+      "n_total": 43
+    },
+    "rows": [
+      {
+        "model": "llama3-8b",
+        "convention": "ring all_to_all",
+        "batch": 1,
+        "base_winner": "tp=2 pp=20 cp=20 dp=1 zero=0",
+        "base_margin_pct": 2.3,
+        "distinct_winners": [
+          {
+            "config": "tp=2 pp=20 cp=20 dp=1 zero=0",
+            "factor_lo": 0.81103,
+            "factor_hi": 1.233
+          }
+        ],
+        "invariant": true,
+        "base_worst_case_regret_pct": 0.0,
+        "minimax_config": "tp=2 pp=20 cp=20 dp=1 zero=0",
+        "minimax_worst_case_regret_pct": 0.0,
+        "minimax_differs_from_base": false
+      },
+      {
+        "model": "llama3-8b",
+        "convention": "default all_gather",
+        "batch": 1,
+        "base_winner": "tp=1 pp=16 cp=1 dp=50 zero=2",
+        "base_margin_pct": 0.0,
+        "distinct_winners": [
+          {
+            "config": "tp=1 pp=16 cp=1 dp=50 zero=2",
+            "factor_lo": 0.81103,
+            "factor_hi": 1.233
+          }
+        ],
+        "invariant": true,
+        "base_worst_case_regret_pct": 0.0,
+        "minimax_config": "tp=1 pp=16 cp=1 dp=50 zero=2",
+        "minimax_worst_case_regret_pct": 0.0,
+        "minimax_differs_from_base": false
+      },
+      {
+        "model": "llama3-8b",
+        "convention": "ring all_to_all",
+        "batch": 8,
+        "base_winner": "tp=1 pp=25 cp=32 dp=1 zero=0",
+        "base_margin_pct": 0.83,
+        "distinct_winners": [
+          {
+            "config": "tp=1 pp=20 cp=40 dp=1 zero=0",
+            "factor_lo": 0.81103,
+            "factor_hi": 0.881906
+          },
+          {
+            "config": "tp=1 pp=25 cp=32 dp=1 zero=0",
+            "factor_lo": 0.89119,
+            "factor_hi": 1.233
+          }
+        ],
+        "invariant": false,
+        "base_worst_case_regret_pct": 0.5563,
+        "minimax_config": "tp=1 pp=25 cp=32 dp=1 zero=0",
+        "minimax_worst_case_regret_pct": 0.5563,
+        "minimax_differs_from_base": false
+      },
+      {
+        "model": "llama3-8b",
+        "convention": "default all_gather",
+        "batch": 8,
+        "base_winner": "tp=1 pp=32 cp=25 dp=1 zero=0",
+        "base_margin_pct": 0.99,
+        "distinct_winners": [
+          {
+            "config": "tp=1 pp=25 cp=32 dp=1 zero=0",
+            "factor_lo": 0.81103,
+            "factor_hi": 0.881906
+          },
+          {
+            "config": "tp=1 pp=32 cp=25 dp=1 zero=0",
+            "factor_lo": 0.89119,
+            "factor_hi": 1.233
+          }
+        ],
+        "invariant": false,
+        "base_worst_case_regret_pct": 0.7957,
+        "minimax_config": "tp=1 pp=32 cp=25 dp=1 zero=0",
+        "minimax_worst_case_regret_pct": 0.7957,
+        "minimax_differs_from_base": false
+      },
+      {
+        "model": "llama3-70b",
+        "convention": "ring all_to_all",
+        "batch": 1,
+        "base_winner": "tp=1 pp=50 cp=16 dp=1 zero=0",
+        "base_margin_pct": 4.13,
+        "distinct_winners": [
+          {
+            "config": "tp=1 pp=50 cp=16 dp=1 zero=0",
+            "factor_lo": 0.81103,
+            "factor_hi": 1.233
+          }
+        ],
+        "invariant": true,
+        "base_worst_case_regret_pct": 0.0,
+        "minimax_config": "tp=1 pp=50 cp=16 dp=1 zero=0",
+        "minimax_worst_case_regret_pct": 0.0,
+        "minimax_differs_from_base": false
+      },
+      {
+        "model": "llama3-70b",
+        "convention": "default all_gather",
+        "batch": 1,
+        "base_winner": "tp=1 pp=32 cp=1 dp=25 zero=2",
+        "base_margin_pct": 0.0,
+        "distinct_winners": [
+          {
+            "config": "tp=2 pp=40 cp=10 dp=1 zero=0",
+            "factor_lo": 0.81103,
+            "factor_hi": 0.854629
+          },
+          {
+            "config": "tp=1 pp=32 cp=1 dp=25 zero=2",
+            "factor_lo": 0.863626,
+            "factor_hi": 1.233
+          }
+        ],
+        "invariant": false,
+        "base_worst_case_regret_pct": 2.7843,
+        "minimax_config": "tp=1 pp=32 cp=1 dp=25 zero=2",
+        "minimax_worst_case_regret_pct": 2.7843,
+        "minimax_differs_from_base": false
+      },
+      {
+        "model": "llama3-70b",
+        "convention": "ring all_to_all",
+        "batch": 8,
+        "base_winner": "tp=1 pp=40 cp=20 dp=1 zero=0",
+        "base_margin_pct": 0.21,
+        "distinct_winners": [
+          {
+            "config": "tp=1 pp=32 cp=25 dp=1 zero=0",
+            "factor_lo": 0.81103,
+            "factor_hi": 0.948985
+          },
+          {
+            "config": "tp=1 pp=40 cp=20 dp=1 zero=0",
+            "factor_lo": 0.958975,
+            "factor_hi": 1.233
+          }
+        ],
+        "invariant": false,
+        "base_worst_case_regret_pct": 0.7727,
+        "minimax_config": "tp=1 pp=40 cp=20 dp=1 zero=0",
+        "minimax_worst_case_regret_pct": 0.7727,
+        "minimax_differs_from_base": false
+      },
+      {
+        "model": "llama3-70b",
+        "convention": "default all_gather",
+        "batch": 8,
+        "base_winner": "tp=1 pp=50 cp=16 dp=1 zero=0",
+        "base_margin_pct": 0.46,
+        "distinct_winners": [
+          {
+            "config": "tp=1 pp=40 cp=20 dp=1 zero=0",
+            "factor_lo": 0.81103,
+            "factor_hi": 0.919633
+          },
+          {
+            "config": "tp=1 pp=50 cp=16 dp=1 zero=0",
+            "factor_lo": 0.929315,
+            "factor_hi": 1.233
+          }
+        ],
+        "invariant": false,
+        "base_worst_case_regret_pct": 0.8172,
+        "minimax_config": "tp=1 pp=50 cp=16 dp=1 zero=0",
+        "minimax_worst_case_regret_pct": 0.8172,
+        "minimax_differs_from_base": false
+      },
+      {
+        "model": "llama3-405b",
+        "convention": "ring all_to_all",
+        "batch": 1,
+        "base_winner": "tp=1 pp=100 cp=8 dp=1 zero=0",
+        "base_margin_pct": 13.81,
+        "distinct_winners": [
+          {
+            "config": "tp=1 pp=100 cp=8 dp=1 zero=0",
+            "factor_lo": 0.81103,
+            "factor_hi": 1.233
+          }
+        ],
+        "invariant": true,
+        "base_worst_case_regret_pct": 0.0,
+        "minimax_config": "tp=1 pp=100 cp=8 dp=1 zero=0",
+        "minimax_worst_case_regret_pct": 0.0,
+        "minimax_differs_from_base": false
+      },
+      {
+        "model": "llama3-405b",
+        "convention": "default all_gather",
+        "batch": 1,
+        "base_winner": "tp=1 pp=100 cp=8 dp=1 zero=0",
+        "base_margin_pct": 8.59,
+        "distinct_winners": [
+          {
+            "config": "tp=1 pp=100 cp=8 dp=1 zero=0",
+            "factor_lo": 0.81103,
+            "factor_hi": 1.157908
+          },
+          {
+            "config": "tp=1 pp=50 cp=1 dp=16 zero=2",
+            "factor_lo": 1.170098,
+            "factor_hi": 1.233
+          }
+        ],
+        "invariant": false,
+        "base_worst_case_regret_pct": 3.3176,
+        "minimax_config": "tp=1 pp=100 cp=8 dp=1 zero=0",
+        "minimax_worst_case_regret_pct": 3.3176,
+        "minimax_differs_from_base": false
+      },
+      {
+        "model": "llama3-405b",
+        "convention": "ring all_to_all",
+        "batch": 8,
+        "base_winner": "tp=1 pp=50 cp=8 dp=2 zero=2",
+        "base_margin_pct": 0.0,
+        "distinct_winners": [
+          {
+            "config": "tp=1 pp=50 cp=8 dp=2 zero=2",
+            "factor_lo": 0.81103,
+            "factor_hi": 1.233
+          }
+        ],
+        "invariant": true,
+        "base_worst_case_regret_pct": 0.0,
+        "minimax_config": "tp=1 pp=50 cp=8 dp=2 zero=2",
+        "minimax_worst_case_regret_pct": 0.0,
+        "minimax_differs_from_base": false
+      },
+      {
+        "model": "llama3-405b",
+        "convention": "default all_gather",
+        "batch": 8,
+        "base_winner": "tp=1 pp=100 cp=8 dp=1 zero=0",
+        "base_margin_pct": 4.35,
+        "distinct_winners": [
+          {
+            "config": "tp=1 pp=100 cp=8 dp=1 zero=0",
+            "factor_lo": 0.81103,
+            "factor_hi": 1.233
+          }
+        ],
+        "invariant": true,
+        "base_worst_case_regret_pct": 0.0,
+        "minimax_config": "tp=1 pp=100 cp=8 dp=1 zero=0",
+        "minimax_worst_case_regret_pct": 0.0,
+        "minimax_differs_from_base": false
+      }
+    ],
+    "aggregates": {
+      "n_rows_flipping_5": 6,
+      "n_rows_flipping_46": 6,
+      "n_invariant": 6,
+      "worst_regret_pct_max": 3.3176,
+      "margin_separates": false,
+      "margin_threshold_pct": null,
+      "grid_artifact": false,
+      "gate": "n/a (CPU-only analysis)"
+    },
+    "gate": "n/a (CPU-only analysis)",
+    "elq2_cross_check": {
+      "mismatches": [
+        "base_winner mismatch ('llama3-8b', 'ring all_to_all', 1): elq2=tp=5 pp=10 cp=16 dp=1 zero=0 vs bch9=tp=2 pp=20 cp=20 dp=1 zero=0"
+      ],
+      "n_rows_flipping_5": 6
+    }
+  },
+  "elq2": {
+    "bead": "gpu-sim-elq2",
+    "gate": "n/a (CPU-only fabric-term sweep; verified by gate --fast on the landing tree)",
+    "fabric": "100x8",
+    "n_gpus": 800,
+    "factors": [
+      0.8110300081103,
+      0.9090909090909091,
+      1.0,
+      1.1,
+      1.233
+    ],
+    "n_rows": 12,
+    "n_rows_flipping": 6,
+    "rows": [
+      {
+        "model": "llama3-8b",
+        "convention": "ring all_to_all",
+        "batch": 1,
+        "base_winner": "tp=2 pp=20 cp=20 dp=1 zero=0",
+        "base_margin_pct": 2.3,
+        "flips_at": [],
+        "flipped": false
+      },
+      {
+        "model": "llama3-8b",
+        "convention": "default all_gather",
+        "batch": 1,
+        "base_winner": "tp=1 pp=16 cp=1 dp=50 zero=2",
+        "base_margin_pct": 5.43,
+        "flips_at": [],
+        "flipped": false
+      },
+      {
+        "model": "llama3-8b",
+        "convention": "ring all_to_all",
+        "batch": 8,
+        "base_winner": "tp=1 pp=25 cp=32 dp=1 zero=0",
+        "base_margin_pct": 0.83,
+        "flips_at": [
+          0.81103
+        ],
+        "flipped": true
+      },
+      {
+        "model": "llama3-8b",
+        "convention": "default all_gather",
+        "batch": 8,
+        "base_winner": "tp=1 pp=32 cp=25 dp=1 zero=0",
+        "base_margin_pct": 0.99,
+        "flips_at": [
+          0.81103
+        ],
+        "flipped": true
+      },
+      {
+        "model": "llama3-70b",
+        "convention": "ring all_to_all",
+        "batch": 1,
+        "base_winner": "tp=1 pp=50 cp=16 dp=1 zero=0",
+        "base_margin_pct": 4.13,
+        "flips_at": [],
+        "flipped": false
+      },
+      {
+        "model": "llama3-70b",
+        "convention": "default all_gather",
+        "batch": 1,
+        "base_winner": "tp=1 pp=32 cp=1 dp=25 zero=2",
+        "base_margin_pct": 1.13,
+        "flips_at": [
+          0.81103
+        ],
+        "flipped": true
+      },
+      {
+        "model": "llama3-70b",
+        "convention": "ring all_to_all",
+        "batch": 8,
+        "base_winner": "tp=1 pp=40 cp=20 dp=1 zero=0",
+        "base_margin_pct": 0.21,
+        "flips_at": [
+          0.81103,
+          0.909091
+        ],
+        "flipped": true
+      },
+      {
+        "model": "llama3-70b",
+        "convention": "default all_gather",
+        "batch": 8,
+        "base_winner": "tp=1 pp=50 cp=16 dp=1 zero=0",
+        "base_margin_pct": 0.46,
+        "flips_at": [
+          0.81103,
+          0.909091
+        ],
+        "flipped": true
+      },
+      {
+        "model": "llama3-405b",
+        "convention": "ring all_to_all",
+        "batch": 1,
+        "base_winner": "tp=1 pp=100 cp=8 dp=1 zero=0",
+        "base_margin_pct": 13.81,
+        "flips_at": [],
+        "flipped": false
+      },
+      {
+        "model": "llama3-405b",
+        "convention": "default all_gather",
+        "batch": 1,
+        "base_winner": "tp=1 pp=100 cp=8 dp=1 zero=0",
+        "base_margin_pct": 8.59,
+        "flips_at": [
+          1.233
+        ],
+        "flipped": true
+      },
+      {
+        "model": "llama3-405b",
+        "convention": "ring all_to_all",
+        "batch": 8,
+        "base_winner": "tp=1 pp=50 cp=8 dp=2 zero=2",
+        "base_margin_pct": 1.49,
+        "flips_at": [],
+        "flipped": false
+      },
+      {
+        "model": "llama3-405b",
+        "convention": "default all_gather",
+        "batch": 8,
+        "base_winner": "tp=1 pp=100 cp=8 dp=1 zero=0",
+        "base_margin_pct": 4.35,
+        "flips_at": [],
+        "flipped": false
+      }
+    ]
+  },
+  "delta_vs_bch9": {
+    "n_moved": 32,
+    "moved": [
+      {
+        "path": "aggregates.worst_regret_pct_max",
+        "old": 3.3173,
+        "new": 3.3176
+      },
+      {
+        "path": "elq2_cross_check.mismatches[len]",
+        "old": 0,
+        "new": 1
+      },
+      {
+        "path": "elq2_cross_check.mismatches[0]",
+        "old": null,
+        "new": "base_winner mismatch ('llama3-8b', 'ring all_to_all', 1): elq2=tp=5 pp=10 cp=16 dp=1 zero=0 vs bch9=tp=2 pp=20 cp=20 dp=1 zero=0"
+      },
+      {
+        "path": "rows[0].base_margin_pct",
+        "old": 1.57,
+        "new": 2.3
+      },
+      {
+        "path": "rows[0].base_winner",
+        "old": "tp=5 pp=10 cp=16 dp=1 zero=0",
+        "new": "tp=2 pp=20 cp=20 dp=1 zero=0"
+      },
+      {
+        "path": "rows[0].distinct_winners[0].config",
+        "old": "tp=5 pp=10 cp=16 dp=1 zero=0",
+        "new": "tp=2 pp=20 cp=20 dp=1 zero=0"
+      },
+      {
+        "path": "rows[0].minimax_config",
+        "old": "tp=5 pp=10 cp=16 dp=1 zero=0",
+        "new": "tp=2 pp=20 cp=20 dp=1 zero=0"
+      },
+      {
+        "path": "rows[2].base_margin_pct",
+        "old": 0.75,
+        "new": 0.83
+      },
+      {
+        "path": "rows[2].base_worst_case_regret_pct",
+        "old": 0.6388,
+        "new": 0.5563
+      },
+      {
+        "path": "rows[2].distinct_winners[0].factor_hi",
+        "old": 0.89119,
+        "new": 0.881906
+      },
+      {
+        "path": "rows[2].distinct_winners[1].factor_lo",
+        "old": 0.900572,
+        "new": 0.89119
+      },
+      {
+        "path": "rows[2].minimax_worst_case_regret_pct",
+        "old": 0.6388,
+        "new": 0.5563
+      },
+      {
+        "path": "rows[3].base_margin_pct",
+        "old": 0.88,
+        "new": 0.99
+      },
+      {
+        "path": "rows[3].base_worst_case_regret_pct",
+        "old": 0.9024,
+        "new": 0.7957
+      },
+      {
+        "path": "rows[3].distinct_winners[0].factor_hi",
+        "old": 0.900572,
+        "new": 0.881906
+      },
+      {
+        "path": "rows[3].distinct_winners[1].factor_lo",
+        "old": 0.909091,
+        "new": 0.89119
+      },
+      {
+        "path": "rows[3].minimax_worst_case_regret_pct",
+        "old": 0.9024,
+        "new": 0.7957
+      },
+      {
+        "path": "rows[4].base_margin_pct",
+        "old": 4.11,
+        "new": 4.13
+      },
+      {
+        "path": "rows[5].base_worst_case_regret_pct",
+        "old": 2.7417,
+        "new": 2.7843
+      },
+      {
+        "path": "rows[5].minimax_worst_case_regret_pct",
+        "old": 2.7417,
+        "new": 2.7843
+      },
+      {
+        "path": "rows[6].base_margin_pct",
+        "old": 0.2,
+        "new": 0.21
+      },
+      {
+        "path": "rows[6].base_worst_case_regret_pct",
+        "old": 0.7819,
+        "new": 0.7727
+      },
+      {
+        "path": "rows[6].distinct_winners[0].factor_hi",
+        "old": 0.958975,
+        "new": 0.948985
+      },
+      {
+        "path": "rows[6].distinct_winners[1].factor_lo",
+        "old": 0.969071,
+        "new": 0.958975
+      },
+      {
+        "path": "rows[6].minimax_worst_case_regret_pct",
+        "old": 0.7819,
+        "new": 0.7727
+      },
+      {
+        "path": "rows[7].base_margin_pct",
+        "old": 0.44,
+        "new": 0.46
+      },
+      {
+        "path": "rows[7].base_worst_case_regret_pct",
+        "old": 0.8293,
+        "new": 0.8172
+      },
+      {
+        "path": "rows[7].distinct_winners[0].factor_hi",
+        "old": 0.929315,
+        "new": 0.919633
+      },
+      {
+        "path": "rows[7].distinct_winners[1].factor_lo",
+        "old": 0.939098,
+        "new": 0.929315
+      },
+      {
+        "path": "rows[7].minimax_worst_case_regret_pct",
+        "old": 0.8293,
+        "new": 0.8172
+      },
+      {
+        "path": "rows[9].base_worst_case_regret_pct",
+        "old": 3.3173,
+        "new": 3.3176
+      },
+      {
+        "path": "rows[9].minimax_worst_case_regret_pct",
+        "old": 3.3173,
+        "new": 3.3176
+      }
+    ],
+    "base_winner_flips": [
+      {
+        "model": "llama3-8b",
+        "convention": "ring all_to_all",
+        "batch": 1,
+        "old": "tp=5 pp=10 cp=16 dp=1 zero=0",
+        "new": "tp=2 pp=20 cp=20 dp=1 zero=0"
+      }
+    ]
+  },
+  "delta_vs_elq2": {
+    "n_moved": 10,
+    "moved": [
+      {
+        "path": "rows[0].base_margin_pct",
+        "old": 1.57,
+        "new": 2.3
+      },
+      {
+        "path": "rows[0].base_winner",
+        "old": "tp=5 pp=10 cp=16 dp=1 zero=0",
+        "new": "tp=2 pp=20 cp=20 dp=1 zero=0"
+      },
+      {
+        "path": "rows[1].base_margin_pct",
+        "old": 5.66,
+        "new": 5.43
+      },
+      {
+        "path": "rows[2].base_margin_pct",
+        "old": 0.75,
+        "new": 0.83
+      },
+      {
+        "path": "rows[3].base_margin_pct",
+        "old": 0.88,
+        "new": 0.99
+      },
+      {
+        "path": "rows[4].base_margin_pct",
+        "old": 4.11,
+        "new": 4.13
+      },
+      {
+        "path": "rows[5].base_margin_pct",
+        "old": 1.1,
+        "new": 1.13
+      },
+      {
+        "path": "rows[6].base_margin_pct",
+        "old": 0.2,
+        "new": 0.21
+      },
+      {
+        "path": "rows[7].base_margin_pct",
+        "old": 0.44,
+        "new": 0.46
+      },
+      {
+        "path": "rows[10].base_margin_pct",
+        "old": 1.5,
+        "new": 1.49
+      }
+    ],
+    "base_winner_flips": [
+      {
+        "model": "llama3-8b",
+        "convention": "ring all_to_all",
+        "batch": 1,
+        "old": "tp=5 pp=10 cp=16 dp=1 zero=0",
+        "new": "tp=2 pp=20 cp=20 dp=1 zero=0"
+      }
+    ]
+  },
+  "bch9_own_elq2_cross_check": {
+    "n_mismatches": 1,
+    "mismatches": [
+      "base_winner mismatch ('llama3-8b', 'ring all_to_all', 1): elq2=tp=5 pp=10 cp=16 dp=1 zero=0 vs bch9=tp=2 pp=20 cp=20 dp=1 zero=0"
+    ]
+  },
+  "aggregate": {
+    "worst_regret_pct_max": {
+      "old": 3.3173,
+      "new": 3.3176
+    },
+    "n_rows_flipping_5": 6,
+    "n_rows_flipping_46": 6,
+    "n_invariant": 6
+  },
+  "pins": {
+    "experiments/gpu-sim-bch9/metrics.json": "sha256:199f051415b7f5d49a40bb1d2b2177beee17d60861895bfde037a1674ebeb194",
+    "experiments/gpu-sim-elq2/metrics.json": "sha256:d83880cb9879cdbfc88f567d8b2982284fb84aa3843776fc3aa272800a391caf",
+    "supersedes": "experiments/gpu-sim-bch9/run.sh's reproducibility pin, retired by name in xyy1's FINDING: bch9/elq2 reproducibility is UNPINNED from xyy1's land until this record lands. The replacement is this record's verify.py, which asserts the CURRENT mirror's numbers against it -- never a tolerance."
+  },
+  "findings": {
+    "decisions_changed": [
+      "llama3-8b / ring all_to_all / batch 1: base_winner tp=5 pp=10 cp=16 dp=1 zero=0 -> tp=2 pp=20 cp=20 dp=1 zero=0"
+    ],
+    "aggregate_change": "worst_regret_pct_max 3.3173 -> 3.3176",
+    "elq2_cross_check": "bch9's own cross-check goes 0 -> 1 mismatch(es) on the fixed mirror: the landed elq2 winner on the affected row was priced by the retired price"
+  },
+  "gate": "n/a (CPU-only analysis); run.sh is the check"
+}

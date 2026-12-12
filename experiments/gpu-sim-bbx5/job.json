@@ -1,0 +1,18 @@
+{
+  "bead": "gpu-sim-bbx5",
+  "gpu_used": false,
+  "cpu_runs": [
+    {
+      "command": "python3 experiments/gpu-sim-bbx5/gen_record.py",
+      "log": "experiments/gpu-sim-bbx5/output.log",
+      "what": "CPU run: re-derive bch9's Pareto table and elq2's cross-check on the collapsed ring price (steps*(alpha+hop_s)) and write the field-by-field delta (32 fields vs bch9, 10 vs elq2, 1 base_winner flip).",
+      "exit_code": 0
+    },
+    {
+      "command": "bash experiments/gpu-sim-bbx5/run.sh",
+      "log": "experiments/gpu-sim-bbx5/output.log",
+      "what": "CPU run: the pin -- landed bytes, byte-identical regeneration, the collapsed-price assertion, and the record's own counts.",
+      "exit_code": 0
+    }
+  ]
+}
