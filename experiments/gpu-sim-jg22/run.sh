@@ -60,6 +60,27 @@ checks() {
     echo "JG22 CHECK OK: transcript copy is the run's bytes; the 7q3w.4 record is a function of its committed transcript + identity; the plants bite"
 }
 
+if [ "$MODE" = "run" ] && [ -n "${CUDA_VISIBLE_DEVICES+x}" ] && [ -z "$CUDA_VISIBLE_DEVICES" ]; then
+    # CPU-SIDE RE-EXECUTION (ntf6/9hvm precedent).  The harness runs
+    # `bash run.sh` with CUDA_VISIBLE_DEVICES EMPTIED (fait: a gate child is
+    # CPU-only), and the probes this record is built from NEED the device
+    # visibility the record was measured with: a capture here is a DIFFERENT
+    # experiment that fails by construction, and it would overwrite the tracked
+    # record with its own failure -- leaving the worktree dirty for every later
+    # stage (measured: 3 test_hkro_gate_scope failures from exactly that dirt).
+    # So this invocation writes its transcript to SCRATCH and verifies the
+    # committed artifact; only a caller with the device visible re-measures.
+    mkdir -p "$B"
+    : > "$B/run-cpu.log"
+    {
+        echo "CPU-SIDE RE-EXECUTION: CUDA_VISIBLE_DEVICES is empty, so this run does NOT re-capture"
+        echo "(the probes need the device visibility the record was measured with).  Verifying the"
+        echo "committed artifact instead; transcript of this invocation: .lab/tmp/jg22/run-cpu.log"
+        checks
+    } 2>&1 | tee -a "$B/run-cpu.log"
+    exit "${PIPESTATUS[0]}"
+fi
+
 case "$MODE" in
     run)
         python3 "$REC/capture.py" \
