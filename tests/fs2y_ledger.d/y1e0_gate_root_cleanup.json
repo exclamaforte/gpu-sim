@@ -1,0 +1,11 @@
+{
+  "name": "y1e0_gate_root_cleanup",
+  "beads": [
+    "gpu-sim-y1e0"
+  ],
+  "state": "passing",
+  "test": "tests/test_y1e0_gate_root_cleanup.py::test_the_reproducer_deletes_a_live_gate_sandbox",
+  "bound_calls": 1,
+  "mutation": "y1e0_safe_cleanup",
+  "verification": "mutation_plant"
+}

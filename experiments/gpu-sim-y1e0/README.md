@@ -41,3 +41,20 @@ mid-suite: the test lives in a late-finishing shard, in-process.
 2. the preflight fallback parent is a fresh per-call `lab-gate-*` sandbox, not
    the fixed shared name;
 3. regression arms + fs2y row/shard/evidence before the first submit.
+
+## The reproducer (`reproduce_foreign_land.py`)
+
+    python3 experiments/gpu-sim-y1e0/reproduce_foreign_land.py [--root DIR]
+
+Builds a throwaway stand-in for the shared root plus a bystander "live gate"
+sandbox with a sentinel, arms `watch_lab_gate.py` on the throwaway root, then
+executes the measured deleter's shape (`rmtree(Path(mkdtemp(dir=root)).parent)`,
+test_w4odr_tmpdir_preflight.py:204). Exit 0 only when the watcher saw the root's
+identity change, the bystander's sentinel is GONE and the root is gone -- the
+exact poisoning the bead describes, reproduced in seconds on a root that is not
+the real `/var/tmp/lab-gate`.
+
+`tests/test_y1e0_gate_root_cleanup.py` runs it; the plant
+`scripts/fs2y_mutations.d/y1e0_safe_cleanup.py` changes the reproducer to the
+SAFE shape (remove the mkdtemp child), which makes the reproduction fail -- a
+reproducer that no longer reproduces is not evidence.
