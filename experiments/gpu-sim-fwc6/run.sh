@@ -45,7 +45,10 @@ fi
 
 backup="$REPO/.lab/tmp/fwc6-metrics-committed.json"
 mkdir -p "$(dirname "$backup")"
-cp -f metrics.json "$backup"
+# injp: the committed bytes come from HEAD, never from the file on disk. The staleness
+# stage runs this mode in a COPY whose declared outputs it has JUST DELETED, so there is
+# nothing to back up there -- and the copy must not read the real record either.
+git -C "$REPO" show HEAD:experiments/gpu-sim-fwc6/metrics.json > "$backup" 2>/dev/null || : > "$backup"
 python3 gen_metrics.py
 if cmp -s metrics.json "$backup"; then
   rm -f "$backup"

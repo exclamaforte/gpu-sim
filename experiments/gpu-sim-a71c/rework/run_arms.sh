@@ -21,10 +21,13 @@
 set -uo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
-root="$(git -C "$here" rev-parse --show-toplevel)"
+root="$(cd "$here/../.." && pwd)"
 cd "$root" || exit 2
 
-art="experiments/gpu-sim-ae2v"
+# injp: name the tree, not the cwd: the arms walk the REAL ae2v by design
+# (reads + byte restores), and a cwd-relative path silently followed the copy
+# when the measuring mode ran there.
+art="$root/experiments/gpu-sim-ae2v"
 want_sha="562b449e3072ced5374848cc756353040feabc77a150a07c8bc35a51ff0121e7"
 # The code this run is judged on, by CONTENT identity, never by a branch commit sha:
 # a branch commit written into a committed file is orphaned by the submit-time rebase,

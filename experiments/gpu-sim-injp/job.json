@@ -1,0 +1,15 @@
+{
+ "bead": "gpu-sim-injp",
+ "record_kind": "CPU-only verification receipt (corpus audit)",
+ "gpu_used": false,
+ "ts_jobs": [],
+ "why_no_gpu": "injp changes how experiment RUN SCRIPTS derive their own directory and the tree: nothing on this path touches a device. The audit executes each artifact's DECLARED measuring mode through the gate's copy-based checker; artifacts that declare gpu:true are SKIPPED by name (the box's device is reached only through the queue, and a copy-based audit must not dispatch device work), so no GPU job exists to record here.",
+ "cpu_runs": [
+  {
+   "command": "bash experiments/gpu-sim-injp/run.sh",
+   "exit_code": 0,
+   "log": "experiments/gpu-sim-injp/output.log",
+   "what": "the four guard arms (corpus shape + copy procedure + negative control) and the audit of every artifact that declares a measure.json"
+  }
+ ]
+}

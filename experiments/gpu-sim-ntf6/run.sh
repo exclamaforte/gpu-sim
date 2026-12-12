@@ -45,7 +45,7 @@
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-root="$(git -C "$here" rev-parse --show-toplevel)"
+root="$(cd "$here/../.." && pwd)"
 # Pin BLAS/OMP thread pools: this run drives torch and NCCL at up to 8 ranks on
 # one host, and an unpinned pool oversubscribes the CPU budget (tests/test_pin_coverage.py).
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1

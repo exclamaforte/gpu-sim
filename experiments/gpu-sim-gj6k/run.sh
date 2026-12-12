@@ -16,8 +16,11 @@ export OPENBLAS_NUM_THREADS=1
 export MKL_NUM_THREADS=1
 export VECLIB_MAXIMUM_THREADS=1
 export NUMEXPR_NUM_THREADS=1
-cd "$(git rev-parse --show-toplevel)"
-EXP="$PWD/experiments/gpu-sim-gj6k"
+# injp: EXP is THIS script's dir (the COPY the staleness stage runs in);
+# ROOT is the tree that copy sits in (same depth, so src/ resolves).
+EXP="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$EXP/../.." && pwd)"
+cd "$ROOT"
 
 echo "=== build ==="
 make -s -B libfakegpu.so libfakenccl.so

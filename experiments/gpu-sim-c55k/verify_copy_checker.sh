@@ -10,10 +10,14 @@
 set -euo pipefail
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
 export VECLIB_MAXIMUM_THREADS=1 NUMEXPR_NUM_THREADS=1
-cd "$(git rev-parse --show-toplevel)"
-EXP="$PWD/experiments/gpu-sim-c55k"
-ART="$PWD/experiments/gpu-sim-7q3w.6"
-mkdir -p "$PWD/.lab/tmp/c55k"
+# injp: the same convention run.sh uses -- the artifact dir is THIS file (so a COPY
+# of the artifact runs the verifier against the COPY's dir), the tree comes from it,
+# and scaffold goes to the box's scratch root instead of writing into the tree.
+EXP="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="${GPU_SIM_ROOT:-$(cd "$EXP/../.." && pwd)}"
+CL="${TMPDIR:-/var/tmp}/c55k-verify"
+rm -rf "$CL"; mkdir -p "$CL"
+cd "$ROOT"
 fail() { echo "C55K FAIL: $*" >&2; exit 1; }
 
 # gpu-sim-89mu: the daemon/caller TMPDIR may be INSIDE a work tree (conftest
@@ -31,13 +35,13 @@ python3 -m pytest -q tests/test_96l8_metrics_staleness.py 2>&1 | tail -1 \
 before=$(git status --porcelain --untracked-files=no | wc -l)
 set +e
 CUDA_VISIBLE_DEVICES= python3 scripts/check_metrics_staleness.py --root . experiments/gpu-sim-7q3w.6 \
-    > "$PWD/.lab/tmp/c55k/e2e.log" 2>&1
+    > "$CL/e2e.log" 2>&1
 rc=$?
 set -e
 echo "e2e 7q3w.6: rc=$rc"
-grep -E "^PASS:|^OK:" "$PWD/.lab/tmp/c55k/e2e.log" | sed 's/^/e2e verdict: /'
-[ "$rc" = 0 ] || fail "the end-to-end run failed (see .lab/tmp/c55k/e2e.log)"
-grep -q "measured in a copy; the tree was not modified" "$PWD/.lab/tmp/c55k/e2e.log" \
+grep -E "^PASS:|^OK:" "$CL/e2e.log" | sed 's/^/e2e verdict: /'
+[ "$rc" = 0 ] || fail "the end-to-end run failed (see the logged e2e path above)"
+grep -q "measured in a copy; the tree was not modified" "$CL/e2e.log" \
     || fail "the PASS line does not state that the measurement was made in a copy"
 after=$(git status --porcelain --untracked-files=no | wc -l)
 # The property is "the e2e changed NOTHING", not "the tree is pristine": the

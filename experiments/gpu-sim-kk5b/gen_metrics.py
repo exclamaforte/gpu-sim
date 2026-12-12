@@ -36,13 +36,13 @@ def run(cmd):
     return r.returncode, (r.stdout or "") + (r.stderr or "")
 
 
-def _restore_committed(rel):
+def _restore_committed(rel):  # injp: rel is resolved against HERE (the copy)
     """Put HEAD's bytes back at `rel` when they differ (or the file is missing)."""
-    want = subprocess.run(["git", "show", "HEAD:" + rel], cwd=str(ROOT),
+    want = subprocess.run(["git", "show", "HEAD:experiments/gpu-sim-kk5b/" + rel], cwd=str(ROOT),
                           capture_output=True, text=True)
     if want.returncode != 0:
         return  # not committed yet (first generation): nothing to restore
-    p = ROOT / rel
+    p = HERE / rel
     cur = p.read_text() if p.exists() else None
     if cur != want.stdout:
         p.parent.mkdir(parents=True, exist_ok=True)
@@ -60,8 +60,8 @@ def main():
     # here would refuse the replay -- and a stub is not what "clean" means. Restoring HEAD's
     # bytes makes the tree clean again; step C then regenerates the SAME bytes, which is
     # what run.sh's `git diff --exit-code` proves.
-    _restore_committed("experiments/gpu-sim-kk5b/metrics.json")
-    _restore_committed("experiments/gpu-sim-kk5b/output.log")
+    _restore_committed("metrics.json")
+    _restore_committed("output.log")
 
     checks, log = {}, []
 

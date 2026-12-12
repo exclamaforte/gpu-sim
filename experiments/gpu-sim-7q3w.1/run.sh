@@ -6,10 +6,13 @@ export MKL_NUM_THREADS=1
 export VECLIB_MAXIMUM_THREADS=1
 export NUMEXPR_NUM_THREADS=1
 export CUDA_VISIBLE_DEVICES=0
-cd "$(git rev-parse --show-toplevel)"
-ROOT="$(pwd)"
+# injp: the tree is derived from THIS script, never from git: a copy of the
+# artifact (experiments/.c55k-<id>-<pid>/) resolves ../.. to the same tree.
+EXP="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$EXP/../.." && pwd)"
+cd "$ROOT"
 TMPROOT="${FU0H_TMP_ROOT:-$ROOT}"
-EXP="$ROOT/experiments/gpu-sim-7q3w.1"
+
 LIBDIR="$EXP/libs/cu13"
 NCCLINC="/home/gabe/.local/lib/python3.14/site-packages/nvidia/nccl/include"
 CUDAINC="/home/gabe/.local/cuda-sysroot/opt/cuda/targets/x86_64-linux/include"

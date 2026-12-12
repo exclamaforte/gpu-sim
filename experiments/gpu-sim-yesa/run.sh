@@ -9,8 +9,11 @@
 #                       measure.json, which is what lets the deletes-landed guard skip them and what the
 #                       staleness stage proves by deleting them first and requiring them back.
 set -euo pipefail
-cd "$(dirname "$0")/../.."
-ART=experiments/gpu-sim-yesa
+# injp: the artifact dir is THIS script's dir, never a cwd-relative path: the
+# staleness stage deletes the declared outputs in a COPY and requires them
+# back, and a relative ART wrote the REAL record from inside the copy.
+ART="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$(dirname "$0")/../.."   # after ART: $0 is relative here
 export OMP_NUM_THREADS=1
 export OPENBLAS_NUM_THREADS=1
 export MKL_NUM_THREADS=1

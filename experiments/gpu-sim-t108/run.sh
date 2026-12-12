@@ -9,7 +9,10 @@
 # No GPU and no queue: the subject is the ledger's self-reference rule; the numbers are
 # the rule's cases computed from the checker's own predicates plus the arm counts.
 set -euo pipefail
-cd "$(dirname "$0")/../.."
+# injp: EXP is THIS script's dir (the COPY); ROOT is the tree it is in.
+EXP="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$EXP/../.." && pwd)"
+cd "$ROOT"
 
 # Pin thread counts (tests/test_pin_coverage.py): the evidence is a test count, and an
 # unpinned run lets a loaded host change its wall time.
@@ -24,7 +27,7 @@ if [ -z "${TMPDIR:-}" ] || [ ! -d "${TMPDIR:-}" ]; then
   export TMPDIR="$(python3 scripts/gate_tmpdir.py)"
 fi
 
-CUDA_VISIBLE_DEVICES= python3 experiments/gpu-sim-t108/gen_metrics.py --write \
+CUDA_VISIBLE_DEVICES= python3 "$EXP/gen_metrics.py" --write \
   || { echo "t108: metric generation failed" >&2; exit 1; }
 
 git diff --exit-code -- experiments/gpu-sim-t108/metrics.json \

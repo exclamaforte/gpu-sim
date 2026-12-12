@@ -27,7 +27,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-NEW = ROOT / "experiments" / "gpu-sim-smhb"
+# injp: NEW is THIS file's dir -- in the staleness stage's copy that is the COPY,
+# so the record is written where the stage looks for it; ROOT stays the tree.
+NEW = Path(__file__).resolve().parent
 SHIM_EXP = ROOT / "experiments" / "gpu-sim-7q3w.3"
 CUDA_INC = os.environ.get(
     "CUDA_INC", "/home/gabe/.local/cuda-sysroot/opt/cuda/targets/x86_64-linux/include")

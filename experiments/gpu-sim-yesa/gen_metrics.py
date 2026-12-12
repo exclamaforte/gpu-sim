@@ -19,7 +19,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-ART = ROOT / "experiments" / "gpu-sim-yesa"
+# injp: ART is THIS file's dir -- in the staleness stage's copy that is the COPY,
+# so --write re-derives the copy's record; ROOT (../..) stays the tree for reads.
+ART = Path(__file__).resolve().parent
 GUARD = ROOT / "scripts" / "check_deletes_landed.py"
 STALE_TESTS = ROOT / "tests" / "test_yesa_generated_outputs.py"
 GUARD_TESTS = ROOT / "tests" / "test_qf7c_deletes_landed.py"

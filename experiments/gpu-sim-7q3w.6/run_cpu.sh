@@ -13,7 +13,10 @@
 set -euo pipefail
 
 ROOT=${GPU_SIM_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}
-EXP="$ROOT/experiments/gpu-sim-7q3w.3"
+# injp: this is a READ-ONLY dependency on a LANDED sibling (its headers/shim), not
+# this artifact's own dir -- the name says so, because a copy of THIS artifact
+# must never read/write its records through the real tree.
+LIBS_EXP="$ROOT/experiments/gpu-sim-7q3w.3"
 NEW="$ROOT/experiments/gpu-sim-7q3w.6"
 OUT="$ROOT/.lab/tmp/7q3w6-cpu"
 CUDA_INC=${CUDA_INC:-/home/gabe/.local/cuda-sysroot/opt/cuda/targets/x86_64-linux/include}
@@ -29,12 +32,12 @@ $CC -shared -fPIC -O1 -I "$ROOT/include" -I "$ROOT/shim" -I "$CUDA_INC" \
     -ldl -lpthread -lm
 
 echo "--- build the verbs shim (same flags as gpu_arm.sh, including the version script)"
-$CC -shared -fPIC -O1 -I "$EXP/vendor" \
-    -Wl,--version-script="$EXP/ibverbs.map" \
-    -o "$OUT/libibverbs.so.1" "$EXP/ibverbs_shim.c" -ldl -lpthread
+$CC -shared -fPIC -O1 -I "$LIBS_EXP/vendor" \
+    -Wl,--version-script="$LIBS_EXP/ibverbs.map" \
+    -o "$OUT/libibverbs.so.1" "$LIBS_EXP/ibverbs_shim.c" -ldl -lpthread
 
 echo "--- build the contract test"
-$CC -O1 -I "$EXP/vendor" -o "$OUT/dmabuf_contract" "$NEW/dmabuf_contract.c" -ldl
+$CC -O1 -I "$LIBS_EXP/vendor" -o "$OUT/dmabuf_contract" "$NEW/dmabuf_contract.c" -ldl
 
 echo "--- run: export -> register -> alias -> transfer -> refusals"
 LD_LIBRARY_PATH="$OUT" "$OUT/dmabuf_contract" "$OUT/libfakecuda.so" "$OUT/libibverbs.so.1" \

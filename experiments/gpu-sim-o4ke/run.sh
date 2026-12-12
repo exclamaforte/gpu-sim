@@ -23,7 +23,7 @@
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-root="$(git -C "$here" rev-parse --show-toplevel)"
+root="$(cd "$here/../.." && pwd)"
 EXP="$here"
 B="$root/.lab/tmp/o4ke"
 OLD_TIP="33d372b2"   # the pre-fix tip the old wrapper bytes are read from

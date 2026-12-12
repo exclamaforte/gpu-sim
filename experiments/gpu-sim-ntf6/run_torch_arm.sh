@@ -17,7 +17,7 @@
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-root="$(git -C "$here" rev-parse --show-toplevel)"
+root="$(cd "$here/../.." && pwd)"
 EXP="$here"
 EXP3="$root/experiments/gpu-sim-7q3w.3"
 build="$root/.lab/tmp/s2-arm"

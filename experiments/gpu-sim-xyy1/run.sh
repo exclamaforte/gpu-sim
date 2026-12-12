@@ -23,8 +23,14 @@
 set -euo pipefail
 export PYTHONDONTWRITEBYTECODE=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
 export MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 NUMEXPR_NUM_THREADS=1
-cd "$(git rev-parse --show-toplevel)"
-ROOT="$PWD"; EXP="$ROOT/experiments/gpu-sim-xyy1"; AE="$ROOT/experiments/gpu-sim-ae2v"
+# injp: NOTHING here asks git where the tree is. The staleness stage runs
+# this mode in a COPY of the artifact (experiments/.c55k-<id>-<pid>/), and a
+# root-derived EXP wrote the REAL record while the copy's never appeared.
+# EXP is the COPY (this script's dir); ROOT is the tree it sits in -- the
+# copy keeps the same depth, so ../.. is still src/ and include/.
+EXP="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$EXP/../.." && pwd)"
+cd "$ROOT"; AE="$ROOT/experiments/gpu-sim-ae2v"
 OUT="$ROOT/.lab/tmp/xyy1-run"; rm -rf "$OUT"; mkdir -p "$OUT"
 
 echo "=== HEAD ==="; git rev-parse HEAD
