@@ -1,0 +1,16 @@
+{
+  "bead": "gpu-sim-1fl2",
+  "record_kind": "CPU-only verification receipt",
+  "gpu_used": false,
+  "ts_jobs": [],
+  "why_no_gpu": "1fl2 is a documentation correction: the fabric-band paragraph quotes the landed bbx5 record instead of the pre-rework analysis. Nothing on this path touches a device.",
+  "cpu_runs": [
+    {
+      "command": "bash experiments/gpu-sim-1fl2/verify_doc_numbers.sh",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-1fl2/output.log",
+      "what": "every decimal in the paragraph provenanced against experiments/gpu-sim-bbx5/metrics.json at the quoted precision (15/15), zero pre-bbx5 claims, the record cited, and the section-0 docs gate green"
+    }
+  ],
+  "note_product_test": "tests/test_1fl2_doc_numbers.py runs under the project suite and the pre-submit; this record claims only the verification run whose transcript is output.log"
+}

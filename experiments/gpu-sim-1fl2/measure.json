@@ -1,0 +1,7 @@
+{
+  "command": ["bash", "run.sh", "--measure"],
+  "gpu": false,
+  "wall_bound_s": 120,
+  "outputs": ["metrics.json"],
+  "note": "metrics.json is a function of the COMMITTED output.log alone; gen_metrics.py REFUSES when any quoted decimal is not in experiments/gpu-sim-bbx5/metrics.json at the quoted precision, when a pre-bbx5 claim survives, when the paragraph stops citing the record, or when the section-0 gate is not green. `bash run.sh --check` re-runs the verification into scratch and compares transcript and metrics byte for byte."
+}
