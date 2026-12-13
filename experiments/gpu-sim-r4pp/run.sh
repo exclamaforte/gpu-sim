@@ -10,8 +10,10 @@ set -euo pipefail
 # two levels up in both cases. Compute it from the script BEFORE any cd (gpu-sim-c55k).
 EXP="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$EXP/../.." && pwd)"
+# tests/test_pin_coverage.py requires the FIVE pins by name (NUMEXPR_NUM_THREADS, not the
+# NUMEXPR_MAX_THREADS this script first carried -- the lint refused the row v5l3_pin_coverage).
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
-export VECLIB_MAXIMUM_THREADS=1 NUMEXPR_MAX_THREADS=1
+export VECLIB_MAXIMUM_THREADS=1 NUMEXPR_NUM_THREADS=1
 MODE="${1:-run}"
 CL="$ROOT/.lab/tmp/r4pp-check"
 
