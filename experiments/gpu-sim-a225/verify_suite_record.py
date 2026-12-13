@@ -88,6 +88,44 @@ def check_text(text):
     return facts, problems
 
 
+README = EXP / "README.md"
+# 170 x 75,505,664 mis-multiplied; the rework verdict's block on the artifact's OWN README.
+MIS_MULTIPLIED_TOTAL = 15_835_962_880
+
+
+def check_readme(text):
+    """(facts, problems) for this artifact's OWN README arithmetic (rework block, 2026-12-13).
+
+    The bead's subject is a total that did not follow from its operands, and this artifact's
+    README repeated the class: it wrote 15,835,962,880 B for 170 x 75,505,664 B. A record whose
+    checker is green cannot leave its own prose uncomputed, so the README's product is checked
+    here and the known mis-multiplied total is refused by name.
+    """
+    d = derived()
+    facts, problems = {}, []
+    want = "%d x %s B = %s B" % (d["segments"], f'{d["segment_bytes"]:,}',
+                                 f'{d["total_bytes"]:,}')
+    facts["readme_product"] = want
+    facts["readme_arithmetic_ok"] = want in text
+    if not facts["readme_arithmetic_ok"]:
+        problems.append("the artifact's README does not state %r (the product of its own "
+                        "operands)" % want)
+    bad = "%s B" % f"{MIS_MULTIPLIED_TOTAL:,}"
+    facts["readme_retired_total_present"] = bad in text
+    if bad in text:
+        problems.append("the artifact's README still carries the mis-multiplied total %r" % bad)
+    return facts, problems
+
+
+def check_all(doc_text, readme_text):
+    """Everything this artifact measures: the document AND its own README."""
+    facts, problems = check_text(doc_text)
+    rfacts, rproblems = check_readme(readme_text)
+    facts.update(rfacts)
+    facts["claims_checked"] += 2          # the README's product and its retired total
+    return facts, problems + rproblems
+
+
 def transcript(facts):
     d = facts
     return "\n".join([
@@ -102,6 +140,9 @@ def transcript(facts):
         "stamp: " + STAMP,
         "retired claims present: %d (%s)"
         % (len(d["retired_present"]), ", ".join(RETIRED)),
+        "readme arithmetic: " + ("ok (%s)" % d["readme_product"]
+                                 if d["readme_arithmetic_ok"] else "NOT the product of its operands"),
+        "readme retired total present: %s" % d["readme_retired_total_present"],
         "claims checked: %d" % d["claims_checked"],
     ])
 
@@ -123,6 +164,8 @@ def record(facts):
         "failed_id_named": facts["failed_id_named"],
         "stamp": facts["stamp_utc"],
         "retired_claims_present": len(facts["retired_present"]),
+        "readme_arithmetic_ok": facts["readme_arithmetic_ok"],
+        "readme_retired_total_present": facts["readme_retired_total_present"],
         "claims_checked": facts["claims_checked"],
         # dliz: the citation field is DECLARED, not invented. No gate run is
         # baked into a record that must reproduce byte-for-byte; the pre-submit
@@ -142,7 +185,7 @@ def main(argv=None):
                     help="derive into PATH and compare with the committed record")
     args = ap.parse_args(argv)
     text = DOC.read_text()
-    facts, problems = check_text(text)
+    facts, problems = check_all(text, README.read_text())
     print(transcript(facts))
     if problems:
         for p in problems:

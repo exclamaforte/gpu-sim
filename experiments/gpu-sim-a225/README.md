@@ -10,16 +10,23 @@ never read.
 ## The three defects and the corrected text
 
 1. **The segment total did not follow from its operands.** The record said
-   `170 segments, 16.86 GB`. 170 x 75,505,664 B = 15,835,962,880 B =
-   **12.84 GB = 11.95 GiB** -- which is the `~13 GB` of the 16 GiB tmpfs the
-   same paragraph quotes. 16.86 GB would be 223 segments.
+   `170 segments, 16.86 GB`. 170 x 75,505,664 B = 12,835,962,880 B =
+   **12.84 GB = 11.95 GiB**, which is exactly the record's own measured line
+   (`170 segments, 170 x 75,505,664 B = 12.84 GB = 11.95 GiB, zero live
+   owners, /dev/shm at 80%`). 16.86 GB would be 223 segments. (This README
+   itself carried the mis-multiplied total -- the rework verdict has the
+   digits -- until the rework; the checker now computes it, so the document
+   cannot regress behind a green run.)
 2. **The record quoted only the author's clean run.** The pre-submit capture
    that GATED the submission is `.lab/runs/gpu-sim-qlac/unit-suite.log`
    (16:14Z), whose last line is
    `1 failed, 1390 passed, 17 skipped, 4 deselected, 4 warnings in 982.51 s
    (0:16:22)` and whose single failure is
    `tests/test_vuoq_collect_guard.py::test_checker_refuses_syntax_breaking_plant`.
-   The record now names both runs, one number per fact.
+   The record now names both runs, one number per fact. The two summaries say
+   `4 deselected` and `21 skipped` respectively because they run different
+   lanes; the EXECUTED set is the same 1391 tests, which is what "the same
+   selection" claims.
 3. **A local time was labelled Z.** `2026-11-30 07:53Z` -> `15:53Z (07:53 PST)`.
 
 The corrected doc also carries the earlier correction of the

@@ -3,8 +3,9 @@
 The bead corrects three lines of a LANDED record:
 
   1. "170 segments, 16.86 GB" -- 16.86 GB is not 170 x 75,505,664 B; the
-     product is 12.84 GB = 11.95 GiB (and that is the ~13 GB of a 16 GiB
-     tmpfs the same paragraph quotes).
+     product is 12.84 GB = 11.95 GiB, which is the record's own measured line
+     ("170 segments, 170 x 75,505,664 B = 12.84 GB = 11.95 GiB, zero live
+     owners, /dev/shm at 80%").
   2. The record cited only its author's clean run (1391 passed) and omitted
      the pre-submit capture that GATED the submission (1 failed, 1390 passed,
      982.51 s), whose one failure is the harness's recorded host-resource
@@ -21,7 +22,6 @@ misquote, so "the checker passed" cannot mean "the checker cannot fail".
 """
 import importlib.util
 import json
-import re
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
@@ -81,6 +81,24 @@ def test_the_stamp_is_utc_labelled():
     assert "2026-11-30 07:53Z" not in text
 
 
+def test_the_artifacts_own_readme_follows_its_operands():
+    """The rework block: the README repeated the mis-multiplied total it corrects."""
+    text = (REPO / "experiments" / "gpu-sim-a225" / "README.md").read_text()
+    facts, problems = _verify.check_readme(text)
+    assert problems == [], problems
+    assert facts["readme_arithmetic_ok"] is True
+    assert facts["readme_retired_total_present"] is False
+    want = "170 x 75,505,664 B = 12,835,962,880 B"
+    assert want in text, "the README must state the product of its operands: %r" % want
+    # negative control: the exact text the verdict caught must be refused
+    doctored = text.replace(want, "170 x 75,505,664 B = 15,835,962,880 B", 1)
+    assert doctored != text
+    facts2, problems2 = _verify.check_readme(doctored)
+    assert facts2["readme_arithmetic_ok"] is False
+    assert facts2["readme_retired_total_present"] is True
+    assert problems2, "the checker must red on the mis-multiplied total"
+
+
 def test_the_checker_rejects_the_previous_misquote():
     """Negative control: the checker must red on the pre-fix text."""
     text = _text()
@@ -93,8 +111,9 @@ def test_the_checker_rejects_the_previous_misquote():
     assert facts["retired_present"] == ["1388 passed", "898.92 s"], facts
     assert any("retired claim" in p for p in problems), problems
     # ... and the committed metrics are the document's, byte for byte
+    readme = (REPO / "experiments" / "gpu-sim-a225" / "README.md").read_text()
     assert json.loads(METRICS.read_text()) == _verify.record(
-        _verify.check_text(text)[0]), (
+        _verify.check_all(text, readme)[0]), (
         "experiments/gpu-sim-a225/metrics.json is not what the committed "
         "document derives (run: bash experiments/gpu-sim-a225/run.sh --measure)")
 
