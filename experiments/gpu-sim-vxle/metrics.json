@@ -1,0 +1,55 @@
+{
+ "bead": "gpu-sim-vxle",
+ "binding": {
+  "ledger_row": "tests/fs2y_ledger.d/vxle_workspace_test_declared.json",
+  "mutation": "scripts/fs2y_mutations.d/vxle_undeclared_workspace_test.py",
+  "note": "the mutation removes the entry (the pre-vxle state): the guard tests FAIL by assertion; the staleness test independently refuses an entry whose hardcoded path is gone",
+  "test": "tests/test_vxle_env_sensitive_ids.py"
+ },
+ "clean_tree": {
+  "guard": 3,
+  "why": "on a clean checkout the workspace test still passes; the entry does not hide a real branch failure, it stops the HOST's tree from deciding the verdict",
+  "workspace_test": 2
+ },
+ "cost_arm": {
+  "meaning": "pre-vxle the workspace test was an ordinary NEW-failure id (both spellings), which is what forces the paired base-side suite; with the entry there is no candidate",
+  "measured_with": "lab.py reviewed_environment_sensitive_map + suite_new_failure_ids, in a git clone --shared --no-checkout whose refs/heads/main is 7c6528cf (pre-vxle) vs this branch's HEAD",
+  "with_entry": {
+   "candidates": 0,
+   "map_keys": 2,
+   "window": "2026-12-12"
+  },
+  "without_entry": {
+   "candidate_ids": [
+    "test_94pp_read_only_integration.test_read_only_mode_is_not_refused_in_the_integration_tree",
+    "tests/test_94pp_read_only_integration.py::test_read_only_mode_is_not_refused_in_the_integration_tree"
+   ],
+   "candidates": 2,
+   "map_keys": 0
+  }
+ },
+ "gate": "none -- CPU-only list verification; no gate run is claimed by this record (the pre-submit gate is requested for this branch separately and its outcome is cited in the bead comment)",
+ "measured_cost_of_the_defect": "2026-12-05T09:33Z, implementer + PI: main carried ' M lab.config.json' (a key no code reads); the test failed on branch AND base; base side 1413s against presubmit.timeout 3000 -> GATE-DEFERRED with nothing latched; branch suite 1491.75s",
+ "mechanism": {
+  "entry": {
+   "id": "test_94pp_read_only_integration.test_read_only_mode_is_not_refused_in_the_integration_tree",
+   "kind": "location-dependent",
+   "window": "2026-12-12"
+  },
+  "file": "tests/environment_sensitive_ids.txt",
+  "parse": "one id per line; first token is the id (dotted OR canonical); a (YYYY-MM-DD) window is the last date on the line",
+  "read_by": "the gate reads MAIN's copy (lab.py reviewed_environment_sensitive_map: 'git show main:tests/environment_sensitive_ids.txt'), never the branch's own"
+ },
+ "shape": {
+  "artifacts_evidence": [
+   "the reviewed entry: id, kind location-dependent, dated window 2026-12-12, reason naming the hardcoded path and check_append_only.py:1328",
+   "the guard's both-way bite: removing the entry fails 2 guard tests; removing the hardcoded INTEGRATION line fails the staleness test",
+   "the cost arm: the GATE's own candidate count 2 -> 0 (this field)",
+   "the workspace test still green on a clean checkout (the entry hides no branch failure)"
+  ],
+  "not_claimed": "the bead's AC 1-3 describe option 2 (a disposable-copy fixture that makes the test independent of the developer's checkout). This branch does not take option 2 and the artifacts do not evidence AC 1-3; the PI was asked to rule on the AC/REQUIRED conflict (reviewer, 2026-12-12 21:30)",
+  "option": "1 -- the bead's REQUIRED lists it first: declare the test environment-sensitive in the reviewed list; the test is NOT rewritten and no workspace file is committed"
+ },
+ "transcript": "experiments/gpu-sim-vxle/output.log",
+ "what": "a test that reads the DEVELOPER'S checkout is declared environment-sensitive, so the gate stops treating one tracked edit in that checkout as a verdict about the branch (no candidate, no forced paired base side)"
+}
