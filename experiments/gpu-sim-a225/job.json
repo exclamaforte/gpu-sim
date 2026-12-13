@@ -1,0 +1,16 @@
+{
+  "bead": "gpu-sim-a225",
+  "record_kind": "CPU-only record correction",
+  "gpu_used": false,
+  "ts_jobs": [],
+  "why_no_gpu": "a225 corrects three lines of a landed documentation record (experiments/gpu-sim-qlac/SUITE.md); nothing on this path touches a device.",
+  "cpu_runs": [
+    {
+      "command": "bash experiments/gpu-sim-a225/run.sh",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-a225/output.log",
+      "what": "the corrected SUITE.md recomputes its segment arithmetic (170 x 75,505,664 B = 12.84 GB = 11.95 GiB), quotes both runs (1391-passed serialized run and the 1-failed pre-submit capture with its id), labels the stamp 15:53Z (07:53 PST), and carries zero retired values"
+    }
+  ],
+  "note_product_test": "tests/test_a225_suite_record_truth.py imports the same check_text and runs under the project suite and the pre-submit; this record claims only the verification whose transcript is output.log"
+}
