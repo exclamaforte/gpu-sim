@@ -20,6 +20,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parents[1]
 SCRIPTS = REPO / "scripts"
 sys.path.insert(0, str(SCRIPTS))
@@ -29,6 +31,19 @@ import check_shm_leaks as sweeper         # noqa: E402
 import shm_names                          # noqa: E402
 
 LIB = REPO / "libfakegpu.so"
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _fresh_shims():
+    """The naming contract under test lives in the LIBRARY: build it from the sources on disk.
+
+    Without this the arms ask a previously built libfakegpu.so, so a source-level mutation
+    (scripts/fs2y_mutations.d/a51h_pid_max_bound.py rewrites fg_trailing_pid's comparison) would
+    be measured against stale bytes and the bound arm could not red.  `make -q` is the staleness
+    question; a non-zero answer means "rebuild", which is exactly what a plant needs.
+    """
+    if subprocess.run(["make", "-q", "all"], cwd=str(REPO)).returncode != 0:
+        subprocess.run(["make", "all"], cwd=str(REPO), check=True, capture_output=True)
 # The bead's producer shape: a ten-hex-char tail that is ALL DIGITS and above any real pid.
 ABOVE = 9999999999          # > pid_max on every Linux host (default 4194304, max 2**22)
 HEX_ALL_DIGITS = "9999999999"
