@@ -124,6 +124,13 @@ def record(facts):
         "stamp": facts["stamp_utc"],
         "retired_claims_present": len(facts["retired_present"]),
         "claims_checked": facts["claims_checked"],
+        # dliz: the citation field is DECLARED, not invented. No gate run is
+        # baked into a record that must reproduce byte-for-byte; the pre-submit
+        # gate for this branch is requested by lab review-request and its
+        # outcome is cited in the bead's comment.
+        "gate": ("none -- the pre-submit gate for this record is requested for "
+                 "this branch by lab review-request; its outcome is cited in "
+                 "this bead's comment"),
     }
 
 

@@ -12,7 +12,7 @@ The mutant changes the target's byte length (the misquote is shorter), so
 """
 MUTATIONS = {
     "a225_suite_record_misquote":
-        "a225: the qlac record quotes the pre-fix capture summary again",
+        "a225: the qlac record quotes the pre-fix capture summary again (1388 passed / 898.92 s)",
 }
 
 OLD = ("1 failed, 1390 passed, 17 skipped, 4 deselected, 4 warnings "
