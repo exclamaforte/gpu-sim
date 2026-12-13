@@ -1,4 +1,4 @@
-MUTATIONS = {"d47g_legacy_unlink": "the legacy unsuffixed /gpusim-<run_id> segment is never unlinked, so a shim that predates the owner-pid suffix leaks ~604 MB per sample (gpu-sim-d47g)"}
+MUTATIONS = {'d47g_legacy_unlink': 'the legacy unsuffixed /gpusim-<run_id> segment is never unlinked, so a stale shim leaks 604 MB per sample (gpu-sim-d47g)'}
 
 
 def apply(root):
