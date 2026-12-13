@@ -1,0 +1,7 @@
+{
+  "command": ["bash", "run.sh", "--measure"],
+  "gpu": false,
+  "wall_bound_s": 120,
+  "outputs": ["metrics.json"],
+  "note": "metrics.json is a function of the COMMITTED experiments/gpu-sim-qlac/SUITE.md alone. verify_suite_record.py REFUSES unless the segment line states its own product (12.84 GB = 11.95 GiB), the serialized run and the pre-submit capture summaries are both quoted with the capture's failing id, the stamp is UTC-labelled (15:53Z (07:53 PST)), and none of the retired values (16.86 GB, 1388 passed, 898.92 s, 2026-11-30 07:53Z) survives. `bash run.sh --check` replays into scratch and compares transcript and metrics byte for byte."
+}
