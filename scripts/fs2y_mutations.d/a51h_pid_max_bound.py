@@ -1,4 +1,4 @@
-MUTATIONS = {"a51h_pid_max_bound": "the fabric accepts any trailing number that fits 0x7fffffff as an owner pid, so a numeric hex run-id tail names a live unrelated process and a LIVE segment is read as dead (gpu-sim-a51h)"}
+MUTATIONS = {'a51h_pid_max_bound': 'the fabric treats any trailing number under INT_MAX as an owner pid; a numeric hex run-id tail misreads (gpu-sim-a51h)'}
 
 
 def apply(root):
