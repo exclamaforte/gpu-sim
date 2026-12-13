@@ -1,0 +1,7 @@
+{
+  "command": ["bash", "run.sh", "--measure"],
+  "gpu": false,
+  "wall_bound_s": 60,
+  "outputs": ["metrics.json"],
+  "note": "metrics.json is a function of the COMMITTED output.log alone (no clock, no host value, no path): gen_metrics.py parses the three RUN lines, the MUTANT line and the SHAPE lines, refuses on any non-reproducing run or an un-killed mutant, and --measure re-derives the record from that transcript. `bash run.sh --check` additionally replays the whole record into scratch and compares the transcript and the record byte for byte."
+}

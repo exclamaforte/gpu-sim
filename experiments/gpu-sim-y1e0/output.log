@@ -1,0 +1,9 @@
+Y1E0 RECORD: a cleanup that removes the configured gate scratch ROOT deletes a live gate's sandbox
+SHAPE: deleter line `shutil.rmtree(str(Path(suite_tmpdir).parent)` in reproduce_foreign_land.py: present
+SHAPE: README cites test_w4odr_tmpdir_preflight.py:204: present
+SHAPE: mutation applies to the reproducer: yes
+RUN 1: exit=0 facts={"live_gate_sentinel_is_gone": true, "root_and_live_were_real_dirs_before": true, "root_is_gone": true, "root_saw_identity_change": true}
+RUN 2: exit=0 facts={"live_gate_sentinel_is_gone": true, "root_and_live_were_real_dirs_before": true, "root_is_gone": true, "root_saw_identity_change": true}
+RUN 3: exit=0 facts={"live_gate_sentinel_is_gone": true, "root_and_live_were_real_dirs_before": true, "root_is_gone": true, "root_saw_identity_change": true}
+MUTANT: exit=1 reproduced=False
+SUMMARY: reproduced=3/3 mutant_killed=1/1

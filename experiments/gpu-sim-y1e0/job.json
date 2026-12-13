@@ -1,0 +1,18 @@
+{
+  "bead": "gpu-sim-y1e0",
+  "record_kind": "CPU-only evidence record (diagnosis + reproducer)",
+  "gpu_used": false,
+  "ts_jobs": [],
+  "why_no_gpu": "y1e0 is about a cleanup in the harness's own test suite deleting the configured gate scratch ROOT; nothing on this path touches a device. The reproducer builds throwaway directories, arms a 0.5 s identity watcher, executes the measured rmtree shape, and the record is its transcript.",
+  "cpu_runs": [
+    {
+      "command": "bash experiments/gpu-sim-y1e0/run.sh",
+      "start": "2026-12-12T21:43:54Z",
+      "end": "2026-12-12T21:44:26Z",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-y1e0/output.log",
+      "what": "three reproduction runs of the measured deleter's shape and one run of the safe-shape mutant (which must not reproduce); metrics.json is derived from this transcript, never hand-edited"
+    }
+  ],
+  "note_product_test": "tests/test_y1e0_gate_root_cleanup.py runs the reproducer under the project suite; this record claims only the run whose transcript is output.log"
+}

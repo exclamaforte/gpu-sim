@@ -1,0 +1,166 @@
+== 2026-12-12T05:22:46Z pid=327338 shutil.rmtree ['/var/tmp/lab-gate']
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/usr/lib/python3.14/unittest/__main__.py", line 18, in <module>
+    main(module=None)
+  File "/usr/lib/python3.14/unittest/main.py", line 104, in __init__
+    self.runTests()
+  File "/usr/lib/python3.14/unittest/main.py", line 270, in runTests
+    self.result = testRunner.run(self.test)
+  File "/usr/lib/python3.14/unittest/runner.py", line 257, in run
+    test(result)
+  File "/usr/lib/python3.14/unittest/suite.py", line 84, in __call__
+    return self.run(*args, **kwds)
+  File "/usr/lib/python3.14/unittest/suite.py", line 122, in run
+    test(result)
+  File "/usr/lib/python3.14/unittest/suite.py", line 84, in __call__
+    return self.run(*args, **kwds)
+  File "/usr/lib/python3.14/unittest/suite.py", line 122, in run
+    test(result)
+  File "/usr/lib/python3.14/unittest/suite.py", line 84, in __call__
+    return self.run(*args, **kwds)
+  File "/usr/lib/python3.14/unittest/suite.py", line 122, in run
+    test(result)
+  File "/usr/lib/python3.14/unittest/case.py", line 725, in __call__
+    return self.run(*args, **kwds)
+  File "/usr/lib/python3.14/unittest/case.py", line 673, in run
+    self.doCleanups()
+  File "/usr/lib/python3.14/unittest/case.py", line 706, in doCleanups
+    self._callCleanup(function, *args, **kwargs)
+  File "/usr/lib/python3.14/unittest/case.py", line 632, in _callCleanup
+    function(*args, **kwargs)
+  File "/home/gabe/pi-research-lab/tests/test_w4odr_tmpdir_preflight.py", line 204, in <lambda>
+    self.addCleanup(lambda: __import__("shutil").rmtree(
+  File "/usr/lib/python3.14/shutil.py", line 831, in rmtree
+    sys.audit("shutil.rmtree", path, dir_fd)
+  File "/home/gabe/Documents/gpu-sim/.lab/tmp/y1e0/audit/sitecustomize.py", line 46, in _hook
+    fh.write("".join(traceback.format_stack()))
+
+== 2026-12-12T05:22:46Z pid=327338 os.rmdir ['/var/tmp/lab-gate']
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/usr/lib/python3.14/unittest/__main__.py", line 18, in <module>
+    main(module=None)
+  File "/usr/lib/python3.14/unittest/main.py", line 104, in __init__
+    self.runTests()
+  File "/usr/lib/python3.14/unittest/main.py", line 270, in runTests
+    self.result = testRunner.run(self.test)
+  File "/usr/lib/python3.14/unittest/runner.py", line 257, in run
+    test(result)
+  File "/usr/lib/python3.14/unittest/suite.py", line 84, in __call__
+    return self.run(*args, **kwds)
+  File "/usr/lib/python3.14/unittest/suite.py", line 122, in run
+    test(result)
+  File "/usr/lib/python3.14/unittest/suite.py", line 84, in __call__
+    return self.run(*args, **kwds)
+  File "/usr/lib/python3.14/unittest/suite.py", line 122, in run
+    test(result)
+  File "/usr/lib/python3.14/unittest/suite.py", line 84, in __call__
+    return self.run(*args, **kwds)
+  File "/usr/lib/python3.14/unittest/suite.py", line 122, in run
+    test(result)
+  File "/usr/lib/python3.14/unittest/case.py", line 725, in __call__
+    return self.run(*args, **kwds)
+  File "/usr/lib/python3.14/unittest/case.py", line 673, in run
+    self.doCleanups()
+  File "/usr/lib/python3.14/unittest/case.py", line 706, in doCleanups
+    self._callCleanup(function, *args, **kwargs)
+  File "/usr/lib/python3.14/unittest/case.py", line 632, in _callCleanup
+    function(*args, **kwargs)
+  File "/home/gabe/pi-research-lab/tests/test_w4odr_tmpdir_preflight.py", line 204, in <lambda>
+    self.addCleanup(lambda: __import__("shutil").rmtree(
+  File "/usr/lib/python3.14/shutil.py", line 852, in rmtree
+    _rmtree_impl(path, dir_fd, onexc)
+  File "/usr/lib/python3.14/shutil.py", line 721, in _rmtree_safe_fd
+    _rmtree_safe_fd_step(stack, onexc)
+  File "/usr/lib/python3.14/shutil.py", line 753, in _rmtree_safe_fd_step
+    os.rmdir(name, dir_fd=dirfd)
+  File "/home/gabe/Documents/gpu-sim/.lab/tmp/y1e0/audit/sitecustomize.py", line 46, in _hook
+    fh.write("".join(traceback.format_stack()))
+
+== 2026-12-12T05:22:46Z pid=327338 os.rmdir ['lab-gate']
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/usr/lib/python3.14/unittest/__main__.py", line 18, in <module>
+    main(module=None)
+  File "/usr/lib/python3.14/unittest/main.py", line 104, in __init__
+    self.runTests()
+  File "/usr/lib/python3.14/unittest/main.py", line 270, in runTests
+    self.result = testRunner.run(self.test)
+  File "/usr/lib/python3.14/unittest/runner.py", line 257, in run
+    test(result)
+  File "/usr/lib/python3.14/unittest/suite.py", line 84, in __call__
+    return self.run(*args, **kwds)
+  File "/usr/lib/python3.14/unittest/suite.py", line 122, in run
+    test(result)
+  File "/usr/lib/python3.14/unittest/suite.py", line 84, in __call__
+    return self.run(*args, **kwds)
+  File "/usr/lib/python3.14/unittest/suite.py", line 122, in run
+    test(result)
+  File "/usr/lib/python3.14/unittest/suite.py", line 84, in __call__
+    return self.run(*args, **kwds)
+  File "/usr/lib/python3.14/unittest/suite.py", line 122, in run
+    test(result)
+  File "/usr/lib/python3.14/unittest/case.py", line 725, in __call__
+    return self.run(*args, **kwds)
+  File "/usr/lib/python3.14/unittest/case.py", line 673, in run
+    self.doCleanups()
+  File "/usr/lib/python3.14/unittest/case.py", line 706, in doCleanups
+    self._callCleanup(function, *args, **kwargs)
+  File "/usr/lib/python3.14/unittest/case.py", line 632, in _callCleanup
+    function(*args, **kwargs)
+  File "/usr/lib/python3.14/tempfile.py", line 976, in cleanup
+    self._rmtree(self.name, ignore_errors=self._ignore_cleanup_errors)
+  File "/usr/lib/python3.14/tempfile.py", line 956, in _rmtree
+    _shutil.rmtree(name, onexc=onexc)
+  File "/usr/lib/python3.14/shutil.py", line 852, in rmtree
+    _rmtree_impl(path, dir_fd, onexc)
+  File "/usr/lib/python3.14/shutil.py", line 721, in _rmtree_safe_fd
+    _rmtree_safe_fd_step(stack, onexc)
+  File "/usr/lib/python3.14/shutil.py", line 753, in _rmtree_safe_fd_step
+    os.rmdir(name, dir_fd=dirfd)
+  File "/home/gabe/Documents/gpu-sim/.lab/tmp/y1e0/audit/sitecustomize.py", line 46, in _hook
+    fh.write("".join(traceback.format_stack()))
+
+== 2026-12-12T05:22:46Z pid=327338 os.rmdir ['lab-gate']
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/usr/lib/python3.14/unittest/__main__.py", line 18, in <module>
+    main(module=None)
+  File "/usr/lib/python3.14/unittest/main.py", line 104, in __init__
+    self.runTests()
+  File "/usr/lib/python3.14/unittest/main.py", line 270, in runTests
+    self.result = testRunner.run(self.test)
+  File "/usr/lib/python3.14/unittest/runner.py", line 257, in run
+    test(result)
+  File "/usr/lib/python3.14/unittest/suite.py", line 84, in __call__
+    return self.run(*args, **kwds)
+  File "/usr/lib/python3.14/unittest/suite.py", line 122, in run
+    test(result)
+  File "/usr/lib/python3.14/unittest/suite.py", line 84, in __call__
+    return self.run(*args, **kwds)
+  File "/usr/lib/python3.14/unittest/suite.py", line 122, in run
+    test(result)
+  File "/usr/lib/python3.14/unittest/suite.py", line 84, in __call__
+    return self.run(*args, **kwds)
+  File "/usr/lib/python3.14/unittest/suite.py", line 122, in run
+    test(result)
+  File "/usr/lib/python3.14/unittest/case.py", line 725, in __call__
+    return self.run(*args, **kwds)
+  File "/usr/lib/python3.14/unittest/case.py", line 673, in run
+    self.doCleanups()
+  File "/usr/lib/python3.14/unittest/case.py", line 706, in doCleanups
+    self._callCleanup(function, *args, **kwargs)
+  File "/usr/lib/python3.14/unittest/case.py", line 632, in _callCleanup
+    function(*args, **kwargs)
+  File "/home/gabe/pi-research-lab/tests/test_w4odr_tmpdir_preflight.py", line 101, in <lambda>
+    self.addCleanup(lambda: shutil.rmtree(live, True))
+  File "/usr/lib/python3.14/shutil.py", line 852, in rmtree
+    _rmtree_impl(path, dir_fd, onexc)
+  File "/usr/lib/python3.14/shutil.py", line 721, in _rmtree_safe_fd
+    _rmtree_safe_fd_step(stack, onexc)
+  File "/usr/lib/python3.14/shutil.py", line 753, in _rmtree_safe_fd_step
+    os.rmdir(name, dir_fd=dirfd)
+  File "/home/gabe/Documents/gpu-sim/.lab/tmp/y1e0/audit/sitecustomize.py", line 46, in _hook
+    fh.write("".join(traceback.format_stack()))
+
