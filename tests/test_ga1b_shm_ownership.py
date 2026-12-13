@@ -24,7 +24,6 @@ asks and the earlier tests did not:
 """
 import ctypes
 import os
-import re
 import subprocess
 import sys
 from pathlib import Path
