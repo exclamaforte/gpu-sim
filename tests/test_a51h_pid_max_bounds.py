@@ -44,9 +44,12 @@ def _fresh_shims():
     """
     if subprocess.run(["make", "-q", "all"], cwd=str(REPO)).returncode != 0:
         subprocess.run(["make", "all"], cwd=str(REPO), check=True, capture_output=True)
-# The bead's producer shape: a ten-hex-char tail that is ALL DIGITS and above any real pid.
-ABOVE = 9999999999          # > pid_max on every Linux host (default 4194304, max 2**22)
-HEX_ALL_DIGITS = "9999999999"
+# The bead's producer shape: a ten-hex-char tail that is ALL DIGITS.  The value must sit in the
+# HAZARD WINDOW -- above pid_max (no such pid can exist) and BELOW 0x7fffffff (so the old bound,
+# which is what a plant restores, would accept it).  A value above INT_MAX would be rejected by
+# both bounds and the arm could not tell them apart.
+ABOVE = 1500000000          # pid_max (4194304) < ABOVE < 0x7fffffff (2147483647)
+HEX_ALL_DIGITS = "1500000000"
 
 
 def _lib():
