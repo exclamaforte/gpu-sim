@@ -103,8 +103,10 @@ def main(argv=None):
     args = ap.parse_args(argv)
 
     build_if_stale()
-    d47g_tests = pytest_count(TESTS, FLOOR, "the d47g arms")
-    enforce_tests = pytest_count(ENFORCE_TESTS, ENFORCE_FLOOR, "the build-if-STALE file")
+    # the counts are EVIDENCE, not record fields: they print to the transcript and the
+    # record carries the committed floors (gpu-sim-uei5), so nothing is bound here.
+    pytest_count(TESTS, FLOOR, "the d47g arms")
+    pytest_count(ENFORCE_TESTS, ENFORCE_FLOOR, "the build-if-STALE file")
     left_behind, reclaimed = leak_probe()
 
     metrics = {
