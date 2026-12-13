@@ -35,12 +35,15 @@ separate).
 
 ## Bound
 
-`tests/test_1fl2_doc_numbers.py` (4 tests): every decimal in the paragraph must
+`tests/test_1fl2_doc_numbers.py` (6 tests): every decimal in the paragraph must
 occur in the landed record AT THE QUOTED PRECISION (0.811 is checked against
 band.lo 0.81103 at one place, 2.30 against 2.3, ...); the retired claims must be
-gone; the paragraph must cite the record and the fields; and the negative
-control proves the check can fail (a decimal the record does not carry is
-reported as unprovenanced). The plant
+gone; the paragraph must cite the record and the fields; MEMBERSHIP IS NOT A
+MAPPING, so every flipping-row value is pinned to its own
+model/convention/batch row and each flipping row must be named exactly once (a
+rotation of the real values across the real rows fails); two negative controls
+prove both checks can fail (a decimal the record does not carry is reported
+unprovenanced; a rotated mapping is rejected). The plant
 `scripts/fs2y_mutations.d/1fl2_retired_table_restored.py` restores "5 of 12" and
 "8.79%" and makes 3 of the 4 tests FAIL by assertion.
 
