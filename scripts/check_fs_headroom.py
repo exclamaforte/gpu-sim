@@ -132,12 +132,19 @@ def human(n):
 
 REMEDY = """\
 Remedies, in the order that actually worked when this last fired (cheap first):
-  1. python3 scripts/reap_appendonly_worktrees.py      # disposable test trees
-  2. git worktree prune                                # stale registrations
-  3. rm -rf .lab/tmp/implementer/lab-suite-*           # leaked pytest scratch
+  1. python3 scripts/reap_scratch_labs.py --root "${XDG_CACHE_HOME:-$HOME/.cache}" \
+       --apply --older-than-hours 12 --pattern '*-gate-tmp' --pattern '*-gate'
+     # gpu-sim-z8ux: stale GATE scratch OUTSIDE the tree.  MEASURED 2026-12-13:
+     # five trees (79 GB, ~293k files, 2-6 days old, no live owner) and the
+     # reclaim moved free metadata 839 MiB -> 1.34 GiB.  The gate runs this
+     # itself now (scripts/gate.sh preflight); run it by hand if a refusal
+     # still fires.  The live-owner guard is the same one the .lab/tmp walk uses.
+  2. python3 scripts/reap_appendonly_worktrees.py      # disposable test trees
+  3. git worktree prune                                # stale registrations
+  4. rm -rf .lab/tmp/implementer/lab-suite-*           # leaked pytest scratch
      (only dirs older than ~2 days with no live process -- u6j5 made .lab/tmp
      the sanctioned scratch dir, so this is the pile that grows)
-  4. sudo btrfs balance start -musage=50 /home        # last resort, needs root
+  5. sudo btrfs balance start -musage=50 /home        # last resort, needs root
 Appending to a file still works when this fires (it reuses existing extents);
 rename() does not.  'df' is NOT the number to look at -- it reports the data
 profile and said 70 GiB free during the outage."""

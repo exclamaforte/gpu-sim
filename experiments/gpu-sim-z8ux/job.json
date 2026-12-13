@@ -1,0 +1,15 @@
+{
+  "bead": "gpu-sim-z8ux",
+  "cpu_only": true,
+  "cpu_runs": [
+    {
+      "command": "bash experiments/gpu-sim-z8ux/run.sh",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-z8ux/output.log",
+      "what": "the gate-scratch classifier on the four shapes (old unowned, young, live-owned, unmatched name), the wiring's presence in scripts/gate.sh, and the headroom remedy that names the measured reclaim"
+    }
+  ],
+  "gpu_used": false,
+  "ts_jobs": [],
+  "why_no_gpu": "directory classification and pytest: no device, no CUDA context, no NCCL, so a queue slot would be wasted and the job killed for ~0% GPU use"
+}
