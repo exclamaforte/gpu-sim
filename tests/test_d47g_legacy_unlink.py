@@ -44,7 +44,11 @@ def fabric():
 
 
 def _rid():
-    return "d47g-%d-%s" % (os.getpid(), uuid.uuid4().hex[:8])
+    # d47g rework: the tail MUST NOT be able to read as an owner pid.  An 8-char hex
+    # tail is all digits with probability (10/16)**8 = 2.3%, and fg_trailing_pid()
+    # would then treat it as one, take the verbatim-name branch and skip the legacy
+    # unlink this file exists to pin -- a ~2% flake in the arm the ledger row binds.
+    return "d47g-%d-x%s" % (os.getpid(), uuid.uuid4().hex[:8])
 
 
 def _seg(name):
