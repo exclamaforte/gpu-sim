@@ -13,10 +13,11 @@ pytest node, collects >=1 test, executes successfully, and (when a mutation
 function is registered) fails when its mutation is applied and passes when
 restored. No externally settable opt-out; recursion is broken structurally.
 """
-import json, subprocess, sys, os, argparse, ast, signal, atexit, re, difflib, glob
+import json, subprocess, sys, os, argparse, ast, signal, atexit
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from plant_verify import (collection_failure, non_assertion_failure, syntax_error,
                           mutation_diff)  # gpu-sim-vuoq
+from shm_names import pid_alive, trailing_owner  # gpu-sim-a51h: ONE name parser (a8mb)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -39,7 +40,10 @@ DEFERRED_ROWS = []  # rows whose run was taken away by the machine (reported, ne
 # If dead-owner gpusim-* segments are holding the space, that is a REPO defect and the row FAILS
 # with the leak named and a cleanup command -- it is never written up as "host memory".
 SHM_DIR = "/dev/shm"
-SHM_NAME_RE = re.compile(r"^gpusim-.*-(\d+)$")
+# gpu-sim-a51h: the land gate reads owners through the tree's ONE name parser (scripts/shm_names.py,
+# gpu-sim-a8mb) instead of carrying a fourth regex.  The parser bounds a trailing number by
+# /proc/sys/kernel/pid_max, so a hex run id whose tail merely LOOKS numeric is not an owner
+# claim: such a segment stays "unknown" and is never reported as stale.
 
 
 def _shm_state(directory=None):
@@ -64,17 +68,8 @@ def _shm_state(directory=None):
             size = os.path.getsize(path)
         except OSError:
             continue
-        m = SHM_NAME_RE.match(name)
-        pid = int(m.group(1)) if m else None
-        alive = None
-        if pid:
-            try:
-                os.kill(pid, 0)
-                alive = True
-            except ProcessLookupError:
-                alive = False
-            except PermissionError:
-                alive = True
+        pid = trailing_owner(name)
+        alive = pid_alive(pid) if pid is not None else None
         entry = {"name": name, "bytes": size, "pid": pid, "alive": alive}
         state["segments"].append(entry)
         if pid is not None and alive is False:
@@ -1512,9 +1507,9 @@ def _is_integration_tree():
             main_tip = subprocess.run(["git", "-C", ROOT, "rev-parse", "master"],
                                       capture_output=True, text=True).stdout.strip()
         if head and main_tip and head == main_tip:
-            # Also check we're not in a worktree
-            toplevel = subprocess.run(["git", "-C", ROOT, "rev-parse", "--show-toplevel"],
-                                     capture_output=True, text=True).stdout.strip()
+            # Also check we're not in a worktree (--git-dir is the discriminator; a
+            # --show-toplevel call used to sit above this and its result was never read,
+            # pyflakes' "local variable 'toplevel' is assigned to but never used").
             gitdir = subprocess.run(["git", "-C", ROOT, "rev-parse", "--git-dir"],
                                     capture_output=True, text=True).stdout.strip()
             # In a worktree, git-dir points to .git/worktrees/<name>
