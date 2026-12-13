@@ -70,6 +70,51 @@ EXPECTED = {
 PINS = {"OMP_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1", "MKL_NUM_THREADS": "1",
         "VECLIB_MAXIMUM_THREADS": "1", "NUMEXPR_MAX_THREADS": "1"}
 
+
+def inputs_digest(root=None):
+    """sha256 over what the transcript is a FUNCTION OF -- committed bytes only (gpu-sim-r4pp rework).
+
+    The gate gives run.sh --check 180s; the full replay takes 642s because it re-executes nine
+    artifacts' measuring modes in copies.  So --check cannot be a second world-replay, and it must
+    not silently become a weaker check either.  What it CAN be is the content-addressed form of the
+    same claim: the transcript is printed by THIS file from THESE declarations, so it carries the
+    digest of exactly those inputs, and a replay is only owed when one of them moved.  The digest
+    covers the checker itself and make_metrics.py (so editing either forces a fresh transcript), and
+    for each declaration its measure.json plus every file in the artifact that is not a declared
+    output (so regenerating an artifact, or editing the code its command runs, is a mismatch).
+    What it does NOT see is the ENVIRONMENT (a new compiler, a different shim): that is what
+    --check-full re-derives, and why both modes exist.
+    """
+    root = Path(root or ROOT).resolve()
+    h = hashlib.sha256()
+    for name in ("verify_declarations.py", "make_metrics.py"):
+        p = HERE / name
+        if p.is_file():
+            h.update(name.encode() + b"\0" + p.read_bytes())
+    # THIS artifact's own code: editing run.sh or a helper must force a fresh transcript too.  Its
+    # two PRODUCTS are excluded -- output.log is the transcript the digest is printed INTO (covering
+    # it would be circular, and a tampered transcript is caught by make_metrics.py --check re-deriving
+    # the record from it) and metrics.json is the record, compared separately by the same call.
+    for f in sorted(HERE.iterdir()):
+        if f.is_file() and f.name not in ("output.log", "metrics.json"):
+            h.update(b"self\0" + f.name.encode() + b"\0" + f.read_bytes())
+    for aid in sorted(EXPECTED):
+        exp = root / "experiments" / aid
+        decl_p = exp / "measure.json"
+        h.update(aid.encode() + b"\0")
+        if not decl_p.is_file():
+            h.update(b"missing-measure.json\n")
+            continue
+        h.update(decl_p.read_bytes())
+        try:
+            outs = set(json.loads(decl_p.read_text()).get("outputs") or ["metrics.json"])
+        except Exception:                                  # noqa: BLE001 - audit() names the defect
+            outs = {"metrics.json"}
+        for f in sorted(exp.iterdir()):
+            if f.is_file() and f.name not in outs:
+                h.update(f.name.encode() + b"\0" + f.read_bytes())
+    return h.hexdigest()
+
 RECORD_NAMES = {"metrics.json", "measure.json", "job.json", "RUN.json", "manifest.json"}
 RECORD_SUFFIXES = (".jsonl", ".csv")
 
@@ -386,6 +431,9 @@ def copy_run_dir(exp, root, scratch_parent):
 
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
+    if "--digest" in argv:
+        print(inputs_digest(ROOT))
+        return 0
     if "--audit-only" in argv:
         rows, problems = audit(ROOT)
         for r in rows:
@@ -400,6 +448,10 @@ def main(argv=None):
             return 1
         print("R4PP AUDIT OK")
         return 0
+    # FIRST line: the digest of what this transcript is a function of.  run.sh --check compares it
+    # with the one the COMMITTED transcript carries, which is how a 180s gate can witness a 642s
+    # replay without pretending it ran one.
+    print("R4PPDIGEST inputs=%s" % inputs_digest(ROOT))
     rows, ctl, problems = run_all(ROOT)
     # make_metrics.py derives the record from THIS transcript; these totals are its operands.
     print("R4PP declarations=%d generator=%d historical=%d ok=%d"

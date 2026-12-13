@@ -55,14 +55,14 @@ def test_legacy_string_command_is_refused_by_name(tmp_path):
     # the tbc7 shape: a string command and tree-relative outputs, predating the copy contract
     exp = _artifact(tmp_path, "bead1", {"command": "python3 experiments/bead1/gen_metrics.py --check"})
     problems = V.validate_generator(json.loads((exp / "measure.json").read_text()), exp, tmp_path)
-    assert any("legacy schema" in p for p in problems), problems
+    assert "legacy schema" in " | ".join(problems), problems
 
 
 def test_declared_output_outside_the_artifact_is_refused(tmp_path):
     exp = _artifact(tmp_path, "bead2", {"command": ["bash", "run.sh"],
                                         "outputs": ["metrics.json", "../other/metrics.json"]})
     problems = V.validate_generator(json.loads((exp / "measure.json").read_text()), exp, tmp_path)
-    assert any("outside the artifact" in p for p in problems), problems
+    assert "outside the artifact" in " | ".join(problems), problems
 
 
 def test_metrics_json_must_be_declared(tmp_path):
@@ -70,14 +70,14 @@ def test_metrics_json_must_be_declared(tmp_path):
     (exp / "job.json").write_text("{}")
     (exp / "run.sh").write_text("true\n")
     problems = V.validate_generator(json.loads((exp / "measure.json").read_text()), exp, tmp_path)
-    assert any("must list metrics.json" in p for p in problems), problems
+    assert "must list metrics.json" in " | ".join(problems), problems
 
 
 def test_a_command_that_names_no_artifact_file_is_refused(tmp_path):
     # the legacy tbc7 shape also pointed the command at a path that does not exist in a copy
     exp = _artifact(tmp_path, "bead4", {"command": ["bash", "missing.sh"]})
     problems = V.validate_generator(json.loads((exp / "measure.json").read_text()), exp, tmp_path)
-    assert any("names no file that exists" in p for p in problems), problems
+    assert "names no file that exists" in " | ".join(problems), problems
 
 
 def test_a_well_formed_generator_passes_the_controls(tmp_path):
