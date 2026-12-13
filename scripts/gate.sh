@@ -280,6 +280,18 @@ python3 scripts/reap_appendonly_worktrees.py || \
 # GiB free (gpu-sim-cywp), which is how a whole session gets lost.
 python3 scripts/reap_scratch_labs.py --apply --older-than-hours 48 || \
   echo "PREFLIGHT: scratch reaper failed (see message above); gate continues with un-reaped scratch" >&2
+# gpu-sim-z8ux: AND the gate scratch OUTSIDE the tree, which the .lab/tmp walk above cannot
+# see.  MEASURED 2026-12-13: five trees in ~/.cache (<bead>-gate-tmp, <bead>-gate) held 79 GB
+# / ~293k files, last touched 2-6 days earlier, while the headroom stage refused every gate at
+# 839 MiB free; deleting them moved free metadata 839 MiB -> 1.34 GiB.  The same classifier
+# runs here, so a tree a LIVE process owns (a gate that is running right now) is never
+# touched; 12h is longer than any gate run, so age alone is evidence of a leak.
+GATE_CACHE="${XDG_CACHE_HOME:-$HOME/.cache}"
+if [ -d "$GATE_CACHE" ]; then
+  python3 scripts/reap_scratch_labs.py --root "$GATE_CACHE" --apply --older-than-hours 12 \
+    --pattern '*-gate-tmp' --pattern '*-gate' || \
+    echo "PREFLIGHT: gate-cache reaper failed under $GATE_CACHE; gate continues with un-reaped gate scratch" >&2
+fi
 
 GATE_LOG="$GATE_TMP/gate.$$.out"
 if ! : > "$GATE_LOG" 2>/dev/null; then
