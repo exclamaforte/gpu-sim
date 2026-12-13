@@ -1,0 +1,16 @@
+{
+  "bead": "gpu-sim-yc8k",
+  "record_kind": "CPU-only verification receipt",
+  "gpu_used": false,
+  "ts_jobs": [],
+  "why_no_gpu": "yc8k changes what ae2v's checker CONCLUDES about a frozen record (post-fix report instead of a red reproduction assertion). Nothing on this path touches a device: verify_postfix.sh feeds the checker run sets derived from the landed record's own bytes, and the same cases run under the project suite in tests/test_yc8k_postfix.py.",
+  "cpu_runs": [
+    {
+      "command": "bash experiments/gpu-sim-yc8k/verify_postfix.sh",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-yc8k/output.log",
+      "what": "drive ae2v's check.py with the landed record's own runs (ordinary path), with enforced_s moved 2% (POST-FIX report, rc=0, no invented problems), and with --out naming the landed record (refuses to rewrite it); record sha256 identical before and after"
+    }
+  ],
+  "note_product_test": "tests/test_yc8k_postfix.py runs under the project suite and the pre-submit; this record claims only the verification run whose transcript is output.log"
+}

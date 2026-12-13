@@ -1,0 +1,7 @@
+{
+  "command": ["bash", "run.sh", "--measure"],
+  "gpu": false,
+  "wall_bound_s": 120,
+  "outputs": ["metrics.json"],
+  "note": "metrics.json is a function of the COMMITTED output.log alone (no clock, no host value, no queue state), parsed and cross-checked by gen_metrics.py. The measuring mode re-derives it from that transcript and REFUSES when a case did not come out as the bead's acceptance requires (the recorded numbers must take the ordinary path; a post-fix run set must be reported POST-FIX with rc=0 and no invented problems; --out naming the landed record must refuse to rewrite it; the record's sha256 must be identical before and after and equal to the pinned 562b449e...). `bash run.sh --check` additionally re-runs verify_postfix.sh into scratch and compares it with the committed transcript byte for byte."
+}

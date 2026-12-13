@@ -1,0 +1,11 @@
+{
+  "name": "yc8k_postfix_reported",
+  "beads": [
+    "gpu-sim-yc8k"
+  ],
+  "state": "passing",
+  "test": "tests/test_yc8k_postfix.py::test_the_checker_reports_postfix_without_failing",
+  "bound_calls": 1,
+  "mutation": "yc8k_postfix_red_exit",
+  "verification": "mutation_plant"
+}
