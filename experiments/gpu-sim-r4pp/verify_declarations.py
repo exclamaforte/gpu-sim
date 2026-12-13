@@ -36,7 +36,6 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -54,8 +53,8 @@ EXPECTED = {
                                   "a stale record, and its --measure mode really writes the record it "
                                   "declares (relative paths now resolve against --root, f2wn)"),
     "gpu-sim-kme7": ("generator", "the budget measurement runs the slow-marked walk (the fast lane "
-                                  "deselected it), takes a TMPDIR outside every tree, and re-measured "
-                                  "the row count after the corpus grew"),
+                                  "deselected it), takes a TMPDIR outside every tree, and its record "
+                                  "keeps the row floor instead of the row count the corpus moves"),
     "gpu-sim-vqjw": ("generator", "already reproduced, but its writer targeted the REAL artifact from a "
                                   "copy; it now writes the artifact directory it runs in"),
     "gpu-sim-8kjd": ("historical", "a drift VERIFIER, not a generator, and the tree's facts drifted "
@@ -244,13 +243,11 @@ def copy_run(root, aid, verbose=False):
         tmp = _outside_tmp(root)
         env.update({"TMPDIR": tmp, "TEMP": tmp, "TMP": tmp, "GPU_SIM_ROOT": str(root),
                     "CUDA_VISIBLE_DEVICES": ""})
-        t0 = time.time()
         try:
             run = subprocess.run(cmd, cwd=str(run_dir), env=env, capture_output=True, text=True,
                                  timeout=bound)
         except subprocess.TimeoutExpired:
             return False, "exceeded its declared wall bound (%ss)" % bound
-        took = time.time() - t0
         after = _snapshot(run_dir)
         copy_metrics = run_dir / "metrics.json"
         same = copy_metrics.exists() and copy_metrics.read_bytes() == committed
@@ -277,9 +274,12 @@ def copy_run(root, aid, verbose=False):
         return False, "the COMMITTED metrics.json is not what this tree measures %s" % where
     note = (" [%s; the tree was not modified%s]" % (where, "; also rewrote " + ", ".join(unexpected)
                                                     if unexpected else ""))
+    # NOTHING IN `detail` MAY VARY BETWEEN RUNS (gpu-sim-r4pp): it is written into the committed
+    # record and the transcript, and run.sh --check byte-compares both on a replay. A wall clock here
+    # made every replay differ -- the record would have been a function of the host, not the code.
     return True, (("%s %s %s" % (" ".join(cmd), where, "reproduced metrics.json byte-for-byte"))
                   if not verbose else
-                  ("%s %s reproduced metrics.json byte-for-byte in %.1fs%s" % (aid, " ".join(cmd), took, note)))
+                  ("%s %s reproduced metrics.json byte-for-byte%s" % (aid, " ".join(cmd), note)))
 
 
 def verify_historical(aid, root):
@@ -344,8 +344,10 @@ def run_all(root=None):
             ok, detail = copy_run(root, aid, verbose=True)
         r["status"] = "ok" if ok else "fail"
         r["detail"] = detail
+        # the FULL detail, not a slice: a 400-char cut made json.loads fail on the longer rows, and
+        # the record then carried half a sentence -- a citation cut before its claim (gpu-sim-r4pp)
         print("R4PPDECL id=%s kind=%s status=%s detail=%s"
-              % (aid, r["kind"], r["status"], json.dumps(detail)[:400]))
+              % (aid, r["kind"], r["status"], json.dumps(detail)))
         if not ok:
             problems.append("%s: %s" % (aid, detail))
     return rows, ctl, problems
