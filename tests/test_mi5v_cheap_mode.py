@@ -54,6 +54,12 @@ def _mini_repo(td, delete_key=False, row_nodes=()):
     # comparison here reads that as '(1, ())' rather than as its subject.
     (repo / "scripts" / "bytecode_cache.py").write_text(
         (ROOT / "scripts" / "bytecode_cache.py").read_text())
+    # gpu-sim-a51h: the checker reads shm owners through the tree's ONE parser instead of its own
+    # fourth regex, so shm_names must sit beside the copy too (m3q6/als2/96uk shape again).  Without
+    # it the import dies before any row runs and every comparison here reads '(1, ())' -- which is
+    # exactly how the gate saw it: three arms red on the BRANCH side against two on main.
+    (repo / "scripts" / "shm_names.py").write_text(
+        (ROOT / "scripts" / "shm_names.py").read_text())
     # One real registry mutation, so a fixture row's mutation field resolves.
     for fn in ("append_only_guard.py", "append_only_guard.json"):
         (repo / "scripts" / "fs2y_mutations.d" / fn).write_text(
