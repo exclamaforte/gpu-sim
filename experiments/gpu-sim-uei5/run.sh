@@ -8,6 +8,12 @@ set -euo pipefail
 EXP="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"        # this artifact, or the stage's copy
 ROOT="$(cd "$EXP/../.." && pwd)"
 MODE="${1:-run}"
+# The five thread pins tests/test_pin_coverage.py requires by name (NUMEXPR_NUM_THREADS, not the
+# NUMEXPR_MAX_THREADS the first draft carried). The derivation is closed-form arithmetic, but a
+# pinned environment is what keeps "these bytes" a function of the committed inputs rather than
+# of the host's BLAS.
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+export VECLIB_MAXIMUM_THREADS=1 NUMEXPR_NUM_THREADS=1
 case "$MODE" in
     run|--measure)
         python3 "$EXP/gen_metrics.py" --write
