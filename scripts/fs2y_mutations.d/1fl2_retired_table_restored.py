@@ -14,7 +14,11 @@ MUTATIONS = {
 }
 
 OLD_N = "6 of the 12 rows flip"
-NEW_N = "5 of 12 100x8 rows flip"
+# 96uk: the mutant must CHANGE the target's byte length, or the restored run can be
+# served the mutated bytecode. The bare pre-fix count nets -1 byte against the two
+# replacements, which is exactly the same-length trap
+# tests/test_96uk_mutation_byte_length.py refuses; carry the old invariant count too.
+NEW_N = "5 of 12 100x8 rows flip, and 7 are fabric-invariant"
 OLD_R = "3.3176%, carried by 405b default all_gather batch=1"
 NEW_R = "8.79%, carried by 405b default all_gather batch=1"
 
