@@ -33,9 +33,13 @@ def _derived(doc):
     out = {"phases": phases, "steps": steps, "alpha": alpha}
     for name, bw_gbs in r["nic_bw_gbs"].items():
         hop_us = (s / n) / (float(bw_gbs) * 1e9) * 1e6
+        # gpu-sim-xyy1 collapsed the ring phase: steps*alpha per phase in BOTH
+        # regimes (pipelining overlaps the transfer, never the pipeline fill), so the
+        # per-phase latency no longer depends on which side of hop_s == alpha a row
+        # sits. `pipelined` survives only as the display label the probe reports.
         out[name] = {"hop_us": hop_us,
                      "pipelined": hop_us > alpha,
-                     "phase_lat_us": alpha if hop_us > alpha else steps * alpha}
+                     "phase_lat_us": steps * alpha}
     packets = math.ceil((n - 1) / n * s / PAYLOAD)
     out["legacy_packets"] = packets
     out["legacy_charges"] = 2 * (n - 1) * packets
@@ -58,13 +62,12 @@ def test_both_rates_sit_above_the_switch():
 def test_the_two_sides_charge_the_same_latency():
     """The discriminator: enforced and analytical must name identical terms.
 
-    The VALUE in the landed record (one alpha per phase) is the RETIRED one-hop
-    price: gpu-sim-xyy1 superseded it with steps*alpha = 35.0 us/phase.  The record
-    is append-only and is NOT rewritten, so this arm pins the invariant that
-    survives -- the two sides agree with each other and with one phase count -- and
-    states that the corrected price lives in experiments/gpu-sim-xyy1/FINDING.md.
-    If the record is ever regenerated on the fixed tree, this arm must be repointed
-    to the ring form in the same commit (the last assertion says so).
+    The VALUE is steps*alpha per phase (gpu-sim-xyy1 collapsed the ring phase to
+    NCCL's form, landed at 322a25cb). The landed record used to carry the RETIRED
+    one-alpha price (5.0 us); gpu-sim-uei5 regenerated it on the fixed tree, and this
+    arm was repointed in the same commit -- as the previous revision of this
+    docstring required. The two sides still state the SAME term, and that agreement
+    is an implementation identity (both call the same branch), not a validation.
     """
     doc, d = _doc(), _derived(_doc())
     per_phase = doc["latency_us_per_phase_enforced"]
@@ -75,11 +78,39 @@ def test_the_two_sides_charge_the_same_latency():
     per_allreduce = d["phases"] * per_phase
     assert abs(doc["latency_us_per_allreduce_enforced"] - per_allreduce) <= 1e-12 * per_allreduce
     assert abs(doc["latency_us_per_allreduce_analytical"] - per_allreduce) <= 1e-12 * per_allreduce
-    assert per_phase == d["alpha"], (
-        "the landed record's per-phase latency is no longer the retired one-alpha "
-        "price (%r != %r): if the record was regenerated, repoint this arm to "
-        "steps*alpha = %r us and update the supersession note" % (
-            per_phase, d["alpha"], d["steps"] * d["alpha"]))
+    ring_us = d["steps"] * d["alpha"]
+    assert abs(per_phase - ring_us) <= 1e-9 * ring_us, (
+        "the record's per-phase latency is not the collapsed ring price "
+        "steps*alpha = %r us (it reads %r us): the record is describing a model the "
+        "tree no longer charges" % (ring_us, per_phase))
+    assert doc["derived"]["ring_charges_steps_alphas_per_phase"] is True
+    assert abs(doc["derived"]["latency_us_per_allreduce"] - d["phases"] * per_phase) \
+        <= 1e-12 * d["phases"] * per_phase
+
+
+def test_the_latency_split_is_derived_from_the_model_not_retyped():
+    """gpu-sim-uei5: the latency term comes from t(S) and t(S/2), not from a copy of the rule.
+
+    The retired run.sh retyped the pricing branch in its own arithmetic, which is how the
+    record kept a 5.0 us per-phase charge after the code had moved to 35.0 us. The arm now
+    derives the split from the model's own predictions at two bucket sizes and checks the
+    two structural facts -- latency does not move with the line rate, the bandwidth slope
+    halves when the rate doubles -- so the record cannot silently disagree with the code.
+    """
+    doc = _doc()
+    der = doc["derived"]
+    r = doc["regime"]
+    assert der["latency_is_bandwidth_independent"] is True
+    assert der["bandwidth_slope_halves_with_rate"] is True
+    expected = r["phases"] * r["steps"] * float(r["alpha_us"])
+    assert abs(der["expected_latency_us_per_allreduce"] - expected) <= 1e-9 * expected
+    for rate in ("base", "doubled"):
+        row = doc["per_rate"][rate]
+        assert row["bytes"] == 2 * row["half_bytes"], (
+            f"{rate}: the derivation needs a HALF bucket, got {row['half_bytes']} vs {row['bytes']}")
+        derived_lat = 2 * row["t_half_s"] - row["t_s"]
+        assert abs(row["latency_us"] - derived_lat * 1e6) <= 1e-9 * row["latency_us"], (
+            f"{rate}: latency_us is not 2*t(S/2) - t(S) of the row's own times")
 
 
 def test_legacy_charges_are_the_derived_packet_count():
@@ -92,7 +123,7 @@ def test_legacy_charges_are_the_derived_packet_count():
     assert abs(doc["latency_us_per_allreduce_legacy_model"] - legacy_us) <= 1e-9 * legacy_us, (
         f"legacy latency {doc['latency_us_per_allreduce_legacy_model']} us != "
         f"{legacy_us} us")
-    excess = legacy_us - d["phases"] * d["alpha"]
+    excess = legacy_us - d["phases"] * d["steps"] * d["alpha"]
     assert abs(doc["legacy_excess_over_calendar_us"] - excess) <= 1e-9 * excess, (
         f"legacy excess {doc['legacy_excess_over_calendar_us']} us != {excess} us")
     assert doc["legacy_excess_matches_model"] is True
@@ -121,12 +152,28 @@ def test_the_two_sides_are_within_the_a6_band_and_the_epic_can_cite_it():
     assert doc["a6_item1_halves"] is True and doc["a6_item2_enforced_equals_model"] is True
 
 
+AE2V_LEGACY_RATIO = 0.8151611326521709   # ae2v's recorded legacy-table ratio
+
+
 def test_the_legacy_divergence_is_not_attributed_to_the_enforcement():
-    """ae2v's 0.815 must stay on the legacy model's side of the fence."""
+    """ae2v's 0.815 must stay on the legacy model's side of the fence.
+
+    The legacy table model was NOT touched by gpu-sim-xyy1 or by gpu-sim-uei5, so
+    re-measuring it must reproduce ae2v's ratio bit-for-bit. The enforced ratio moved
+    0.5028 -> 0.5191 when xyy1 collapsed the ring phase, which shrank the gap from
+    0.3123 to 0.2961; the previous `+ 0.3` was a hand-typed margin that the fix pushed
+    below, the exact stale-threshold failure this bead's re-derivation is meant to
+    remove. The gap is now pinned as a reproduction of ae2v plus a structural floor.
+    """
     doc = _doc()
-    assert doc["ratio_legacy_model"] > doc["ratio_enforced"] + 0.3, (
-        f"legacy {doc['ratio_legacy_model']} vs enforced {doc['ratio_enforced']}: "
-        "the two must not converge, or this record's verdict means nothing")
+    assert abs(doc["ratio_legacy_model"] - AE2V_LEGACY_RATIO) <= 1e-12, (
+        f"the legacy-table re-measurement {doc['ratio_legacy_model']!r} is not ae2v's "
+        f"{AE2V_LEGACY_RATIO!r}: the legacy model moved, so the divergence is not "
+        "attributable to the legacy table any more")
+    gap = doc["ratio_legacy_model"] - doc["ratio_enforced"]
+    assert gap > 0.25, (
+        f"legacy {doc['ratio_legacy_model']} vs enforced {doc['ratio_enforced']} "
+        f"(gap {gap:.4f}): the two must not converge, or this record's verdict means nothing")
     _note = str(doc["note_legacy"]).lower()
     assert "legacy" in _note and "model" in _note, (
         f"note_legacy must name the model, got {doc['note_legacy']!r}")
