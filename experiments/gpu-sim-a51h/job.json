@@ -1,0 +1,15 @@
+{
+  "bead": "gpu-sim-a51h",
+  "cpu_only": true,
+  "cpu_runs": [
+    {
+      "command": "bash experiments/gpu-sim-a51h/run.sh",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-a51h/output.log",
+      "what": "the a51h arms (fabric decision on both sides of pid_max, the shared parser, the land gate, the sweeper, dead-owner-below-max), the two files the bound must not weaken, and the fabric's naming decision asked directly"
+    }
+  ],
+  "gpu_used": false,
+  "ts_jobs": [],
+  "why_no_gpu": "ctypes against libfakegpu.so, the name parsers, and pytest: no device, no CUDA context, no NCCL, so a queue slot would be wasted and the job killed for ~0% GPU use"
+}

@@ -90,7 +90,8 @@ class TestB1MeasureBeforeBlaming(unittest.TestCase):
         }
         for run_id, name in shapes.items():
             with self.subTest(run_id=run_id):
-                self.assertEqual(walk.SHM_NAME_RE.match(name).group(1), str(owner))
+                # gpu-sim-a51h: one parser for the tree; the land gate delegates to it.
+                self.assertEqual(str(walk.trailing_owner(name)), str(owner))
                 self.assertEqual(sweeper.parse_owner(name), owner)
 
     def test_a_pid_less_name_stays_unknown_for_BOTH_parsers(self):
@@ -99,7 +100,7 @@ class TestB1MeasureBeforeBlaming(unittest.TestCase):
         import check_shm_leaks as sweeper
         name = "gpusim-hqxw-4mib-3e031b9c40"     # the shape the old fabric created
         self.assertIsNone(sweeper.parse_owner(name))
-        self.assertIsNone(walk.SHM_NAME_RE.match(name))
+        self.assertIsNone(walk.trailing_owner(name))
         with tempfile.TemporaryDirectory() as d:
             Path(d, name).write_bytes(b"x" * 24)
             st = walk._shm_state(d)

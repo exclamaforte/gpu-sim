@@ -185,6 +185,26 @@ static long fg_reap_min_age_s(void) {
     return FG_REAP_DEFAULT_AGE_S;
 }
 
+/* gpu-sim-a51h: a trailing number is an owner claim only if it can BE a pid.  The kernel's
+   ceiling is /proc/sys/kernel/pid_max, NOT 0x7fffffff: a producer whose hex run-id tail happens
+   to be numeric (hqxw: uuid4().hex[:10] is all digits in 0.91% of runs, ~0.1% net) would
+   otherwise be accepted as already-owned, get a name with no owner appended, and both reapers
+   would read that tail as a pid -- deleting a LIVE segment once the age guard passes.  Read
+   once; scripts/shm_names.py applies the same bound with the same fallback. */
+static pid_t fg_pid_max(void) {
+    static pid_t cached = 0;
+    if (cached > 0) return cached;
+    long v = 4194304L;                  /* scripts/shm_names.py:PID_MAX_FALLBACK */
+    FILE *fh = fopen("/proc/sys/kernel/pid_max", "r");
+    if (fh) {
+        long got = 0;
+        if (fscanf(fh, "%ld", &got) == 1 && got > 0 && got <= 0x7fffffffL) v = got;
+        fclose(fh);
+    }
+    cached = (pid_t)v;
+    return cached;
+}
+
 /* name ends in "-<digits>": the owner pid is that number (run ids are
    "<tag>-<pid>" by convention); anything else is not ours to judge. */
 static int fg_trailing_pid(const char *name, pid_t *out) {
@@ -193,7 +213,7 @@ static int fg_trailing_pid(const char *name, pid_t *out) {
     if (i == n || i < 2 || name[i - 1] != '-') return 0;
     errno = 0;
     long v = strtol(name + i, NULL, 10);
-    if (errno != 0 || v <= 0 || v > 0x7fffffffL) return 0;
+    if (errno != 0 || v <= 0 || v > (long)fg_pid_max()) return 0;
     *out = (pid_t)v;
     return 1;
 }

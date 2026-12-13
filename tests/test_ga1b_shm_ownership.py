@@ -24,7 +24,6 @@ asks and the earlier tests did not:
 """
 import ctypes
 import os
-import re
 import subprocess
 import sys
 from pathlib import Path
@@ -105,7 +104,9 @@ def test_a_pid_less_name_is_unknown_and_kept_by_both_parsers(tmp_path):
     """The defensive rule, for names this repo no longer creates: report, never guess."""
     name = "gpusim-%s" % REGRESSION_RUN_ID      # the OLD fabric's shape, hand-written
     assert sweeper.parse_owner(name) is None
-    assert walk.SHM_NAME_RE.match(name) is None
+    # gpu-sim-a51h: the land gate reads owners through scripts/shm_names.py now, so the
+    # question is asked of the shared parser (the same answer SHM_NAME_RE gave).
+    assert walk.trailing_owner(name) is None
     seg = tmp_path / name
     seg.write_bytes(b"z" * 24)
     strict = _sweep(tmp_path, "--strict", "--reap", "--older-than", "0")
