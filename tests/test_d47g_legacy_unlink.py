@@ -85,9 +85,15 @@ def test_the_current_suffixed_segment_is_still_unlinked(fabric):
 
 
 def test_an_absent_legacy_name_is_a_quiet_noop(fabric):
-    # ENOENT is the normal case on every call; it must not raise or write
+    # ENOENT is the normal case on every call; it must not raise, and it must not INVENT a
+    # segment: the prefix must be unchanged before and after, twice.
     rid = _rid()
-    fabric.fg_fab_unlink(rid.encode())  # nothing exists for this id
+    before = sorted(p.name for p in SHM.glob("gpusim-%s*" % rid))
+    fabric.fg_fab_unlink(rid.encode())          # nothing exists for this id
+    fabric.fg_fab_unlink(rid.encode())          # and a second call is equally quiet
+    after = sorted(p.name for p in SHM.glob("gpusim-%s*" % rid))
+    assert after == before == [], (
+        "an unlink for an absent name created or left segments: %r -> %r" % (before, after))
 
 
 def test_a_pid_carrying_run_id_has_no_unsuffixed_spelling(fabric):
