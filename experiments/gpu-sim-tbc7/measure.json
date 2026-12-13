@@ -7,8 +7,14 @@
     "experiments/gpu-sim-tbc7/output.log"
   ],
   "outputs": [
-    "experiments/gpu-sim-tbc7/metrics.json"
+    "metrics.json"
   ],
-  "command": "python3 experiments/gpu-sim-tbc7/gen_metrics.py --check",
-  "device_job": "20261204t001259-d82769bb"
+  "device_job": "20261204t001259-d82769bb",
+  "command": [
+    "python3",
+    "gen_metrics.py"
+  ],
+  "gpu": false,
+  "wall_bound_s": 120,
+  "note": "migrated from the legacy string command 'python3 experiments/gpu-sim-tbc7/gen_metrics.py --check': gen_metrics.py derives metrics.json from the COMMITTED output.log (no tree state, no device), and its default mode writes the record, which is what the copy-based staleness stage runs"
 }

@@ -1,0 +1,7 @@
+{
+  "command": ["bash", "run.sh", "--measure"],
+  "gpu": false,
+  "wall_bound_s": 1500,
+  "outputs": ["metrics.json"],
+  "note": "metrics.json is a function of the COMMITTED experiments/gpu-sim-r4pp/output.log alone: verify_declarations.py prints one R4PPDECL marker per declaration and two R4PPCTL controls, make_metrics.py derives the record from those lines, and --check replays the whole audit and compares transcript and record byte for byte. The generators are measured in the stage's COPY (<root>/experiments/.c55k-<id>-<pid>/, c55k mechanics); the historical records are verified by the LANDED checker, never by a copy of its logic."
+}

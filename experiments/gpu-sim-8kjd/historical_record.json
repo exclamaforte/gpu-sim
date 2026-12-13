@@ -1,0 +1,9 @@
+{
+ "measured_at": "3f6b5ea065c4954bdbd6a925c9d79a3f55e50480",
+ "record_sha256": {
+  "job.json": "4c5cc9e05338fe564f110a1f23885f3937cef42345a040db5fa86837c2169e56",
+  "measure.json": "b21de6270fe1596fd542f8ff57eac49acef9d139c3bc7fca369b7cd5fdd07fbd",
+  "metrics.json": "eedd640e9c3f95a67e94a24e244cee7883d4021b16ad805a4a2200e6bb33e441"
+ },
+ "why": "the measuring mode is a drift VERIFIER over docs/model_facts.json, not a record generator: it asserts that a drift is detected, named and NOT written back, and the tree's facts have drifted further since this record was taken (a substantive regeneration is its own bead). The record is correct as history at its land and must not be re-derived on a later tree (gpu-sim-r4pp)."
+}

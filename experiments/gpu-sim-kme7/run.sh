@@ -23,6 +23,11 @@ export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
        VECLIB_MAXIMUM_THREADS=1 NUMEXPR_NUM_THREADS=1
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
+# gpu-sim-89mu: the caller's TMPDIR/TEMP/TMP may point INSIDE a work tree (the daemon's do), and the
+# suite refuses that by name -- its error is what case A/B read as an empty pytest count. Take one
+# proven outside every repository for every child (gpu-sim-r4pp).
+TMP_OUT="$(python3 "$ROOT/scripts/gate_tmpdir.py")"
+export TMPDIR="$TMP_OUT" TEMP="$TMP_OUT" TMP="$TMP_OUT"
 cd "$ROOT" || exit 1
 mkdir -p .lab/tmp
 # WHICH LOG THIS RUN WRITES TO. Only the MEASURING mode may touch the committed output.log: the pre-submit
@@ -52,7 +57,9 @@ echo "default_budget=$default_budget"
 
 echo "== B: the walk test at this tip -- longer than the old 300 s budget, and passing"
 t0=$(date +%s)
-B="$(python3 -m pytest tests/test_e2lf_gate_append_only.py -q -p no:cacheprovider 2>&1 | tail -1 | sed 's/ in [0-9.]*s.*$//')"
+# GPUSIM_FULL_SUITE=1: the walk test is slow-marked, and the fast lane DESELECTS it -- without this
+# the case measures 1 test and the budget claim is never exercised. The wall bound below covers it.
+B="$(GPUSIM_FULL_SUITE=1 python3 -m pytest tests/test_e2lf_gate_append_only.py -q -p no:cacheprovider 2>&1 | tail -1 | sed 's/ in [0-9.]*s.*$//')"
 t1=$(date +%s)
 bwall=$((t1 - t0))
 b_passed="${B%% *}"
