@@ -27,6 +27,13 @@ GATE_RULE = (
     "re-executes this file's measuring mode through measure.json (gpu-sim-kme7)"
 )
 
+# The floor the walk's row count is asserted against. The COUNT ITSELF IS NOT RECORDED (gpu-sim-r4pp):
+# the corpus grows with every land that appends a row -- 114 when this record was first measured, 221
+# on 2026-12-13 -- so a pinned number stops reproducing on a later tree and the declaration would fail
+# for a reason that is not its subject (gpu-sim-uei5, the same class). The observation stays in the
+# transcript (caseD_rows_on_disk=...); the record keeps the floor, which no land can move.
+ROW_FLOOR = 100
+
 
 def field(text, name, default=None):
     m = re.search(r"^%s=(.*)$" % re.escape(name), text, re.M)
@@ -65,7 +72,8 @@ def build(path=None):
             "walk_test_name": "test_stage_fails_on_induced_violation_and_leaves_no_worktree",
             "floor_rule": "at least twice the cold measurement (358 s at main 6f5c414a), and above the "
                           "walk's own 900 s subprocess timeout so a stuck walk names itself",
-            "rows_on_disk": number(text, "caseD_rows_on_disk"),
+            "rows_on_disk_floor": ROW_FLOOR,
+            "rows_on_disk_floor_met": (number(text, "caseD_rows_on_disk") or 0) >= ROW_FLOOR,
             "no_row_filter": number(text, "caseD_row_filter_options") == 0,
             "walker_untouched": number(text, "caseD_walker_diff_lines") == 0,
             "walk_test_untouched": number(text, "caseD_e2lf_test_diff_lines") == 0,
@@ -100,7 +108,7 @@ def build(path=None):
             "default_budget_unchanged": default == 300,
             "walk_not_cheaper": number(text, "caseD_row_filter_options") == 0
                                 and number(text, "caseD_walker_diff_lines") == 0
-                                and (number(text, "caseD_rows_on_disk") or 0) >= 100,
+                                and (number(text, "caseD_rows_on_disk") or 0) >= ROW_FLOOR,
         },
         "gate": GATE_RULE,
     }

@@ -5,19 +5,23 @@ set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 WT="$(cd "$HERE/../.." && pwd)"
 cd "$WT"
+# gpu-sim-89mu: the caller's TMPDIR/TEMP/TMP may point INSIDE a work tree (the daemon's do), and the
+# checker this artifact exercises refuses that by name. Ask the project's own chooser for one proven
+# OUTSIDE every repository and hand it to every child, including pytest.
+TMP_OUT="$(python3 scripts/gate_tmpdir.py)"
+export TMPDIR="$TMP_OUT" TEMP="$TMP_OUT" TMP="$TMP_OUT"
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
        VECLIB_MAXIMUM_THREADS=1 NUMEXPR_NUM_THREADS=1
 mode="${1:-}"
 if [ "$mode" = "--measure" ]; then exec > >(tee "$HERE/output.log") 2>&1; fi
 T=.lab/tmp/96l8
 rm -rf "$T"; mkdir -p "$T"
-CHECK="python3 scripts/check_metrics_staleness.py --root . --base main"
 FIXTURE=experiments/gpu-sim-96l8/fixture.sh
 
 echo "== A: a DELIBERATELY STALE artifact -- committed 110 shards, this tree measures 112"
 bash "$FIXTURE" "$T/stale" 110 112
 set +e
-A="$(python3 scripts/check_metrics_staleness.py --root "$T/stale" --base main~1 "$T/stale/experiments/bead1" 2>&1)"
+A="$(python3 scripts/check_metrics_staleness.py --root "$T/stale" --base main~1 experiments/bead1 2>&1)"
 rcA=$?
 set -e
 printf '%s\n' "$A" | grep -E '^(PASS|FAIL)' | head -2
@@ -28,16 +32,19 @@ echo "caseA_left_tree_clean=$(git -C "$T/stale" status --porcelain | wc -l | tr 
 echo "== B: a MATCHING artifact -- committed 112, measures 112"
 bash "$FIXTURE" "$T/good" 112 112
 set +e
-B="$(python3 scripts/check_metrics_staleness.py --root "$T/good" --base main~1 "$T/good/experiments/bead1" 2>&1)"
+B="$(python3 scripts/check_metrics_staleness.py --root "$T/good" --base main~1 experiments/bead1 2>&1)"
 rcB=$?
 set -e
 echo "caseB_rc=$rcB"
 echo "caseB_says_matches=$(printf '%s\n' "$B" | grep -c 'matches a fresh measurement' || true)"
 
-echo "== C: an artifact that declares NO measuring mode -- the vacuous case, must FAIL"
-bash "$FIXTURE" "$T/undeclared" 112 112 nodeclare
+echo "== C: a branch that EDITS a record while declaring NO measuring mode -- the vacuous case, must FAIL"
+# gpu-sim-j27s: a closed record with no measure.json is PINNED to its own land when the branch only
+# edits siblings, so the refusal needs a branch that actually changes the record -- otherwise the
+# fixture would be asserting the old rule, not the hazard.
+bash "$FIXTURE" "$T/undeclared" 112 112 nodeclare touchrecord
 set +e
-C="$(python3 scripts/check_metrics_staleness.py --root "$T/undeclared" --base main~1 "$T/undeclared/experiments/bead1" 2>&1)"
+C="$(python3 scripts/check_metrics_staleness.py --root "$T/undeclared" --base main~1 experiments/bead1 2>&1)"
 rcC=$?
 set -e
 echo "caseC_rc=$rcC"
@@ -64,7 +71,7 @@ chk "$rcA" 1 "a stale record FAILS"
 chk "$(printf '%s\n' "$A" | grep -c 'not what this tree measures' || true)" 1 "and it says the committed record is not this tree's"
 chk "$(git -C "$T/stale" status --porcelain | wc -l | tr -d ' ')" 0 "the failed check left no dirty tree"
 chk "$rcB" 0 "a matching record passes"
-chk "$rcC" 1 "no declared measuring mode is a FAILURE, not a pass"
+chk "$rcC" 1 "a record edit with no declared measuring mode is a FAILURE, not a pass"
 chk "$(printf '%s\n' "$E_OUT" | sed -n 's/^\([0-9]\+\) passed.*/\1/p' | head -1)" 8 "the tests that pin the checker actually ran (8 of them)"
 chk "$(python3 scripts/check_libfakegpu_fresh.py >/dev/null 2>&1 && echo fresh || echo stale)" fresh "the prerequisite library is fresh in this tree"
 if [ "$mode" = "--measure" ]; then python3 "$HERE/make_metrics.py" --write; else python3 "$HERE/make_metrics.py" --verify; fi

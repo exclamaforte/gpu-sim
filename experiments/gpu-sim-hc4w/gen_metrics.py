@@ -19,8 +19,12 @@ import sys
 import tempfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-ART = ROOT / "experiments" / "gpu-sim-hc4w"
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+# gpu-sim-c55k: the RECORD lives where this script runs -- the artifact directory, or the stage's
+# copy of it. It used to be ROOT/experiments/gpu-sim-hc4w, so a copy run wrote the REAL record and
+# the copy's declared output never appeared (gpu-sim-r4pp, measured by the corpus audit).
+ART = HERE
 TESTS = ROOT / "tests" / "test_vuoq_collect_guard.py"
 NEG_TESTS = ROOT / "tests" / "test_3v6d2_contention.py"
 MI_B = 1 << 20                 # the size the negative-link arm transfers
@@ -37,12 +41,18 @@ ARMS = (
 def _child_env():
     """The environment the measured subprocesses run in.
 
-    TMPDIR points INSIDE the repo on purpose (gpu-sim-u6j5): /tmp here is a quota-limited tmpfs and was at
-    80% of its size when the first draft of this artifact ran -- copying the scratch repo filled the quota
-    and pytest reported 'OSError: [Errno 122] Disk quota exceeded' inside shutil.copytree, which would read
-    as a defect in this branch. Nothing this artifact measures may depend on another role's /tmp budget.
+    TMPDIR is chosen OUTSIDE every work tree. It used to point INSIDE the repo (gpu-sim-u6j5, because
+    /tmp here is a quota-limited tmpfs that filled once): the 89mu guard now refuses an in-tree TMPDIR by
+    name, because a temp dir under the repo is a window onto the real refs. The project's own chooser
+    proves the candidate is outside every repository and prefers ~/.cache, so the /tmp quota is not used
+    (gpu-sim-89mu, gpu-sim-r4pp).
     """
-    tmp = ROOT / ".lab" / "tmp" / "hc4w-pytest"
+    pick = subprocess.run([sys.executable, str(ROOT / "scripts" / "gate_tmpdir.py")],
+                          capture_output=True, text=True, cwd=str(ROOT), timeout=120)
+    if pick.returncode != 0 or not (pick.stdout or "").strip():
+        raise SystemExit("hc4w: no TMPDIR outside every work tree: "
+                         + ((pick.stderr or "").strip()[-300:] or "no candidate"))
+    tmp = Path(pick.stdout.strip()) / "hc4w-pytest"
     tmp.mkdir(parents=True, exist_ok=True)
     return {"CUDA_VISIBLE_DEVICES": "", "PATH": "/usr/bin:/bin:/usr/local/bin",
             "HOME": str(Path.home()), "TMPDIR": str(tmp)}

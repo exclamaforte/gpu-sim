@@ -1,0 +1,16 @@
+{
+  "bead": "gpu-sim-r4pp",
+  "record_kind": "CPU-only declaration audit",
+  "gpu_used": false,
+  "ts_jobs": [],
+  "why_no_gpu": "the subject is nine measure.json declarations and the commands they name; every one is CPU-only (gpu:false) and the historical four are not re-run at all.",
+  "cpu_runs": [
+    {
+      "command": "bash experiments/gpu-sim-r4pp/run.sh",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-r4pp/output.log",
+      "what": "the nine declarations are verified: five generator modes re-executed in the stage's copy (metrics.json byte-compared, the real tree untouched), four records verified as historical by the landed checker, plus a negative/positive control pair proving the refusals are not vacuous"
+    }
+  ],
+  "note_product_test": "tests/test_r4pp_declaration_truth.py imports the same verify_declarations module; the misfiled-declaration plant (scripts/fs2y_mutations.d/r4pp_legacy_declaration.py) is what the liveness row runs"
+}

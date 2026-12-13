@@ -1,0 +1,9 @@
+{
+ "measured_at": "5d05b45abd9252bbc14d9d4fe8f049839c45129f",
+ "record_sha256": {
+  "job.json": "e9bad4cf768894a37a2421569122a50914f1a9662f08cbbf51ce4d0505ce97c5",
+  "measure.json": "f5fd48e23e52798607b735b21b87c348112bc997030fbc0356cc5f86bd67b938",
+  "metrics.json": "12bf3e5eb63a381b91b0f6f223aa7abcf72fe61c45fcf84c29d60d18b0d90605"
+ },
+ "why": "the measuring mode compiles the tree with -Werror, and a change landed after this record introduced -Wsign-compare in the compiled path, so the build that produced these numbers cannot run on this tree. The record (the fabric calendar's latency-regime switch) is correct as history at its land; the new warning is a finding for the PI, not this artifact's declaration (gpu-sim-r4pp)."
+}

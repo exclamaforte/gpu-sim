@@ -22,6 +22,18 @@ def build():
         "asserts_failed": len(bad),
         "verdict": verdict,
         "passed": bool(verdict.startswith("NUMERICS RUN OK") and not bad and len(ok) >= 18),
+        # The record's own citation, carried as a CONSTANT: it is history about
+        # this measurement (a gate was never produced at a tip; the device
+        # evidence below is separate and substantive), not tree state, so the
+        # generator can reproduce it and the citation checker keeps its receipt.
+        "gate": ("UNVERIFIABLE FOR THIS TIP: the branch gate was DEFERRED twice by host contention "
+                 "(load 18-25 from other labs' queue jobs) and never produced a record at a tip, so "
+                 "there is no gate result to cite -- this is NOT a pass. handle none delta: none (no "
+                 "gate measured this tip). The device evidence is separate and substantive and is "
+                 "recorded here as data, not as a gate: fix tip 90598b18 run 20261204t054832-6f30023f "
+                 "PASS 18/18 asserts bad=0; pre-fix dee7293a run 20261204t054832-dc51d0dc segfaults "
+                 "on both ranks."),
+        "tip": "90598b18",
     }
 
 

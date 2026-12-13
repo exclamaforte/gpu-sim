@@ -24,8 +24,11 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-ART = ROOT / "experiments" / "gpu-sim-vqjw"
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+# gpu-sim-c55k: write the record where this script runs (the artifact, or the stage's copy of it).
+# The tree reads below still use ROOT, which is the repository root in both cases.
+ART = HERE
 
 
 def load_tests():

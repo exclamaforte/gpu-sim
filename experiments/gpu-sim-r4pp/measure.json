@@ -1,0 +1,7 @@
+{
+  "command": ["bash", "run.sh", "--measure"],
+  "gpu": false,
+  "wall_bound_s": 1500,
+  "outputs": ["metrics.json"],
+  "note": "metrics.json is a function of the COMMITTED experiments/gpu-sim-r4pp/output.log alone: verify_declarations.py prints one R4PPDECL marker per declaration and two R4PPCTL controls (and, as the transcript's first line, R4PPDIGEST inputs=<sha256> over the inputs the transcript is a function of: this checker, make_metrics.py, run.sh and each declaration's measure.json plus its non-output files), and make_metrics.py derives the record from those DECL/CTL lines. --check compares the committed transcript's digest with this tree's and re-derives the record from the transcript; --check-full regenerates the whole transcript and compares it and the record byte for byte (642s measured, the replay the digest stands for). The generators are measured in the stage's COPY (<root>/experiments/.c55k-<id>-<pid>/, c55k mechanics); the historical records are verified by the LANDED checker, never by a copy of its logic."
+}
