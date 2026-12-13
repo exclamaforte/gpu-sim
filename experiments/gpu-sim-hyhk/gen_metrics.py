@@ -6,7 +6,10 @@ The claim: the deletes-landed guard protects lines a RECENT land added and NOTHI
       protected (this is the regression: the verdict ignored the window, so every deletion was a
       violation and no token could ever cover an old line), and
   (b) a recent land's line is still refused without a token naming that land.
-Plus: the guard passes on THIS tree, and the module's own pytest count.
+Plus: the guard passes on THIS tree, and the module pytest suite at or above a committed FLOOR.
+The floor is the committed input; the live count is printed to the transcript and kept OUT of the
+record (gpu-sim-uei5): a number that counts a shared test module moves on every branch that adds a
+test, so a record carrying it can never reproduce where a branch lands -- the kme7/r4pp shape.
 """
 import argparse
 import importlib.util
@@ -16,8 +19,13 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-ART = ROOT / "experiments" / "gpu-sim-hyhk"
+# gpu-sim-uei5: ART is THIS script's directory, not a canonical path under ROOT.  The staleness
+# stage runs the declared command inside a COPY of the artifact directory, and the old
+# `ROOT/experiments/gpu-sim-hyhk` constant made that copy write the REAL record and leave the copy
+# empty (the gpu-sim-vqjw class).  ROOT is the tree both at home and in a copy.
+ART = Path(__file__).resolve().parent
+ROOT = ART.parents[1]
+TEST_FLOOR = 10          # the module's suite must not shrink below this; the count lives in the transcript
 GUARD = ROOT / "scripts" / "check_deletes_landed.py"
 TESTS = ROOT / "tests" / "test_qf7c_deletes_landed.py"
 
@@ -69,6 +77,11 @@ def main(argv=None):
         print("hyhk: arm %s -> ok (%s)" % (key, fn_name))
 
     tests_passed = pytest_count()
+    if tests_passed < TEST_FLOOR:
+        raise SystemExit(
+            "hyhk: %s ran %d passing tests, below the committed floor of %d -- if the suite "
+            "legitimately shrank, lower TEST_FLOOR in this commit; never let the record ride a "
+            "count it does not control" % (TESTS.name, tests_passed, TEST_FLOOR))
 
     run = subprocess.run([sys.executable, str(GUARD), "--strict"],
                          cwd=str(ROOT), capture_output=True, text=True)
@@ -82,12 +95,17 @@ def main(argv=None):
         # gpu-sim-s2qj citation ratchet: a CPU-only repo check, no GPU job and no gate of its own.
         "gate": "none -- CPU-only repo check, no gate run",
         "arms_measured": len(measured),
-        "tests_passed": tests_passed,
+        # gpu-sim-uei5: the live count stays in the transcript; the record carries the committed
+        # floor and whether it was met, so the record is a function of the artifact's inputs and
+        # not of how many tests the tree happens to hold on the branch that measures it.
+        "tests_passed_floor": TEST_FLOOR,
+        "tests_passed_floor_met": 1,
         "guard_passes_on_this_tree": 1,
     }
     metrics.update(measured)
 
-    expected = {"guard_passes_on_this_tree": 1, "arms_measured": len(ARMS)}
+    expected = {"guard_passes_on_this_tree": 1, "arms_measured": len(ARMS),
+                "tests_passed_floor_met": 1, "tests_passed_floor": TEST_FLOOR}
     expected.update({k: 1 for k, _ in ARMS})
     for key, want in expected.items():
         if metrics[key] != want:
