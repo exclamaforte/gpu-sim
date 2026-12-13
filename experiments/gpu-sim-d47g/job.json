@@ -1,0 +1,15 @@
+{
+  "bead": "gpu-sim-d47g",
+  "cpu_only": true,
+  "cpu_runs": [
+    {
+      "command": "bash experiments/gpu-sim-d47g/run.sh",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-d47g/output.log",
+      "what": "the four legacy-unlink arms, the build-if-STALE file they belong to, and the leak probe: a stale shim's /gpusim-<rid> segment survives the pre-fix resolved-name unlink and is reclaimed by fg_fab_unlink()"
+    }
+  ],
+  "gpu_used": false,
+  "ts_jobs": [],
+  "why_no_gpu": "a ctypes call against libfakegpu.so plus pytest: no device, no CUDA context, no NCCL, so a queue slot would be wasted and the job killed for ~0% GPU use"
+}

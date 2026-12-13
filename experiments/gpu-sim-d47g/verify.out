@@ -1,0 +1,23 @@
+== 1. every preload shim is freshness-checked by content ==
+shims from `make all`: libfakegpu.so, libfakecuda.so, libfakenccl.so
+PASS libfakegpu.so: fresh (content: sources hash 74dc6a88f34e matches the library's build)
+PASS libfakecuda.so: fresh (content: sources hash 74dc6a88f34e matches the library's build)
+PASS libfakenccl.so: fresh (content: sources hash 74dc6a88f34e matches the library's build)
+
+== 2+3 arms (the new legacy-unlink file + the build-if-stale test file) ==
+....                                                                     [100%]
+[conftest] suite lane: fast -- 0 slow-marked item(s) deselected; GPUSIM_FULL_SUITE=1 runs every test
+[conftest] per-test wall total 0.1s over 4 tests; fast-lane budget 1100s
+
+4 passed in 0.10s
+......                                                                   [100%]
+[conftest] suite lane: fast -- 0 slow-marked item(s) deselected; GPUSIM_FULL_SUITE=1 runs every test
+[conftest] per-test wall total 17.0s over 6 tests; fast-lane budget 1100s
+
+6 passed in 17.03s
+
+== 3b. the OLD behaviour leaks; the fixed unlink reclaims ==
+legacy name the stale shim used:  /dev/shm/gpusim-d47g-demo-2603992-969504ec
+name the current library resolves: /gpusim-d47g-demo-2603992-969504ec-2595992
+after the pre-fix resolved-name unlink, legacy exists: True
+after fg_fab_unlink (d47g), legacy exists: False
