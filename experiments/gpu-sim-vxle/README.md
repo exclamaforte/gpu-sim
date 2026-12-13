@@ -42,8 +42,28 @@ Ledger row: `vxle_workspace_test_declared`.
 
 ## Verification (`bash run.sh`)
 
-A/B on the list with the gate's own parse: 0 entries name the workspace test
-without the entry, 1 with it, window `2026-12-12`; guard suite green; the
-workspace test still green on this clean tree (the entry does not hide a real
-branch failure). `output.log` is the transcript, `metrics.json` is derived from
-it and refuses to be written on any miss.
+THE COST ARM IS MEASURED WITH THE GATE'S OWN CODE, not with a parse of our own:
+`verify_gate_map.py` imports the executing `lab.py` and calls
+`reviewed_environment_sensitive_map()` (main's copy of the list) and
+`suite_new_failure_ids()` against a `git clone --shared --no-checkout` whose
+`refs/heads/main` is `7c6528cf` (pre-vxle) or this branch's HEAD. Measured:
+without the entry the map is empty and BOTH id spellings are candidates (2);
+with it both spellings are mapped (window `2026-12-12`) and the candidate count
+is 0. That 2 -> 0 is AC 4's cost measurement: a candidate is what forces the
+paired base-side suite. The guard suite is green (3 passed) and the workspace
+test still passes on this clean tree (2 passed), so the entry hides no branch
+failure. `output.log` is the transcript, `metrics.json` is derived from it and
+refuses to be written on any miss.
+
+## Shape of this fix (which bead arms the artifacts evidence)
+
+This branch takes the bead's OPTION 1 (the REQUIRED lists it first): the test
+is NOT rewritten; it is declared environment-sensitive in the reviewed list so
+the gate stops reading the developer's checkout as evidence about the branch.
+The bead's AC 1-3 describe OPTION 2 (a disposable-copy fixture that makes the
+test independent of the developer's checkout); this branch does NOT take option
+2 and the artifacts do not evidence AC 1-3. The PI was asked to rule on the
+AC/REQUIRED conflict (reviewer, 2026-12-12 21:30Z). What the artifacts DO
+evidence: the entry and its dated window; the guard's both-way bite; the gate's
+own candidate count 2 -> 0 (AC 4); and the workspace test still green on a
+clean checkout.
