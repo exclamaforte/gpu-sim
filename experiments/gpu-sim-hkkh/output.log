@@ -1,20 +1,28 @@
-=== HEAD ===
-de4e2e1fb92978e112d83a9d342fdaff1fd8122e
 === build (libfakegpu.so, libfakenccl.so) ===
 === D1 variants (800 -> 1600 Gb/s per NIC; only the line rate differs) ===
 === allreduce runs (nranks=8, 50.4 MB bucket, both models x both rates) ===
-base-analytical    pred=0.001775335 enf=0.001775334 delta=   0.000% regime=analytical_bandwidth
-base-legacy        pred=0.004775335 enf=0.001775334 delta=  62.823% regime=latency
-doubled-analytical pred=0.000892668 enf=0.000892666 delta=   0.000% regime=analytical_bandwidth
-doubled-legacy     pred=0.003892668 enf=0.000892666 delta=  77.068% regime=latency
-=== latency terms (STEP 0 discriminator) + metrics ===
+base-analytical        bytes= 50438144 pred=0.001835335 enf=0.001835330 delta=   0.000% regime=analytical_bandwidth
+base-legacy            bytes= 50438144 pred=0.004775335 enf=0.001835330 delta=  61.566% regime=latency
+doubled-analytical     bytes= 50438144 pred=0.000952668 enf=0.000952658 delta=   0.001% regime=analytical_bandwidth
+doubled-legacy         bytes= 50438144 pred=0.003892668 enf=0.000952658 delta=  75.527% regime=latency
+base-analytical-half   bytes= 25219072 pred=0.000952668 enf=0.000952658 delta=   0.001% regime=analytical_bandwidth
+doubled-analytical-half bytes= 25219072 pred=0.000511334 enf=0.000511322 delta=   0.002% regime=analytical_bandwidth
+=== latency split (derived from the model) + metrics ===
 {
-  "latency_us_per_phase_enforced": 5.0,
-  "latency_us_per_allreduce_legacy_model": 3010.0,
-  "ratio_enforced": 0.5028158081803199,
-  "ratio_analytical": 0.5028163698047665,
-  "within_tolerance": true
+  "latency_us_per_allreduce": 69.99999999999997,
+  "latency_us_per_phase": 34.999999999999986,
+  "ring_charges_steps_alphas_per_phase": true,
+  "latency_is_bandwidth_independent": true,
+  "bandwidth_slope_halves_with_rate": true
 }
+{
+  "ratio_enforced": 0.5190663259468324,
+  "ratio_analytical": 0.5190700876064569,
+  "ratio_legacy_model": 0.8151611326521709,
+  "within_tolerance": true,
+  "legacy_excess_matches_model": true
+}
+HKKH RUN OK
 === job record ===
 {
   "bead": "gpu-sim-hkkh",
@@ -25,7 +33,4 @@ doubled-legacy     pred=0.003892668 enf=0.000892666 delta=  77.068% regime=laten
       "command": "bash experiments/gpu-sim-hkkh/run.sh",
       "exit_code": 0,
       "log": "experiments/gpu-sim-hkkh/output.log",
-      "what": "hkkh A6 re-derivation: 8 ranks, 50.4 MB bucket, 800 -> 1600 Gb/s, calendar vs analytical vs legacy table, both rates"
-    }
-  ],
-  "why_no_gpu": "the arm simulates th
+      "what": "hkkh A6 re-derivation: 8 ranks, 50.4 MB and 25.2 MB buckets, 800 -> 1600 Gb/s, calendar vs analytical vs legacy table, both rates; the latency/bandwidth split is deri

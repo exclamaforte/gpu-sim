@@ -1,0 +1,15 @@
+{
+  "bead": "gpu-sim-uei5",
+  "cpu_only": true,
+  "cpu_runs": [
+    {
+      "command": "bash experiments/gpu-sim-uei5/run.sh --check",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-uei5/output.log",
+      "what": "re-derives the slice's record from the two committed sub-records (gpu-sim-hkkh's A6 ratios and gpu-sim-hyhk's count floors) and compares it with the committed bytes"
+    }
+  ],
+  "gpu_used": false,
+  "ts_jobs": [],
+  "why_no_gpu": "the numbers are read from two committed records plus one named constant from ae2v's landed record; no device, no CUDA context, no NCCL, so a queue slot would be wasted"
+}

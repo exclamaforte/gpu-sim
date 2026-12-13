@@ -1,0 +1,7 @@
+{
+  "command": ["bash", "run.sh", "--measure"],
+  "gpu": false,
+  "wall_bound_s": 120,
+  "outputs": ["metrics.json"],
+  "note": "The record is DERIVED from experiments/gpu-sim-hkkh/metrics.json and experiments/gpu-sim-hyhk/metrics.json (both committed by this branch); the before-ratio is the named constant ae2v landed. gen_metrics refuses to write if either sub-record stops satisfying the invariants the derivation rests on, so a branch that moves a sub-record without moving this one fails at --check."
+}

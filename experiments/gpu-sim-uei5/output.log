@@ -1,0 +1,25 @@
+=== gpu-sim-uei5: the slice's record, derived from its sub-records ===
+{
+  "band_cannot_discriminate_a_3pct_error": 1,
+  "bead": "gpu-sim-uei5",
+  "gate": "none -- CPU-only re-derivation; this artifact is derived from two committed sub-records and never from tree or host state",
+  "hyhk_float_epsilon_clears_the_threshold": 1e-09,
+  "hyhk_record_carries_a_floor_not_a_live_count": 1,
+  "hyhk_tests_passed_floor": 10,
+  "latency_us_per_allreduce": 69.99999999999997,
+  "legacy_ratio_bit_identical_to_ae2v": 1,
+  "mover_bead": "gpu-sim-xyy1",
+  "mover_land": "322a25cb",
+  "ratio_after_analytical": 0.5190700876064569,
+  "ratio_after_enforced": 0.5190663259468324,
+  "ratio_before_analytical": 0.5028163698047665,
+  "ratio_before_enforced": 0.5028158081803199,
+  "ratio_delta_analytical": 0.01625371780169038,
+  "ratio_delta_enforced": 0.01625051776651254,
+  "ratio_moved": 1,
+  "ratio_pct_change": 3.2319027170849757,
+  "sub_records_agree_with_this_derivation": 1
+}
+
+=== the same derivation, verified against the COMMITTED bytes ===
+UEI5: metrics.json reproduces byte-for-byte from the committed sub-records
