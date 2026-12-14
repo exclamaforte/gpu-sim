@@ -3,6 +3,23 @@ import pytest
 import subprocess, os, tempfile, shutil
 from pathlib import Path
 
+def _no_db_env():
+    """The clone is a checkout with NO beads database -- the premise the
+    allowlist exists for. An inherited BEADS_DIR defeats that premise: bd
+    honours it as an explicit database location, so the "no-DB checkout"
+    silently resolves to the CALLER's database and close_requires_artifact.py
+    reports on a real bead instead of taking the allowlist path (measured
+    gpu-sim-qaiu 2026-12-14: the gate exports BEADS_DIR for its subprocesses
+    and exactly these two tests fail there, while passing in a plain shell
+    where BEADS_DIR is unset). Scrub the pointer so the clone really is a
+    no-database checkout.
+    """
+    env = dict(os.environ)
+    for key in ("BEADS_DIR", "BEADS_DB", "BD_DB"):
+        env.pop(key, None)
+    return env
+
+
 REPO = Path(__file__).resolve().parents[1]
 
 
@@ -91,7 +108,8 @@ def test_close_audit_allowlist_makes_the_skip_loud():
                 str(dst / "scripts" / "close_requires_artifact.py"))
     try:
         r = subprocess.run(["python3", "scripts/close_requires_artifact.py"],
-                           cwd=str(dst), capture_output=True, text=True)
+                           cwd=str(dst), capture_output=True, text=True,
+                           env=_no_db_env())
         out = r.stdout + r.stderr
         assert r.returncode == 0, f"allowlisted run should pass, got {r.returncode}: {out}"
         assert "ALLOWLISTED: close audit skipped in this checkout" in out, (
@@ -116,7 +134,8 @@ def test_close_audit_allowlist_entry_without_who_is_ignored():
         (dst / "tests" / "close_audit_allowlist.json").write_text(
             '{"entries": [{"scope": "no-beads-db"}]}', encoding="utf-8")
         r = subprocess.run(["python3", "scripts/close_requires_artifact.py"],
-                           cwd=str(dst), capture_output=True, text=True)
+                           cwd=str(dst), capture_output=True, text=True,
+                           env=_no_db_env())
         out = r.stdout + r.stderr
         assert r.returncode != 0, f"an anonymous exemption must not pass: {out}"
         assert "UNVERIFIABLE" in out, f"expected UNVERIFIABLE: {out}"
