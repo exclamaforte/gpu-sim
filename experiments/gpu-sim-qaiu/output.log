@@ -1,16 +1,173 @@
-=== replicate 1 start 2026-11-04T23:46:56Z ===
-measured 25 rows, elapsed 10s
-measured 50 rows, elapsed 21s
-DONE measured 56 new rows -> experiments/gpu-sim-qaiu/measured_power_r1.jsonl
-=== replicate 1 done 2026-11-04T23:47:19Z ===
-=== replicate 2 start 2026-11-04T23:47:19Z ===
-measured 25 rows, elapsed 11s
-measured 50 rows, elapsed 21s
-DONE measured 56 new rows -> experiments/gpu-sim-qaiu/measured_power_r2.jsonl
-=== replicate 2 done 2026-11-04T23:47:43Z ===
-=== replicate 3 start 2026-11-04T23:47:43Z ===
-measured 25 rows, elapsed 11s
-measured 50 rows, elapsed 21s
-DONE measured 56 new rows -> experiments/gpu-sim-qaiu/measured_power_r3.jsonl
-=== replicate 3 done 2026-11-04T23:48:07Z ===
-QAIU_REPLICATES_DONE
+{
+  "census": {
+    "replicate_r1": {
+      "rows": 56,
+      "distinct_configs": 5,
+      "max_repeats_of_one_config": 12,
+      "median_repeats": 11
+    },
+    "replicate_r2": {
+      "rows": 56,
+      "distinct_configs": 5,
+      "max_repeats_of_one_config": 12,
+      "median_repeats": 11
+    },
+    "replicate_r3": {
+      "rows": 56,
+      "distinct_configs": 5,
+      "max_repeats_of_one_config": 12,
+      "median_repeats": 11
+    },
+    "pooled_3_replicates": {
+      "rows": 168,
+      "distinct_configs": 5,
+      "max_repeats_of_one_config": 36,
+      "median_repeats": 33
+    },
+    "v1_prior_arm": {
+      "rows": 56,
+      "distinct_configs": 5,
+      "max_repeats_of_one_config": 12,
+      "median_repeats": 11
+    },
+    "gemm_naive_v2_contrast": {
+      "rows": 80,
+      "distinct_configs": 78,
+      "max_repeats_of_one_config": 2,
+      "median_repeats": 1.0
+    },
+    "divergent_holdgrid_contrast": {
+      "rows": 56,
+      "distinct_configs": 5,
+      "max_repeats_of_one_config": 12,
+      "median_repeats": 11
+    }
+  },
+  "configs": [
+    {
+      "n": 1048576,
+      "grid": [
+        4096,
+        1,
+        1
+      ],
+      "block": [
+        256
+      ],
+      "repeats": 36,
+      "repeats_usable": 0,
+      "pass_fraction": 0.0,
+      "median_us": NaN,
+      "spread_log10": 0.0,
+      "stdev_log10": 0.0,
+      "config_usable": false,
+      "rejection_reason": "below_threshold"
+    },
+    {
+      "n": 2097152,
+      "grid": [
+        8192,
+        1,
+        1
+      ],
+      "block": [
+        256
+      ],
+      "repeats": 33,
+      "repeats_usable": 0,
+      "pass_fraction": 0.0,
+      "median_us": NaN,
+      "spread_log10": 0.0,
+      "stdev_log10": 0.0,
+      "config_usable": false,
+      "rejection_reason": "below_threshold"
+    },
+    {
+      "n": 4194304,
+      "grid": [
+        16384,
+        1,
+        1
+      ],
+      "block": [
+        256
+      ],
+      "repeats": 33,
+      "repeats_usable": 6,
+      "pass_fraction": 0.182,
+      "median_us": 3.749,
+      "spread_log10": 0.1229,
+      "stdev_log10": 0.0472,
+      "config_usable": false,
+      "rejection_reason": null
+    },
+    {
+      "n": 8388608,
+      "grid": [
+        32768,
+        1,
+        1
+      ],
+      "block": [
+        256
+      ],
+      "repeats": 33,
+      "repeats_usable": 9,
+      "pass_fraction": 0.273,
+      "median_us": 5.744,
+      "spread_log10": 0.0664,
+      "stdev_log10": 0.0205,
+      "config_usable": false,
+      "rejection_reason": "below_threshold"
+    },
+    {
+      "n": 16777216,
+      "grid": [
+        65536,
+        1,
+        1
+      ],
+      "block": [
+        256
+      ],
+      "repeats": 33,
+      "repeats_usable": 33,
+      "pass_fraction": 1.0,
+      "median_us": 47.136,
+      "spread_log10": 0.04,
+      "stdev_log10": 0.0117,
+      "config_usable": true,
+      "rejection_reason": null
+    }
+  ],
+  "corrected_over_configs": {
+    "n_units": 1,
+    "label": "INSUFFICIENT"
+  },
+  "as_landed_over_rows": {
+    "n_units": 43,
+    "gbt_mae": 1.0563616344241902,
+    "floor_mae": 0.9421418905258179,
+    "gbt_mae_seed0": 1.0563616344241902,
+    "paired_delta_mean": 0.11421982983995316,
+    "paired_delta_ci": [
+      -0.03479943089929627,
+      0.2727808405637496
+    ],
+    "mde_log": 0.15379013573152295,
+    "mde_exceeds_effect": true,
+    "label": "NULL_BOUNDED"
+  },
+  "label_triple": {
+    "u5r4_committed_rule": "UNRESOLVED",
+    "qaiu_as_landed_rule": "NULL_BOUNDED",
+    "corrected_unit": "INSUFFICIENT"
+  },
+  "label_rule": "u5r4/analyze.py:238-247 has no NULL_BOUNDED branch (4-way: INSUFFICIENT/BETTER/WORSE/TIE/UNRESOLVED); qaiu/analyze_power.py stats() adds mde>|delta|->NULL_BOUNDED; corrected unit applies n_units<3->INSUFFICIENT on top",
+  "ci_width_ratio": null,
+  "within_config_noise_log10": {
+    "median_stdev": 0.011675513816282297,
+    "max_stdev": 0.047212304019477284,
+    "note": "spread of log10(kernel_us) across ~33 repeats of one config; this is measurement noise, not effect"
+  }
+}
