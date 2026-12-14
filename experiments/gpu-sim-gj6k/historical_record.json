@@ -1,8 +1,9 @@
 {
- "measured_at": "4adfadef8a15dc936e81b124041ba8d7fcf0f46a",
+ "measured_at": "eb7029aef2fe0a09ab61d65f6cd49a543022d72b",
+ "previous_measured_at": "4adfadef8a15dc936e81b124041ba8d7fcf0f46a",
  "record_sha256": {
   "job.json": "991504c4dbacd5756b09513ff65068a684d0730091ac08121f832559a0ca6ffd",
-  "measure.json": "f5fd48e23e52798607b735b21b87c348112bc997030fbc0356cc5f86bd67b938",
+  "measure.json": "e9f1c4e836305b5045d55f90bd7e5284d22a5fa36ce01d24ebd18b4b79b13070",
   "metrics.json": "c88e40ec0a370d993bd1aadc82e22413b682fd2af394aa5165c94ce82824b15b"
  },
  "why": "the measuring mode asserts ratios['after'] ~= 0.503, the price retired by gpu-sim-bbx5: this tree measures 0.5190663, and the tracked per-packet mutation no longer moves the enforced time at all (before and after are now the SAME analytical-bandwidth run), so the before/after contrast this record documents cannot be re-derived here. The record is correct as history at its land. Finding for the PI, not a declaration defect: the contrast is dead under the current model (gpu-sim-r4pp)."
