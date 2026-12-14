@@ -1,0 +1,11 @@
+{
+  "name": "nhsm_ignored_side_effect",
+  "beads": [
+    "gpu-sim-nhsm"
+  ],
+  "state": "passing",
+  "test": "tests/test_nhsm_declared_set.py::test_an_untracked_or_ignored_path_written_by_the_command_fails",
+  "bound_calls": 1,
+  "mutation": "nhsm_ignored_side_effect_unchecked",
+  "verification": "mutation_plant"
+}

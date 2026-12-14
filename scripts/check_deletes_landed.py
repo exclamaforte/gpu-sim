@@ -183,9 +183,10 @@ def declared_generator_outputs(root: str | None = None) -> dict[str, tuple[str, 
 
     gpu-sim-yesa (PI ruling 2026-12-02): a record a generator rewrites is exempt from this guard, but
     only if the artifact DECLARES it -- `experiments/<id>/measure.json` with an `outputs` list (default
-    ["metrics.json"]).  Nothing is inferred from a filename, a suffix or a comment: an undeclared path
-    keeps the token requirement, and a declaration that is false is caught by the staleness stage, which
-    re-executes the declared command and requires it to recreate every declared output.
+    ["metrics.json"]) of derived byte-compared files, or a `transcripts` list of produced bytes-free
+    records (gpu-sim-nhsm).  Nothing is inferred from a filename, a suffix or a comment: an undeclared
+    path keeps the token requirement, and a declaration that is false is caught by the staleness stage,
+    which re-executes the declared command and requires it to recreate every declared file.
     """
     base = Path(root or REPO) / "experiments"
     owned: dict[str, tuple[str, list[str]]] = {}
@@ -197,13 +198,16 @@ def declared_generator_outputs(root: str | None = None) -> dict[str, tuple[str, 
         except (ValueError, OSError):
             continue                       # an unreadable declaration exempts nothing
         outs = doc.get("outputs") or ["metrics.json"]
-        if not isinstance(outs, list) or not all(isinstance(o, str) for o in outs):
+        trans = doc.get("transcripts") or []
+        if (not isinstance(outs, list) or not all(isinstance(o, str) for o in outs)
+                or not isinstance(trans, list) or not all(isinstance(t, str) for t in trans)):
             continue
         rel_decl = str(decl.relative_to(Path(root or REPO)))
-        for out in outs:
+        declared = list(outs) + [t for t in trans if t not in outs]
+        for out in declared:
             if out.startswith("/") or ".." in Path(out).parts:
                 continue                   # out-of-tree declarations are not a licence
-            owned["%s/%s" % (decl.parent.relative_to(Path(root or REPO)), out)] = (rel_decl, outs)
+            owned["%s/%s" % (decl.parent.relative_to(Path(root or REPO)), out)] = (rel_decl, declared)
     return owned
 
 

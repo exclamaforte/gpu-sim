@@ -1,10 +1,11 @@
 """gpu-sim-nhsm / gpu-sim-qseq: the DECLARED command must reproduce the WHOLE declared set.
 
-The gate does not run run.sh; it runs the command named in measure.json with cwd = the artifact directory,
-and check_metrics_staleness compares only metrics.json while restoring every other touched path to its HEAD
-bytes -- so generate -> staleness -> commit can re-install a stale output.log with the scan still clean. That
-happened: output.log was the stdout of `--write` rather than of the declared `--record`, so it lacked the
-"wrote metrics.json" line and the declared command did not reproduce the declared set.
+The gate does not run run.sh; it runs the command named in measure.json with cwd = the artifact directory.
+metrics.json is a derived output (byte-compared); output.log is a transcript (produced, bytes free). Before
+nhsm the staleness stage compared only metrics.json and restored every other touched path to HEAD bytes, so
+generate -> staleness -> commit could re-install a stale output.log with the scan still clean. That happened:
+output.log was the stdout of `--write` rather than of the declared `--record`, so it lacked the "wrote
+metrics.json" line and the declared command did not reproduce the declared set.
 
 This test runs the DECLARED command (never run.sh) in a COPY of the tree with a clean index -- `git archive`
 of the artifact directory, so nothing pre-existing can mask a stale file -- using the artifact directory as
@@ -27,7 +28,7 @@ ART = ROOT / REL
 
 def _declared():
     d = json.loads((ART / "measure.json").read_text())
-    return d["command"], list(d["outputs"])
+    return d["command"], list(d["outputs"]) + list(d.get("transcripts") or [])
 
 
 def _clean_copy(td: Path) -> Path:

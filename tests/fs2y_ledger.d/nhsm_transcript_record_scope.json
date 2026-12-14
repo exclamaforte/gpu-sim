@@ -1,0 +1,11 @@
+{
+  "name": "nhsm_transcript_record_scope",
+  "beads": [
+    "gpu-sim-nhsm"
+  ],
+  "state": "passing",
+  "test": "tests/test_nhsm_declared_set.py::test_editing_a_transcript_puts_the_artifact_in_the_staleness_scope",
+  "bound_calls": 1,
+  "mutation": "nhsm_transcript_not_a_record",
+  "verification": "mutation_plant"
+}
