@@ -522,6 +522,24 @@
         "why": "not executed by this commit; its NEXT run records residual_us = 1.184 in its rows, which is the intended effect, and its record is then the row file's."
       },
       {
+        "kind": "cli_invoker",
+        "moves_now": false,
+        "nearest_residual_call_sites": 0,
+        "obtains_residual": "runs `python3 experiments/gpu-sim-8zqr/measure.py` as a program",
+        "path": "experiments/gpu-sim-qaiu/measure_power.sh",
+        "residual_reference_lines": 0,
+        "why": "not executed by this commit; its NEXT run records residual_us = 1.184 in its rows, which is the intended effect, and its record is then the row file's."
+      },
+      {
+        "kind": "cli_invoker",
+        "moves_now": false,
+        "nearest_residual_call_sites": 0,
+        "obtains_residual": "runs `python3 experiments/gpu-sim-8zqr/measure.py` as a program",
+        "path": "experiments/gpu-sim-qaiu/measure_replicates.sh",
+        "residual_reference_lines": 0,
+        "why": "not executed by this commit; its NEXT run records residual_us = 1.184 in its rows, which is the intended effect, and its record is then the row file's."
+      },
+      {
         "kind": "not_a_consumer",
         "moves_now": false,
         "nearest_residual_call_sites": 0,
@@ -571,7 +589,7 @@
       "why_false": "the grep substring 'import measure' also matches 'import measurement_stats' and 'import measure_contention'; none of the four references nearest_residual or a RESIDUAL table"
     },
     "regenerate": "python3 experiments/gpu-sim-6ofy/scan_consumers.py --write",
-    "sha256": "72c16c8e99edb5e5630faa58522c0fa12a4614ad6703094c28142834a5349871",
+    "sha256": "f8976eb32aea9c0e06b90cb4ac2e96c01b36c60effe1c6621469ff75e73217ea",
     "what": "every file that can see the launch residual, and what RESIDUAL_US = 1.184 does to it"
   },
   "corpus_shape": {

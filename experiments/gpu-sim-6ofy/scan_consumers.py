@@ -80,6 +80,8 @@ CLI_INVOKERS = [
     "experiments/gpu-sim-u5r4/measure_holdgrid.sh",
     "experiments/gpu-sim-u5r4/measure_sizescale.sh",
     "experiments/gpu-sim-u5r4/measure_v2.sh",
+    "experiments/gpu-sim-qaiu/measure_power.sh",
+    "experiments/gpu-sim-qaiu/measure_replicates.sh",
 ]
 
 # KINDS, and what each asserts about the file's authority over the residual. The distinction that

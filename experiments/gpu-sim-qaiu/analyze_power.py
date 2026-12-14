@@ -51,6 +51,16 @@ V1 = ARMS / "measured_rows_sizescale.jsonl"        # prior arm, 1 replicate
 GEMM_V2 = ARMS / "measured_rows_v2.jsonl"          # contrast: a healthy arm
 HOLDGRID = ARMS / "measured_rows_holdgrid.jsonl"   # same defect, other arm
 
+# The gate citation is part of the RECORD this script generates (gpu-sim-dliz):
+# check_gate_citations.py requires a 'gate' string on every metrics.json, and
+# tests/test_qaiu.py compares this script's output byte-for-byte with the
+# committed record, so the citation must be emitted here rather than
+# hand-added to metrics.json. It is a declared-none form: qaiu has no passing
+# gate yet, and the checker accepts the honest declaration.
+GATE_CITATION = ("none -- no gate run is cited for this record; the pre-submit gate "
+                 "was requested for this branch and its outcome was timeout/deferred "
+                 "(attempts b41abb2c, 555ced6f), cited on the bead, not here")
+
 
 def _load_u5r4():
     # u5r4/analyze.py writes its metrics at import time and refuses to run
@@ -261,6 +271,7 @@ def main():
             "loadavg_1_5_15": [float(x) for x in open("/proc/loadavg").read().split()[:3]],
             "foreign_gpu_job": _foreign_gpu_job(),
         },
+        "gate": GATE_CITATION,
     }
     Path(args.out).write_text(json.dumps(result, indent=2) + "\n")
     print(json.dumps({
