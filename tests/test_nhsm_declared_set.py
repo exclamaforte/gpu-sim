@@ -15,6 +15,7 @@ Every declared OUTPUT is moved aside before the command runs; a command writing 
 fails; and the artifact directory is restored byte-for-byte whether the check passes or fails.
 """
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -81,8 +82,14 @@ def _artifact_repo(td, *, gen=GEN_METRICS, outputs=("metrics.json",), transcript
 
 
 def _check(root, art):
+    # The gate suite inherits PYTHONPYCACHEPREFIX=.lab/tmp/pycache (relative); inside a
+    # fixture repo that writes byte-code into the graded tree and turns the whole-root
+    # restore check red.  Isolate interpreter byte-code caching for the checker's child.
+    env = {k: v for k, v in os.environ.items()
+           if k not in ("PYTHONPYCACHEPREFIX", "PYTHONDONTWRITEBYTECODE")}
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
     return subprocess.run([sys.executable, str(CHECKER), "--root", str(root), str(art)],
-                          cwd=str(root), capture_output=True, text=True)
+                          cwd=str(root), capture_output=True, text=True, env=env)
 
 
 def _snapshot(directory):
