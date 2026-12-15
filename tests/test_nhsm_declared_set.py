@@ -86,30 +86,32 @@ def _check(root, art):
 
 
 def _snapshot(directory):
+    """Every file under the fixture root except git metadata (the graded tree's bytes)."""
     return {p.relative_to(directory).as_posix(): p.read_bytes()
-            for p in directory.rglob("*") if p.is_file()}
+            for p in directory.rglob("*")
+            if p.is_file() and ".git" not in p.relative_to(directory).parts}
 
 
 def test_declared_transcript_is_reproduced_and_its_bytes_are_free():
-    """The command must recreate output.log; fresh bytes pass (a log is not byte-compared), and the
-    tree is restored to its pre-check bytes."""
+    """A transcript's bytes are free: fresh bytes from the command pass, and the whole fixture
+    tree (not just the artifact directory) is restored to its pre-check bytes."""
     with tempfile.TemporaryDirectory() as td:
         root, art = _artifact_repo(td, gen=GEN_AND_TRANSCRIPT, transcripts=("output.log",))
-        before = _snapshot(art)
+        before = _snapshot(root)
         r = _check(root, art)
         assert r.returncode == 0, (r.returncode, r.stdout, r.stderr)
         assert "PASS: gpu-sim-x" in r.stdout, r.stdout
-        assert _snapshot(art) == before, "the check did not restore the artifact directory"
+        assert _snapshot(root) == before, "the check did not restore the artifact directory"
 
 
 def test_a_missing_declared_transcript_fails_naming_it():
     with tempfile.TemporaryDirectory() as td:
         root, art = _artifact_repo(td, transcripts=("output.log",), write_transcripts=False)
-        before = _snapshot(art)
+        before = _snapshot(root)
         r = _check(root, art)
         assert r.returncode == 1, (r.returncode, r.stdout, r.stderr)
         assert "transcript output.log" in r.stdout and "missing" in r.stdout, r.stdout
-        assert _snapshot(art) == before
+        assert _snapshot(root) == before
 
 
 def test_a_declared_transcript_need_not_be_reproduced_by_the_command():
@@ -117,11 +119,11 @@ def test_a_declared_transcript_need_not_be_reproduced_by_the_command():
     required to rewrite one, and leaving it untouched passes."""
     with tempfile.TemporaryDirectory() as td:
         root, art = _artifact_repo(td, gen=GEN_METRICS, transcripts=("output.log",))
-        before = _snapshot(art)
+        before = _snapshot(root)
         r = _check(root, art)
         assert r.returncode == 0, (r.returncode, r.stdout, r.stderr)
         assert "PASS: gpu-sim-x" in r.stdout, r.stdout
-        assert _snapshot(art) == before, "the check modified the artifact directory"
+        assert _snapshot(root) == before, "the check modified the artifact directory"
 
 
 def test_a_declared_extra_output_is_byte_compared_not_just_required():
@@ -131,23 +133,23 @@ def test_a_declared_extra_output_is_byte_compared_not_just_required():
             td, gen=gen, outputs=("metrics.json", "notes.md"),
             committed_extra={"notes.md": "STALE committed notes\n"},
         )
-        before = _snapshot(art)
+        before = _snapshot(root)
         r = _check(root, art)
         assert r.returncode == 1, (r.returncode, r.stdout, r.stderr)
         assert "COMMITTED output notes.md is not what this tree measures" in r.stdout, r.stdout
-        assert _snapshot(art) == before
+        assert _snapshot(root) == before
 
 
 def test_an_untracked_or_ignored_path_written_by_the_command_fails():
     with tempfile.TemporaryDirectory() as td:
         root, art = _artifact_repo(
             td, gen=GEN_AND_IGNORED, gitignore="experiments/gpu-sim-x/scratch.tmp\n")
-        before = _snapshot(art)
+        before = _snapshot(root)
         r = _check(root, art)
         assert r.returncode == 1, (r.returncode, r.stdout, r.stderr)
         assert "changed the artifact directory's file set" in r.stdout, r.stdout
         assert "scratch.tmp" in r.stdout and "ignored" in r.stdout, r.stdout
-        assert _snapshot(art) == before, "an ignored side-effect file was left behind"
+        assert _snapshot(root) == before, "an ignored side-effect file was left behind"
         assert not (art / "scratch.tmp").exists()
 
 
@@ -182,3 +184,53 @@ def test_deletes_landed_guard_honors_a_declared_transcript():
                            cwd=str(root), capture_output=True, text=True)
         assert r.returncode == 0, (r.returncode, r.stdout, r.stderr)
         assert "GENERATOR-OWNED experiments/gpu-sim-x/output.log" in r.stdout, r.stdout
+
+
+def test_a_side_effect_outside_the_artifact_is_restored_and_named():
+    """A command writing a tracked file outside the artifact dir is reverted, named, and the
+    whole fixture root matches its pre-check bytes (gpu-sim-nhsm rework 3)."""
+    with tempfile.TemporaryDirectory() as td:
+        gen = GEN_METRICS + 'pathlib.Path("../../outside.txt").write_text("tampered\\n")\n'
+        root, art = _artifact_repo(td, gen=gen)
+        (root / "outside.txt").write_text("original\n")
+        _git(root, "add", "outside.txt")
+        _git(root, "commit", "-qm", "tracked file outside the artifact")
+        before = _snapshot(root)
+        r = _check(root, art)
+        assert r.returncode == 0, (r.returncode, r.stdout, r.stderr)
+        assert "outside.txt" in r.stdout and "restored from HEAD" in r.stdout, r.stdout
+        assert _snapshot(root) == before, "a side effect outside the artifact was left behind"
+
+
+def test_an_unreadable_artifact_file_fails_loudly_before_running():
+    """A snapshot that cannot be built refuses to run the measuring mode instead of silently
+    checking with a partial snapshot (gpu-sim-nhsm rework 3)."""
+    with tempfile.TemporaryDirectory() as td:
+        gen = GEN_METRICS + 'pathlib.Path("ran.txt").write_text("x")\n'
+        root, art = _artifact_repo(td, gen=gen)
+        victim = art / "gen.py"
+        victim.chmod(0)
+        try:
+            r = _check(root, art)
+        finally:
+            victim.chmod(0o644)
+        assert r.returncode == 1, (r.returncode, r.stdout, r.stderr)
+        assert "cannot snapshot gen.py" in r.stdout, r.stdout
+        assert "PASS: gpu-sim-x" not in r.stdout, r.stdout
+        assert not (art / "ran.txt").exists(), "the command ran despite an unreadable snapshot"
+
+
+def test_a_failed_restore_fails_loudly_instead_of_reporting_a_verdict():
+    """If the restore cannot finish (here: the command made its own script read-only), the check
+    returns RESTORE FAILED -- never PASS or an ordinary FAIL (gpu-sim-nhsm rework 3)."""
+    with tempfile.TemporaryDirectory() as td:
+        gen = (GEN_METRICS
+               + 'p = pathlib.Path(__file__)\n'
+               + 'p.write_text(p.read_text() + "# mutated\\n")\n'
+               + 'p.chmod(0o444)\n')
+        root, art = _artifact_repo(td, gen=gen)
+        r = _check(root, art)
+        assert r.returncode == 1, (r.returncode, r.stdout, r.stderr)
+        assert "RESTORE FAILED" in r.stdout, r.stdout
+        assert "PASS: gpu-sim-x" not in r.stdout, r.stdout
+        assert "FAIL: gpu-sim-x: metrics.json" not in r.stdout, r.stdout

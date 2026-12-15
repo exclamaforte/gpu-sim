@@ -128,6 +128,28 @@ def _sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def _blob_sha256(root, commit, rel):
+    r = subprocess.run(["git", "-C", str(root), "show", "%s:%s" % (commit, rel)],
+                       capture_output=True, timeout=120)
+    if r.returncode != 0:
+        return None
+    return hashlib.sha256(r.stdout).hexdigest()
+
+
+def _landed_migration_only(root, at, aid, exp):
+    """Ask the LANDED staleness checker whether measure.json differs from `at` only by the
+    outputs/transcripts declaration split (gpu-sim-nhsm rework 2)."""
+    import importlib.util
+    script = Path(root) / "scripts" / "check_metrics_staleness.py"
+    try:
+        spec = importlib.util.spec_from_file_location("_landed_check_metrics_staleness", script)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return bool(mod._declaration_migration_only(Path(root), at, aid, Path(exp)))
+    except Exception:                                  # noqa: BLE001 - no rule, no exemption
+        return False
+
+
 # ---------------------------------------------------------------- structural half (cheap, in the test)
 
 def validate_historical(decl, exp, root):
@@ -155,6 +177,12 @@ def validate_historical(decl, exp, root):
             continue
         got = _sha(path)
         if got != want:
+            original = None
+            if rel == "measure.json":
+                original = _blob_sha256(root, at, "experiments/%s/%s" % (exp.name, rel))
+            if (rel == "measure.json" and original is not None and want == original
+                    and _landed_migration_only(root, at, exp.name, exp)):
+                continue          # declaration-only migration; the ORIGINAL bytes hash is pinned
             problems.append("%s hashes to %s, declared %s (a historical record may not be rewritten; "
                             "file a NEW record)" % (rel, got[:12], str(want)[:12]))
     return problems

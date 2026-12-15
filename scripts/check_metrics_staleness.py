@@ -45,6 +45,8 @@ ids, states, timestamps) a generator could only reproduce it by INVENTING that s
 failure this stage exists to prevent, inverted. `--paths` still checks any artifact named explicitly.
 """
 import argparse
+import errno
+import hashlib
 import json
 import os
 import subprocess
@@ -138,14 +140,38 @@ def _artifact_files(exp):
     return out
 
 
+def _snapshot_artifact(exp):
+    """Every file under the artifact directory (relpath -> bytes).
+
+    Any read failure is raised (OSError) so the caller refuses to run a check whose restore can
+    no longer be guaranteed (gpu-sim-nhsm rework 3: a snapshot failure must be loud).
+    """
+    snapshot = {}
+    for path in sorted(exp.rglob("*")):
+        if path.is_file():
+            rel = path.relative_to(exp).as_posix()
+            try:
+                snapshot[rel] = path.read_bytes()
+            except OSError as exc:
+                raise OSError("cannot snapshot %s: %s" % (rel, exc)) from exc
+    return snapshot
+
+
 def _restore_artifact_snapshot(exp, snapshot):
-    """Put the artifact directory back byte-for-byte: remove new files, restore old bytes."""
+    """Put the artifact directory back byte-for-byte: remove new files, restore old bytes.
+
+    Every failed removal/restore/rmdir is collected and raised (OSError): a restore that could not
+    finish must never be reported as a normal PASS/FAIL verdict (gpu-sim-nhsm rework 3).
+    """
+    errors = []
     current = _artifact_files(exp)
     for rel in sorted(current - set(snapshot)):
         try:
             (exp / rel).unlink()
         except FileNotFoundError:
             pass
+        except OSError as exc:
+            errors.append("cannot remove %s: %s" % (rel, exc))
     for rel, blob in snapshot.items():
         path = exp / rel
         try:
@@ -153,14 +179,22 @@ def _restore_artifact_snapshot(exp, snapshot):
                 continue
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(blob)
-        except OSError:
-            pass
+        except OSError as exc:
+            errors.append("cannot restore %s: %s" % (rel, exc))
     for path in sorted(exp.rglob("*"), key=lambda p: len(p.parts), reverse=True):
         if path.is_dir():
             try:
                 path.rmdir()
-            except OSError:
+            except FileNotFoundError:
                 pass
+            except OSError as exc:
+                # A pre-existing directory that still holds restored files is normal; any other
+                # failure (permissions, I/O) leaves the tree in an unknown state and is loud.
+                if exc.errno not in (errno.ENOTEMPTY, errno.EEXIST):
+                    errors.append("cannot remove directory %s: %s"
+                                  % (path.relative_to(exp).as_posix(), exc))
+    if errors:
+        raise OSError("; ".join(errors))
 
 
 HISTORICAL_DECLARATION = "historical_record.json"
@@ -197,7 +231,16 @@ def _historical_declaration(exp):
     return d, ""
 
 
-def _verify_historical(root, exp, decl, changed_records=None):
+def _git_blob_sha256(root, commit, rel):
+    """sha256 of commit:rel's exact bytes, or None when it cannot be read."""
+    out = subprocess.run(["git", "-C", str(root), "show", "%s:%s" % (commit, rel)],
+                         capture_output=True, timeout=120)
+    if out.returncode != 0:
+        return None
+    return hashlib.sha256(out.stdout).hexdigest()
+
+
+def _verify_historical(root, exp, decl, changed_records=None, base=None):
     """(ok, sentence) for an artifact that declares its record historical.
 
     PI ruling (gpu-sim-a71c rework revision, 2026-12-11): pin the artifact's
@@ -215,15 +258,25 @@ def _verify_historical(root, exp, decl, changed_records=None):
     one path excluded: it is the audit record, not the record.  record_sha256
     stays as the readable receipt, never as the only check.
     """
-    import hashlib
     problems = []
     allowed = []
     at = str(decl["measured_at"]).strip()
     exists = subprocess.run(["git", "-C", str(root), "cat-file", "-e", at + "^{commit}"],
                             capture_output=True, text=True, timeout=120)
+    migrated_measure = False
     if exists.returncode != 0:
         problems.append("measured_at %s is not a commit in this repository" % at)
     else:
+        if base is not None:
+            anc = subprocess.run(["git", "-C", str(root), "merge-base", "--is-ancestor", at, base],
+                                 capture_output=True, text=True, timeout=120)
+            if anc.returncode != 0:
+                problems.append("measured_at %s is not an ancestor of base %s (a historical anchor "
+                                "may not be re-pinned to a branch commit)" % (at, base))
+        # gpu-sim-nhsm rework 2: a declaration-only outputs/transcripts migration of measure.json
+        # is allowed against the ORIGINAL measured_at anchor, never by re-pinning measured_at to
+        # a branch commit; every other record file still has to be byte-identical to measured_at.
+        migrated_measure = _declaration_migration_only(root, at, exp.name, exp)
         spec = "experiments/%s" % exp.name
         decl_rel = "%s/%s" % (spec, HISTORICAL_DECLARATION)
         outputs = _declared_outputs(exp)
@@ -250,6 +303,8 @@ def _verify_historical(root, exp, decl, changed_records=None):
                 continue
             rel = parts[1]
             if is_record(Path(rel).name, outputs):
+                if Path(rel).name == "measure.json" and migrated_measure:
+                    continue          # accepted; record_sha256 below still checks the declared hash
                 problems.append("%s differs from measured_at %s (%s): it is part of the artifact's "
                                 "RECORD set (file a NEW record)"
                                 % (rel, at[:12], status.strip()))
@@ -276,20 +331,32 @@ def _verify_historical(root, exp, decl, changed_records=None):
             continue
         got = hashlib.sha256(path.read_bytes()).hexdigest()
         if got != want:
+            original = None
+            if rel == "measure.json":
+                original = _git_blob_sha256(root, at, "experiments/%s/%s" % (exp.name, rel))
+            if (rel == "measure.json" and migrated_measure
+                    and original is not None and want == original):
+                continue          # declared hash is the ORIGINAL bytes at measured_at (not re-pinned)
             problems.append("%s hashes to %s, declared %s (a historical record may not be rewritten; "
                             "file a NEW record)" % (rel, got[:12], str(want)[:12]))
     touched = sorted(set(changed_records or []) & set(decl["record_sha256"]))
+    if migrated_measure and "measure.json" in touched:
+        touched.remove("measure.json")
     if touched:
         problems.append("this branch changes the historical record itself: %s (file a NEW record)"
                         % ", ".join(touched))
     if problems:
         return False, "%s: historical record NOT verified: %s" % (exp.name, "; ".join(problems))
+    allowed_note = ("" if not allowed else
+                    "; code changed under the artifact (allowed, not a record): "
+                    + ", ".join(sorted(allowed)))
+    migration_note = ("" if not migrated_measure else
+                      "; measure.json differs from measured_at only by the outputs/transcripts "
+                      "declaration migration (verified against %s)" % at[:12])
     return True, ("%s: HISTORICAL record verified (%s): measured_at %s exists, record set identical, "
-                  "bytes unchanged%s; %s"
+                  "bytes unchanged%s%s; %s"
                   % (exp.name, ", ".join(sorted(decl["record_sha256"])), at[:12],
-                     ("; code changed under the artifact (allowed, not a record): "
-                      + ", ".join(sorted(allowed))) if allowed else "",
-                     decl["why"]))
+                     allowed_note, migration_note, decl["why"]))
 
 
 def _declaration_migration_only(root, base, name, exp):
@@ -341,10 +408,11 @@ def _changed_records(root, base):
     records, code_only = {}, {}
     for name, rel in changed:
         exp = root / "experiments" / name
-        if rel == "measure.json" and _declaration_migration_only(root, base, name, exp):
-            code_only.setdefault(name, []).append(rel)
-        elif is_record(Path(rel).name, _declared_outputs(exp)):
-            records.setdefault(name, []).append(rel)
+        if is_record(Path(rel).name, _declared_outputs(exp)):
+            if rel == "measure.json" and _declaration_migration_only(root, base, name, exp):
+                code_only.setdefault(name, []).append(rel)
+            else:
+                records.setdefault(name, []).append(rel)
         else:
             code_only.setdefault(name, []).append(rel)
     return (records, code_only), ""
@@ -529,13 +597,13 @@ def check(root, exp, verbose=False, base=None, changed_records=None):
             committed[out] = blob
 
     before_status = _status(root)
-    before_files = _artifact_files(exp)
-    before_snapshot = {}
-    for rel in before_files:
-        try:
-            before_snapshot[rel] = (exp / rel).read_bytes()
-        except OSError:
-            pass
+    try:
+        before_snapshot = _snapshot_artifact(exp)
+    except OSError as exc:
+        return False, ["%s: cannot snapshot the artifact directory before the measuring mode: %s -- "
+                       "refusing to run a check whose restore cannot be guaranteed"
+                       % (exp.name, exc)]
+    before_files = set(before_snapshot)
     # PI (d): the declaration has to be TRUE. Move every declared OUTPUT aside and
     # require the command to recreate it; a hand-written file declared as generated
     # fails here, by name. Transcripts stay in place: their bytes are free and they
@@ -557,6 +625,7 @@ def check(root, exp, verbose=False, base=None, changed_records=None):
     output_after = {}
     untracked_produced = []
     restored, removed = [], []
+    restore_errors = []
     try:
         try:
             run = subprocess.run(cmd, cwd=str(exp), env=env, capture_output=True, text=True, timeout=bound)
@@ -578,8 +647,18 @@ def check(root, exp, verbose=False, base=None, changed_records=None):
                 if not _tracked(root, rel):
                     untracked_produced.append(out)
     finally:
-        restored, removed = _restore_touched(root, before_status)
-        _restore_artifact_snapshot(exp, before_snapshot)
+        try:
+            restored, removed = _restore_touched(root, before_status)
+        except OSError as exc:
+            restore_errors.append("cannot restore tracked paths: %s" % exc)
+        try:
+            _restore_artifact_snapshot(exp, before_snapshot)
+        except OSError as exc:
+            restore_errors.append("cannot restore the artifact directory: %s" % exc)
+    if restore_errors:
+        return False, ["%s: RESTORE FAILED after the measuring mode: %s -- the tree could not be put "
+                       "back as it was found; refusing a normal PASS/FAIL verdict"
+                       % (exp.name, "; ".join(restore_errors))]
 
     if timed_out:
         return False, ["%s: measuring mode exceeded its declared wall bound (%ss)" % (exp.name, bound)]
@@ -719,7 +798,7 @@ def main(argv=None):
         checked += 1
         decl, why = _historical_declaration(exp)
         if decl is not None:
-            ok, msg = _verify_historical(root, exp, decl, (records or {}).get(exp.name))
+            ok, msg = _verify_historical(root, exp, decl, (records or {}).get(exp.name), base=base)
             print(("PASS: " if ok else "FAIL: ") + msg)
             bad += 0 if ok else 1
             historical += 1

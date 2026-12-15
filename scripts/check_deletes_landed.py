@@ -186,7 +186,8 @@ def declared_generator_outputs(root: str | None = None) -> dict[str, tuple[str, 
     ["metrics.json"]) of derived byte-compared files, or a `transcripts` list of produced bytes-free
     records (gpu-sim-nhsm).  Nothing is inferred from a filename, a suffix or a comment: an undeclared
     path keeps the token requirement, and a declaration that is false is caught by the staleness stage,
-    which re-executes the declared command and requires it to recreate every declared file.
+    which re-executes the declared command: every declared output must be recreated and byte-compared,
+    and every declared transcript must exist, be tracked and survive the run (it need not be recreated).
     """
     base = Path(root or REPO) / "experiments"
     owned: dict[str, tuple[str, list[str]]] = {}
