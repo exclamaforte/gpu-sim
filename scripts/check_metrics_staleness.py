@@ -45,6 +45,8 @@ ids, states, timestamps) a generator could only reproduce it by INVENTING that s
 failure this stage exists to prevent, inverted. `--paths` still checks any artifact named explicitly.
 """
 import argparse
+import errno
+import hashlib
 import json
 import os
 import subprocess
@@ -112,13 +114,87 @@ def _changed_paths(root, base):
 
 
 def _declared_outputs(exp):
-    """The outputs an artifact's own measure.json declares -- they are records by definition."""
+    """Every declared generated path (outputs + transcripts) -- records by definition."""
     try:
         decl = json.loads((exp / "measure.json").read_text())
-        outs = decl.get("outputs") or []
-        return {str(o) for o in outs if isinstance(o, str)}
+        outs = list(decl.get("outputs") or [])
+        trans = list(decl.get("transcripts") or [])
+        return {str(o) for o in outs + trans if isinstance(o, str)}
     except Exception:                                    # noqa: BLE001 - a bad declaration is check()'s job
         return set()
+
+
+def _tracked(root, rel):
+    """True when git tracks rel -- git status is blind to ignored paths, this is not."""
+    r = subprocess.run(["git", "-C", str(root), "ls-files", "--error-unmatch", "--", rel],
+                       capture_output=True, text=True, timeout=120)
+    return r.returncode == 0
+
+
+def _artifact_files(exp):
+    """The complete file set under the artifact directory (ignored files INCLUDED)."""
+    out = set()
+    for path in exp.rglob("*"):
+        if path.is_file():
+            out.add(path.relative_to(exp).as_posix())
+    return out
+
+
+def _snapshot_artifact(exp):
+    """Every file under the artifact directory (relpath -> bytes).
+
+    Any read failure is raised (OSError) so the caller refuses to run a check whose restore can
+    no longer be guaranteed (gpu-sim-nhsm rework 3: a snapshot failure must be loud).
+    """
+    snapshot = {}
+    for path in sorted(exp.rglob("*")):
+        if path.is_file():
+            rel = path.relative_to(exp).as_posix()
+            try:
+                snapshot[rel] = path.read_bytes()
+            except OSError as exc:
+                raise OSError("cannot snapshot %s: %s" % (rel, exc)) from exc
+    return snapshot
+
+
+def _restore_artifact_snapshot(exp, snapshot):
+    """Put the artifact directory back byte-for-byte: remove new files, restore old bytes.
+
+    Every failed removal/restore/rmdir is collected and raised (OSError): a restore that could not
+    finish must never be reported as a normal PASS/FAIL verdict (gpu-sim-nhsm rework 3).
+    """
+    errors = []
+    current = _artifact_files(exp)
+    for rel in sorted(current - set(snapshot)):
+        try:
+            (exp / rel).unlink()
+        except FileNotFoundError:
+            pass
+        except OSError as exc:
+            errors.append("cannot remove %s: %s" % (rel, exc))
+    for rel, blob in snapshot.items():
+        path = exp / rel
+        try:
+            if path.exists() and path.read_bytes() == blob:
+                continue
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(blob)
+        except OSError as exc:
+            errors.append("cannot restore %s: %s" % (rel, exc))
+    for path in sorted(exp.rglob("*"), key=lambda p: len(p.parts), reverse=True):
+        if path.is_dir():
+            try:
+                path.rmdir()
+            except FileNotFoundError:
+                pass
+            except OSError as exc:
+                # A pre-existing directory that still holds restored files is normal; any other
+                # failure (permissions, I/O) leaves the tree in an unknown state and is loud.
+                if exc.errno not in (errno.ENOTEMPTY, errno.EEXIST):
+                    errors.append("cannot remove directory %s: %s"
+                                  % (path.relative_to(exp).as_posix(), exc))
+    if errors:
+        raise OSError("; ".join(errors))
 
 
 HISTORICAL_DECLARATION = "historical_record.json"
@@ -155,7 +231,16 @@ def _historical_declaration(exp):
     return d, ""
 
 
-def _verify_historical(root, exp, decl, changed_records=None):
+def _git_blob_sha256(root, commit, rel):
+    """sha256 of commit:rel's exact bytes, or None when it cannot be read."""
+    out = subprocess.run(["git", "-C", str(root), "show", "%s:%s" % (commit, rel)],
+                         capture_output=True, timeout=120)
+    if out.returncode != 0:
+        return None
+    return hashlib.sha256(out.stdout).hexdigest()
+
+
+def _verify_historical(root, exp, decl, changed_records=None, base=None):
     """(ok, sentence) for an artifact that declares its record historical.
 
     PI ruling (gpu-sim-a71c rework revision, 2026-12-11): pin the artifact's
@@ -173,15 +258,25 @@ def _verify_historical(root, exp, decl, changed_records=None):
     one path excluded: it is the audit record, not the record.  record_sha256
     stays as the readable receipt, never as the only check.
     """
-    import hashlib
     problems = []
     allowed = []
     at = str(decl["measured_at"]).strip()
     exists = subprocess.run(["git", "-C", str(root), "cat-file", "-e", at + "^{commit}"],
                             capture_output=True, text=True, timeout=120)
+    migrated_measure = False
     if exists.returncode != 0:
         problems.append("measured_at %s is not a commit in this repository" % at)
     else:
+        if base is not None:
+            anc = subprocess.run(["git", "-C", str(root), "merge-base", "--is-ancestor", at, base],
+                                 capture_output=True, text=True, timeout=120)
+            if anc.returncode != 0:
+                problems.append("measured_at %s is not an ancestor of base %s (a historical anchor "
+                                "may not be re-pinned to a branch commit)" % (at, base))
+        # gpu-sim-nhsm rework 2: a declaration-only outputs/transcripts migration of measure.json
+        # is allowed against the ORIGINAL measured_at anchor, never by re-pinning measured_at to
+        # a branch commit; every other record file still has to be byte-identical to measured_at.
+        migrated_measure = _declaration_migration_only(root, at, exp.name, exp)
         spec = "experiments/%s" % exp.name
         decl_rel = "%s/%s" % (spec, HISTORICAL_DECLARATION)
         outputs = _declared_outputs(exp)
@@ -208,6 +303,8 @@ def _verify_historical(root, exp, decl, changed_records=None):
                 continue
             rel = parts[1]
             if is_record(Path(rel).name, outputs):
+                if Path(rel).name == "measure.json" and migrated_measure:
+                    continue          # accepted; record_sha256 below still checks the declared hash
                 problems.append("%s differs from measured_at %s (%s): it is part of the artifact's "
                                 "RECORD set (file a NEW record)"
                                 % (rel, at[:12], status.strip()))
@@ -234,20 +331,68 @@ def _verify_historical(root, exp, decl, changed_records=None):
             continue
         got = hashlib.sha256(path.read_bytes()).hexdigest()
         if got != want:
+            original = None
+            if rel == "measure.json":
+                original = _git_blob_sha256(root, at, "experiments/%s/%s" % (exp.name, rel))
+            if (rel == "measure.json" and migrated_measure
+                    and original is not None and want == original):
+                continue          # declared hash is the ORIGINAL bytes at measured_at (not re-pinned)
             problems.append("%s hashes to %s, declared %s (a historical record may not be rewritten; "
                             "file a NEW record)" % (rel, got[:12], str(want)[:12]))
     touched = sorted(set(changed_records or []) & set(decl["record_sha256"]))
+    if migrated_measure and "measure.json" in touched:
+        touched.remove("measure.json")
     if touched:
         problems.append("this branch changes the historical record itself: %s (file a NEW record)"
                         % ", ".join(touched))
     if problems:
         return False, "%s: historical record NOT verified: %s" % (exp.name, "; ".join(problems))
+    allowed_note = ("" if not allowed else
+                    "; code changed under the artifact (allowed, not a record): "
+                    + ", ".join(sorted(allowed)))
+    migration_note = ("" if not migrated_measure else
+                      "; measure.json differs from measured_at only by the outputs/transcripts "
+                      "declaration migration (verified against %s)" % at[:12])
     return True, ("%s: HISTORICAL record verified (%s): measured_at %s exists, record set identical, "
-                  "bytes unchanged%s; %s"
+                  "bytes unchanged%s%s; %s"
                   % (exp.name, ", ".join(sorted(decl["record_sha256"])), at[:12],
-                     ("; code changed under the artifact (allowed, not a record): "
-                      + ", ".join(sorted(allowed))) if allowed else "",
-                     decl["why"]))
+                     allowed_note, migration_note, decl["why"]))
+
+
+def _declaration_migration_only(root, base, name, exp):
+    """True when only the outputs/transcripts SPLIT changed and the declared set did not (nhsm).
+
+    A migration moves a second path from outputs to transcripts while its command, inputs and
+    declared set stay identical.  It makes no new numerical claim, so re-executing every migrated
+    artifact (including GPU-bound records) would be busywork, not staleness detection; any change
+    to the command, note, or declared path set keeps the record in scope.
+    """
+    try:
+        old_raw = subprocess.run(["git", "-C", str(root), "show",
+                                  "%s:experiments/%s/measure.json" % (base, name)],
+                                 capture_output=True, text=True, timeout=120)
+        if old_raw.returncode != 0:
+            return False
+        old = json.loads(old_raw.stdout)
+        new = json.loads((exp / "measure.json").read_text())
+    except Exception:                                    # noqa: BLE001 - default to checking
+        return False
+    if not isinstance(old, dict) or not isinstance(new, dict):
+        return False
+    if "transcripts" in old or not isinstance(old.get("outputs"), list):
+        return False
+    old_rest = {k: v for k, v in old.items() if k not in ("outputs", "transcripts")}
+    new_rest = {k: v for k, v in new.items() if k not in ("outputs", "transcripts")}
+    if old_rest != new_rest:
+        return False
+    old_outs, new_outs, new_trans = old["outputs"], new.get("outputs"), new.get("transcripts")
+    if new_outs != ["metrics.json"] or not isinstance(new_trans, list):
+        return False
+    if not all(isinstance(p, str) for p in old_outs + new_trans):
+        return False
+    return ("metrics.json" in old_outs
+            and set(old_outs) == {"metrics.json"} | set(new_trans)
+            and not (set(new_outs) & set(new_trans)))
 
 
 def _changed_records(root, base):
@@ -264,7 +409,10 @@ def _changed_records(root, base):
     for name, rel in changed:
         exp = root / "experiments" / name
         if is_record(Path(rel).name, _declared_outputs(exp)):
-            records.setdefault(name, []).append(rel)
+            if rel == "measure.json" and _declaration_migration_only(root, base, name, exp):
+                code_only.setdefault(name, []).append(rel)
+            else:
+                records.setdefault(name, []).append(rel)
         else:
             code_only.setdefault(name, []).append(rel)
     return (records, code_only), ""
@@ -364,7 +512,6 @@ def check(root, exp, verbose=False, base=None, changed_records=None):
     msgs = []
     measure = exp / "measure.json"
     metrics = exp / "metrics.json"
-    rel_metrics = "%s/%s" % (exp.relative_to(root), "metrics.json")
     if not metrics.exists():
         return True, ["skip (no metrics.json)"]           # nothing to stale
     if not measure.exists():
@@ -378,6 +525,8 @@ def check(root, exp, verbose=False, base=None, changed_records=None):
             % (exp.name, exp.relative_to(root))]
     try:
         decl = json.loads(measure.read_text())
+        if not isinstance(decl, dict):
+            raise ValueError("not a JSON object")
         if decl.get("gpu", False):
             flat = " ".join(decl.get("command") or [])
             if "scripts/gpu_run.sh" not in flat:
@@ -393,45 +542,127 @@ def check(root, exp, verbose=False, base=None, changed_records=None):
         declared_outputs = decl.get("outputs") or ["metrics.json"]
         if not isinstance(declared_outputs, list) or not all(isinstance(o, str) for o in declared_outputs):
             return False, ["%s: measure.json 'outputs' must be a list of paths" % exp.name]
-        for out in declared_outputs:
-            if out.startswith("/") or ".." in Path(out).parts:
-                return False, ["%s: measure.json declares output %r, which is outside the artifact "
-                               "directory; a generated output is declared in place" % (exp.name, out)]
+        declared_transcripts = decl.get("transcripts") or []
+        if (not isinstance(declared_transcripts, list)
+                or not all(isinstance(t, str) for t in declared_transcripts)):
+            return False, ["%s: measure.json 'transcripts' must be a list of paths" % exp.name]
+        for label, paths in (("output", declared_outputs), ("transcript", declared_transcripts)):
+            for path in paths:
+                if path.startswith("/") or ".." in Path(path).parts:
+                    return False, ["%s: measure.json declares %s %r, which is outside the artifact "
+                                   "directory; a generated output is declared in place"
+                                   % (exp.name, label, path)]
+        overlap = [p for p in declared_transcripts if p in declared_outputs]
+        if overlap:
+            return False, ["%s: measure.json declares %s as both an output and a transcript"
+                           % (exp.name, ", ".join(overlap))]
         if "metrics.json" not in declared_outputs:
             return False, ["%s: measure.json must list metrics.json among its outputs -- that is the "
                            "record this stage compares" % exp.name]
     except Exception as exc:                             # noqa: BLE001
         return False, ["%s: measure.json is unusable (%s)" % (exp.name, exc)]
-    committed = _committed(root, rel_metrics)
-    if committed is None:
-        return False, ["%s: metrics.json is not committed; there is nothing to compare against" % exp.name]
-    before_status = _status(root)
-    # PI (d): the declaration has to be TRUE. Move every declared output aside and require the command
-    # to recreate it; a hand-written file declared as generated fails here, by name.
-    aside = {}
+
+    declared_all = list(declared_outputs) + [t for t in declared_transcripts
+                                             if t not in declared_outputs]
+    # Every named path must be committed/tracked: git status is blind to ignored
+    # paths, and a declared transcript that does not exist is not a record.
     for out in declared_outputs:
         path = exp / out
+        rel = "%s/%s" % (exp.relative_to(root), out)
+        if path.exists() and not _tracked(root, rel):
+            return False, ["%s: measure.json declares output %s, but it is not tracked in git "
+                           "(git ls-files --error-unmatch failed); a generated output must be committed"
+                           % (exp.name, out)]
+    for tr in declared_transcripts:
+        path = exp / tr
+        rel = "%s/%s" % (exp.relative_to(root), tr)
+        if not path.exists():
+            return False, ["%s: measure.json declares transcript %s, but it is missing from the tree"
+                           % (exp.name, tr)]
+        if not _tracked(root, rel):
+            return False, ["%s: measure.json declares transcript %s, but it is not tracked in git "
+                           "(git ls-files --error-unmatch failed); a clone cannot check it"
+                           % (exp.name, tr)]
+
+    committed = {}
+    for out in declared_outputs:
+        rel = "%s/%s" % (exp.relative_to(root), out)
+        blob = _committed(root, rel)
+        if blob is None:
+            if out == "metrics.json":
+                return False, ["%s: metrics.json is not committed; there is nothing to compare against" % exp.name]
+            # A missing extra output is reported below: not produced, or produced untracked.
+            committed[out] = None
+        else:
+            committed[out] = blob
+
+    before_status = _status(root)
+    try:
+        before_snapshot = _snapshot_artifact(exp)
+    except OSError as exc:
+        return False, ["%s: cannot snapshot the artifact directory before the measuring mode: %s -- "
+                       "refusing to run a check whose restore cannot be guaranteed"
+                       % (exp.name, exc)]
+    before_files = set(before_snapshot)
+    # PI (d): the declaration has to be TRUE. Move every declared OUTPUT aside and
+    # require the command to recreate it; a hand-written file declared as generated
+    # fails here, by name. Transcripts stay in place: their bytes are free and they
+    # are records the command may read (gpu-sim-nhsm accepts 28 such declarations);
+    # the file-set check below still refuses a command that deletes one.
+    for rel in declared_outputs:
+        path = exp / rel
         if path.exists():
-            aside[out] = path.read_bytes()
             path.unlink()
     env = dict(os.environ, **PINS)
+    env["PYTHONDONTWRITEBYTECODE"] = "1"              # child python must not litter __pycache__ in the artifact
     if not decl.get("gpu", False):
         env["CUDA_VISIBLE_DEVICES"] = ""                 # a CPU-declared artifact must not touch a device
+
+    timed_out = False
+    run = None
+    after_files = set()
+    not_produced = []
+    output_after = {}
+    untracked_produced = []
+    restored, removed = [], []
+    restore_errors = []
     try:
-        run = subprocess.run(cmd, cwd=str(exp), env=env, capture_output=True, text=True, timeout=bound)
-    except subprocess.TimeoutExpired:
-        _restore_touched(root, before_status)
-        _restore(root, rel_metrics, committed)
+        try:
+            run = subprocess.run(cmd, cwd=str(exp), env=env, capture_output=True, text=True, timeout=bound)
+        except subprocess.TimeoutExpired:
+            timed_out = True
+        after_files = _artifact_files(exp)
+        not_produced = [p for p in declared_outputs if not (exp / p).exists()]
+        after = metrics.read_bytes() if metrics.exists() else b""
+        for out in declared_outputs:
+            if out == "metrics.json":
+                output_after[out] = after
+            else:
+                path = exp / out
+                output_after[out] = path.read_bytes() if path.exists() else None
+        for out in declared_outputs:
+            path = exp / out
+            if path.exists():
+                rel = "%s/%s" % (exp.relative_to(root), out)
+                if not _tracked(root, rel):
+                    untracked_produced.append(out)
+    finally:
+        try:
+            restored, removed = _restore_touched(root, before_status)
+        except OSError as exc:
+            restore_errors.append("cannot restore tracked paths: %s" % exc)
+        try:
+            _restore_artifact_snapshot(exp, before_snapshot)
+        except OSError as exc:
+            restore_errors.append("cannot restore the artifact directory: %s" % exc)
+    if restore_errors:
+        return False, ["%s: RESTORE FAILED after the measuring mode: %s -- the tree could not be put "
+                       "back as it was found; refusing a normal PASS/FAIL verdict"
+                       % (exp.name, "; ".join(restore_errors))]
+
+    if timed_out:
         return False, ["%s: measuring mode exceeded its declared wall bound (%ss)" % (exp.name, bound)]
-    after = metrics.read_bytes() if metrics.exists() else b""
-    same = after == committed
-    not_produced = [o for o in declared_outputs if not (exp / o).exists()]
-    restored, removed = _restore_touched(root, before_status)
-    _restore(root, rel_metrics, committed)
-    for out, blob in aside.items():                       # anything the run did not recreate
-        if not (exp / out).exists():
-            (exp / out).write_bytes(blob)
-    if run.returncode != 0:
+    if run is not None and run.returncode != 0:
         tail = ((run.stdout or "") + (run.stderr or ""))[-800:].strip()
         return False, ["%s: measuring mode exited %d: %s" % (exp.name, run.returncode, tail)]
     if not_produced:
@@ -441,17 +672,49 @@ def check(root, exp, verbose=False, base=None, changed_records=None):
             "make the command write it or stop declaring it -- the deletes-landed guard skips declared "
             "outputs precisely because this stage re-derives them."
             % (exp.name, ", ".join(declared_outputs), ", ".join(not_produced))]
-    if not same:
-        before_lines = committed.decode("utf-8", "replace").splitlines()
-        after_lines = after.decode("utf-8", "replace").splitlines()
-        diffs = [l for l in after_lines if l not in before_lines][:6]
-        return False, [
-            "%s: the COMMITTED metrics.json is not what this tree measures. Re-run the measuring mode "
-            "and commit the regenerated file. First lines only in the fresh measurement: %s"
-            % (exp.name, diffs)]
-    # a DECLARED output being rewritten is the point, not a side effect (gpu-sim-yesa): only report what
-    # the declaration does not cover
-    declared_rel = {str((exp / out).relative_to(root)) for out in declared_outputs}
+    mismatches = []
+    for out in declared_outputs:
+        after = output_after.get(out)
+        want = committed.get(out)
+        if after is None or want is None or after == want:
+            continue
+        if out == "metrics.json":
+            before_lines = want.decode("utf-8", "replace").splitlines()
+            after_lines = after.decode("utf-8", "replace").splitlines()
+            diffs = [l for l in after_lines if l not in before_lines][:6]
+            mismatches.append(
+                "%s: the COMMITTED metrics.json is not what this tree measures. Re-run the measuring mode "
+                "and commit the regenerated file. First lines only in the fresh measurement: %s"
+                % (exp.name, diffs))
+        else:
+            mismatches.append(
+                "%s: the COMMITTED output %s is not what this tree measures. Re-run the measuring mode "
+                "and commit the regenerated file." % (exp.name, out))
+    if mismatches:
+        return False, mismatches
+    uncommitted_produced = [out for out in declared_outputs
+                            if committed.get(out) is None and output_after.get(out) is not None]
+    if uncommitted_produced:
+        return False, ["%s: measure.json declares output %s, but it is not committed in HEAD; there is "
+                       "nothing to compare against" % (exp.name, ", ".join(uncommitted_produced))]
+    if untracked_produced:
+        return False, ["%s: measure.json declares %s as generated, but the declared command produced it "
+                       "untracked in git (git ls-files --error-unmatch failed); a clone cannot check it"
+                       % (exp.name, ", ".join(untracked_produced))]
+    added = sorted(after_files - before_files)
+    removed_files = sorted(before_files - after_files)
+    if added or removed_files:
+        parts = []
+        if added:
+            parts.append("added %s" % ", ".join(added))
+        if removed_files:
+            parts.append("removed %s" % ", ".join(removed_files))
+        return False, ["%s: the declared command changed the artifact directory's file set (%s); a "
+                       "measuring mode may recreate only its declared outputs/transcripts and must not "
+                       "leave an untracked or ignored path behind" % (exp.name, "; ".join(parts))]
+    # a DECLARED output/transcript being rewritten is the point, not a side effect
+    # (gpu-sim-yesa): only report what the declaration does not cover.
+    declared_rel = {str((exp / p).relative_to(root)) for p in declared_all}
     unexpected = [r for r in (restored + removed) if r not in declared_rel]
     if unexpected:
         msgs.append("%s: the measuring mode also rewrote %s; restored from HEAD"
@@ -535,7 +798,7 @@ def main(argv=None):
         checked += 1
         decl, why = _historical_declaration(exp)
         if decl is not None:
-            ok, msg = _verify_historical(root, exp, decl, (records or {}).get(exp.name))
+            ok, msg = _verify_historical(root, exp, decl, (records or {}).get(exp.name), base=base)
             print(("PASS: " if ok else "FAIL: ") + msg)
             bad += 0 if ok else 1
             historical += 1

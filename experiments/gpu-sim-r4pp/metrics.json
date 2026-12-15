@@ -26,7 +26,7 @@
       "status": "ok"
     },
     {
-      "detail": "gpu-sim-hc4w bash run.sh --measure reproduced metrics.json byte-for-byte [in a copy; the tree was not modified]",
+      "detail": "gpu-sim-hc4w bash run.sh --measure reproduced metrics.json byte-for-byte [in a copy; the tree was not modified; also rewrote output.log]",
       "id": "gpu-sim-hc4w",
       "kind": "generator",
       "status": "ok"
@@ -56,13 +56,13 @@
       "status": "ok"
     },
     {
-      "detail": "PASS: gpu-sim-gj6k: HISTORICAL record verified (job.json, measure.json, metrics.json): measured_at 4adfadef8a15 exists, record set identical, bytes unchanged; the measuring mode asserts ratios['after'] ~= 0.503, the price retired by gpu-sim-bbx5: this tree measures 0.5190663, and the tracked per-packet mutation no longer moves the enforced time at all (before and after are now the SAME analytical-bandwidth run), so the before/after contrast this record documents cannot be re-derived here. The record is correct as history at its land. Finding for the PI, not a declaration defect: the contrast is dead under the current model (gpu-sim-r4pp).",
+      "detail": "PASS: gpu-sim-gj6k: HISTORICAL record verified (job.json, measure.json, metrics.json): measured_at 4adfadef8a15 exists, record set identical, bytes unchanged; measure.json differs from measured_at only by the outputs/transcripts declaration migration (verified against 4adfadef8a15); the measuring mode asserts ratios['after'] ~= 0.503, the price retired by gpu-sim-bbx5: this tree measures 0.5190663, and the tracked per-packet mutation no longer moves the enforced time at all (before and after are now the SAME analytical-bandwidth run), so the before/after contrast this record documents cannot be re-derived here. The record is correct as history at its land. Finding for the PI, not a declaration defect: the contrast is dead under the current model (gpu-sim-r4pp).",
       "id": "gpu-sim-gj6k",
       "kind": "historical",
       "status": "ok"
     },
     {
-      "detail": "PASS: gpu-sim-ugo9: HISTORICAL record verified (job.json, measure.json, metrics.json): measured_at 5d05b45abd92 exists, record set identical, bytes unchanged; the measuring mode compiles the tree with -Werror, and a change landed after this record introduced -Wsign-compare in the compiled path, so the build that produced these numbers cannot run on this tree. The record (the fabric calendar's latency-regime switch) is correct as history at its land; the new warning is a finding for the PI, not this artifact's declaration (gpu-sim-r4pp).",
+      "detail": "PASS: gpu-sim-ugo9: HISTORICAL record verified (job.json, measure.json, metrics.json): measured_at 5d05b45abd92 exists, record set identical, bytes unchanged; measure.json differs from measured_at only by the outputs/transcripts declaration migration (verified against 5d05b45abd92); the measuring mode compiles the tree with -Werror, and a change landed after this record introduced -Wsign-compare in the compiled path, so the build that produced these numbers cannot run on this tree. The record (the fabric calendar's latency-regime switch) is correct as history at its land; the new warning is a finding for the PI, not this artifact's declaration (gpu-sim-r4pp).",
       "id": "gpu-sim-ugo9",
       "kind": "historical",
       "status": "ok"

@@ -296,5 +296,70 @@ class A71cHistoricalRecordTest(unittest.TestCase):
         self.assertIn("is not a commit", r.stdout)
 
 
+class NhsmHistoricalDeclarationMigrationTest(unittest.TestCase):
+    """nhsm rework 2: a historical record's measure.json may migrate outputs->transcripts
+    without re-pinning measured_at, provided the declared set is identical and the ORIGINAL
+    bytes hash stays pinned; re-pinning measured_at to a branch commit is refused."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory(prefix="a71c-migrate-")
+        self.repo = _ScratchRepo(self._tmp.name)
+        art = "experiments/demo/"
+        self.repo.write(art + "gen.py", "print('gen')\n")
+        self.repo.write(art + "metrics.json", json.dumps({"n": 1}, indent=2) + "\n")
+        self.repo.write(art + "job.json", json.dumps({"job": "old"}, indent=2) + "\n")
+        old = {"command": ["python3", "gen.py"], "gpu": False, "wall_bound_s": 60,
+               "outputs": ["metrics.json", "job.json"]}
+        self.repo.write(art + "measure.json", json.dumps(old, indent=2) + "\n")
+        self.repo.commit("base with a two-output declaration")
+        self.base = _git(self.repo.root, "rev-parse", "HEAD").strip()
+        self.old_hashes = {
+            rel: hashlib.sha256((self.repo.root / art / rel).read_bytes()).hexdigest()
+            for rel in ("metrics.json", "job.json", "measure.json")
+        }
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def _historical_text(self, measured_at, hashes):
+        return json.dumps({"measured_at": measured_at, "record_sha256": hashes,
+                           "why": "history measured at the base tree"}, indent=2) + "\n"
+
+    def _migrate(self):
+        new = {"command": ["python3", "gen.py"], "gpu": False, "wall_bound_s": 60,
+               "outputs": ["metrics.json"], "transcripts": ["job.json"]}
+        self.repo.write("experiments/demo/measure.json", json.dumps(new, indent=2) + "\n")
+
+    def test_outputs_to_transcripts_migration_keeps_the_original_anchor_and_passes(self):
+        _git(self.repo.root, "checkout", "-q", "-b", "lab/migrate")
+        self._migrate()
+        self.repo.write("experiments/demo/historical_record.json",
+                        self._historical_text(self.base, self.old_hashes))
+        self.repo.commit("migrate the declaration and declare the record historical")
+        r = self.repo.run_checker()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("HISTORICAL record verified", r.stdout)
+        self.assertIn("measure.json differs from measured_at only by the outputs/transcripts "
+                      "declaration migration", r.stdout)
+
+    def test_re_pinning_measured_at_to_the_migration_commit_fails(self):
+        _git(self.repo.root, "checkout", "-q", "-b", "lab/migrate")
+        self._migrate()
+        self.repo.write("experiments/demo/historical_record.json",
+                        self._historical_text(self.base, self.old_hashes))
+        self.repo.commit("migrate")
+        tip = _git(self.repo.root, "rev-parse", "HEAD").strip()
+        new_hashes = dict(self.old_hashes)
+        new_hashes["measure.json"] = hashlib.sha256(
+            (self.repo.root / "experiments/demo/measure.json").read_bytes()).hexdigest()
+        self.repo.write("experiments/demo/historical_record.json",
+                        self._historical_text(tip, new_hashes))
+        self.repo.commit("re-pin measured_at to the migration commit")
+        r = self.repo.run_checker()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("not an ancestor of base", r.stdout)
+        self.assertIn("may not be re-pinned to a branch commit", r.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()

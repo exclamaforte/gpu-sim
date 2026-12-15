@@ -1,0 +1,11 @@
+{
+  "name": "nhsm_extra_output_compared",
+  "beads": [
+    "gpu-sim-nhsm"
+  ],
+  "state": "passing",
+  "test": "tests/test_nhsm_declared_set.py::test_a_declared_extra_output_is_byte_compared_not_just_required",
+  "bound_calls": 1,
+  "mutation": "nhsm_extra_output_mismatch_unchecked",
+  "verification": "mutation_plant"
+}

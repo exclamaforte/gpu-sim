@@ -7,8 +7,8 @@ and the licence for that skip is this stage -- so the stage has to be strong eno
   * a HAND-EDITED record fails, naming the path (a token would have let it through; this refuses it);
   * a declared output the command does NOT produce fails, naming it (a declaration that claims a
     hand-written file is generated is itself a defect);
-  * a real generator passes, for metrics.json byte-for-byte and for the other declared outputs by
-    requiring them to come back;
+  * a real generator passes: every declared output is byte-compared with its committed bytes
+    (and transcripts are required to come back, bytes free -- gpu-sim-nhsm);
   * a declaration that points outside the artifact, or that omits metrics.json, is refused.
 
 Every arm asserts the checker's VERDICT (it runs as a program), never a helper's return value.
@@ -43,6 +43,8 @@ def _artifact_repo(td, *, gen=GEN_WRITES_METRICS, record=RECORD, outputs=("metri
     art.mkdir(parents=True)
     (art / "gen.py").write_text(gen)
     (art / "metrics.json").write_text(record)
+    if "notes.md" in outputs:
+        (art / "notes.md").write_text("generated notes\n")
     (art / "measure.json").write_text(json.dumps({
         "command": ["python3", "gen.py"], "gpu": False, "wall_bound_s": 60,
         "outputs": list(outputs)}) + "\n")
