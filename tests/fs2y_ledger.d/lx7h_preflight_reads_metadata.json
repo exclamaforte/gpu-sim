@@ -1,0 +1,11 @@
+{
+  "name": "lx7h_preflight_reads_metadata",
+  "beads": [
+    "gpu-sim-lx7h"
+  ],
+  "state": "passing",
+  "test": "tests/test_lx7h_gpu_preflight.py::test_metadata_low_loopback_with_df_reporting_plenty_is_refused_naming_metadata",
+  "bound_calls": 1,
+  "mutation": "lx7h_df_only_preflight",
+  "verification": "mutation_plant"
+}

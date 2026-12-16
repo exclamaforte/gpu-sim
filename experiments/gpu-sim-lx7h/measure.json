@@ -1,0 +1,8 @@
+{
+  "command": ["bash", "run.sh", "--measure"],
+  "gpu": false,
+  "wall_bound_s": 300,
+  "outputs": ["metrics.json"],
+  "transcripts": ["output.log"],
+  "note": "metrics.json is a function of the COMMITTED output.log alone; gen_metrics.py REFUSES unless the script parses, exactly 9 preflight cases pass (a skipped loopback arm prints '8 passed, 1 skipped' and cannot produce a record), a real non-btrfs target is accepted cleanly, the script still consults scripts/check_fs_headroom.py, keeps the 1 GiB data floor, names BOTH profiles and prints BOTH numbers, the checker's measured 1.05 GiB floor and its 0.512/0.542 GiB justification are intact, and the loopback btrfs positive/negative arms are still bound in tests/test_lx7h_gpu_preflight.py. run.sh --measure derives its paths from its own file, so it works inside the staleness stage's copy (gpu-sim-injp)."
+}
