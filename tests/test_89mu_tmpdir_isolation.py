@@ -22,6 +22,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from unittest import mock
 
 REPO = Path(__file__).resolve().parents[1]
 MODULE = "tests/test_89mu_tmpdir_isolation.py"
@@ -30,12 +31,23 @@ MODULE = "tests/test_89mu_tmpdir_isolation.py"
 ARM_TESTS = (
     "test_the_gate_scratch_dir_is_outside_every_work_tree_and_says_so",
     "test_a_copy_inside_the_repo_borrows_the_real_refs_and_outside_it_cannot",
+    "test_a_callers_git_ceiling_cannot_turn_the_borrow_control_into_a_product_failure",
     "test_the_suite_refuses_to_run_when_tmpdir_is_inside_the_repo",
 )
 
 
-def _git(cwd, *args):
-    return subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True)
+def _clean_env(**overrides):
+    """Mirror scripts/gate_tmpdir.py's CLEAN_ENV: a caller's GIT_CEILING_DIRECTORIES
+    hides an enclosing repository from git discovery, so a git probe meant to test
+    the product must not inherit it (gpu-sim-f9fa)."""
+    env = {k: v for k, v in os.environ.items() if k != "GIT_CEILING_DIRECTORIES"}
+    env.update(overrides)
+    return env
+
+
+def _git(cwd, *args, env=None):
+    return subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True,
+                          env=_clean_env() if env is None else env)
 
 
 def test_the_gate_scratch_dir_is_outside_every_work_tree_and_says_so():
@@ -62,6 +74,10 @@ def test_a_copy_inside_the_repo_borrows_the_real_refs_and_outside_it_cannot(tmp_
     With a temp dir inside the repo, `git -C <dir> show main:...` reads the LAB's main -- the
     exact operation qseq's arm used and the one that moved the trunk. Outside the repo the same
     command must fail. If this arm ever stops borrowing, the guard is not doing anything.
+
+    Probes run under _clean_env(), the same GIT_CEILING_DIRECTORIES-stripping environment
+    scripts/gate_tmpdir.py uses (gpu-sim-f9fa): a caller's ceiling can make git refuse to walk
+    up to the real repo, which is an environment fact, not a product failure.
     """
     inside = REPO / ".lab" / "tmp" / "89mu-borrow"
     inside.mkdir(parents=True, exist_ok=True)
@@ -75,6 +91,51 @@ def test_a_copy_inside_the_repo_borrows_the_real_refs_and_outside_it_cannot(tmp_
         assert isolated.returncode != 0, (
             "the same command SUCCEEDED outside the repo, so this tmp dir is not isolated "
             "either (TMPDIR inside the repo?) -- check tempfile.gettempdir()")
+    finally:
+        shutil.rmtree(inside, ignore_errors=True)
+
+
+def test_a_callers_git_ceiling_cannot_turn_the_borrow_control_into_a_product_failure():
+    """gpu-sim-f9fa negative control, both ceiling directions.
+
+    * A ceiling above the repo still lets git find the repo: the in-repo copy borrows main (rc 0).
+    * A ceiling at the copy's ancestor (.lab/tmp, like the worker's GIT_CEILING_DIRECTORIES)
+      makes a RAW git probe fail with 'not a git repository'. That is the caller's config, not
+      a product failure: the test's own probe strips the ceiling just as the product does, and
+      running this file's borrow arm under that ceiling must PASS rather than report red.
+    """
+    inside = REPO / ".lab" / "tmp" / "89mu-borrow"
+    inside.mkdir(parents=True, exist_ok=True)
+    try:
+        containing = _clean_env(GIT_CEILING_DIRECTORIES=str(REPO.parent))
+        raw_containing = _git(inside, "show", "main:scripts/gate.sh", env=containing)
+        assert raw_containing.returncode == 0 and raw_containing.stdout.strip(), (
+            "a ceiling containing the real repo must still let the copy borrow main: %r"
+            % (raw_containing.stderr or raw_containing.stdout)[-800:])
+
+        excluding_path = str(REPO / ".lab" / "tmp")
+        excluding = _clean_env(GIT_CEILING_DIRECTORIES=excluding_path)
+        raw_excluding = _git(inside, "show", "main:scripts/gate.sh", env=excluding)
+        assert raw_excluding.returncode != 0, (
+            "the excluding ceiling did not block raw git discovery; the negative control "
+            "would be vacuous: stdout=%r" % raw_excluding.stdout[:200])
+
+        with mock.patch.dict(os.environ, {"GIT_CEILING_DIRECTORIES": excluding_path}):
+            neutralized = _git(inside, "show", "main:scripts/gate.sh")
+        assert neutralized.returncode == 0 and neutralized.stdout.strip(), (
+            "the test's own probe inherited the caller's ceiling and failed like a product "
+            "failure: %r" % (neutralized.stderr or neutralized.stdout)[-800:])
+
+        env = dict(os.environ, GIT_CEILING_DIRECTORIES=excluding_path)
+        run = subprocess.run(
+            [sys.executable, "-m", "pytest", "%s::%s" % (
+                MODULE, "test_a_copy_inside_the_repo_borrows_the_real_refs_and_outside_it_cannot"),
+             "-q", "-p", "no:cacheprovider"],
+            cwd=str(REPO), env=env, capture_output=True, text=True, timeout=300)
+        both = run.stdout + run.stderr
+        assert run.returncode == 0, (
+            "the borrow arm reported a product failure under an excluding caller ceiling "
+            "(gpu-sim-f9fa): %s" % both[-1500:])
     finally:
         shutil.rmtree(inside, ignore_errors=True)
 
