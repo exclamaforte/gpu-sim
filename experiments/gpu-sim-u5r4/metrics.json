@@ -31,10 +31,20 @@
         -0.03479943089929627,
         0.2727808405637496
       ],
-      "label": "UNRESOLVED",
+      "label": "INSUFFICIENT",
       "degradation_factor_gbt": 2.847966605456765,
       "achieved_n_mde_log": 0.15379,
-      "mde_exceeds_effect": true
+      "mde_exceeds_effect": true,
+      "n_configurations": 5,
+      "n_effective_configurations": 1,
+      "n_units": 1,
+      "source_corpus": "measured_rows_sizescale.jsonl",
+      "ci_factor_sqrt_rows_over_configs": 2.932575659723036,
+      "ci_factor_note": "sqrt(43/5) ~= 2.93x; row-level CI width is understated by this factor",
+      "unit_of_independence": "configuration",
+      "label_reason": "unit of independence is the configuration, not the row",
+      "superseding_note": "supersedes the landed row-level label/n_usable claim; all row-level numeric values are unchanged",
+      "row_level_arithmetic_preserved": true
     }
   },
   "seen_reference": {
@@ -102,13 +112,23 @@
   "provenance": "FRESH rows measured under the corrected gate (rule from 4r9k via scripts/grid_limits.grid_capped); does not reuse 8zqr probe rows.",
   "four_way_verdicts": {
     "gemm_naive": "BETTER",
-    "divergent_branch": "UNRESOLVED"
+    "divergent_branch": "INSUFFICIENT"
   },
   "size_scaling_arm": {
     "arm": "size-scaling (grid=ceil(n/256), block=256, n 1M-16M)",
     "n_total": 56,
     "n_usable": 43,
     "gate_pass_rate": 0.7679,
+    "n_configurations": 5,
+    "n_effective_configurations": 1,
+    "n_units": 1,
+    "source_corpus": "measured_rows_sizescale.jsonl",
+    "ci_factor_sqrt_rows_over_configs": 2.932575659723036,
+    "ci_factor_note": "sqrt(43/5) ~= 2.93x; row-level CI width is understated by this factor",
+    "unit_of_independence": "configuration",
+    "label_reason": "unit of independence is the configuration, not the row",
+    "superseding_note": "supersedes the landed row-level label/n_usable claim; all row-level numeric values are unchanged",
+    "row_level_arithmetic_preserved": true,
     "gbt_mae": 1.0563616344241902,
     "floor_mae": 0.9421418905258179,
     "paired_delta_ci": [
@@ -116,7 +136,7 @@
       0.2727808405637496
     ],
     "paired_delta_mean": 0.11421982983995316,
-    "label": "UNRESOLVED",
+    "label": "INSUFFICIENT",
     "degradation_factor_gbt": 2.847966605456765,
     "achieved_n_mde_log": 0.15379,
     "size_distribution": {
@@ -136,5 +156,61 @@
       "n": 0
     },
     "note": "0/56 usable: kernel is one element per thread with no grid-stride loop; declared size is decorative. Not a size-scaling measurement."
+  },
+  "restatement": {
+    "bead": "gpu-sim-pm9b",
+    "supersedes": "gpu-sim-u5r4 divergent_branch row-level label/n_usable as independent precision",
+    "unit_of_independence": "configuration",
+    "reason": "unit of independence is the configuration, not the row",
+    "n_configurations": 5,
+    "n_effective_configurations": 1,
+    "n_units": 1,
+    "source_corpus": "measured_rows_sizescale.jsonl",
+    "effective_configurations": {
+      "total_distinct": 5,
+      "supermajority_usable": 1,
+      "rule": "qaiu pooled 3 replicates, per-configuration supermajority (>= 2/3 repeats pass); exactly 16M passes the rule"
+    },
+    "ci_factor_sqrt_rows_over_configs": 2.932575659723036,
+    "ci_factor_note": "sqrt(43/5) ~= 2.93x; the row-level CI width over 43 near-duplicate rows is understated by this factor",
+    "superseding_note": "Restates the landed gpu-sim-u5r4 divergent_branch/size_scaling_arm label as INSUFFICIENT at the configuration unit; all row-level numbers are preserved unchanged and qaiu's reproduction values are kept as the cross-check.",
+    "numbers_preserved": true,
+    "preserved_fields": [
+      "n_total",
+      "n_usable",
+      "gate_pass_rate",
+      "gbt_mae",
+      "floor_mae",
+      "paired_delta_mean",
+      "paired_delta_ci",
+      "degradation_factor_gbt",
+      "achieved_n_mde_log",
+      "mde_exceeds_effect"
+    ],
+    "qaiu_cross_check": {
+      "source": "experiments/gpu-sim-qaiu/metrics.json",
+      "census": {
+        "rows": 56,
+        "distinct_configs": 5,
+        "max_repeats_of_one_config": 12,
+        "median_repeats": 11
+      },
+      "as_landed_over_rows": {
+        "n_units": 43,
+        "gbt_mae": 1.0563616344241902,
+        "floor_mae": 0.9421418905258179,
+        "paired_delta_mean": 0.11421982983995316,
+        "paired_delta_ci": [
+          -0.03479943089929627,
+          0.2727808405637496
+        ],
+        "mde_log": 0.15379013573152295,
+        "label": "NULL_BOUNDED"
+      },
+      "corrected_over_configs": {
+        "n_units": 1,
+        "label": "INSUFFICIENT"
+      }
+    }
   }
 }
