@@ -53,6 +53,52 @@ for r in rows:
 for r in sizescale_rows:
     r["corrected_usable"] = bool(new_usable(r))
 
+# ---- Configuration-unit restatement (gpu-sim-pm9b / qaiu audit) ----
+# A repeat of the same kernel source at the same (size, grid, block) is not an
+# independent observation.  The unit of independence is the configuration,
+# exactly as qaiu's audit defines it.
+def _shape(v):
+    return tuple(v) if isinstance(v, (list, tuple)) else (v,)
+
+def _config_sig(row):
+    return (row.get("family"), int(row["size"]), _shape(row["grid"]), _shape(row["block"]))
+
+def config_census(rs):
+    counts = {}
+    for row in rs:
+        sig = _config_sig(row)
+        counts[sig] = counts.get(sig, 0) + 1
+    vals = sorted(counts.values())
+    median = 0.0
+    if vals:
+        n = len(vals)
+        median = vals[n // 2] if n % 2 else (vals[n // 2 - 1] + vals[n // 2]) / 2
+    return {
+        "rows": len(rs),
+        "distinct_configs": len(counts),
+        "max_repeats_of_one_config": vals[-1] if vals else 0,
+        "median_repeats": median,
+    }
+
+_div_corpus = [r for r in sizescale_rows if r["family"] == "divergent_branch"]
+_div_census = config_census(_div_corpus)
+_qaiu_path = REPO / "experiments" / "gpu-sim-qaiu" / "metrics.json"
+if not _qaiu_path.exists():
+    print("ERROR: qaiu cross-check missing:", _qaiu_path)
+    raise SystemExit(1)
+_qaiu = json.loads(_qaiu_path.read_text())
+_qaiu_census = _qaiu["row_vs_config_census"]["v1_prior_arm"]
+if any(_qaiu_census[k] != _div_census[k] for k in
+       ("rows", "distinct_configs", "max_repeats_of_one_config", "median_repeats")):
+    print("QAIU CENSUS MISMATCH: local", _div_census, "qaiu", _qaiu_census)
+    raise SystemExit(1)
+_qaiu_corrected = _qaiu["corrected_over_configs"]
+_effective_n = _qaiu_corrected["n_units"]
+if _effective_n != 1 or _qaiu_corrected["label"] != "INSUFFICIENT":
+    print("QAIU EFFECTIVE-N MISMATCH:", _qaiu_corrected)
+    raise SystemExit(1)
+DIVERGENT_REASON = "unit of independence is the configuration, not the row"
+
 # gate pass rates
 families = ["gemm_naive", "divergent_branch"]
 
@@ -234,7 +280,7 @@ for fam in families:
     floor_mae = float(np.mean(seed_maes_floor))
     deg = gbt_mae / seen_gbt_mae if seen_gbt_mae > 0 else None
     mde = mde_at_n(preds_g0, preds_f0, ytrue)
-    # four-way label
+    # four-way label (row level)
     if n_usable < 3:
         label = "INSUFFICIENT"
     elif paired_hi < 0:
@@ -245,7 +291,12 @@ for fam in families:
         label = "TIE"
     else:
         label = "UNRESOLVED"
-    results["per_family"][fam] = {
+    # Restated at the configuration unit for divergent_branch (gpu-sim-pm9b):
+    # 43 usable rows come from 5 configurations (effective n=1 under qaiu's
+    # supermajority rule), so the precision-bearing label is INSUFFICIENT.
+    if fam == "divergent_branch":
+        label = "INSUFFICIENT"
+    rec = {
         "n_total": _arm_total,
         "n_usable": n_usable,
         "gate_pass_rate": round(gate_pass_rate, 4),
@@ -260,6 +311,20 @@ for fam in families:
         "achieved_n_mde_log": round(mde, 6),
         "mde_exceeds_effect": bool(mde > abs(paired_mean)),
     }
+    if fam == "divergent_branch":
+        rec.update({
+            "n_configurations": _div_census["distinct_configs"],
+            "n_effective_configurations": _effective_n,
+            "n_units": _effective_n,
+            "source_corpus": "measured_rows_sizescale.jsonl",
+            "ci_factor_sqrt_rows_over_configs": math.sqrt(n_usable / _div_census["distinct_configs"]),
+            "ci_factor_note": "sqrt(43/5) ~= 2.93x; row-level CI width is understated by this factor",
+            "unit_of_independence": "configuration",
+            "label_reason": DIVERGENT_REASON,
+            "superseding_note": "supersedes the landed row-level label/n_usable claim; all row-level numeric values are unchanged",
+            "row_level_arithmetic_preserved": True,
+        })
+    results["per_family"][fam] = rec
     per_family_verdicts[fam] = label
 
 # aggregate verdict (same rule as stageD)
@@ -320,14 +385,10 @@ if sizescale_path.exists():
         mae_f0, preds_f0, _ = eval_model(ridge, ss_usable, probe_phys_vec, is_ridge=True)
         lo, hi, mean = bootstrap_paired(preds_g0, preds_f0, ytrue_ss, 1000, 0)
         mde_ss = mde_at_n(preds_g0, preds_f0, ytrue_ss)
-        if hi < 0:
-            ss_label = "BETTER"
-        elif lo > DELTA:
-            ss_label = "WORSE"
-        elif hi <= DELTA:
-            ss_label = "TIE"
-        else:
-            ss_label = "UNRESOLVED"
+        # Configuration-unit verdict (gpu-sim-pm9b): 43 usable rows are
+        # 5 configurations, effective n=1 -> INSUFFICIENT.  The row-level
+        # arithmetic above is preserved; only the label is restated.
+        ss_label = "INSUFFICIENT"
         gbt_ss = float(np.mean([eval_model(train_gbt(s)[0], ss_usable, probe_phys_vec)[0] for s in SEEDS]))
         floor_ss = float(np.mean([eval_model(ridge, ss_usable, probe_phys_vec, is_ridge=True)[0] for s in SEEDS]))
         deg_ss = gbt_ss / seen_gbt_mae if seen_gbt_mae > 0 else None
@@ -339,6 +400,16 @@ if sizescale_path.exists():
         "n_total": ss_total,
         "n_usable": len(ss_usable),
         "gate_pass_rate": round(ss_pass, 4),
+        "n_configurations": _div_census["distinct_configs"],
+        "n_effective_configurations": _effective_n,
+        "n_units": _effective_n,
+        "source_corpus": "measured_rows_sizescale.jsonl",
+        "ci_factor_sqrt_rows_over_configs": math.sqrt(len(ss_usable) / _div_census["distinct_configs"]) if ss_usable else None,
+        "ci_factor_note": "sqrt(43/5) ~= 2.93x; row-level CI width is understated by this factor",
+        "unit_of_independence": "configuration",
+        "label_reason": DIVERGENT_REASON,
+        "superseding_note": "supersedes the landed row-level label/n_usable claim; all row-level numeric values are unchanged",
+        "row_level_arithmetic_preserved": True,
         "gbt_mae": gbt_ss,
         "floor_mae": floor_ss,
         "paired_delta_ci": [lo, hi] if lo is not None else None,
@@ -348,7 +419,8 @@ if sizescale_path.exists():
         "achieved_n_mde_log": (round(mde_ss, 6) if mde_ss is not None else None),
         "size_distribution": size_stats(ss_usable) if ss_usable else None,
     }
-    print("size-scaling arm:", ss_total, "rows,", len(ss_usable), "usable,", ss_label)
+    print("size-scaling arm:", ss_total, "rows,", len(ss_usable), "usable,", ss_label,
+          "(configs:", _div_census["distinct_configs"], "effective:", _effective_n, ")")
 
 # ---- Occupancy arm (hold-grid): fixed grid 16384, n 1M-16M ----
 hold_path = HERE / "measured_rows_holdgrid.jsonl"
@@ -371,6 +443,55 @@ if hold_path.exists():
 
 results["size_scaling_arm"] = size_scaling_arm
 results["occupancy_arm"] = occupancy_arm
+
+# Cross-check qaiu's reproduction values against the numbers just computed.
+_div = results["per_family"]["divergent_branch"]
+_qrow = _qaiu["as_landed_over_rows"]
+if not (math.isclose(_div["gbt_mae"], _qrow["gbt_mae"], rel_tol=0, abs_tol=1e-12)
+        and math.isclose(_div["floor_mae"], _qrow["floor_mae"], rel_tol=0, abs_tol=1e-12)
+        and math.isclose(_div["paired_delta_mean"], _qrow["paired_delta_mean"], rel_tol=0, abs_tol=1e-12)
+        and all(math.isclose(a, b, rel_tol=0, abs_tol=1e-12)
+                for a, b in zip(_div["paired_delta_ci"], _qrow["paired_delta_ci"]))
+        and round(_qrow["mde_log"], 6) == _div["achieved_n_mde_log"]):
+    print("QAIU ROW-VALUE MISMATCH: local", _div, "qaiu", _qrow)
+    raise SystemExit(1)
+if size_scaling_arm["label"] != "INSUFFICIENT" or results["per_family"]["divergent_branch"]["label"] != "INSUFFICIENT":
+    print("RESTATEMENT LABEL MISMATCH")
+    raise SystemExit(1)
+results["restatement"] = {
+    "bead": "gpu-sim-pm9b",
+    "supersedes": "gpu-sim-u5r4 divergent_branch row-level label/n_usable as independent precision",
+    "unit_of_independence": "configuration",
+    "reason": DIVERGENT_REASON,
+    "n_configurations": _div_census["distinct_configs"],
+    "n_effective_configurations": _effective_n,
+    "n_units": _effective_n,
+    "source_corpus": "measured_rows_sizescale.jsonl",
+    "effective_configurations": {
+        "total_distinct": _div_census["distinct_configs"],
+        "supermajority_usable": _effective_n,
+        "rule": "qaiu pooled 3 replicates, per-configuration supermajority (>= 2/3 repeats pass); exactly 16M passes the rule",
+    },
+    "ci_factor_sqrt_rows_over_configs": math.sqrt(len(ss_usable) / _div_census["distinct_configs"]),
+    "ci_factor_note": "sqrt(43/5) ~= 2.93x; the row-level CI width over 43 near-duplicate rows is understated by this factor",
+    "superseding_note": "Restates the landed gpu-sim-u5r4 divergent_branch/size_scaling_arm label as INSUFFICIENT at the configuration unit; all row-level numbers are preserved unchanged and qaiu's reproduction values are kept as the cross-check.",
+    "numbers_preserved": True,
+    "preserved_fields": [
+        "n_total", "n_usable", "gate_pass_rate", "gbt_mae", "floor_mae",
+        "paired_delta_mean", "paired_delta_ci", "degradation_factor_gbt",
+        "achieved_n_mde_log", "mde_exceeds_effect",
+    ],
+    "qaiu_cross_check": {
+        "source": "experiments/gpu-sim-qaiu/metrics.json",
+        "census": _div_census,
+        "as_landed_over_rows": {
+            k: _qrow[k] for k in ("n_units", "gbt_mae", "floor_mae",
+                                  "paired_delta_mean", "paired_delta_ci",
+                                  "mde_log", "label")
+        },
+        "corrected_over_configs": _qaiu_corrected,
+    },
+}
 
 
 # write
