@@ -20,6 +20,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -525,7 +526,7 @@ def test_a_zero_stage_record_without_a_reason_is_unverifiable():
         assert "UNVERIFIABLE" in r.stdout and "0 and no aborted_early" in r.stdout, r.stdout
 
 
-def test_a_non_ignored_lab_file_does_not_abort_the_gate():
+def test_a_non_ignored_lab_file_does_not_abort_the_gate(capfd):
     """NEGATIVE CONTROL for the dirty-worktree refusal (reviewer ruling, PI 2026-12-06).
 
     TWO false-positive classes, one real gate run:
@@ -537,6 +538,11 @@ def test_a_non_ignored_lab_file_does_not_abort_the_gate():
     This arm creates a NON-IGNORED .lab file AND touches a tracked file's mtime without changing
     its bytes, runs the PRODUCTION gate, and asserts it does NOT abort and keeps a real stage count.
     (The dirty arm above drives the firing side; a guard is a predicate and needs both arms.)
+
+    gpu-sim-c7dk: this arm runs the PRODUCTION fast gate, whose append-only stage takes ~480s --
+    right at the outer gate's no-output stall window (nested gate log 20:44-20:52). The heartbeat
+    writes live lines to fd 1 (pytest capture disabled only around _run_gate) every 45s so the
+    outer gate monitor sees progress; it changes no assertion and no gate-output parsing.
     """
     probe = ROOT / ".lab" / "negative-control-probe"
     probe.parent.mkdir(parents=True, exist_ok=True)
@@ -544,10 +550,21 @@ def test_a_non_ignored_lab_file_does_not_abort_the_gate():
     rel = subprocess.check_output(["git", "-C", str(ROOT), "ls-files"], text=True).splitlines()[0]
     tracked = ROOT / rel
     st = tracked.stat()
+    stop = threading.Event()
+
+    def _heartbeat():
+        while not stop.wait(45.0):
+            os.write(1, b"[hkro] nested fast gate still running\n")
+
+    beat = threading.Thread(target=_heartbeat, daemon=True)
+    beat.start()
     try:
         os.utime(tracked, ns=(st.st_atime_ns, st.st_mtime_ns + 3600 * 10**9))
-        out, rundir = _run_gate(timeout=900)
+        with capfd.disabled():
+            out, rundir = _run_gate(timeout=900)
     finally:
+        stop.set()
+        beat.join(timeout=5)
         os.utime(tracked, ns=(st.st_atime_ns, st.st_mtime_ns))
         probe.unlink()
     assert "GATE ABORTED" not in out.stderr, out.stdout + out.stderr
