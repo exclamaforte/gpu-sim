@@ -1,59 +1,71 @@
 injp guard: 4 passed
-PASS     gpu-sim-0bxq             bash run.sh --measure  [0.1s]
-EXCLUDED gpu-sim-21no             its record cites a value CALLED from another artifact's module, which the tree has since changed [not what this tree measures; followed up as gpu-sim-uei5]
-PASS     gpu-sim-2z4x             bash run.sh --measure  [3.0s]
-PASS     gpu-sim-43hn             bash run.sh --measure  [0.5s]
-PASS     gpu-sim-6ofy             bash run.sh --measure  [0.2s]
-PASS     gpu-sim-7q3w.4           bash run.sh --measure  [0.1s]
-PASS     gpu-sim-7q3w.6           python3 gen_metrics.py --write  [0.7s]
-PASS     gpu-sim-89mu             bash run.sh --measure  [4.0s]
-EXCLUDED gpu-sim-8kjd             its measuring mode is a drift VERIFIER over docs/model_facts.json: it asserts that a drift is detected and named, and the tree's facts have drifted since [measuring mode exited 1; followed up as gpu-sim-r4pp]
-EXCLUDED gpu-sim-96l8             BY DESIGN: this artifact is a deliberately STALE record -- its measuring mode must fail, and it is what proves the checker refuses one [measuring mode exited 1; followed up as gpu-sim-r4pp]
-EXCLUDED gpu-sim-9hvm             its provenance gate REFUSES a dirty tree, and the audit's own transcript (plus the checker's scratch copy) is a dirty path; on a clean tree it proceeds and then reports a stale git_head/srcs_sha record (measured in this audit's first full run: STALE, git_head) [no visible GPU; followed up as gpu-sim-uei5]
-PASS     gpu-sim-9jpn             bash run.sh  [0.1s]
-PASS     gpu-sim-9pa0             python3 gen_metrics.py  [0.1s]
-EXCLUDED gpu-sim-a71c             its record embeds the checker's per-arm rc, and the arms' verdicts changed after it landed [not what this tree measures; followed up as gpu-sim-uei5]
-PASS     gpu-sim-ae2v             bash run.sh  [0.1s]
-PASS     gpu-sim-bbx5             python3 gen_record.py metrics.json  [53.1s]
-PASS     gpu-sim-c55k             bash run.sh --measure  [0.1s]
-PASS     gpu-sim-d2jc             bash run.sh --measure  [3.4s]
-PASS     gpu-sim-dynw             bash run.sh  [0.1s]
-PASS     gpu-sim-eedx             bash run.sh --measure  [3.3s]
-PASS     gpu-sim-fwc6             bash run.sh  [0.1s]
-EXCLUDED gpu-sim-gj6k             its measure asserts ratios['after'] ~= 0.503, the retired pre-bbx5 price (the tree now measures 0.5191) [measuring mode exited 1; followed up as gpu-sim-r4pp]
-PASS     gpu-sim-gzct             bash run.sh --measure  [1.5s]
-EXCLUDED gpu-sim-hc4w             its measure sets TMPDIR inside the tree, which the later-landed 89mu guard refuses by name [measuring mode exited 1; followed up as gpu-sim-r4pp]
-EXCLUDED gpu-sim-hkkh             its fabric ratios were priced by the nccl_cost model BEFORE bbx5 collapsed it; the price moved under the record [not what this tree measures; followed up as gpu-sim-uei5]
-PASS     gpu-sim-hkro             bash run.sh  [1.8s]
-PASS     gpu-sim-hqxw             bash run.sh --measure  [0.1s]
-EXCLUDED gpu-sim-hyhk             its record counts the project's TESTS (17 when measured), so any branch that adds a test moves it [not what this tree measures; followed up as gpu-sim-uei5]
-PASS     gpu-sim-injp             bash run.sh --measure  [0.1s]
-PASS     gpu-sim-jg22             bash run.sh --measure  [0.2s]
-EXCLUDED gpu-sim-kk5b             its measuring mode replays a plant and asserts the restored-clean bit; that replay fails from a copy (measured here), and on a clean tree the record is stale anyway (214 registry rows vs the tree, measured in the first full run) [MEASUREMENT FAILED for replay_plant_bit; followed up as gpu-sim-uei5]
-EXCLUDED gpu-sim-kme7             its measure asserts the timeout constant it was measured against [measuring mode exited 1; followed up as gpu-sim-r4pp]
-PASS     gpu-sim-n7tp             python3 gen_metrics.py  [0.1s]
-PASS     gpu-sim-narz             python3 measure.py --write  [0.1s]
-SKIP     gpu-sim-ntf6             declared gpu:true (bash -lc cd "$(git rev-parse --show-toplevel)" && bash scrip); this audit is CPU-only and the device is reached only through the GPU queue, so the copy run is not dispatched
-EXCLUDED gpu-sim-o4ke             it refuses a dirty tree, and the CHECKER'S OWN scratch copy (experiments/.c55k-*) is untracked, so the stage that runs it makes the tree dirty; on a clean tree it reports a stale git_head record (measured in this audit's first full run: STALE, git_head) [the tree is dirty; followed up as gpu-sim-uei5]
-PASS     gpu-sim-o9et             bash run.sh --measure  [1.0s]
-EXCLUDED gpu-sim-oui0             its measure runs a real cold/warm build lifecycle (~458s) and exits 1 on its own mutation expectations [measuring mode exited 1; followed up as gpu-sim-r4pp]
-PASS     gpu-sim-pkb              python3 gen_metrics.py --write  [0.8s]
-PASS     gpu-sim-ptr5             bash run.sh --measure  [0.1s]
-EXCLUDED gpu-sim-qf7c             its record counts the project's TESTS, so any branch that adds a test moves it [not what this tree measures; followed up as gpu-sim-uei5]
-PASS     gpu-sim-qfgy             bash run.sh --measure  [0.6s]
-PASS     gpu-sim-qseq             python3 plants.py --record  [0.1s]
-PASS     gpu-sim-smhb             bash run.sh --measure  [0.9s]
-PASS     gpu-sim-so38             bash run.sh --measure  [0.1s]
-PASS     gpu-sim-t108             bash run.sh --measure  [6.0s]
-EXCLUDED gpu-sim-tbc7             its measure.json is LEGACY schema: a string command and tree-relative output paths, predating the copy contract [must list metrics.json among its outputs; followed up as gpu-sim-r4pp]
-PASS     gpu-sim-u5r4             bash -c U5R4_OUT="$(pwd)" python3 analyze.py  [6.0s]
-PASS     gpu-sim-ueel             bash run.sh --measure  [17.6s]
-EXCLUDED gpu-sim-ugo9             its measure compiles the tree's src with -Werror and the compiler now reports -Wsign-compare [measuring mode exited 1; followed up as gpu-sim-r4pp]
-PASS     gpu-sim-vg7i             bash run.sh --measure  [0.1s]
-EXCLUDED gpu-sim-vqjw             its measure asserts a doc/test equality that the tree no longer satisfies [measuring mode exited 1; followed up as gpu-sim-r4pp]
-PASS     gpu-sim-xyy1             bash run.sh  [2.6s]
-EXCLUDED gpu-sim-y9or             its record carries git_head of the tree it was measured on [not what this tree measures; followed up as gpu-sim-uei5]
-EXCLUDED gpu-sim-yesa             its record counts the project's TESTS, so any branch that adds a test moves it [not what this tree measures; followed up as gpu-sim-uei5]
-EXCLUDED gpu-sim-yq4z             its record counts shards on disk in the tree [not what this tree measures; followed up as gpu-sim-uei5]
+PASS     gpu-sim-0bxq             bash run.sh --measure | checker: PASS: gpu-sim-0bxq: metrics.json matches a fresh measurement of this tree (measured in a copy; the tree was not modified)
+PASS     gpu-sim-1fl2             bash run.sh --measure | checker: PASS: gpu-sim-1fl2: metrics.json matches a fresh measurement of this tree (measured in a copy; the tree was not modified)
+EXCLUDED gpu-sim-21no             its record cites a value CALLED from another artifact's module, which the tree has since changed [stale called-module value; followed up as gpu-sim-uei5] [observed: FAIL: gpu-sim-21no: the COMMITTED metrics.json is not what this tree measures. Re-run the measuring mode and commit the regenerated file. First lines only in the fresh measurement: ['    "source": "called: experiments/gpu-sim-8zqr/measure.py:robust_sigma_us -- the function is present in this tree and was CALLED to obtain the factor",']]
+PASS     gpu-sim-2z4x             bash run.sh --measure | checker: PASS: gpu-sim-2z4x: metrics.json matches a fresh measurement of this tree (measured in a copy; the tree was not modified)
+PASS     gpu-sim-43hn             bash run.sh --measure | checker: PASS: gpu-sim-43hn: metrics.json matches a fresh measurement of this tree (measured in a copy; the tree was not modified)
+PASS     gpu-sim-6ofy             bash run.sh --measure | checker: PASS: gpu-sim-6ofy: metrics.json matches a fresh measurement of this tree (measured in a copy; the tree was not modified)
+PASS     gpu-sim-7q3w.4           bash run.sh --measure | checker: PASS: gpu-sim-7q3w.4: metrics.json matches a fresh measurement of this tree (measured in a copy; the tree was not modified)
+PASS     gpu-sim-7q3w.6           python3 gen_metrics.py --write | checker: PASS: gpu-sim-7q3w.6: metrics.json matches a fresh measurement of this tree (measured in a copy; the tree was not modified)
+PASS     gpu-sim-89mu             bash run.sh --measure | checker: PASS: gpu-sim-89mu: metrics.json matches a fresh measurement of this tree (measured in a copy; the tree was not modified)
+PASS     gpu-sim-8kjd             bash run.sh --measure | checker: PASS: gpu-sim-8kjd: HISTORICAL record verified (job.json, measure.json, metrics.json): measured_at 3f6b5ea065c4 exists, record set identical, bytes unchanged; code changed under the artifact (allowed, not a record): experiments/gpu-sim-8kjd/run.sh (code, M); the measuring mode is a drift VERIFIER over docs/model_facts.json, not a record generator: it asserts that a drift is detected, named and NOT written back, and the tree's facts have drifted further since this record was taken (a substantive regeneration is its own bead). The record is correct as history at its land and must not be re-derived on a later tree (gpu-sim-r4pp).
+PASS     gpu-sim-96l8             bash run.sh --measure | checker: PASS: gpu-sim-96l8: metrics.json matches a fresh measurement of this tree (measured in a copy; the tree was not modified)
+EXCLUDED gpu-sim-9hvm             its provenance gate refuses a dirty tree; on a clean tree its record embeds the tree's git_head/srcs_sha, so the copy measures a stale record [stale git_head/srcs_sha record on a clean tree; followed up as gpu-sim-uei5] [observed: FAIL: gpu-sim-9hvm: the COMMITTED metrics.json is not what this tree measures. Re-run the measuring mode and commit the regenerated file. First lines only in the fresh measurement: ['  "git_head": "<sha>",', '  "srcs_sha": "<sha>",']]
+PASS     gpu-sim-9jpn             bash run.sh | checker: PASS: gpu-sim-9jpn: metrics.json matches a fresh measurement of this tree (measured in a copy; the tree was not modified)
+PASS     gpu-sim-9pa0             python3 gen_metrics.py | checker: PASS: gpu-sim-9pa0: metrics.json matches a fresh measurement of this tree (measured in a copy; the tree was not modified)
+PASS     gpu-sim-a225             bash run.sh --measure | checker: PASS: gpu-sim-a225: metrics.json matches a fresh measurement of this tree (measured in a copy; the tree was not modified)
+PASS     gpu-sim-a51h             bash run.sh | checker: PASS: gpu-sim-a51h: metrics.json matches a fresh measurement of this tree (measured in a copy; the tree was not modified)
+EXCLUDED gpu-sim-a71c             its record embeds the checker's per-arm rc, and the arms' verdicts changed after it landed [stale per-arm rc; followed up as gpu-sim-uei5] [observed: FAIL: gpu-sim-a71c: the COMMITTED metrics.json is not what this tree measures. Re-run the measuring mode and commit the regenerated file. First lines only in the fresh measurement: ['   "rc": 2,', '   "rc": 2,', '   "rc": 2,', '   "rc": 2,', '   "rc": 2,', '   "rc": 2,']]
+PASS     gpu-sim-ae2v             bash run.sh | checker: PASS: gpu-sim-ae2v: HISTORICAL record verified (metrics.json): measured_at 3169b308 exists, record set identical, bytes unchanged; code changed under the artifact (allowed, not a record): experiments/gpu-sim-ae2v/check.py (code, M), experiments/gpu-sim-ae2v/run.sh (code, M); measure.json differs from measured_at only by the outputs/transcripts declaration migration (verified against 3169b308); historical negative (PI ruling 2026-12-10 23:24Z): the record is correct as history and must not be re-derived on a later tree (ae2v's checker now reports POST-FIX instead of failing). Re-derivation on the collapsed mirror is gpu-sim-bbx5; how the staleness stage treats pinned historical records is gpu-sim-a71c.
+PASS     gpu-sim-bbx5             python3 gen_record.py metrics.json | checker: PASS: gpu-sim-bbx5: metrics.json matches a fresh measurement of this tree (measured in a copy; the tree was not modified)
+PASS     gpu-sim-c55k             bash run.sh --measure | checker: PASS: gpu-sim-c55k: metrics.json matches a fresh measurement of this tree (measured in a copy; the tree was not modified)
+PASS     gpu-sim-d2jc             bash run.sh --measure | checker: PASS: gpu-sim-d2jc: metrics.json matches a fresh measurement of this tree (measured in a copy; the tree was not modified)
+PASS     gpu-sim-d47g             bash run.sh | checker: PASS: gpu-sim-d47g: metrics.json matches a fresh measurement of this tree (measured in a copy; the tree was not modified)
+PASS     gpu-sim-dynw             bash run.sh | checker: PASS: gpu-sim-dynw: metrics.json matches a fresh measurement of this tree (measured in a copy; the tree was not modified)
+PASS     gpu-sim-eedx             bash run.sh --measure | checker: PASS: gpu-sim-eedx: metrics.json matches a fresh measurement of this tree (measured in a copy; the tree was not modified)
+PASS     gpu-sim-fwc6             bash run.sh | checker: PASS: gpu-sim-fwc6: metrics.json matches a fresh measurement of this tree (measured in a copy; the tree was not modified)
+PASS     gpu-sim-gj6k             bash run.sh | checker: PASS: gpu-sim-gj6k: HISTORICAL record verified (job.json, measure.json, metrics.json): measured_at 4adfadef8a15 exists, record set identical, bytes unchanged; code changed under the artifact (allowed, not a record): experiments/gpu-sim-gj6k/run.sh (code, M); measure.json differs from measured_at only by the outputs/transcripts declaration migration (verified against 4adfadef8a15); the measuring mode asserts ratios['after'] ~= 0.503, the price retired by gpu-sim-bbx5: this tree measures 0.5190663, and the tracked per-packet mutation no longer moves the enforced time at all (before and after are now the SAME analytical-bandwidth run), so the before/after contrast this record documents cannot be re-derived here. The record is correct as history at its land. Finding for the PI, not a declaration defect: the contrast is dead under the current model (gpu-sim-r4pp).
+PASS     gpu-sim-gzct             bash run.sh --measure | checker: PASS: gpu-sim-gzct: metrics.json matches a fresh measurement of this tree (measured in a copy; the tree was not modified)
+PASS     gpu-sim-hc4w             bash run.sh --measure | checker: PASS: gpu-sim-hc4w: metrics.json matches a fresh measurement of this tree (measured in a copy; the tree was not modified)
+PASS     gpu-sim-hkkh             bash run.sh | checker: PASS: gpu-sim-hkkh: metrics.json matches a fresh measurement of this tree (measured in a copy; the tree was not modified)
+PASS     gpu-sim-hkro             bash run.sh | checker: PASS: gpu-sim-hkro: metrics.json matches a fresh measurement of this tree (measured in a copy; the tree was not modified)
+PASS     gpu-sim-hqxw             bash run.sh --measure | checker: PASS: gpu-sim-hqxw: metrics.json matches a fresh measurement of this tree (measured in a copy; the tree was not modified)
+PASS     gpu-sim-hyhk             bash run.sh | checker: PASS: gpu-sim-hyhk: metrics.json matches a fresh measurement of this tree (measured in a copy; the tree was not modified)
+PASS     gpu-sim-injp             bash run.sh --measure | checker: PASS: gpu-sim-injp: metrics.json matches a fresh measurement of this tree (measured in a copy; the tree was not modified)
+PASS     gpu-sim-jg22             bash run.sh --measure | checker: PASS: gpu-sim-jg22: metrics.json matches a fresh measurement of this tree (measured in a copy; the tree was not modified)
+EXCLUDED gpu-sim-kk5b             its measuring mode replays a plant and asserts the restored-clean bit; on a clean tree the record's registry counts have moved with other lands (see the observed fresh registry_total_mutations / row_files_scanned) [stale registry counts on a clean tree; followed up as gpu-sim-uei5] [observed: FAIL: gpu-sim-kk5b: the COMMITTED metrics.json is not what this tree measures. Re-run the measuring mode and commit the regenerated file. First lines only in the fresh measurement: ['  "registry_total_mutations": 237,', '  "row_files_scanned": 241,']]
+PASS     gpu-sim-kme7             bash run.sh --measure | checker: PASS: gpu-sim-kme7: metrics.json matches a fresh measurement of this tree (measured in a copy; the tree was not modified)
+PASS     gpu-sim-lx7h             bash run.sh --measure | checker: PASS: gpu-sim-lx7h: metrics.json matches a fresh measurement of this tree (measured in a copy; the tree was not modified)
+PASS     gpu-sim-n7tp             python3 gen_metrics.py | checker: PASS: gpu-sim-n7tp: metrics.json matches a fresh measurement of this tree (measured in a copy; the tree was not modified)
+PASS     gpu-sim-narz             python3 measure.py --write | checker: PASS: gpu-sim-narz: metrics.json matches a fresh measurement of this tree (measured in a copy; the tree was not modified)
+SKIP     gpu-sim-ntf6             declared gpu:true; this CPU-only audit cannot dispatch the GPU queue, so the copy run is NOT executed and this SKIP is NOT a measured pass -- the static guard (tests/test_injp_copy_safe_measure.py) proved the declared command and its invoked scripts are copy-safe
+EXCLUDED gpu-sim-o4ke             it refuses a dirty tree; on a clean tree the fixed-wrapper call-site arm is refused by the host preflight when the btrfs metadata headroom is in the refusal band (no headroom in ..), and when headroom passes its record embeds the tree's git_head so it reports a stale record [host preflight refusal or stale git_head record on a clean tree; followed up as gpu-sim-uei5] [observed: FAIL: gpu-sim-o4ke: measuring mode exited 1: id: gpu_run: refusing to start: /dev/shm exhausted (see shm_preflight).]
+PASS     gpu-sim-o9et             bash run.sh --measure | checker: PASS: gpu-sim-o9et: metrics.json matches a fresh measurement of this tree (measured in a copy; the tree was not modified)
+PASS     gpu-sim-oui0             bash run.sh --measure | checker: PASS: gpu-sim-oui0: HISTORICAL record verified (job.json, measure.json, metrics.json): measured_at ff4aff7300b9 exists, record set identical, bytes unchanged; code changed under the artifact (allowed, not a record): experiments/gpu-sim-oui0/run.sh (code, M); the measuring mode is a real cold/warm build lifecycle that exits 1 on its own mutation expectations (measured: 'measuring mode exited 1: : 0 job(s)'), so the record cannot be re-derived on this tree. The record is correct as history at its land (gpu-sim-r4pp).
+PASS     gpu-sim-ox7m             bash run.sh --measure | checker: PASS: gpu-sim-ox7m: metrics.json matches a fresh measurement of this tree (measured in a copy; the tree was not modified)
+PASS     gpu-sim-pkb              python3 gen_metrics.py --write | checker: PASS: gpu-sim-pkb: metrics.json matches a fresh measurement of this tree (measured in a copy; the tree was not modified)
+PASS     gpu-sim-ptr5             bash run.sh --measure | checker: PASS: gpu-sim-ptr5: metrics.json matches a fresh measurement of this tree (measured in a copy; the tree was not modified)
+EXCLUDED gpu-sim-qf7c             its record counts the project's TESTS (guard_tests_passed), so any branch that adds a test moves it [stale guard_tests_passed count; followed up as gpu-sim-uei5] [observed: FAIL: gpu-sim-qf7c: the COMMITTED metrics.json is not what this tree measures. Re-run the measuring mode and commit the regenerated file. First lines only in the fresh measurement: ['  "guard_tests_passed": 17,']]
+PASS     gpu-sim-qfgy             bash run.sh --measure | checker: PASS: gpu-sim-qfgy: metrics.json matches a fresh measurement of this tree (measured in a copy; the tree was not modified)
+PASS     gpu-sim-qseq             python3 plants.py --record | checker: PASS: gpu-sim-qseq: metrics.json matches a fresh measurement of this tree (measured in a copy; the tree was not modified)
+PASS     gpu-sim-r4pp             bash run.sh --measure | checker: PASS: gpu-sim-r4pp: metrics.json matches a fresh measurement of this tree (measured in a copy; the tree was not modified)
+PASS     gpu-sim-smhb             bash run.sh --measure | checker: PASS: gpu-sim-smhb: metrics.json matches a fresh measurement of this tree (measured in a copy; the tree was not modified)
+PASS     gpu-sim-so38             bash run.sh --measure | checker: PASS: gpu-sim-so38: metrics.json matches a fresh measurement of this tree (measured in a copy; the tree was not modified)
+PASS     gpu-sim-t108             bash run.sh --measure | checker: PASS: gpu-sim-t108: metrics.json matches a fresh measurement of this tree (measured in a copy; the tree was not modified)
+PASS     gpu-sim-tbc7             python3 gen_metrics.py | checker: PASS: gpu-sim-tbc7: metrics.json matches a fresh measurement of this tree (measured in a copy; the tree was not modified)
+PASS     gpu-sim-u5r4             bash -c U5R4_OUT="$(pwd)" python3 analyze.py | checker: PASS: gpu-sim-u5r4: metrics.json matches a fresh measurement of this tree (measured in a copy; the tree was not modified)
+PASS     gpu-sim-ueel             bash run.sh --measure | checker: PASS: gpu-sim-ueel: metrics.json matches a fresh measurement of this tree (measured in a copy; the tree was not modified)
+PASS     gpu-sim-uei5             bash run.sh --measure | checker: PASS: gpu-sim-uei5: metrics.json matches a fresh measurement of this tree (measured in a copy; the tree was not modified)
+PASS     gpu-sim-ugo9             bash run.sh | checker: PASS: gpu-sim-ugo9: HISTORICAL record verified (job.json, measure.json, metrics.json): measured_at 5d05b45abd92 exists, record set identical, bytes unchanged; code changed under the artifact (allowed, not a record): experiments/gpu-sim-ugo9/run.sh (code, M); measure.json differs from measured_at only by the outputs/transcripts declaration migration (verified against 5d05b45abd92); the measuring mode compiles the tree with -Werror, and a change landed after this record introduced -Wsign-compare in the compiled path, so the build that produced these numbers cannot run on this tree. The record (the fabric calendar's latency-regime switch) is correct as history at its land; the new warning is a finding for the PI, not this artifact's declaration (gpu-sim-r4pp).
+PASS     gpu-sim-vg7i             bash run.sh --measure | checker: PASS: gpu-sim-vg7i: metrics.json matches a fresh measurement of this tree (measured in a copy; the tree was not modified)
+PASS     gpu-sim-vqjw             bash run.sh | checker: PASS: gpu-sim-vqjw: metrics.json matches a fresh measurement of this tree (measured in a copy; the tree was not modified)
+PASS     gpu-sim-vxle             bash run.sh --measure | checker: PASS: gpu-sim-vxle: metrics.json matches a fresh measurement of this tree (measured in a copy; the tree was not modified)
+PASS     gpu-sim-xyy1             bash run.sh | checker: PASS: gpu-sim-xyy1: metrics.json matches a fresh measurement of this tree (measured in a copy; the tree was not modified)
+PASS     gpu-sim-y1e0             bash run.sh --measure | checker: PASS: gpu-sim-y1e0: metrics.json matches a fresh measurement of this tree (measured in a copy; the tree was not modified)
+EXCLUDED gpu-sim-y9or             its record carries git_head of the tree it was measured on [stale git_head record; followed up as gpu-sim-uei5] [observed: FAIL: gpu-sim-y9or: the COMMITTED metrics.json is not what this tree measures. Re-run the measuring mode and commit the regenerated file. First lines only in the fresh measurement: ['  "git_head": "<sha>",']]
+PASS     gpu-sim-yc8k             bash run.sh --measure | checker: PASS: gpu-sim-yc8k: metrics.json matches a fresh measurement of this tree (measured in a copy; the tree was not modified)
+EXCLUDED gpu-sim-yesa             its record counts the project's TESTS (tests_guard_passed), so any branch that adds a test moves it [stale tests_guard_passed count; followed up as gpu-sim-uei5] [observed: FAIL: gpu-sim-yesa: the COMMITTED metrics.json is not what this tree measures. Re-run the measuring mode and commit the regenerated file. First lines only in the fresh measurement: ['  "tests_guard_passed": 17,']]
+EXCLUDED gpu-sim-yq4z             its record counts shards on disk in the tree [stale shards_on_disk count; followed up as gpu-sim-uei5] [observed: FAIL: gpu-sim-yq4z: the COMMITTED metrics.json is not what this tree measures. Re-run the measuring mode and commit the regenerated file. First lines only in the fresh measurement: ['  "shards_on_disk": 237,', '  "bare_exec_repo_root_loaded": 237,', '  "bare_exec_subdir_loaded": 237,', '  "registry_via_normal_import": 237,']]
+PASS     gpu-sim-z8ux             bash run.sh | checker: PASS: gpu-sim-z8ux: metrics.json matches a fresh measurement of this tree (measured in a copy; the tree was not modified)
 
-AUDITED 56 artifact(s) with a measure.json: 35 PASS, 0 FAIL, 1 SKIP, 0 STALE, 0 COPY-UNSAFE, 20 EXCLUDED
+AUDITED 68 artifact(s) with a measure.json: 58 PASS, 0 FAIL, 1 SKIP, 0 STALE, 0 COPY-UNSAFE, 9 EXCLUDED

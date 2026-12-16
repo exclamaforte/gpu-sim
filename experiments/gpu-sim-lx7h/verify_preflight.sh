@@ -9,7 +9,9 @@
 set -euo pipefail
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
 export VECLIB_MAXIMUM_THREADS=1 NUMEXPR_NUM_THREADS=1
-cd "$(git rev-parse --show-toplevel)"
+EXP="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$EXP/../.." && pwd)"
+cd "$ROOT"
 fail() { echo "LX7H FAIL: $*" >&2; exit 1; }
 
 # gpu-sim-89mu: the daemon/caller TMPDIR may be INSIDE a work tree (conftest

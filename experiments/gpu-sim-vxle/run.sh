@@ -11,27 +11,29 @@
 set -euo pipefail
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
 export VECLIB_MAXIMUM_THREADS=1 NUMEXPR_NUM_THREADS=1
-cd "$(git rev-parse --show-toplevel)"
-EXP="$PWD/experiments/gpu-sim-vxle"
-CL="$PWD/.lab/tmp/vxle-check"
+# injp: EXP/ROOT come from THIS FILE, never git: --measure runs inside the
+# staleness stage's copy, and a git-derived EXP would write the REAL record.
+EXP="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$EXP/../.." && pwd)"
+CL="$ROOT/.lab/tmp/vxle-check"
 MODE="${1:-run}"
 
 fail() { echo "VXLE FAIL: $*" >&2; exit 1; }
 
 assert_list_shape() {
     grep -q '^test_94pp_read_only_integration\.test_read_only_mode_is_not_refused_in_the_integration_tree' \
-        "$PWD/tests/environment_sensitive_ids.txt" \
+        "$ROOT/tests/environment_sensitive_ids.txt" \
         || fail "the reviewed list no longer declares the workspace test"
-    grep -q '(2026-12-12)' "$PWD/tests/environment_sensitive_ids.txt" \
+    grep -q '(2026-12-12)' "$ROOT/tests/environment_sensitive_ids.txt" \
         || fail "the entry carries no dated window"
     grep -Fq 'INTEGRATION = Path("/home/gabe/Documents/gpu-sim")' \
-        "$PWD/tests/test_94pp_read_only_integration.py" \
+        "$ROOT/tests/test_94pp_read_only_integration.py" \
         || fail "the workspace test no longer hardcodes the developer's path: its entry is stale"
 }
 
 case "$MODE" in
     run)
-        mkdir -p "$PWD/.lab/tmp/vxle"
+        mkdir -p "$ROOT/.lab/tmp/vxle"
         bash "$EXP/verify_env_sensitive.sh" > "$EXP/output.log" 2>&1 \
             || fail "verify_env_sensitive.sh failed (see experiments/gpu-sim-vxle/output.log)"
         python3 "$EXP/gen_metrics.py" --write

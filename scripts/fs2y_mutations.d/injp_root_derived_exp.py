@@ -3,7 +3,7 @@
 The defect injp removes is a measuring mode that finds its own directory through
 the git root: from the copy the staleness stage runs in, that resolves to the REAL
 tree, the recording is written there, and the copy's declared output never
-appears (measured on gpu-sim-so38 at the c55k tip e5c66bcc, 2026-12-12).
+appears (measured on gpu-sim-so38 at the pre-fix base 0a235add, 2026-12-16).
 
 This mutation restores the pre-fix header of experiments/gpu-sim-so38/run.sh --
 the measured example -- and nothing else. The dynamic guard arm (which copies the
@@ -14,7 +14,7 @@ scan; a record that cannot see the defect it exists to catch is not evidence.
 MUTATIONS = {
     "injp_root_derived_exp":
         "injp: the measured example derives its artifact dir from the git root again "
-        "(the pre-fix header of experiments/gpu-sim-so38/run.sh)",
+        "(pre-fix gpu-sim-so38 run.sh)",
 }
 
 NEEDLE = 'EXP="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"'

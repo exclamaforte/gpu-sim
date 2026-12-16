@@ -28,9 +28,11 @@ set -euo pipefail
 # oversubscribes the 2-core CPU budget this verification runs under.
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
 export VECLIB_MAXIMUM_THREADS=1 NUMEXPR_NUM_THREADS=1
-cd "$(git rev-parse --show-toplevel)"
-EXP="$PWD/experiments/gpu-sim-yc8k"
-B="$PWD/.lab/tmp/yc8k"
+# injp: EXP/ROOT come from THIS FILE, never git: --measure runs inside the
+# staleness stage's copy, and a git-derived EXP would write the REAL record.
+EXP="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$EXP/../.." && pwd)"
+B="$ROOT/.lab/tmp/yc8k"
 MODE="${1:-run}"
 
 fail() { echo "YC8K FAIL: $*" >&2; exit 1; }
@@ -39,13 +41,13 @@ assert_checker_shape() {
     # The record is about THESE lines; if check.py drifts, say so instead of
     # measuring a shape it no longer has.
     grep -Fq 'POST-FIX: the current tree no longer produces this record' \
-        "$PWD/experiments/gpu-sim-ae2v/check.py" \
+        "$ROOT/experiments/gpu-sim-ae2v/check.py" \
         || fail "check.py no longer prints the POST-FIX report"
     grep -Fq 'not rewriting the landed record' \
-        "$PWD/experiments/gpu-sim-ae2v/check.py" \
+        "$ROOT/experiments/gpu-sim-ae2v/check.py" \
         || fail "check.py no longer refuses to rewrite the record when --out names it"
     if grep -Fq 'problems.append(f"legacy/enforced agreement' \
-            "$PWD/experiments/gpu-sim-ae2v/check.py"; then
+            "$ROOT/experiments/gpu-sim-ae2v/check.py"; then
         fail "check.py still carries the retired legacy-agreement assertion"
     fi
 }
@@ -67,7 +69,7 @@ case "$MODE" in
         # The replay log lives OUTSIDE $B: verify_postfix.sh removes $B at its
         # start, so a redirect into it would be deleted mid-run (measured: the
         # first --check compared against a log that no longer existed).
-        CL="$PWD/.lab/tmp/yc8k-check"
+        CL="$ROOT/.lab/tmp/yc8k-check"
         rm -rf "$CL"
         mkdir -p "$CL"
         bash "$EXP/verify_postfix.sh" > "$CL/output.log" 2>&1 \

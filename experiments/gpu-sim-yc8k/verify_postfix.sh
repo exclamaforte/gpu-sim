@@ -19,11 +19,12 @@ set -euo pipefail
 # oversubscribes the 2-core CPU budget this verification runs under.
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
 export VECLIB_MAXIMUM_THREADS=1 NUMEXPR_NUM_THREADS=1
-cd "$(git rev-parse --show-toplevel)"
-EXP="$PWD/experiments/gpu-sim-yc8k"
-CHECK="$PWD/experiments/gpu-sim-ae2v/check.py"
-RECORD="$PWD/experiments/gpu-sim-ae2v/metrics.json"
-B="$PWD/.lab/tmp/yc8k"
+EXP="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$EXP/../.." && pwd)"
+cd "$ROOT"
+CHECK="$ROOT/experiments/gpu-sim-ae2v/check.py"
+RECORD="$ROOT/experiments/gpu-sim-ae2v/metrics.json"
+B="$ROOT/.lab/tmp/yc8k"
 
 fail() { echo "YC8K FAIL: $*" >&2; exit 1; }
 POST_FIX_PREFIX='POST-FIX: the current tree no longer produces this record'

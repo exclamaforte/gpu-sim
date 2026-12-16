@@ -46,9 +46,24 @@ fi
 backup="$REPO/.lab/tmp/fwc6-metrics-committed.json"
 mkdir -p "$(dirname "$backup")"
 # injp: the committed bytes come from HEAD, never from the file on disk. The staleness
-# stage runs this mode in a COPY whose declared outputs it has JUST DELETED, so there is
-# nothing to back up there -- and the copy must not read the real record either.
-git -C "$REPO" show HEAD:experiments/gpu-sim-fwc6/metrics.json > "$backup" 2>/dev/null || : > "$backup"
+# stage runs this mode in a COPY whose declared outputs it has JUST DELETED, so this
+# compares the generated output with HEAD's committed bytes and writes only in the
+# current (copy) directory. Fail closed: if git cannot produce the committed record
+# (or produces an empty one), refuse BEFORE running gen_metrics or touching
+# metrics.json; never restore from an unverified/empty backup.
+rm -f "$backup"
+# injp-fail-closed: begin
+if ! git -C "$REPO" show HEAD:experiments/gpu-sim-fwc6/metrics.json > "$backup"; then
+  rm -f "$backup"
+  echo "FAIL: git -C $REPO show HEAD:experiments/gpu-sim-fwc6/metrics.json failed; refusing to compare or modify metrics.json (committed bytes could not be verified)" >&2
+  exit 2
+fi
+if [ ! -s "$backup" ]; then
+  rm -f "$backup"
+  echo "FAIL: committed experiments/gpu-sim-fwc6/metrics.json from HEAD is empty; refusing to compare or modify metrics.json (an empty backup is not a record)" >&2
+  exit 2
+fi
+# injp-fail-closed: end
 python3 gen_metrics.py
 if cmp -s metrics.json "$backup"; then
   rm -f "$backup"

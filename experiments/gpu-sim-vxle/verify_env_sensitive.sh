@@ -16,10 +16,11 @@
 set -euo pipefail
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
 export VECLIB_MAXIMUM_THREADS=1 NUMEXPR_NUM_THREADS=1
-cd "$(git rev-parse --show-toplevel)"
-EXP="$PWD/experiments/gpu-sim-vxle"
-LIST="$PWD/tests/environment_sensitive_ids.txt"
-B="$PWD/.lab/tmp/vxle"
+EXP="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$EXP/../.." && pwd)"
+cd "$ROOT"
+LIST="$ROOT/tests/environment_sensitive_ids.txt"
+B="$ROOT/.lab/tmp/vxle"
 
 fail() { echo "VXLE FAIL: $*" >&2; exit 1; }
 
