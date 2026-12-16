@@ -1,0 +1,11 @@
+{
+  "name": "c55k_copy_checker_does_not_write",
+  "beads": [
+    "gpu-sim-c55k"
+  ],
+  "state": "passing",
+  "test": "tests/test_c55k_checker_does_not_mutate.py::test_a_failing_check_leaves_the_regenerated_bytes_on_disk",
+  "bound_calls": 1,
+  "mutation": "c55k_restore_writes_the_tree",
+  "verification": "mutation_plant"
+}

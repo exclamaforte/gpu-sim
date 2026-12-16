@@ -14,10 +14,18 @@ WHAT THIS CHECKS: the artifact's MEASURING mode, declared by the artifact itself
 
     {"command": ["bash", "run.sh", "--measure"], "gpu": false, "wall_bound_s": 300}
 
-`command` runs with cwd = the artifact directory. After it runs, the artifact's `metrics.json` must
-equal the COMMITTED bytes; a difference means the record was not produced by this tree, which is exactly
-the stale-number class this repo keeps paying for. The committed bytes are restored afterwards, so the
-check leaves the tree as it found it.
+`command` runs with cwd = a COPY of the artifact directory (gpu-sim-c55k). After it runs, the copy's
+`metrics.json` (and every other declared output, see below) must equal the COMMITTED bytes; a
+difference means the record was not produced by this tree, which is exactly the stale-number class
+this repo keeps paying for. The real tree is never written by the measurement, so the check leaves
+it as it found it BY CONSTRUCTION rather than by restoring committed bytes over it: a checker that
+restores is indistinguishable from a reverter when the tree holds uncommitted work, so a commit
+made right after a failing check could silently carry the OLD record (measured: d1745fd0).
+
+THE COPY SITS AT <root>/experiments/.c55k-<id>-<pid>/ -- the same depth as a real artifact because
+191 artifact scripts derive the repo root as $(dirname "$0")/../.. and only a few honour
+GPU_SIM_ROOT. It is dot-prefixed so `experiments/*` never matches it, swept if a SIGKILL leaves one
+behind, and removed in a finally.
 
 GENERATOR-OWNED OUTPUTS (gpu-sim-yesa, PI ruling 2026-12-02): a declaration may list the other files its
 command rewrites --
@@ -26,10 +34,12 @@ command rewrites --
      "outputs": ["metrics.json", "output.log"]}
 
 -- and then this stage is BOTH the check that they are generated and the licence for gpu-sim-qf7c's
-deletes-landed guard to skip them. Every declared output is MOVED ASIDE before the command runs and the
-command must recreate it: a declaration that claims a hand-written file is generated is itself a defect,
-and this is where it fails. Only `metrics.json` is also compared byte-for-byte (a transcript legitimately
-differs per run); the rest need only come back. Paths must stay inside the artifact directory.
+deletes-landed guard to skip them. Every declared OUTPUT is deleted IN THE COPY before the command
+runs and the command must recreate it, then it is byte-compared against the committed bytes: a
+declaration that claims a hand-written file is generated is itself a defect, and this is where it
+fails. A declared TRANSCRIPT (gpu-sim-nhsm) is a record whose bytes are free: it stays in place in
+the copy, must exist and be tracked, must survive the run in the artifact file set, and is not
+required to be rewritten. Paths must stay inside the artifact directory.
 
 NO DECLARATION IS NOT A PASS: an artifact whose RECORD a branch changes but which declares no measuring mode
 FAILS with the remedy, because "there is nothing to re-run" is the vacuous case this bead is about.
@@ -49,8 +59,11 @@ import errno
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
+import tempfile
+import time
 from pathlib import Path
 
 PINS = {
@@ -91,8 +104,18 @@ def record_reason(name):
 
 def _trunk(root):
     try:
+        # gpu-sim-c55k: do NOT let an inherited relative PYTHONPYCACHEPREFIX create
+        # .lab/tmp/pycache inside the tree being inspected: resolve_trunk.py runs with
+        # cwd=root, so the checker itself would dirty a clean --root tree before any
+        # check runs (measured under the gate's tests.command, PYTHONPYCACHEPREFIX=
+        # .lab/tmp/pycache: tests/test_c55k asserted 'the check dirtied the tree it
+        # inspected: ?? .lab/'). Bytecode writing is unnecessary here.
+        env = dict(os.environ)
+        env.pop("PYTHONPYCACHEPREFIX", None)
+        env["PYTHONDONTWRITEBYTECODE"] = "1"
         out = subprocess.run([sys.executable, str(root / "scripts" / "resolve_trunk.py")],
-                             capture_output=True, text=True, cwd=str(root), timeout=60)
+                             capture_output=True, text=True, cwd=str(root), timeout=60,
+                             env=env)
         name = out.stdout.strip().splitlines()[-1].strip() if out.stdout.strip() else ""
     except Exception:                                   # noqa: BLE001 - fall back, never crash
         name = ""
@@ -418,22 +441,37 @@ def _changed_records(root, base):
     return (records, code_only), ""
 
 
+def _sweep_stale_copies(scratch, max_age_s=3600):
+    """Remove .c55k-* copies a SIGKILL left behind. A copy is scratch, never evidence, and a leftover
+    inside experiments/ would show up as an untracked directory -- visible, but noise a checker should
+    not leave in the tree it inspects."""
+    try:
+        now = time.time()
+        for p in Path(scratch).glob(".c55k-*"):
+            if p.is_dir() and now - p.stat().st_mtime > max_age_s:
+                shutil.rmtree(p, ignore_errors=True)
+    except OSError:
+        pass
+
+
 def _committed(root, rel):
     out = subprocess.run(["git", "-C", str(root), "show", "HEAD:%s" % rel],
                          capture_output=True, timeout=120)
     return out.stdout if out.returncode == 0 else None
 
 
-def _restore(root, rel, blob):
-    """Write the committed bytes of one path back."""
-    (root / rel).write_bytes(blob)
+def _outside_status(root, artifact_rel):
+    """Tracked paths outside the artifact that differ from HEAD, plus untracked files.
 
-
-def _status(root):
-    """Tracked paths that differ from HEAD, plus untracked files, as {relpath: status}."""
+    The measuring mode runs in a copy, so a well-behaved command writes nothing in the real tree.
+    A command that escapes the copy (e.g. ../../outside.txt) must still be caught and put back:
+    that is nhsm's contract, and it never touches the artifact directory/record itself -- those
+    bytes belong to the caller and are never restored (gpu-sim-c55k).
+    """
     out = subprocess.run(["git", "-C", str(root), "status", "--porcelain", "--untracked-files=all"],
                          capture_output=True, text=True, timeout=300)
     seen = {}
+    prefix = artifact_rel.rstrip("/") + "/"
     for line in out.stdout.splitlines():
         code, _, path = line[:2], line[2:3], line[3:]
         # scratch and interpreter caches are not the measuring mode's product (gpu-sim-u6j5 puts scratch
@@ -441,19 +479,21 @@ def _status(root):
         # with a different cwd). Counting them as "the run rewrote ..." made the report wrong.
         if "/.lab/tmp/" in path or "/pycache/" in path or "__pycache__" in path:
             continue
+        if path == artifact_rel or path.startswith(prefix):
+            continue
+        if "/.c55k-" in path or path.startswith(".c55k-"):
+            continue
         seen[path] = code
     return seen
 
 
-def _restore_touched(root, before):
-    """Put the tree back exactly as the run found it.
+def _restore_outside_side_effects(root, before, artifact_rel):
+    """Put back paths OUTSIDE the artifact that an escaping command changed (nhsm).
 
-    BLOCKING 1 of the review: restoring metrics.json alone is not enough. A measuring mode that also
-    rewrites output.log (this repo's own convention!) leaves the tree dirty -- which is the very class this
-    bead exists to stop, and the gate's own dirty-digest stage fails on it. So: anything the run changed
-    that was NOT dirty before is restored from HEAD, and anything it created is removed.
+    Never touches the artifact directory: the artifact was checked in a copy and its record must
+    keep whatever bytes the caller had on disk (gpu-sim-c55k).
     """
-    after = _status(root)
+    after = _outside_status(root, artifact_rel)
     touched = sorted(set(after) - set(before))
     restored, removed = [], []
     for rel in touched:
@@ -559,6 +599,21 @@ def check(root, exp, verbose=False, base=None, changed_records=None):
         if "metrics.json" not in declared_outputs:
             return False, ["%s: measure.json must list metrics.json among its outputs -- that is the "
                            "record this stage compares" % exp.name]
+        # gpu-sim-c55k: the command runs with cwd = a COPY of the artifact, so a token that reaches
+        # outside it cannot resolve. It could not have resolved IN PLACE either (cwd was the artifact
+        # then too), so this is not a regression the copy introduced -- it is a declaration that never
+        # worked, which used to surface as a bare 'measuring mode exited 2'. Name it instead, and name
+        # the offending token, so the author is told what to fix (measured: gpu-sim-tbc7 declares
+        # 'python3 experiments/gpu-sim-tbc7/gen_metrics.py --check').
+        if not decl.get("gpu", False):
+            escaping = [t for t in cmd if isinstance(t, str) and "experiments/" in t
+                        and not t.startswith("--")]
+            if escaping:
+                return False, [
+                    "%s: measure.json's command names %s, which is REPO-ROOT-relative, but this stage runs "
+                    "the command with cwd = the artifact directory (copied to scratch), so it can only "
+                    "resolve artifact-relative paths. Declare it artifact-relative (e.g. ['python3', "
+                    "'gen_metrics.py'])." % (exp.name, ", ".join(repr(t) for t in escaping))]
     except Exception as exc:                             # noqa: BLE001
         return False, ["%s: measure.json is unusable (%s)" % (exp.name, exc)]
 
@@ -584,7 +639,7 @@ def check(root, exp, verbose=False, base=None, changed_records=None):
                            "(git ls-files --error-unmatch failed); a clone cannot check it"
                            % (exp.name, tr)]
 
-    committed = {}
+    committed_outputs = {}
     for out in declared_outputs:
         rel = "%s/%s" % (exp.relative_to(root), out)
         blob = _committed(root, rel)
@@ -592,11 +647,13 @@ def check(root, exp, verbose=False, base=None, changed_records=None):
             if out == "metrics.json":
                 return False, ["%s: metrics.json is not committed; there is nothing to compare against" % exp.name]
             # A missing extra output is reported below: not produced, or produced untracked.
-            committed[out] = None
+            committed_outputs[out] = None
         else:
-            committed[out] = blob
+            committed_outputs[out] = blob
+    committed = committed_outputs.get("metrics.json")
 
-    before_status = _status(root)
+    artifact_rel = str(exp.relative_to(root))
+    before_status = _outside_status(root, artifact_rel)
     try:
         before_snapshot = _snapshot_artifact(exp)
     except OSError as exc:
@@ -604,20 +661,21 @@ def check(root, exp, verbose=False, base=None, changed_records=None):
                        "refusing to run a check whose restore cannot be guaranteed"
                        % (exp.name, exc)]
     before_files = set(before_snapshot)
-    # PI (d): the declaration has to be TRUE. Move every declared OUTPUT aside and
-    # require the command to recreate it; a hand-written file declared as generated
-    # fails here, by name. Transcripts stay in place: their bytes are free and they
-    # are records the command may read (gpu-sim-nhsm accepts 28 such declarations);
-    # the file-set check below still refuses a command that deletes one.
-    for rel in declared_outputs:
-        path = exp / rel
-        if path.exists():
-            path.unlink()
+    # gpu-sim-c55k: THE CHECK MUST NOT REPAIR THE TREE IT INSPECTS.
+    #
+    # The measuring mode runs in a COPY of the artifact directory and the real tree is never written,
+    # so 'the tree is unchanged after the check' holds BY CONSTRUCTION rather than by restoring the
+    # committed bytes over whatever the caller had. The copy sits at <root>/experiments/.c55k-<id>-<pid>
+    # (the same depth as a real artifact: 191 scripts derive the repo root as $(dirname "$0")/../..).
+    scratch = Path(root) / "experiments"
     env = dict(os.environ, **PINS)
     env["PYTHONDONTWRITEBYTECODE"] = "1"              # child python must not litter __pycache__ in the artifact
+    env["GPU_SIM_ROOT"] = str(root)                   # the copy's dirname-derived ROOT, made explicit
     if not decl.get("gpu", False):
         env["CUDA_VISIBLE_DEVICES"] = ""                 # a CPU-declared artifact must not touch a device
 
+    run_dir = None
+    copy_note = ""
     timed_out = False
     run = None
     after_files = set()
@@ -627,34 +685,48 @@ def check(root, exp, verbose=False, base=None, changed_records=None):
     restored, removed = [], []
     restore_errors = []
     try:
+        _sweep_stale_copies(scratch)
+        run_dir = Path(tempfile.mkdtemp(prefix=".c55k-%s-" % exp.name, dir=str(scratch)))
+        shutil.rmtree(run_dir)                        # mkdtemp's empty dir; copytree wants the name free
+        shutil.copytree(exp, run_dir, symlinks=True)
+        copy_note = str(run_dir.relative_to(root))
+        # PI (d): the declaration has to be TRUE. Delete every declared OUTPUT IN THE COPY and require
+        # the command to recreate it; a hand-written file declared as generated fails here, by name.
+        # Transcripts stay in place: their bytes are free and they are records the command may read
+        # (gpu-sim-nhsm accepts 28 such declarations); the file-set check below still refuses a
+        # command that deletes one.
+        for rel in declared_outputs:
+            path = run_dir / rel
+            if path.exists():
+                path.unlink()
         try:
-            run = subprocess.run(cmd, cwd=str(exp), env=env, capture_output=True, text=True, timeout=bound)
+            run = subprocess.run(cmd, cwd=str(run_dir), env=env, capture_output=True, text=True, timeout=bound)
         except subprocess.TimeoutExpired:
             timed_out = True
-        after_files = _artifact_files(exp)
-        not_produced = [p for p in declared_outputs if not (exp / p).exists()]
-        after = metrics.read_bytes() if metrics.exists() else b""
+        after_files = _artifact_files(run_dir)
+        not_produced = [p for p in declared_outputs if not (run_dir / p).exists()]
         for out in declared_outputs:
-            if out == "metrics.json":
-                output_after[out] = after
-            else:
-                path = exp / out
-                output_after[out] = path.read_bytes() if path.exists() else None
+            path = run_dir / out
+            output_after[out] = path.read_bytes() if path.exists() else None
         for out in declared_outputs:
-            path = exp / out
-            if path.exists():
+            if (run_dir / out).exists():
                 rel = "%s/%s" % (exp.relative_to(root), out)
                 if not _tracked(root, rel):
                     untracked_produced.append(out)
+        metrics_copy = run_dir / "metrics.json"
+        after = metrics_copy.read_bytes() if metrics_copy.exists() else b""
+        same = after == committed
     finally:
         try:
-            restored, removed = _restore_touched(root, before_status)
+            restored, removed = _restore_outside_side_effects(root, before_status, artifact_rel)
         except OSError as exc:
             restore_errors.append("cannot restore tracked paths: %s" % exc)
-        try:
-            _restore_artifact_snapshot(exp, before_snapshot)
-        except OSError as exc:
-            restore_errors.append("cannot restore the artifact directory: %s" % exc)
+        if run_dir is not None:
+            try:
+                _restore_artifact_snapshot(run_dir, before_snapshot)
+            except OSError as exc:
+                restore_errors.append("cannot restore the artifact directory: %s" % exc)
+            shutil.rmtree(run_dir, ignore_errors=True)
     if restore_errors:
         return False, ["%s: RESTORE FAILED after the measuring mode: %s -- the tree could not be put "
                        "back as it was found; refusing a normal PASS/FAIL verdict"
@@ -674,13 +746,15 @@ def check(root, exp, verbose=False, base=None, changed_records=None):
             % (exp.name, ", ".join(declared_outputs), ", ".join(not_produced))]
     mismatches = []
     for out in declared_outputs:
-        after = output_after.get(out)
-        want = committed.get(out)
-        if after is None or want is None or after == want:
+        after_out = output_after.get(out)
+        want = committed_outputs.get(out)
+        if after_out is None or want is None or after_out == want:
             continue
         if out == "metrics.json":
+            if same:
+                continue
             before_lines = want.decode("utf-8", "replace").splitlines()
-            after_lines = after.decode("utf-8", "replace").splitlines()
+            after_lines = after_out.decode("utf-8", "replace").splitlines()
             diffs = [l for l in after_lines if l not in before_lines][:6]
             mismatches.append(
                 "%s: the COMMITTED metrics.json is not what this tree measures. Re-run the measuring mode "
@@ -691,9 +765,10 @@ def check(root, exp, verbose=False, base=None, changed_records=None):
                 "%s: the COMMITTED output %s is not what this tree measures. Re-run the measuring mode "
                 "and commit the regenerated file." % (exp.name, out))
     if mismatches:
-        return False, mismatches
+        return False, [m + (" (Measured in a COPY at %s; this tree was NOT modified, so committing now "
+                            "commits exactly the bytes on disk.)" % copy_note) for m in mismatches]
     uncommitted_produced = [out for out in declared_outputs
-                            if committed.get(out) is None and output_after.get(out) is not None]
+                            if committed_outputs.get(out) is None and output_after.get(out) is not None]
     if uncommitted_produced:
         return False, ["%s: measure.json declares output %s, but it is not committed in HEAD; there is "
                        "nothing to compare against" % (exp.name, ", ".join(uncommitted_produced))]
@@ -720,8 +795,10 @@ def check(root, exp, verbose=False, base=None, changed_records=None):
         msgs.append("%s: the measuring mode also rewrote %s; restored from HEAD"
                     % (exp.name, ", ".join(unexpected)))
     if verbose:
-        msgs.append("%s: metrics.json matches a fresh measurement of this tree" % exp.name)
-    return True, msgs or ["%s: metrics.json matches a fresh measurement of this tree" % exp.name]
+        msgs.append("%s: metrics.json matches a fresh measurement of this tree (measured in a copy; "
+                    "the tree was not modified)" % exp.name)
+    return True, msgs or ["%s: metrics.json matches a fresh measurement of this tree (measured in a copy; "
+                          "the tree was not modified)" % exp.name]
 
 
 def _resolve_explicit(path_arg, root):

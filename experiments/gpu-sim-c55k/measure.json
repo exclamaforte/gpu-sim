@@ -1,0 +1,7 @@
+{
+  "command": ["bash", "run.sh", "--measure"],
+  "gpu": false,
+  "wall_bound_s": 300,
+  "outputs": ["metrics.json"],
+  "note": "metrics.json is a function of the COMMITTED output.log alone; gen_metrics.py REFUSES unless both suites are green (5 and 8), the end-to-end run on a real compiling artifact PASSes with the 'measured in a copy' line, zero tracked files changed and no .c55k-* copy is left -- and unless the restore helpers stay deleted from the checker. `bash run.sh --check` re-runs the verification into scratch and compares transcript and metrics byte for byte."
+}
