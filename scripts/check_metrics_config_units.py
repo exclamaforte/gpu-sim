@@ -25,6 +25,13 @@ explicitly scoped protocol record such as nlgf), with the effective count < 2
 rejecting any precision-bearing label.  Numeric row-level values are never
 changed by the restatement; the annotation and label carry the correction.
 
+Restatement cross-validation (gpu-sim-0nu8): whenever a record carries
+`n_effective_configurations` or `n_units`, recompute the effective count from
+its source corpus rows using qaiu's configuration signature (family, size,
+grid, block) and per-configuration supermajority rule (usable-positive repeats
+>= max(3, ceil(2 * repeats / 3))); a mismatch fails closed.  Explicit,
+byte-grounded exceptions live in SUPERMAJORITY_EXCEPTIONS below.
+
 Usage:
   python3 scripts/check_metrics_config_units.py
   python3 scripts/check_metrics_config_units.py PATH [PATH...]
@@ -36,9 +43,66 @@ import argparse
 import json
 import sys
 from pathlib import Path
+import hashlib
+import math
 
 PRECISION_LABELS = {"BETTER", "WORSE", "TIE", "UNRESOLVED"}
 USABLE_KEYS = ("corrected_usable", "target_usable", "usable", "gate_pass")
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+
+# Explicit, byte-grounded exceptions for the qaiu supermajority cross-check.
+# The landed u5r4 restatement says n_effective_configurations/n_units=1 from
+# qaiu's pooled 3-replicate corpus (its restatement.effective_configurations.
+# rule says so; qaiu metrics corrected_over_configs.n_units=1), while the
+# record's row-level source_corpus measured_rows_sizescale.jsonl yields 3
+# supermajority-usable configurations (4M 11/11, 8M 10/11, 16M 11/11 under
+# max(3, ceil(2*repeats/3))).  Pinning the declared fields, source corpus
+# sha256, computed value, and qaiu evidence sha256 keeps the exception narrow:
+# any tamper in the record, corpus, or qaiu evidence falls back to a mismatch
+# violation rather than silently weakening the check.
+SUPERMAJORITY_EXCEPTIONS = (
+    {
+        "metrics": "experiments/gpu-sim-u5r4/metrics.json",
+        "record": "per_family.divergent_branch",
+        "fields": {"n_effective_configurations": 1, "n_units": 1},
+        "source_corpus": "measured_rows_sizescale.jsonl",
+        "source_corpus_sha256":
+            "cbc26f4da813699893fbe41dd9de05bb92834ed74ffb70a16b3c2b6edf074983",
+        "source_supermajority": 3,
+        "qaiu_evidence": {
+            "path": "experiments/gpu-sim-qaiu/metrics.json",
+            "sha256":
+                "4db4be7d04c8141cc7a7bbb48ecff72b5ec559d037cc89e3ac90ed4fedb59093",
+            "corrected_n_units": 1,
+        },
+        "why": (
+            "landed u5r4 restatement declares qaiu's pooled 3-replicate "
+            "supermajority effective count 1; its row-level v1 source_corpus "
+            "measured_rows_sizescale.jsonl alone has supermajority count 3"
+        ),
+    },
+    {
+        "metrics": "experiments/gpu-sim-u5r4/metrics.json",
+        "record": "size_scaling_arm",
+        "fields": {"n_effective_configurations": 1, "n_units": 1},
+        "source_corpus": "measured_rows_sizescale.jsonl",
+        "source_corpus_sha256":
+            "cbc26f4da813699893fbe41dd9de05bb92834ed74ffb70a16b3c2b6edf074983",
+        "source_supermajority": 3,
+        "qaiu_evidence": {
+            "path": "experiments/gpu-sim-qaiu/metrics.json",
+            "sha256":
+                "4db4be7d04c8141cc7a7bbb48ecff72b5ec559d037cc89e3ac90ed4fedb59093",
+            "corrected_n_units": 1,
+        },
+        "why": (
+            "same landed u5r4 restatement as per_family.divergent_branch: "
+            "declared 1 is qaiu pooled 3-replicate effective count, not the "
+            "v1 source_corpus supermajority count 3"
+        ),
+    },
+)
 
 
 def _shape(v):
@@ -77,6 +141,48 @@ def _usable_flag(row):
     return None
 
 
+def _row_usable_positive(row):
+    flag = _usable_flag(row)
+    if flag is False:
+        return False
+    if "kernel_us" in row:
+        try:
+            if not (row["kernel_us"] > 0):
+                return False
+        except TypeError:
+            return False
+    return True
+
+
+def supermajority_usable_configs(rows):
+    """qaiu's per-configuration supermajority rule over config-sig groups.
+
+    A configuration is usable iff usable-positive repeats >= max(3,
+    math.ceil(2 * repeats / 3)) (gpu-sim-qaiu analyze_power.py
+    group_configs); signature is (family, size, grid, block).
+    """
+    groups = {}
+    for row in rows:
+        sig = _config_sig(row)
+        if sig is None:
+            continue
+        groups.setdefault(sig, []).append(row)
+    usable = 0
+    for group in groups.values():
+        repeats = len(group)
+        good = sum(1 for row in group if _row_usable_positive(row))
+        if good >= max(3, math.ceil(2 * repeats / 3)):
+            usable += 1
+    return usable
+
+
+def _sha256(path):
+    try:
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+    except OSError:
+        return None
+
+
 def corpus_census(rows):
     """Census over one arm/family's rows only (caller filters families)."""
     all_sigs, usable_sigs = set(), set()
@@ -100,6 +206,7 @@ def corpus_census(rows):
         "distinct_configs": len(all_sigs),
         "usable_rows": usable_rows,
         "distinct_usable_configs": len(usable_sigs),
+        "supermajority_usable_configs": supermajority_usable_configs(rows),
     }
 
 
@@ -191,6 +298,48 @@ def _corpus_candidates(metrics_path: Path, family, n_usable):
     return exact if exact else others
 
 
+def _repo_relative(path):
+    try:
+        return path.resolve().relative_to(REPO_ROOT.resolve()).as_posix()
+    except (OSError, ValueError):
+        return None
+
+
+def _supermajority_exception(metrics_path, where, field, declared, source_name,
+                             source_sha, computed):
+    rel = _repo_relative(metrics_path)
+    if rel is None:
+        return False
+    for entry in SUPERMAJORITY_EXCEPTIONS:
+        if rel != entry["metrics"] or where != entry["record"]:
+            continue
+        if field not in entry["fields"]:
+            continue
+        if isinstance(declared, bool) or not isinstance(declared, (int, float)):
+            continue
+        if declared != entry["fields"][field]:
+            continue
+        if source_name != entry["source_corpus"]:
+            continue
+        if source_sha != entry["source_corpus_sha256"]:
+            continue
+        if computed != entry["source_supermajority"]:
+            continue
+        ev = entry["qaiu_evidence"]
+        qp = REPO_ROOT / ev["path"]
+        if _sha256(qp) != ev["sha256"]:
+            continue
+        try:
+            qdata = json.loads(qp.read_text())
+        except (OSError, ValueError):
+            continue
+        corrected = qdata.get("corrected_over_configs", {})
+        if corrected.get("n_units") != ev["corrected_n_units"]:
+            continue
+        return True
+    return False
+
+
 def check_metrics_file(metrics_path: Path):
     data = json.loads(metrics_path.read_text())
     violations, notes = [], []
@@ -242,6 +391,9 @@ def check_metrics_file(metrics_path: Path):
             corpora = _corpus_candidates(metrics_path, family, n_usable)
 
         if not corpora:
+            if "n_effective_configurations" in record or "n_units" in record:
+                violations.append(
+                    f"{metrics_path}:{where}: restated effective count has no source corpus to cross-validate")
             notes.append(f"{metrics_path}:{where}: no source corpus for family {family!r}; skipped")
             continue
 
@@ -275,6 +427,28 @@ def check_metrics_file(metrics_path: Path):
                         f"{metrics_path}:{where}: effective configurations={eff} < 2 "
                         f"but label={record.get('label')!r} is not INSUFFICIENT"
                     )
+        source_path = corpus_path
+        if not source_path.is_absolute():
+            source_path = metrics_path.parent / source_path
+        source_sha = _sha256(source_path)
+        for field in ("n_effective_configurations", "n_units"):
+            if field not in record:
+                continue
+            declared = record[field]
+            computed = census["supermajority_usable_configs"]
+            if declared == computed:
+                continue
+            if _supermajority_exception(
+                    metrics_path, where, field, declared, corpus_path.name,
+                    source_sha, computed):
+                continue
+            violations.append(
+                f"{metrics_path}:{where}: restated {field}={declared!r} != "
+                f"source corpus supermajority usable configurations={computed} "
+                f"in {corpus_path.name} (qaiu rule: config signature "
+                f"(family,size,grid,block); usable iff usable-positive repeats "
+                f">= max(3, ceil(2*repeats/3)))"
+            )
     return violations, checked, notes
 
 
