@@ -26,6 +26,60 @@ def git(*args):
     return subprocess.check_output(["git", "-C", str(ROOT)] + list(args), text=True)
 
 
+def _git_ok(*args):
+    """True iff `git` exits 0 (for ancestry/existence predicates)."""
+    return subprocess.run(["git", "-C", str(ROOT)] + list(args),
+                          stdout=subprocess.DEVNULL,
+                          stderr=subprocess.DEVNULL).returncode == 0
+
+
+def resolve_causal_base(causal):
+    """Resolve the causal base commit to rebuild this record against.
+
+    gpu-sim-gpet: the causal arm compared against the record's pre-land base
+    (causal.json's base_commit), not against whatever the branch's merge-base
+    with main happens to be later. Before etof landed, merge-base(main, HEAD)
+    was that pre-land base, so string equality kept the record honest. After
+    etof lands, main IS HEAD: merge-base(main, HEAD) is moving main, so string
+    equality can never hold again even though the recorded base is in main's
+    history.
+
+    Rules, keyed on whether the record is already present at the resolved
+    reference:
+      * pre-land branch (record absent at merge-base): the recorded base must
+        still EQUAL the branch's merge-base with main (a short sha prefix in
+        causal.json); a rebased/stale base fails hard.
+      * landed state -- main itself (merge-base == HEAD, resolved reference HEAD)
+        or a later branch off landed main (resolved reference merge-base): the
+        recorded base must be an ANCESTOR of that reference. The record is
+        rebuilt from the recorded base, so it is re-verifiable on main and
+        remains green as later lands move main.
+    """
+    recorded = causal["base_commit"]
+    try:
+        recorded_full = git("rev-parse", "--verify",
+                            f"{recorded}^{{commit}}").strip()
+    except subprocess.CalledProcessError:
+        raise AssertionError(
+            f"causal base commit {recorded} does not resolve to a commit")
+    merge_base = git("merge-base", "main", "HEAD").strip()
+    head = git("rev-parse", "HEAD").strip()
+    ref = head if merge_base == head else merge_base
+    record_landed = _git_ok(
+        "cat-file", "-e", f"{ref}:experiments/gpu-sim-etof/metrics.json")
+    if record_landed:
+        if not _git_ok("merge-base", "--is-ancestor", recorded_full, ref):
+            raise AssertionError(
+                f"causal base commit {recorded} is not an ancestor of "
+                f"{'HEAD' if ref == head else 'merge-base'} {ref}; "
+                "the recorded base must be in main's history")
+    else:
+        assert merge_base.startswith(recorded), (
+            f"causal base commit {recorded} does not match merge-base "
+            f"{merge_base}")
+    return recorded_full
+
+
 def leaves(o, path=""):
     out = {}
     if isinstance(o, dict):
@@ -39,7 +93,9 @@ def leaves(o, path=""):
 
 
 def build():
-    base = git("merge-base", "main", "HEAD").strip()
+    causal = json.loads(CAUSAL.read_text())
+    assert causal["verdict"] == "ok", "causal arm did not establish the attribution"
+    base = resolve_causal_base(causal)
     base_text = git("show", f"{base}:docs/model_facts.json")
     old = json.loads(base_text)
     new = json.loads(FACTS.read_text())
@@ -60,9 +116,6 @@ def build():
             drift.append({"path": p, "old": lo.get(p), "new": ln.get(p)})
 
 
-    causal = json.loads(CAUSAL.read_text())
-    assert causal["verdict"] == "ok", "causal arm did not establish the attribution"
-    assert base.startswith(causal["base_commit"]), "causal base commit does not match merge-base"
     assert causal["numeric_differences"] == 0, "reverted FABRICS did not reproduce the base"
     assert causal["differences"] == 0, "reverted FABRICS left non-numeric differences"
 
