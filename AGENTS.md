@@ -178,7 +178,10 @@ directory only when its basename matches a known scratch pattern, no live proces
 owns it (cwd **or** cmdline), it is not inside a checked-out tree, and it is
 either older than 48h or registered with a pid that is provably gone. Its first
 real run reclaimed 4.67 GiB over 3725 directories. Dry run is the default; add
-`--root <tree>/.lab/tmp` to clean a tree other than your own.
+`--root <tree>/.lab/tmp` to clean a tree other than your own. A `--root` that is a
+checked-out git work tree (or a path inside one outside its `.lab/tmp`) is refused
+(gpu-sim-ists): the default `tmp*` pattern would otherwise delete tracked
+`experiments/*/tmp` files from the checkout.
 
 
 ## Disposable worktrees: under the repo, never `$HOME` (4k2x)
