@@ -172,5 +172,117 @@ class TestSpeed(unittest.TestCase):
         self.assertLess(time.time() - t0, 20.0)
 
 
+class TestInjectedLintFixtures(unittest.TestCase):
+    """gpu-sim-119u: 6.6.3/6.11 are exercised via injected inputs, not git refs."""
+
+    @staticmethod
+    def _signals_663(flags):
+        return {
+            "sig_a": {"discriminates": flags[0], "relative_spread": 0.10},
+            "sig_b": {"discriminates": flags[1], "relative_spread": 0.25},
+            "sig_c": {"discriminates": flags[2], "relative_spread": 0.33},
+        }
+
+    def test_6_6_3_firing_fixture_injected(self):
+        from unittest import mock
+        doc = {"detection": {"signals": self._signals_663([True, True, True])}}
+        calls = []
+
+        def fake_artifact_json(bead, name):
+            calls.append((bead, name))
+            return doc, "inline:experiments/gpu-sim-u2o.6.6.3/metrics.json"
+
+        f = []
+        with mock.patch.object(lint, "artifact_json", fake_artifact_json):
+            lint.check_6_6_3_constant_boolean(
+                f, comments="Every one of the 3 signals carries discriminates: true")
+        self.assertEqual(len(f), 1)
+        self.assertEqual(f[0].bead, "gpu-sim-u2o.6.6.3")
+        self.assertEqual(f[0].artifact_path,
+                         "inline:experiments/gpu-sim-u2o.6.6.3/metrics.json")
+        self.assertIn("'discriminates': True", f[0].artifact_value)
+        self.assertIn("relative_spread ranges 0.100 (sig_a) .. 0.330 (sig_c)",
+                      f[0].artifact_value)
+        self.assertEqual(f[0].comment_value, "3 signals all true")
+        self.assertEqual(calls, [("gpu-sim-u2o.6.6.3", "metrics.json")])
+
+    def test_6_6_3_nonfiring_fixture_varying_boolean(self):
+        from unittest import mock
+        doc = {"detection": {"signals": self._signals_663([True, False, True])}}
+        f = []
+        with mock.patch.object(
+                lint, "artifact_json",
+                lambda bead, name: (doc, "inline:experiments/gpu-sim-u2o.6.6.3/metrics.json")):
+            lint.check_6_6_3_constant_boolean(
+                f, comments="Every one of the 3 signals carries discriminates: true")
+        self.assertEqual(f, [])
+
+    def _run_6_11_injected(self, body, tree_paths):
+        from pathlib import Path
+        import tempfile
+        import types
+        from unittest import mock
+
+        calls = {"artifact_text": [], "subprocess": []}
+
+        def fake_artifact_text(bead, name):
+            calls["artifact_text"].append((bead, name))
+            return (body,
+                    "injected-ref:experiments/gpu-sim-u2o.6.11/tracks_inventory.md")
+
+        class FakeSubprocess:
+            @staticmethod
+            def run(args, **kwargs):
+                calls["subprocess"].append(list(args))
+                stdout = "".join(p + "\n" for p in tree_paths)
+                return types.SimpleNamespace(stdout=stdout, returncode=0)
+
+        with tempfile.TemporaryDirectory() as td:
+            epic = Path(td) / "epic_u2o"
+            epic.mkdir()
+            (epic / "alpha.py").write_text("")
+            (epic / "beta.py").write_text("")
+            with mock.patch.object(lint, "artifact_text", fake_artifact_text), \
+                 mock.patch.object(lint, "subprocess", FakeSubprocess), \
+                 mock.patch.object(lint, "REPO", Path(td)):
+                f = []
+                lint.check_6_11_counts(f, comments="")
+        return f, calls
+
+    def test_6_11_firing_fixture_injected(self):
+        f, calls = self._run_6_11_injected(
+            "rm -f <the 4 paths this branch tracks>\n",
+            ["epic_u2o/a.py", "epic_u2o/b.py", "epic_u2o/c.py"])
+        self.assertEqual(len(f), 1)
+        self.assertEqual(f[0].bead, "gpu-sim-u2o.6.11")
+        self.assertEqual(
+            f[0].artifact_path,
+            "injected-ref:experiments/gpu-sim-u2o.6.11/tracks_inventory.md")
+        self.assertEqual(f[0].artifact_value, "3 paths tracked in injected-ref")
+        self.assertEqual(f[0].comment_value, 4)
+        self.assertIn("2 paths on disk under epic_u2o/", f[0].note)
+        self.assertEqual(calls["artifact_text"],
+                         [("gpu-sim-u2o.6.11", "tracks_inventory.md")])
+        self.assertEqual(calls["subprocess"],
+                         [["git", "ls-tree", "-r", "--name-only", "injected-ref",
+                           "--", "epic_u2o/"]])
+
+    def test_6_11_nonfiring_fixture_agreeing_count(self):
+        f, calls = self._run_6_11_injected(
+            "rm -f <the 3 paths this branch tracks>\n",
+            ["epic_u2o/a.py", "epic_u2o/b.py", "epic_u2o/c.py"])
+        self.assertEqual(f, [])
+        self.assertEqual(len(calls["artifact_text"]), 1)
+        self.assertEqual(len(calls["subprocess"]), 1)
+
+    def test_6_11_nonfiring_fixture_absent_phrase(self):
+        f, calls = self._run_6_11_injected(
+            "no typed removal recipe in this fixture\n",
+            ["epic_u2o/a.py", "epic_u2o/b.py", "epic_u2o/c.py"])
+        self.assertEqual(f, [])
+        self.assertEqual(len(calls["artifact_text"]), 1)
+        self.assertEqual(calls["subprocess"], [])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
