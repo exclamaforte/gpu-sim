@@ -1,0 +1,8 @@
+{
+  "command": ["bash", "run.sh", "--measure"],
+  "gpu": false,
+  "wall_bound_s": 300,
+  "outputs": ["decision_table.json", "ac3_table.json", "metrics.json"],
+  "transcripts": ["output.log"],
+  "note": "CPU-only re-derivation from the committed rows (measured_gemm.jsonl is the GPU job's raw row input; its stored_* columns are provenance-only and are not regenerated here). --measure regenerates the derived tables and record from those bytes."
+}

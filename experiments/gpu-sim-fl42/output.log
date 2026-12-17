@@ -1,0 +1,19 @@
+gpu-sim-fl42: 4r9k admission/thresholds re-derived from kernel_us / within_std_us / size
+
+live contract : nearest_residual(size) = RESIDUAL_US = 1.184 us; LAUNCH_FACTOR = 5.0; compute-bound bar = 5.92 us
+stored column : stored residual_us DELETED from measured_gemm.jsonl and replaced by stored_residual_us_provenance_only, stored_threshold_us_provenance_only, stored_grid_capped_provenance_only, stored_target_usable_provenance_only (provenance only; never read by live admission)
+dead import   : removed the dead import: experiments/gpu-sim-4r9k/gen_ac3.py now calls nearest_residual(row['size']) in new_usable; its old arm reads the legacy stored residual only for the labelled BEFORE comparison
+
+4r9k measured_gemm.jsonl (24 specs):
+  LIVE usable = 20/24; BEFORE (superseded deleted size table): 24/24 usable when admission used the deleted table's stored residual (0.078 us -> 0.39 us bar for the 4 moved cells); kept labelled as the deleted table's output, NOT the live contract
+  old pre-4r9k gate output (stored threshold_us/target_usable provenance): 0/24
+  moved cells (4):
+    build_idx=0 gemm_naive size=262144 block=256 grid=[4, 4, 1] kernel_us=2.9760000000000004 within_std_us=1.9161094224924013 live_threshold_us=5.92 before_threshold_us=0.39 live_usable=False before_usable=True reason=below_threshold
+    build_idx=1 gemm_naive size=262144 block=256 grid=[2, 8, 1] kernel_us=2.704 within_std_us=2.0133738601823707 live_threshold_us=5.92 before_threshold_us=0.39 live_usable=False before_usable=True reason=below_threshold
+    build_idx=2 gemm_naive size=2097152 block=256 grid=[8, 8, 1] kernel_us=4.768 within_std_us=2.062006079027355 live_threshold_us=5.92 before_threshold_us=0.39 live_usable=False before_usable=True reason=below_threshold
+    build_idx=3 gemm_naive size=2097152 block=256 grid=[4, 16, 1] kernel_us=4.255999999999999 within_std_us=2.1689969604863224 live_threshold_us=5.92 before_threshold_us=0.39 live_usable=False before_usable=True reason=below_threshold
+
+AC3 re-derived from the committed rows (old limb = labelled BEFORE):
+  1jf_corpus              rows=807 old_usable=673 live_usable=400 flips=273
+  8zqr_powered            rows=539 old_usable=430 live_usable=289 flips=141
+  8zqr_16kb_strided_read  rows=38 old_rejected=38 new_rejected=38 unchanged=True

@@ -1,0 +1,145 @@
+{
+  "ac3_rederivation": {
+    "1jf_corpus": {
+      "flips": 273,
+      "total": 807,
+      "usable_new": 400,
+      "usable_old": 673
+    },
+    "8zqr_16kb_strided_read": {
+      "new_rejected": 38,
+      "old_rejected": 38,
+      "total": 38,
+      "unchanged_rejected": true
+    },
+    "8zqr_powered": {
+      "flips": 141,
+      "total": 539,
+      "usable_new": 289,
+      "usable_old": 430
+    },
+    "method": "re-derived from the committed rows by this generator; old limb reads the legacy stored residual only as the labelled BEFORE comparison; live limb calls nearest_residual(size)",
+    "table": "experiments/gpu-sim-4r9k/ac3_table.json"
+  },
+  "bead": "gpu-sim-fl42",
+  "gate": "none -- CPU-only re-derivation; no gate run is claimed by this record (the pre-submit gate is requested separately)",
+  "live_contract": {
+    "compute_bound_families": [
+      "gemm_naive",
+      "matmul"
+    ],
+    "compute_bound_threshold_us": 5.92,
+    "dead_import": "removed the dead import: experiments/gpu-sim-4r9k/gen_ac3.py now calls nearest_residual(row['size']) in new_usable; its old arm reads the legacy stored residual only for the labelled BEFORE comparison",
+    "launch_factor": 5.0,
+    "residual_source": "experiments/gpu-sim-8zqr/measure.py:nearest_residual(size) (RESIDUAL_US = 1.184 us)",
+    "residual_us": 1.184,
+    "rule": "compute-bound families: threshold = LAUNCH_FACTOR * nearest_residual(size); otherwise threshold = LAUNCH_FACTOR * max(within_std_us, nearest_residual(size)); usable iff kernel_us > 0 and kernel_us >= threshold and not grid_capped(grid)",
+    "stored_residual_column_status": "stored residual_us DELETED from measured_gemm.jsonl and replaced by stored_residual_us_provenance_only, stored_threshold_us_provenance_only, stored_grid_capped_provenance_only, stored_target_usable_provenance_only (provenance only; never read by live admission)",
+    "tolerance_us": 1e-09
+  },
+  "measured_gemm": {
+    "decision_table": "experiments/gpu-sim-4r9k/decision_table.json",
+    "input": "experiments/gpu-sim-4r9k/measured_gemm.jsonl",
+    "live_ratio": "20/24",
+    "live_usable": 20,
+    "moved_cells": [
+      {
+        "block": 256,
+        "build_idx": 0,
+        "family": "gemm_naive",
+        "grid": [
+          4,
+          4,
+          1
+        ],
+        "kernel_us": 2.9760000000000004,
+        "live_rejection_reason": "below_threshold",
+        "live_residual_us": 1.184,
+        "live_usable": false,
+        "size": 262144,
+        "stored_residual_us_provenance_only": 0.078,
+        "superseded_usable": true,
+        "threshold_live_us": 5.92,
+        "threshold_superseded_deleted_table_us": 0.39,
+        "why": "kernel_us 2.9760000000000004 us is below the live threshold LAUNCH_FACTOR*nearest_residual(size) = 5.92 us; the superseded deleted size table's stored residual 0.078 us gave a 0.39 us bar, which this row cleared",
+        "within_std_us": 1.9161094224924013
+      },
+      {
+        "block": 256,
+        "build_idx": 1,
+        "family": "gemm_naive",
+        "grid": [
+          2,
+          8,
+          1
+        ],
+        "kernel_us": 2.704,
+        "live_rejection_reason": "below_threshold",
+        "live_residual_us": 1.184,
+        "live_usable": false,
+        "size": 262144,
+        "stored_residual_us_provenance_only": 0.078,
+        "superseded_usable": true,
+        "threshold_live_us": 5.92,
+        "threshold_superseded_deleted_table_us": 0.39,
+        "why": "kernel_us 2.704 us is below the live threshold LAUNCH_FACTOR*nearest_residual(size) = 5.92 us; the superseded deleted size table's stored residual 0.078 us gave a 0.39 us bar, which this row cleared",
+        "within_std_us": 2.0133738601823707
+      },
+      {
+        "block": 256,
+        "build_idx": 2,
+        "family": "gemm_naive",
+        "grid": [
+          8,
+          8,
+          1
+        ],
+        "kernel_us": 4.768,
+        "live_rejection_reason": "below_threshold",
+        "live_residual_us": 1.184,
+        "live_usable": false,
+        "size": 2097152,
+        "stored_residual_us_provenance_only": 0.078,
+        "superseded_usable": true,
+        "threshold_live_us": 5.92,
+        "threshold_superseded_deleted_table_us": 0.39,
+        "why": "kernel_us 4.768 us is below the live threshold LAUNCH_FACTOR*nearest_residual(size) = 5.92 us; the superseded deleted size table's stored residual 0.078 us gave a 0.39 us bar, which this row cleared",
+        "within_std_us": 2.062006079027355
+      },
+      {
+        "block": 256,
+        "build_idx": 3,
+        "family": "gemm_naive",
+        "grid": [
+          4,
+          16,
+          1
+        ],
+        "kernel_us": 4.255999999999999,
+        "live_rejection_reason": "below_threshold",
+        "live_residual_us": 1.184,
+        "live_usable": false,
+        "size": 2097152,
+        "stored_residual_us_provenance_only": 0.078,
+        "superseded_usable": true,
+        "threshold_live_us": 5.92,
+        "threshold_superseded_deleted_table_us": 0.39,
+        "why": "kernel_us 4.255999999999999 us is below the live threshold LAUNCH_FACTOR*nearest_residual(size) = 5.92 us; the superseded deleted size table's stored residual 0.078 us gave a 0.39 us bar, which this row cleared",
+        "within_std_us": 2.1689969604863224
+      }
+    ],
+    "moved_count": 4,
+    "n_specs": 24,
+    "old_gate_label": "old pre-4r9k gate output (stored threshold_us/target_usable provenance): 0/24",
+    "old_gate_usable": 0,
+    "superseded_deleted_table_label": "BEFORE (superseded deleted size table): 24/24 usable when admission used the deleted table's stored residual (0.078 us -> 0.39 us bar for the 4 moved cells); kept labelled as the deleted table's output, NOT the live contract",
+    "superseded_deleted_table_ratio": "24/24",
+    "superseded_deleted_table_usable": 24,
+    "thresholds_rederived_with_tolerance_us": 1e-09
+  },
+  "reproduce": {
+    "measure": "bash experiments/gpu-sim-fl42/run.sh --measure",
+    "verify": "bash experiments/gpu-sim-fl42/run.sh --verify"
+  },
+  "what": "4r9k admission/thresholds re-derived from kernel_us / within_std_us / size; the stored residual_us column is provenance-only, and the superseded 24/24 is labelled as the deleted size table's BEFORE output"
+}

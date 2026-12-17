@@ -175,8 +175,9 @@ them would be the counts-must-name-their-unit defect in its purest form.
 | `experiments/gpu-sim-8zqr/parse_powered.py` | own private table | 5 | 2 | rows, n=539 | 430 | 289 | 141 |
 | `experiments/gpu-sim-bk9/compute_metrics.py` | own private table | 3 | 0 | cells, n=25 | 8 | 4 | 4 |
 | `experiments/gpu-sim-nlgf/measure_power.py` | own private table | 6 | 2 | rows, n=168 | 39 | 33 | 6 |
-| `experiments/gpu-sim-4r9k/gen_ac3.py` | imports measure.py | 3 | 0 | gate_decision calls, n=24 | 24 | 20 | 4 |
-| `experiments/gpu-sim-4r9k/run.sh` | imports measure.py | 1 | 0 | gate_decision calls, n=24 | 24 | 20 | 4 |
+| `experiments/gpu-sim-4r9k/gen_ac3.py` | imports measure.py (live nearest_residual) | 6 | 3 | gate_decision calls, n=24 | 20 | 20 | 0 |
+| `experiments/gpu-sim-4r9k/run.sh` | imports measure.py | 8 | 2 | gate_decision calls, n=24 | 20 | 20 | 0 |
+| `experiments/gpu-sim-4r9k/gen_decision_table.py` | imports measure.py (live nearest_residual) | 14 | 6 | gate_decision calls, n=24 | 20 | 20 | 0 |
 | `experiments/gpu-sim-21no/gen_metrics.py` | probes measure.py for robust_sigma_us only | 3 | 0 | - | - | - | - |
 | `experiments/gpu-sim-u5r4/analyze.py (measured_rows.jsonl)` | reads row['residual_us'] | 1 | 0 | rows, n=80 | 23 | 0 | 23 |
 | `experiments/gpu-sim-u5r4/analyze.py (measured_rows_sizescale.jsonl)` | reads row['residual_us'] | 1 | 0 | rows, n=56 | 43 | 16 | 27 |
@@ -210,6 +211,13 @@ Five files reference measure.py: the four `u2o.6.*` files score `0` residual lin
 module's other helpers), and `experiments/gpu-sim-4r9k/gen_ac3.py` imports `nearest_residual` at
 line 12 and never calls it -- `0` call sites, and its threshold functions read the STORED
 `residual_us` column. So no artifact outside this bead changes its numbers.
+
+**Update after gpu-sim-fl42:** `gpu-sim-fl42` has now fixed `4r9k`: `gen_ac3.py`'s dead import is gone
+(`new_usable` calls `nearest_residual(size)`), a new `gen_decision_table.py` re-derives every live
+threshold/admission, and `measured_gemm.jsonl` carries no stored `residual_us` (the old columns are
+labelled `*_provenance_only`). The 4r9k entries in `consumers.json` / `metrics.json` were regenerated
+(`scan_consumers.py --write`, `run.sh --measure`): live 20/24, re-derived at 1.184 = 20, zero flips;
+the superseded deleted-table 24/24 remains labelled BEFORE in `experiments/gpu-sim-fl42/`.
 
 **Counts corrected twice, both times against the grease of a filename grep.** The PI's first count was
 "nine importers and five private copies", its correction was "three private copies" (1jf,

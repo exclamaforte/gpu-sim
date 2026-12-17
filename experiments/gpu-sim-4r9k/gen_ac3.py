@@ -1,43 +1,68 @@
 #!/usr/bin/env python3
-"""Regenerate AC3 numbers (gate re-run verdicts) from on-disk rows and
-deep-compare against the committed ac3_table.json. Exits nonzero on mismatch."""
-import json, sys
+"""gpu-sim-fl42: AC3 rerun comparisons re-derived from committed rows under the LIVE contract.
+
+BEFORE (`old_usable`) is the old gate with the legacy stored residual column (provenance only:
+the superseded deleted size table).  AFTER (`new_usable`) re-derives the residual from the row's
+size through the live contract, measure.nearest_residual(size) (RESIDUAL_US = 1.184 us), and
+computes the family-aware threshold from kernel_us / within_std_us / size.  No live threshold
+or admission reads a stored residual_us column.
+"""
+import argparse
+import json
+import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from scripts.grid_limits import grid_capped
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
+sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "experiments" / "gpu-sim-8zqr"))
-from measure import nearest_residual
+from scripts.grid_limits import grid_capped  # noqa: E402
+from measure import LAUNCH_FACTOR, nearest_residual  # noqa: E402
 
 STAGEC = REPO / "experiments" / "gpu-sim-8zqr" / "measured_stageC.jsonl"
 POWERED = REPO / "experiments" / "gpu-sim-8zqr" / "powered_rows.jsonl"
 JF = REPO / "experiments" / "gpu-sim-1jf" / "metrics.json"
 COMMITTED = HERE / "ac3_table.json"
 SCRATCH = REPO / ".lab" / "tmp" / "ac3_table.recomputed.json"
+COMPUTE_BOUND_FAMILIES = ("gemm_naive", "matmul")
+
+
+def _gc(row):
+    if "grid" in row:
+        return bool(grid_capped(row["grid"]))
+    return bool(row.get("grid_capped"))
+
+
+def _threshold(within, residual, compute_bound):
+    if compute_bound and residual > 0:
+        return LAUNCH_FACTOR * residual
+    return LAUNCH_FACTOR * max(within, residual) if (within > 0 or residual > 0) else 0.0
 
 
 def old_usable(row):
-    kernel_us = row["kernel_us"]
+    """BEFORE (superseded): old gate using the row's stored legacy residual (provenance only)."""
+    kernel_us = row.get("kernel_us_total", row["kernel_us"])
     within = row["within_std_us"]
-    residual = row["residual_us"]
-    threshold = 5 * max(within, residual) if (within > 0 or residual > 0) else 0.0
-    gc = bool(row["grid_capped"])
-    return (kernel_us >= threshold) and (not gc) and (kernel_us > 0)
+    residual = row["residual_us"]  # legacy stored column on these committed records; BEFORE only
+    threshold = _threshold(within, residual, False)
+    return (kernel_us >= threshold) and (not _gc(row)) and (kernel_us > 0)
 
 
 def new_usable(row, family):
-    kernel_us = row["kernel_us"]
+    """AFTER (live contract): residual re-derived from size via measure.nearest_residual(size)."""
+    kernel_us = row.get("kernel_us_total", row["kernel_us"])
     within = row["within_std_us"]
-    residual = row["residual_us"]
-    compute_bound = (family in ("gemm_naive", "matmul"))
-    if compute_bound and residual > 0:
-        threshold = 5 * residual
-    else:
-        threshold = 5 * max(within, residual) if (within > 0 or residual > 0) else 0.0
-    gc = bool(grid_capped(row["grid"])) if "grid" in row else bool(row["grid_capped"])
-    return (kernel_us >= threshold) and (not gc) and (kernel_us > 0)
+    residual = nearest_residual(row["size"])
+    threshold = _threshold(within, residual, family in COMPUTE_BOUND_FAMILIES)
+    return (kernel_us >= threshold) and (not _gc(row)) and (kernel_us > 0)
+
+
+def _count_flips(rows):
+    old = sum(1 for r in rows if old_usable(r))
+    new = sum(1 for r in rows if new_usable(r, r.get("family", "")))
+    flips = sum(1 for r in rows
+                if old_usable(r) != new_usable(r, r.get("family", "")))
+    return old, new, flips
 
 
 def build():
@@ -48,18 +73,14 @@ def build():
     kb16_new_rejected = sum(1 for r in kb16 if not new_usable(r, r.get("family", "")))
     kb16_total = len(kb16)
 
-    # 8zqr powered: usable unchanged count
+    # 8zqr powered: usable count under old stored residual vs live contract
     powered = [json.loads(l) for l in POWERED.read_text().splitlines() if l.strip()]
-    unchanged = sum(1 for r in powered if old_usable(r) == new_usable(r, r.get("family", "")))
+    powered_old, powered_new, powered_flips = _count_flips(powered)
     powered_total = len(powered)
-    powered_usable_old = sum(1 for r in powered if old_usable(r))
-    powered_usable_new = sum(1 for r in powered if new_usable(r, r.get("family", "")))
 
     # 1jf corpus: 807 rows in experiments/gpu-sim-1jf/metrics.json
     jf_rows = json.loads(JF.read_text())["rows"]
-    jf_old_usable = sum(1 for r in jf_rows if old_usable(r))
-    jf_new_usable = sum(1 for r in jf_rows if new_usable(r, r.get("family", "")))
-    jf_flips = sum(1 for r in jf_rows if old_usable(r) != new_usable(r, r.get("family", "")))
+    jf_old, jf_new, jf_flips = _count_flips(jf_rows)
     jf_total = len(jf_rows)
 
     table = {
@@ -71,14 +92,14 @@ def build():
         },
         "8zqr_powered": {
             "total": powered_total,
-            "usable_old": powered_usable_old,
-            "usable_new": powered_usable_new,
-            "flips": powered_total - unchanged,
+            "usable_old": powered_old,
+            "usable_new": powered_new,
+            "flips": powered_flips,
         },
         "1jf_corpus": {
             "total": jf_total,
-            "usable_old": jf_old_usable,
-            "usable_new": jf_new_usable,
+            "usable_old": jf_old,
+            "usable_new": jf_new,
             "flips": jf_flips,
         },
     }
@@ -86,9 +107,18 @@ def build():
 
 
 def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--write", action="store_true",
+                    help="write ac3_table.json from the tree instead of checking it")
+    args = ap.parse_args()
     table = build()
     SCRATCH.parent.mkdir(parents=True, exist_ok=True)
-    SCRATCH.write_text(json.dumps(table, indent=2) + "\n")
+    fresh = json.dumps(table, indent=2) + "\n"
+    SCRATCH.write_text(fresh)
+    if args.write:
+        COMMITTED.write_text(fresh)
+        print("wrote %s" % COMMITTED)
+        return
     committed = json.loads(COMMITTED.read_text())
     if table != committed:
         # find first diff
@@ -121,7 +151,14 @@ def main():
             path, av, bv = r
             print(f"MISMATCH at {path}: recomputed={av!r} committed={bv!r}")
             sys.exit(1)
-    print(f"OK: AC3 table recomputes identically")
+    print("OK: AC3 table recomputes identically "
+          "(1jf live %d/%d vs old %d; powered live %d/%d vs old %d; 16kb %d/%d rejected)"
+          % (table["1jf_corpus"]["usable_new"], table["1jf_corpus"]["total"],
+             table["1jf_corpus"]["usable_old"],
+             table["8zqr_powered"]["usable_new"], table["8zqr_powered"]["total"],
+             table["8zqr_powered"]["usable_old"],
+             table["8zqr_16kb_strided_read"]["new_rejected"],
+             table["8zqr_16kb_strided_read"]["total"]))
 
 
 if __name__ == "__main__":
