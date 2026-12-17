@@ -69,11 +69,16 @@ usage() {
 # second one.
 #
 # BOTH numbers are printed on every refusal, because the remedies differ: data
-# means "use a project-local dir, not /tmp"; metadata means user-space reclaim is
-# measurably insufficient (gpu-sim-z8ux) and the fix needs root (balance/usage).
+# means "use a project-local dir, not /tmp"; metadata means the btrfs metadata
+# profile cannot absorb this run's writes.  On a metadata refusal the preflight
+# prints the checker's full output, including its remedy list: steps 1-4 are
+# user-space reclamation and only the final sudo balance step requires root
+# (gpu-sim-ebmg).  An unreadable btrfs metadata profile is refused (fail closed)
+# instead of being mapped to OK; non-btrfs remains metadata N/A -> OK.
 gpu_run_preflight() {
     local dir="${1:-.}"
     local avail_kb headroom hout hline hrc data_ok=1 meta_ok=1
+    local meta_kind=ok first_detail detail_line
     avail_kb=$(df -kP "$dir" 2>/dev/null | awk 'NR==2{print $4}')
     # Fail closed on an unreadable/unknown df reading too: "could not measure"
     # is not evidence of 1 GiB of free data.
@@ -84,12 +89,16 @@ gpu_run_preflight() {
     # preflight that cannot be RUN is not a full filesystem, so that case is
     # named separately below).
     headroom="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/check_fs_headroom.py"
-    hout=$(python3 "$headroom" --path "$dir" 2>&1)
+    hout=$(python3 "$headroom" --path "$dir" --require-readable-metadata 2>&1)
     hrc=$?
     hline=$(printf '%s\n' "$hout" | head -n 1)
     [ -n "$hline" ] || hline="(no output from check_fs_headroom.py)"
     if [ "$hrc" -eq 1 ]; then
         meta_ok=0
+        meta_kind=headroom
+    elif [ "$hrc" -eq 3 ]; then
+        meta_ok=0
+        meta_kind=unreadable
     elif [ "$hrc" -ne 0 ]; then
         echo "gpu_run: refusing to start: the btrfs metadata preflight could not run ($headroom exited $hrc from $(pwd)); a preflight that cannot run is not headroom." >&2
         echo "  data profile    : avail=${avail_kb:-unknown} KiB (floor 1048576 KiB) -> $([ "$data_ok" -eq 1 ] && echo ok || echo TRIPPED)" >&2
@@ -104,7 +113,19 @@ gpu_run_preflight() {
             echo "gpu_run: the DATA profile tripped: free space in $dir is below 1 GiB (or df could not report an available KiB count). Use a project-local dir, not /tmp." >&2
         fi
         if [ "$meta_ok" -eq 0 ]; then
-            echo "gpu_run: the METADATA profile tripped: the btrfs metadata block group cannot absorb this run's writes (df's data number is not authoritative on btrfs, gpu-sim-cywp/gpu-sim-lx7h). The remedy is the checker's REMEDY text (needs root), not more data-space cleanup." >&2
+            if [ "$meta_kind" = "unreadable" ]; then
+                echo "gpu_run: the METADATA profile tripped: btrfs metadata usage at $dir is unreadable (gpu-sim-ebmg), so unreadable metadata is not evidence of headroom; this preflight fails closed. This is a measurement failure, not a data-space shortage; see the metadata detail above." >&2
+            else
+                echo "gpu_run: the METADATA profile tripped: the btrfs metadata block group cannot absorb this run's writes (df's data number is not authoritative on btrfs, gpu-sim-cywp/gpu-sim-lx7h). The checker's remedy is printed below: steps 1-4 are user-space reclamation; only step 5 (sudo btrfs balance) requires root, not more data-space cleanup." >&2
+            fi
+            first_detail=1
+            while IFS= read -r detail_line; do
+                if [ "$first_detail" -eq 1 ]; then
+                    first_detail=0
+                    continue
+                fi
+                echo "  metadata detail : $detail_line" >&2
+            done <<< "$hout"
         fi
         exit 2
     fi
