@@ -1,0 +1,11 @@
+{
+  "name": "vpyz_dmabuf_probe_evidence",
+  "beads": [
+    "gpu-sim-vpyz"
+  ],
+  "state": "passing",
+  "test": "tests/test_vpyz_dmabuf_probe_evidence.py::TestProbeOnlyArtifact::test_artifact_reports_own_probe_and_quotes_call_time_values",
+  "bound_calls": 1,
+  "mutation": "vpyz_driver_export_claim",
+  "verification": "mutation_plant"
+}

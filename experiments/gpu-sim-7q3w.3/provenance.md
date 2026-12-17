@@ -78,6 +78,13 @@ Exported and also appended as JSON to `$FAKEIB_COUNTERS_FILE` at exit:
 `remote_access_errors`, `cq_full_drops`. The acceptance's "dmabuf counter
 non-zero" item is the first of these; `abi_probe` already asserts it.
 
+`gpu-sim-vpyz` extends the same counters JSON with call-time evidence for the
+`ibv_reg_dmabuf_mr` call: `dmabuf_probe_calls` counts the `fd < 0` calls (NCCL's
+capability probe), `dmabuf_last_fd` is the last fd argument passed, and
+`dmabuf_last_errno` is the errno the shim recorded for that call (`EBADF` = 9 for
+the `fd = -1` probe; 0 on success).  `gpu_arm.sh` quotes these recorded values
+instead of turning its own invalid probe input into a claim about the driver.
+
 Measured now: the shim loads by SONAME like NCCL loads it; the 38-name dlsym
 surface is complete; the QP state machine accepts RESET→INIT→RTR→RTS and refuses
 RTS→INIT; one posted WR gives exactly one completion with the right `wr_id`,
@@ -219,9 +226,28 @@ than guessed:
   starts a transfer.  `NCCL_RMA_DISABLE=1` (default here) skips the subsystem;
   `=0` is the knob for whoever gives the simulator real kernels.  The assertion
   stays red in `gpu_arm.sh` on purpose.
-* **Arm (c), the dmabuf counter.** The real driver cannot export a dma-buf for
-  memory the fake runtime allocated, so NCCL never has a real fd.  The counter
-  now counts only real registrations (fd >= 0; NCCL's capability probe uses
-  fd = -1), and the arm asserts it stays **0** with exactly that explanation.
+* **Arm (c), the dmabuf probe.** What the arm reaches is NCCL's capability probe:
+  it calls `ibv_reg_dmabuf_mr` with its own deliberately invalid fd (`-1`), which
+  is not a driver export request.  The shim records the call-time evidence --
+  `dmabuf_last_fd=-1`, `dmabuf_last_errno=9` (EBADF), `dmabuf_probe_calls=1`,
+  `dmabuf_attempts=1`, `dmabuf_registrations=0` -- and the arm quotes those
+  recorded values as **PROBE ONLY**.  The driver was not asked to export a
+  dma-buf and this arm makes no claim about whether it can.  A real registration
+  (`fd >= 0`) would move `dmabuf_registrations` and turn the second predicate red.
 
 ## 10. Reproduce
+
+* **CPU-only transcript (gpu-sim-vpyz).** `python3 experiments/gpu-sim-7q3w.3/capture_output.py`
+  actually runs `run.sh` then `gpu_arm.sh` and writes `output.log`; it redacts only
+  volatile tokens (repo prefix, pids/tids, timestamps, pointers, sockets, timings, CPU
+  cores, build/run ids) and keeps the host PCI bridge paths as evidence.  Running
+  `capture_output.py --check` again verifies the bytes are identical to a fresh run.
+  gpu_arm's NCCL wrapper asks the real driver only for `cuDriverGetVersion` while both
+  ranks use the fake CUDA layer; it does no device work, so it runs directly (not the
+  GPU queue), and `CUDA_VISIBLE_DEVICES=` must not hide the only GPU or NCCL stops
+  before the IB transport selection this arm measures.
+* **Records (gpu-sim-vpyz).** `python3 experiments/gpu-sim-7q3w.3/gen_metrics.py --write`
+  (declared in `measure.json`) regenerates `metrics.json` and `job.json` from the
+  committed `output.log` transcript and current source hashes, deterministically and
+  without a device; it refuses to write if the old misleading driver-export claim or
+  missing call-time probe values are present.
