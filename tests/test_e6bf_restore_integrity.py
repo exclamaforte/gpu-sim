@@ -357,3 +357,21 @@ def test_outstanding_plant_clears_stale_record_when_file_matches_preplant(tmp_pa
     state_path = root / ".lab" / "tmp" / "appendonly-plant-state.json"
     state = json.loads(state_path.read_text())
     assert state["active"] is False, state
+
+
+def test_a_fresh_walk_does_not_inherit_a_prior_walks_abort(tmp_path):
+    """Regression for the e6bf gate failure: an aborted walk's global flag made
+    a later temp-tree walk return [] and hide a malformed row (observed when
+    test_xggi_ledger_metadata_shard ran after this file in the full suite)."""
+    cao._RESTORE_STATE["abort"] = "previous_row"
+    td = tmp_path / "fresh"
+    d = td / "tests" / "fs2y_ledger.d"
+    d.mkdir(parents=True)
+    (d / "broken.json").write_text(json.dumps(
+        {"name": "broken", "state": "passing"}))
+    os.symlink(ROOT / "scripts", td / "scripts")
+    try:
+        errors = cao.check_ledger_test_ids(str(td), only_rows=["no_such_row"])
+    finally:
+        _reset_checker_state()
+    assert any("ledger row 'broken': missing 'test' field" in e for e in errors), errors

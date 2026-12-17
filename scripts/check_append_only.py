@@ -1056,6 +1056,11 @@ def check_ledger_test_ids(root, only_rows=None, resolve_only=False):
 
     """Resolve every ledger row's test node; fail closed on resolution errors,
     missing registry, unregistered mutation, self-reference, or vacuous test."""
+    # gpu-sim-e6bf: this walk owns its abort flag. A prior walk in the same
+    # interpreter (another test, or a retry after a restore failure) must never
+    # suppress validation of a fresh tree -- the rows below still have to fail
+    # closed on their own.
+    _RESTORE_STATE["abort"] = None
     ddir = os.path.join(root, "tests", "fs2y_ledger.d")
     ledger_path = os.path.join(root, "tests", "fs2y_ledger.json")
     if not os.path.isdir(ddir) and not os.path.exists(ledger_path):
