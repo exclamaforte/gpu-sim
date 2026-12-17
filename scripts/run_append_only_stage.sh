@@ -254,6 +254,7 @@ for w in "${tmpwts[@]}"; do
   # jobs THIS shard submitted are proved terminal.
   reg="${jobregs[$((i - 1))]:-}"
   ( cd "$w" && GPU_RUN_JOB_REGISTRY="$reg" \
+      APPENDONLY_SHARD="$i/$shards" \
       python3 scripts/check_append_only.py --force --rows "$subset" ) \
       >"${outfiles[$((i - 1))]}" 2>&1 &
   pids+=($!)
@@ -308,6 +309,7 @@ if [ -n "$timeouts" ]; then
   # The re-run happens in shard 1's tree, so it reports into shard 1's registry: a job it
   # submits is then settled by that tree's teardown like any other (gpu-sim-s11n).
   ( cd "${tmpwts[0]}" && GPU_RUN_JOB_REGISTRY="${jobregs[0]:-}" \
+      APPENDONLY_SHARD="retry/$shards" \
       python3 scripts/check_append_only.py --force --rows "$timeouts" ) || rrc=$?
   if [ "$rrc" -ne 0 ]; then
     rc=1

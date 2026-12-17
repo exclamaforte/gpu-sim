@@ -1,0 +1,11 @@
+{
+  "name": "e6bf_restore_integrity",
+  "beads": [
+    "gpu-sim-e6bf"
+  ],
+  "state": "passing",
+  "test": "tests/test_e6bf_restore_integrity.py::test_a_corrupted_restore_is_detected_and_reported_as_restore_failure",
+  "bound_calls": 1,
+  "mutation": "e6bf_restore_check_disabled",
+  "verification": "mutation_plant"
+}

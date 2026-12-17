@@ -60,6 +60,10 @@ def _mini_repo(td, delete_key=False, row_nodes=()):
     # exactly how the gate saw it: three arms red on the BRANCH side against two on main.
     (repo / "scripts" / "shm_names.py").write_text(
         (ROOT / "scripts" / "shm_names.py").read_text())
+    # gpu-sim-e6bf: the checker imports restore_guard from scripts/, so it must sit
+    # beside the copy too (same dependency-boundary fixture shape).
+    (repo / "scripts" / "append_only_restore.py").write_text(
+        (ROOT / "scripts" / "append_only_restore.py").read_text())
     # One real registry mutation, so a fixture row's mutation field resolves.
     for fn in ("append_only_guard.py", "append_only_guard.json"):
         (repo / "scripts" / "fs2y_mutations.d" / fn).write_text(

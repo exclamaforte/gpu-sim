@@ -23,6 +23,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # ---- p4dw: mutation restore safety net ------------------------------
 _APPLIED_MUTATIONS = []  # list of (backup_text, mutated_path)
+_LAST_RESTORE = None
+_RESTORE_STATE = {"abort": None}  # gpu-sim-e6bf: row whose restore failed in this walk
 
 # gpu-sim-p3cu: signals that mean "the machine took the child away", never "the test said no".
 # SIGBUS/SIGKILL/SIGTERM/SIGXCPU are the OS, the OOM killer and the cgroup; SIGSEGV and SIGABRT are
@@ -146,6 +148,10 @@ def _mutation_length_note(backup, path):
 
 
 def _restore_one(backup, path):
+    global _LAST_RESTORE
+    _LAST_RESTORE = None
+    before_present = backup is not None
+    before_sha = restore_guard.backup_sha256(backup)
     if path is None:
         return
     bytecode_cache._invalidate_bytecode(path)
@@ -160,6 +166,13 @@ def _restore_one(backup, path):
                 f.write(backup)
     except (OSError, IOError) as e:
         print(f"RESTORE FAILED: {path}: {e}", file=sys.stderr)
+    _LAST_RESTORE = restore_guard.verify_restore(path, before_sha, before_present)
+    if not _LAST_RESTORE.get("ok"):
+        print("RESTORE FAILED: %s: sha256 before=%s after=%s (not byte-identical)"
+              % (path, before_sha if before_present else "<absent>",
+                 _LAST_RESTORE.get("after_sha256") or "<absent>"),
+              file=sys.stderr)
+    return _LAST_RESTORE
 
 
 def _kill_active_children():
@@ -359,6 +372,7 @@ import ledger_rows  # noqa: E402  (gpu-sim-m3q6: the one definition of "what the
 import bytecode_cache  # noqa: E402  (gpu-sim-96uk: cache helpers in their own module, so a plant
 #                                       can target THEM while the bound arm observes this
 #                                       file's restore path -- the dependency boundary)
+import append_only_restore as restore_guard  # noqa: E402  (gpu-sim-e6bf: per-row SHA-256 restore audit + plant lock)
 
 LEDGER_DIR = os.path.join(ROOT, "tests", "fs2y_ledger.d")
 LEDGER_JSON = os.path.join(ROOT, "tests", "fs2y_ledger.json")
@@ -1074,6 +1088,17 @@ def check_ledger_test_ids(root, only_rows=None, resolve_only=False):
     errors = []
     seen = set()
     for entry in entries:
+        if _RESTORE_STATE["abort"]:
+            break
+        _leftover = restore_guard.outstanding_plant(root)
+        if _leftover is not None:
+            errors.append(
+                f"ledger row {entry.get('name', '?')!r}: leftover plant from row "
+                f"{_leftover.get('row')!r} is still outstanding -- refusing to run an "
+                f"unrelated row on a mutated tree ({restore_guard.state_summary(_leftover)}); "
+                f"repair that row's restore integrity before walking on (gpu-sim-e6bf)")
+            _RESTORE_STATE["abort"] = _leftover.get("row") or "<unknown>"
+            break
         name = entry.get("name", "?")
         node = entry.get("test")
         state = entry.get("state", "passing")
@@ -1213,10 +1238,21 @@ def check_ledger_test_ids(root, only_rows=None, resolve_only=False):
             # raise, or mutate more than the single path it returns, and either
             # way a leaked change poisons every later row (gpu-sim-3v6d.3).
             pre_dirty = _dirty_paths(root)
+            _plant_lock = restore_guard.acquire_tree_lock(
+                root, row=name, shard=os.environ.get("APPENDONLY_SHARD", "?"))
+            _plant_record = None
+            _restore_result = None
+            _restore_note = ""
+            _restore_failed = False
+            restore_guard.mark_applying(
+                root, name, os.environ.get("APPENDONLY_SHARD", "?"), mutation)
             backup = mutated_path = None
             try:
                 backup, mutated_path = apply_fn(root)
                 _APPLIED_MUTATIONS.append((backup, mutated_path))
+                _plant_record = restore_guard.record_plant(
+                    root, name, os.environ.get("APPENDONLY_SHARD", "?"), mutation,
+                    backup, mutated_path)
                 # gpu-sim-96uk: say the mutation's byte length OUT LOUD. A same-length
                 # mutation is the one shape whose stale .pyc can serve MUTATED code to the
                 # restored run, so it must be visible in the row output rather than lucky.
@@ -1331,11 +1367,24 @@ def check_ledger_test_ids(root, only_rows=None, resolve_only=False):
                 continue
             finally:
                 _restore_one(backup, mutated_path)
+                _restore_result = _LAST_RESTORE
+                _finish_restore = restore_guard.finish_restore(
+                    root, name, os.environ.get("APPENDONLY_SHARD", "?"), mutation,
+                    mutated_path, _restore_result, _plant_record)
+                if _finish_restore is not None:
+                    _restore_note = _finish_restore.get("summary") or ""
+                    if not _finish_restore.get("ok"):
+                        errors.append(_finish_restore.get("message") or
+                                      f"ledger row {name!r}: restore integrity failure")
+                        _RESTORE_STATE["abort"] = name
+                        _restore_failed = True
                 _APPLIED_MUTATIONS[:] = [m for m in _APPLIED_MUTATIONS if m[1] != mutated_path]
                 # Anything ELSE this row made dirty is residue: restore it.
                 # Only paths clean before the row are touched, so pre-existing
                 # uncommitted work is never destroyed.
                 for _p in sorted(_dirty_paths(root) - pre_dirty):
+                    if restore_guard.is_audit_path(root, _p):
+                        continue
                     rc_ = subprocess.run(["git", "-C", str(root), "checkout", "--", _p],
                                          capture_output=True, text=True)
                     if rc_.returncode != 0:
@@ -1347,8 +1396,20 @@ def check_ledger_test_ids(root, only_rows=None, resolve_only=False):
                                 os.remove(_fp)
                             except OSError:
                                 pass
+                _residue = sorted(
+                    _p for _p in (_dirty_paths(root) - pre_dirty)
+                    if not restore_guard.is_audit_path(root, _p))
+                if _residue:
+                    errors.append(
+                        f"ledger row {name!r}: restore integrity failure: residue "
+                        f"left after restore: {_residue} (gpu-sim-e6bf)")
+                    _RESTORE_STATE["abort"] = name
+                    _restore_failed = True
                 # rebuild if a compiled source was restored (C-source mutations)
                 subprocess.run(["make"], cwd=root, capture_output=True, text=True, timeout=300)
+                restore_guard.release_tree_lock(_plant_lock)
+            if _restore_failed:
+                continue
             rrest = _run_pytest(
                 [sys.executable, "-m", "pytest", "-q", target],
                 root, ROW_TIMEOUTS.get(name, COLLECT_ONLY_TIMEOUT), _child_env())
@@ -1404,7 +1465,9 @@ def check_ledger_test_ids(root, only_rows=None, resolve_only=False):
                           f"retry's verdict is used", flush=True)
                 rrest = rretry
             if rrest.returncode != 0:
-                errors.append(f"ledger row {name!r}: restored target did not pass (rc={rrest.returncode})")
+                errors.append(
+                    f"ledger row {name!r}: restored target did not pass (rc={rrest.returncode}); "
+                    f"restore was byte-identical ({_restore_note})")
                 continue
             if mdiff:
                 print(f"  plant {name} ({mutation}) bit; replaced span:\n{mdiff}", flush=True)
@@ -1583,6 +1646,25 @@ def _run_pytest(cmd, root, timeout, env):
     finally:
         _ACTIVE_PGROUPS.discard(proc.pid)
     return subprocess.CompletedProcess(cmd, proc.returncode, out, "")
+
+
+_run_pytest_body = _run_pytest
+
+
+def _run_pytest(cmd, root, timeout, env):
+    """Serialise every test child (including whole-tree subprocess rows) against plants.
+
+    gpu-sim-e6bf: the mutated run already executes while the row's plant lock is held;
+    this wrapper makes positive/post-restore/collect runs acquire that same per-tree
+    lock too, so a row running a whole-tree `pytest --collect-only` can never observe
+    another row's outstanding plant even if two walkers share a checkout.
+    """
+    _token = restore_guard.acquire_tree_lock(
+        root, row="<test-run>", shard=os.environ.get("APPENDONLY_SHARD", "?"))
+    try:
+        return _run_pytest_body(cmd, root, timeout, env)
+    finally:
+        restore_guard.release_tree_lock(_token)
 
 def main():
     ap = argparse.ArgumentParser()
