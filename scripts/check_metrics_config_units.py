@@ -305,39 +305,89 @@ def _repo_relative(path):
         return None
 
 
-def _supermajority_exception(metrics_path, where, field, declared, source_name,
-                             source_sha, computed):
+def _declared_matches(declared, expected):
+    if isinstance(declared, bool) or isinstance(expected, bool):
+        return False
+    return (isinstance(declared, (int, float))
+            and isinstance(expected, (int, float))
+            and declared == expected)
+
+
+def _matching_exception_entries(metrics_path, where):
     rel = _repo_relative(metrics_path)
     if rel is None:
+        return []
+    return [entry for entry in SUPERMAJORITY_EXCEPTIONS
+            if rel == entry["metrics"] and where == entry["record"]]
+
+
+def _qaiu_evidence_error(entry):
+    ev = entry["qaiu_evidence"]
+    qp = REPO_ROOT / ev["path"]
+    if _sha256(qp) != ev["sha256"]:
+        return (f"qaiu evidence {ev['path']} sha256 mismatch "
+                f"(pinned {ev['sha256']})")
+    try:
+        qdata = json.loads(qp.read_text())
+    except (OSError, ValueError) as exc:
+        return f"qaiu evidence {ev['path']} unreadable: {exc}"
+    corrected = qdata.get("corrected_over_configs", {})
+    if not isinstance(corrected, dict) or not _declared_matches(
+            corrected.get("n_units"), ev["corrected_n_units"]):
+        return (f"qaiu {ev['path']} corrected_over_configs.n_units="
+                f"{corrected.get('n_units')!r} != pinned "
+                f"{ev['corrected_n_units']!r}")
+    return None
+
+
+def _exception_pin_errors(entry, record, source_name, source_sha, computed):
+    errors = []
+    pinned_fields = entry["fields"]
+    present = {f for f in ("n_effective_configurations", "n_units")
+               if f in record}
+    if present != set(pinned_fields):
+        errors.append(
+            f"declared effective fields {sorted(present)} != pinned "
+            f"{sorted(pinned_fields)}")
+    for field, expected in pinned_fields.items():
+        if field in record and not _declared_matches(record[field], expected):
+            errors.append(
+                f"record {field}={record[field]!r} != pinned {expected!r}")
+    if source_name != entry["source_corpus"]:
+        errors.append(
+            f"source corpus {source_name!r} != pinned "
+            f"{entry['source_corpus']!r}")
+    if source_sha != entry["source_corpus_sha256"]:
+        errors.append(
+            f"source corpus sha256 {source_sha!r} != pinned "
+            f"{entry['source_corpus_sha256']!r}")
+    if not _declared_matches(computed, entry["source_supermajority"]):
+        errors.append(
+            f"computed supermajority {computed!r} != pinned "
+            f"{entry['source_supermajority']!r}")
+    qerr = _qaiu_evidence_error(entry)
+    if qerr is not None:
+        errors.append(qerr)
+    return errors
+
+
+def _supermajority_exception(metrics_path, where, field, declared, source_name,
+                             source_sha, computed):
+    entries = _matching_exception_entries(metrics_path, where)
+    if len(entries) != 1:
         return False
-    for entry in SUPERMAJORITY_EXCEPTIONS:
-        if rel != entry["metrics"] or where != entry["record"]:
-            continue
-        if field not in entry["fields"]:
-            continue
-        if isinstance(declared, bool) or not isinstance(declared, (int, float)):
-            continue
-        if declared != entry["fields"][field]:
-            continue
-        if source_name != entry["source_corpus"]:
-            continue
-        if source_sha != entry["source_corpus_sha256"]:
-            continue
-        if computed != entry["source_supermajority"]:
-            continue
-        ev = entry["qaiu_evidence"]
-        qp = REPO_ROOT / ev["path"]
-        if _sha256(qp) != ev["sha256"]:
-            continue
-        try:
-            qdata = json.loads(qp.read_text())
-        except (OSError, ValueError):
-            continue
-        corrected = qdata.get("corrected_over_configs", {})
-        if corrected.get("n_units") != ev["corrected_n_units"]:
-            continue
-        return True
-    return False
+    entry = entries[0]
+    if field not in entry["fields"]:
+        return False
+    if not _declared_matches(declared, entry["fields"][field]):
+        return False
+    if source_name != entry["source_corpus"]:
+        return False
+    if source_sha != entry["source_corpus_sha256"]:
+        return False
+    if not _declared_matches(computed, entry["source_supermajority"]):
+        return False
+    return _qaiu_evidence_error(entry) is None
 
 
 def check_metrics_file(metrics_path: Path):
@@ -427,28 +477,43 @@ def check_metrics_file(metrics_path: Path):
                         f"{metrics_path}:{where}: effective configurations={eff} < 2 "
                         f"but label={record.get('label')!r} is not INSUFFICIENT"
                     )
-        source_path = corpus_path
-        if not source_path.is_absolute():
-            source_path = metrics_path.parent / source_path
-        source_sha = _sha256(source_path)
-        for field in ("n_effective_configurations", "n_units"):
-            if field not in record:
-                continue
-            declared = record[field]
+            source_path = corpus_path
+            if not source_path.is_absolute():
+                source_path = metrics_path.parent / source_path
+            source_sha = _sha256(source_path)
             computed = census["supermajority_usable_configs"]
-            if declared == computed:
+            entries = _matching_exception_entries(metrics_path, where)
+            if entries:
+                # Matching exception entries are pinned unconditionally (even
+                # when declared == computed), and any duplicate/conflicting
+                # entry fails closed instead of broadening the pin.
+                if len(entries) != 1:
+                    violations.append(
+                        f"{metrics_path}:{where}: duplicate exception entries "
+                        f"for this record; refusing to broaden the pin"
+                    )
+                    continue
+                pin_errors = _exception_pin_errors(
+                    entries[0], record, corpus_path.name, source_sha, computed)
+                if pin_errors:
+                    violations.append(
+                        f"{metrics_path}:{where}: pinned exception violated in "
+                        f"{corpus_path.name}: " + "; ".join(pin_errors)
+                    )
                 continue
-            if _supermajority_exception(
-                    metrics_path, where, field, declared, corpus_path.name,
-                    source_sha, computed):
-                continue
-            violations.append(
-                f"{metrics_path}:{where}: restated {field}={declared!r} != "
-                f"source corpus supermajority usable configurations={computed} "
-                f"in {corpus_path.name} (qaiu rule: config signature "
-                f"(family,size,grid,block); usable iff usable-positive repeats "
-                f">= max(3, ceil(2*repeats/3)))"
-            )
+            for field in ("n_effective_configurations", "n_units"):
+                if field not in record:
+                    continue
+                declared = record[field]
+                if _declared_matches(declared, computed):
+                    continue
+                violations.append(
+                    f"{metrics_path}:{where}: restated {field}={declared!r} != "
+                    f"source corpus supermajority usable configurations={computed} "
+                    f"in {corpus_path.name} (qaiu rule: config signature "
+                    f"(family,size,grid,block); usable iff usable-positive repeats "
+                    f">= max(3, ceil(2*repeats/3)))"
+                )
     return violations, checked, notes
 
 

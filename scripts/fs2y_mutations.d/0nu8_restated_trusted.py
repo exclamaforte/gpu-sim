@@ -11,12 +11,12 @@ MUTATIONS = {
         "0nu8: trust restated effective counts without source-corpus cross-check",
 }
 
-TARGET = '''            if declared == computed:
-                continue
+TARGET = '''                if _declared_matches(declared, computed):
+                    continue
 '''
 
-REPLACEMENT = '''            if True or declared == computed:  # MUTATION: trust restated count (gpu-sim-0nu8)
-                continue
+REPLACEMENT = '''                if True or _declared_matches(declared, computed):  # MUTATION: trust restated count (gpu-sim-0nu8)
+                    continue
 '''
 
 

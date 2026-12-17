@@ -17,6 +17,7 @@ source_corpus alone yields 3); the exception pins declared fields, source
 corpus sha256, computed count, and qaiu evidence sha256.
 """
 import hashlib
+import importlib.util
 import json
 import shutil
 import sys
@@ -229,3 +230,221 @@ def test_supermajority_exceptions_are_byte_grounded_and_narrow():
     assert cm._supermajority_exception(
         mp, entry["record"], "n_effective_configurations", 1,
         entry["source_corpus"], sha, 2) is False
+
+
+
+def _record_ref(data, where):
+    obj = data
+    for part in where.split("."):
+        obj = obj[part]
+    return obj
+
+
+def _fresh_exception_case(tmp_path, name):
+    root = tmp_path / name / "repo"
+    (root / "scripts").mkdir(parents=True)
+    arms = root / "experiments" / "gpu-sim-u5r4"
+    arms.mkdir(parents=True)
+    qaiu = root / "experiments" / "gpu-sim-qaiu"
+    qaiu.mkdir(parents=True)
+    shutil.copyfile(ROOT / "scripts" / "check_metrics_config_units.py",
+                    root / "scripts" / "check_metrics_config_units.py")
+    shutil.copyfile(ROOT / "experiments" / "gpu-sim-u5r4" / "metrics.json",
+                    arms / "metrics.json")
+    for fn in ("measured_rows_sizescale.jsonl", "measured_rows_v2.jsonl"):
+        shutil.copyfile(ROOT / "experiments" / "gpu-sim-u5r4" / fn,
+                        arms / fn)
+    shutil.copyfile(ROOT / "experiments" / "gpu-sim-qaiu" / "metrics.json",
+                    qaiu / "metrics.json")
+    spec = importlib.util.spec_from_file_location(
+        "check_metrics_config_units_copy_" + name.replace("-", "_"),
+        root / "scripts" / "check_metrics_config_units.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return (mod, root, arms / "metrics.json",
+            arms / "measured_rows_sizescale.jsonl", qaiu / "metrics.json")
+
+
+def test_multi_candidate_restatement_checks_every_corpus(tmp_path):
+    # Two same-usable_rows candidates: a.jsonl supermajority=2,
+    # b.jsonl supermajority=1; declared=1 matches only the last sorted corpus.
+    rows_two = []
+    for size in (1048576, 2097152):
+        for _ in range(3):
+            rows_two.append(_row("divergent_branch", size, [size // 256, 1, 1],
+                                 [256, 1, 1], True))
+    rows_one = []
+    for _ in range(4):
+        rows_one.append(_row("divergent_branch", 1048576, [4096, 1, 1],
+                             [256, 1, 1], True))
+    for flag in (True, True, False, False):
+        rows_one.append(_row("divergent_branch", 2097152, [8192, 1, 1],
+                             [256, 1, 1], flag))
+    ca = cm.corpus_census(rows_two)
+    cb = cm.corpus_census(rows_one)
+    assert ca["usable_rows"] == cb["usable_rows"] == 6
+    assert ca["supermajority_usable_configs"] == 2
+    assert cb["supermajority_usable_configs"] == 1
+
+    exp = tmp_path / "disagree" / "experiments" / "probe"
+    exp.mkdir(parents=True)
+    (exp / "a.jsonl").write_text(
+        "".join(json.dumps(r) + "\n" for r in rows_two))
+    (exp / "b.jsonl").write_text(
+        "".join(json.dumps(r) + "\n" for r in rows_one))
+    (exp / "metrics.json").write_text(json.dumps({
+        "per_family": {"divergent_branch": {
+            "n_usable": 6, "label": "INSUFFICIENT",
+            "n_effective_configurations": 1, "n_units": 1}}
+    }, indent=2))
+    v, checked, notes = cm.check_metrics_file(exp / "metrics.json")
+    assert checked == 1 and notes == []
+    assert any("supermajority usable configurations=2" in x and
+               "a.jsonl" in x for x in v), v
+    assert not any("b.jsonl" in x for x in v), v
+
+    exp_ok = tmp_path / "agree" / "experiments" / "probe"
+    exp_ok.mkdir(parents=True)
+    for fn in ("a.jsonl", "c.jsonl"):
+        (exp_ok / fn).write_text(
+            "".join(json.dumps(r) + "\n" for r in rows_two))
+    (exp_ok / "metrics.json").write_text(json.dumps({
+        "per_family": {"divergent_branch": {
+            "n_usable": 6, "label": "INSUFFICIENT",
+            "n_effective_configurations": 2, "n_units": 2}}
+    }, indent=2))
+    v, checked, notes = cm.check_metrics_file(exp_ok / "metrics.json")
+    assert checked == 1 and notes == []
+    assert v == [], v
+
+
+def test_exception_pins_enforced_when_declared_tampers_match_computed(tmp_path):
+    mod, root, mp, cp, qp = _fresh_exception_case(tmp_path, "baseline")
+    v, _, _ = mod.check_metrics_file(mp)
+    assert v == [], v
+
+    # n_units 1->3 (matches row-level computed 3 on size_scaling_arm).
+    mod, root, mp, cp, qp = _fresh_exception_case(tmp_path, "units3")
+    d = json.loads(mp.read_text())
+    d["size_scaling_arm"]["n_units"] = 3
+    mp.write_text(json.dumps(d, indent=2))
+    v, _, _ = mod.check_metrics_file(mp)
+    assert any("pinned exception violated" in x and "n_units=3" in x
+               for x in v), v
+
+    # n_effective_configurations 1->3 on divergent_branch also refused.
+    mod, root, mp, cp, qp = _fresh_exception_case(tmp_path, "eff3")
+    d = json.loads(mp.read_text())
+    d["per_family"]["divergent_branch"]["n_effective_configurations"] = 3
+    mp.write_text(json.dumps(d, indent=2))
+    v, _, _ = mod.check_metrics_file(mp)
+    assert any("pinned exception violated" in x and
+               "n_effective_configurations=3" in x for x in v), v
+
+    # Declared 1->2 is still refused.
+    mod, root, mp, cp, qp = _fresh_exception_case(tmp_path, "units2")
+    d = json.loads(mp.read_text())
+    d["per_family"]["divergent_branch"]["n_units"] = 2
+    mp.write_text(json.dumps(d, indent=2))
+    v, _, _ = mod.check_metrics_file(mp)
+    assert any("pinned exception violated" in x and "n_units=2" in x
+               for x in v), v
+
+
+def test_exception_pins_enforced_on_corpus_and_qaiu_tamper(tmp_path):
+    # Corpus flags changed so computed supermajority becomes 1 while 56 rows /
+    # 5 distinct configs survive: source sha and computed pin must still fail.
+    mod, root, mp, cp, qp = _fresh_exception_case(tmp_path, "corpus_flags")
+    rows = [json.loads(l) for l in cp.read_text().splitlines() if l.strip()]
+
+    def flip(size, count):
+        n = 0
+        for r in rows:
+            if n >= count:
+                break
+            if r.get("target_usable") and r["size"] == size:
+                r["target_usable"] = False
+                n += 1
+        assert n == count
+
+    flip(4194304, 4)  # 11/11 -> 7/11, below max(3, ceil(22/3)=8)
+    flip(8388608, 3)  # 10/11 -> 7/11, below threshold 8
+    census = mod.corpus_census(rows)
+    assert census["rows"] == 56 and census["distinct_configs"] == 5
+    assert census["supermajority_usable_configs"] == 1
+    cp.write_text("".join(json.dumps(r) + "\n" for r in rows))
+    v, _, _ = mod.check_metrics_file(mp)
+    assert any("pinned exception violated" in x and
+               "computed supermajority 1 != pinned 3" in x for x in v), v
+    assert any("source corpus sha256" in x for x in v), v
+
+    # qaiu evidence bytes changed: the qaiu sha pin is enforced unconditionally.
+    mod, root, mp, cp, qp = _fresh_exception_case(tmp_path, "qaiu_bytes")
+    qp.write_text(qp.read_text() + "\n")
+    v, _, _ = mod.check_metrics_file(mp)
+    assert any("pinned exception violated" in x and "qaiu evidence" in x and
+               "sha256 mismatch" in x for x in v), v
+
+
+def test_exception_is_path_and_where_bound(tmp_path):
+    # Copied file elsewhere: the exception key includes the exact metrics path.
+    mod, root, mp, cp, qp = _fresh_exception_case(tmp_path, "other_file")
+    other = root / "experiments" / "gpu-sim-u5r4-copy"
+    other.mkdir()
+    shutil.copyfile(mp, other / "metrics.json")
+    for fn in ("measured_rows_sizescale.jsonl", "measured_rows_v2.jsonl"):
+        shutil.copyfile(cp.parent / fn, other / fn)
+    v, _, _ = mod.check_metrics_file(other / "metrics.json")
+    assert any("restated n_units=1" in x and
+               "supermajority usable configurations=3" in x for x in v), v
+
+    # Copied record under another where in the same excepted file.
+    mod, root, mp, cp, qp = _fresh_exception_case(tmp_path, "other_where")
+    d = json.loads(mp.read_text())
+    d["per_family"]["divergent_branch_copy"] = json.loads(
+        json.dumps(d["per_family"]["divergent_branch"]))
+    mp.write_text(json.dumps(d, indent=2))
+    v, _, _ = mod.check_metrics_file(mp)
+    assert any("per_family.divergent_branch_copy" in x and
+               "restated n_units=1" in x for x in v), v
+
+
+def test_duplicate_exception_entries_do_not_broaden(tmp_path):
+    # Any duplicate matching entry fails closed, even when identical.
+    mod, root, mp, cp, qp = _fresh_exception_case(tmp_path, "dup_same")
+    original = mod.SUPERMAJORITY_EXCEPTIONS
+    mod.SUPERMAJORITY_EXCEPTIONS = original + (
+        json.loads(json.dumps(original[0])),)
+    v, _, _ = mod.check_metrics_file(mp)
+    assert any("duplicate exception entries" in x for x in v), v
+    entry = original[0]
+    sha = entry["source_corpus_sha256"]
+    assert mod._supermajority_exception(
+        mp, entry["record"], "n_effective_configurations", 1,
+        entry["source_corpus"], sha, 3) is False
+    assert mod._supermajority_exception(
+        mp, entry["record"], "n_effective_configurations", 2,
+        entry["source_corpus"], sha, 3) is False
+
+    # Conflicting duplicate entry fails closed too (cannot broaden the pin).
+    mod, root, mp, cp, qp = _fresh_exception_case(tmp_path, "dup_conflict")
+    original = mod.SUPERMAJORITY_EXCEPTIONS
+    conflicting = json.loads(json.dumps(original[0]))
+    conflicting["fields"] = {"n_effective_configurations": 2, "n_units": 2}
+    mod.SUPERMAJORITY_EXCEPTIONS = original + (conflicting,)
+    v, _, _ = mod.check_metrics_file(mp)
+    assert any("duplicate exception entries" in x for x in v), v
+
+
+def test_bool_is_not_equal_to_computed_one(tmp_path):
+    rows = [_row("divergent_branch", 1048576, [4096, 1, 1], [256, 1, 1], True)
+            for _ in range(4)]
+    exp = _write_case(tmp_path / "bool_plant", "probe", {
+        "per_family": {"divergent_branch": {
+            "n_usable": 4, "label": "INSUFFICIENT",
+            "n_effective_configurations": True, "n_units": 1,
+            "source_corpus": "corpus.jsonl"}}
+    }, rows)
+    files, violations, checked, notes = _scan_experiments(exp)
+    assert violations and any("n_effective_configurations=True" in x
+                              for x in violations), violations
