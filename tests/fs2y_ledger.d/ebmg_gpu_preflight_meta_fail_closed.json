@@ -1,0 +1,11 @@
+{
+  "name": "ebmg_gpu_preflight_meta_fail_closed",
+  "beads": [
+    "gpu-sim-ebmg"
+  ],
+  "state": "passing",
+  "test": "tests/test_ebmg_gpu_preflight.py::test_unreadable_btrfs_metadata_is_refused_not_ok",
+  "bound_calls": 1,
+  "mutation": "ebmg_meta_fail_open",
+  "verification": "mutation_plant"
+}

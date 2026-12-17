@@ -71,6 +71,12 @@ On a non-btrfs path (CI, another machine, a container) it prints one line and
 exits 0: there is nothing to measure, and a skip is not a failure.
 
 `--simulate` exists so the failure paths are testable without filling the box.
+
+`--require-readable-metadata` is the GPU preflight's opt-in (gpu-sim-ebmg): a
+non-btrfs path still prints the skip and exits 0 (metadata is not applicable),
+while a btrfs path whose metadata usage cannot be read exits 3 with a FAIL line.
+The gate keeps the default note semantics (exit 0 on unreadable) unless it
+opts in.
 """
 import argparse
 import os
@@ -168,6 +174,11 @@ def main(argv=None):
     ap.add_argument("--simulate", default=None,
                     help="test hook: 'used,total,unalloc' in bytes ('-' for "
                          "unknown unallocated). Skips the btrfs calls.")
+
+    ap.add_argument("--require-readable-metadata", action="store_true",
+                    help="fail closed (exit 3) when the path is btrfs but metadata "
+                         "usage cannot be read; non-btrfs stays a skip (exit 0). "
+                         "Off by default to keep the gate's note semantics.")
     args = ap.parse_args(argv)
 
     if args.simulate:
@@ -187,6 +198,14 @@ def main(argv=None):
         try:
             used, total, unalloc = read_btrfs(args.path)
         except RuntimeError as e:
+            if args.require_readable_metadata:
+                print(f"FS METADATA HEADROOM: FAIL -- could not read btrfs metadata "
+                      f"usage at {args.path}: {e}")
+                print(f"Refusing to treat unreadable btrfs metadata as headroom "
+                      f"(gpu-sim-ebmg): this is a measurement failure, not a data-space "
+                      f"shortage. Check that `btrfs filesystem df --raw {args.path}` "
+                      f"works for this user (btrfs-progs installed, path readable).")
+                return 3
             # Unable to look is not the same as fine -- but it is also not proof
             # of a problem, and this stage must not fail on a missing tool.
             print(f"could not read btrfs metadata usage at {args.path}: {e}")
