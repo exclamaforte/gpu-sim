@@ -229,8 +229,15 @@ R1=$!
 rc=0; run_rank 0 || rc=$?; echo "rank0 rc=$rc" > "$RUN/rank0.rc"
 wait $R1 || true
 
-note "--- rank0 (last 40 lines) ---"; tail -40 "$(rank_log 0)"
-note "--- rank1 (last 40 lines) ---"; tail -40 "$(rank_log 1)"
+# gpu-sim-vpyz: print each rank's FULL diagnostic log.  NCCL writes this log
+# from its main thread and auxiliary proxy/UDS/progress/handshake threads, so
+# raw line order -- and which lines a 40-line tail happened to contain --
+# depends on thread scheduling, not on the code under test.  capture_output.py
+# canonicalizes these blocks deterministically (group lines by emitting stream,
+# auxiliary streams sorted, main stream last; all lines kept verbatim after
+# volatile-token redaction) so output.log is reproducible.
+note "--- rank0 (full diagnostic log) ---"; cat "$(rank_log 0)"
+note "--- rank1 (full diagnostic log) ---"; cat "$(rank_log 1)"
 
 # ------------------------------------------------------------ assertions ----
 failures=0
@@ -259,18 +266,21 @@ for r in 0 1; do
     chk "[[ -s '$C' ]]" "rank$r counters dumped"
     chk "python3 -c 'import json,sys; d=json.load(open(\"$C\")); sys.exit(0 if d[\"bytes_written\"]>0 and d[\"post_send_calls\"]>0 else 1)'" \
         "rank$r: NCCL posted WRs and moved bytes on our QPs"
-    # Arm (c) is NOT reachable on this box: the real libcuda cannot export
-    # dma-bufs for memory the fake cudart allocated, so NCCL never gets a real
-    # fd.  The honest assertion is therefore that the counter stays 0 -- it now
-    # counts only real registrations (fd >= 0), so a 1 here would mean something
-    # we did not model started working, and that must be looked at, not ignored.
-    # arm (c): TWO predicates, because "registered nothing" is only meaningful if
-    # something was actually TRIED. The attempt counter makes a run that silently
-    # never calls ibv_reg_dmabuf_mr FAIL instead of printing a green line.
-    chk "python3 -c 'import json,sys; d=json.load(open(\"$C\")); sys.exit(0 if d[\"dmabuf_attempts\"]>0 else 1)'" \
-        "rank$r: dmabuf capability probe was ATTEMPTED (dmabuf_attempts>0; 0 means the arm never tried)"
+    # Arm (c) is PROBE ONLY on this box: NCCL's net_ib capability probe calls
+    # ibv_reg_dmabuf_mr with its OWN deliberately invalid fd (-1).  The driver
+    # was never asked to export a dma-buf, so this line says nothing about
+    # whether it can.  The shim records the call-time evidence (last fd, last
+    # errno, probe calls, attempts, registrations); the assertions quote those
+    # recorded values instead of repeating a hardcoded sentence.  A real
+    # registration (fd >= 0) would move dmabuf_registrations and turn the second
+    # predicate red.
+    dmabuf_evidence() {
+        python3 -c 'import errno,json,sys; d=json.load(open(sys.argv[1])); e=d.get("dmabuf_last_errno"); print("fd=%s errno=%s(%s) probe_calls=%s attempts=%s registrations=%s" % (d.get("dmabuf_last_fd"), errno.errorcode.get(e, "?"), e, d.get("dmabuf_probe_calls"), d.get("dmabuf_attempts"), d.get("dmabuf_registrations")))' "$1"
+    }
+    chk "python3 -c 'import errno,json,sys; d=json.load(open(\"$C\")); sys.exit(0 if d[\"dmabuf_probe_calls\"]>0 and d[\"dmabuf_attempts\"]==d[\"dmabuf_probe_calls\"] and d[\"dmabuf_last_fd\"]==-1 and d[\"dmabuf_last_errno\"]==errno.EBADF else 1)'" \
+        "rank$r: PROBE ONLY: NCCL's capability probe called ibv_reg_dmabuf_mr with its own deliberately invalid fd (-1); recorded at call time: $(dmabuf_evidence "$C") -- the driver was not asked to export and this line says nothing about whether it can"
     chk "python3 -c 'import json,sys; d=json.load(open(\"$C\")); sys.exit(0 if d[\"dmabuf_registrations\"]==0 else 1)'" \
-        "rank$r: NOT EXERCISED: dmabuf registration needs a driver that exports dma-buf; the capability probe returned fd<0, so nothing was registered (NOT a red and NOT an ok -- owner: gpu-sim-7q3w.6)"
+        "rank$r: PROBE ONLY: recorded dmabuf_registrations=0; $(dmabuf_evidence "$C") -- the probe registered nothing; this is not a driver export outcome"
 done
 # so38: assert on the RECORDED CODE, never on a file's absence. Both rc files
 # are written unconditionally above, so a missing or malformed file is itself a

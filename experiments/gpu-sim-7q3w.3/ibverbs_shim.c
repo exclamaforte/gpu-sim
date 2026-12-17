@@ -202,6 +202,9 @@ static uint64_t now_ns(void) {
 /* ---- counters the acceptance test asserts on ----------------------------- */
 uint64_t fakeib_dmabuf_registrations;
 uint64_t fakeib_dmabuf_attempts;   /* every call, including the fd<0 probe */
+uint64_t fakeib_dmabuf_probe_calls;  /* calls with fd < 0: NCCL's capability probe only */
+int64_t fakeib_dmabuf_last_fd;       /* last fd argument passed to ibv_reg_dmabuf_mr */
+int fakeib_dmabuf_last_errno;        /* errno this shim set on that call (0 on success) */
 uint64_t fakeib_reg_mr_calls;
 uint64_t fakeib_post_send_calls;
 uint64_t fakeib_post_recv_calls;
@@ -293,6 +296,7 @@ static void counters_dump(void) {
     if (!f) return;
     fprintf(f,
             "{\"rank\":%d,\"dmabuf_registrations\":%llu,\"dmabuf_attempts\":%llu,\"reg_mr_calls\":%llu,"
+            "\"dmabuf_probe_calls\":%llu,\"dmabuf_last_fd\":%lld,\"dmabuf_last_errno\":%d,"
             "\"post_send_calls\":%llu,\"post_recv_calls\":%llu,"
             "\"completions\":%llu,\"bytes_written\":%llu,\"bytes_read\":%llu,"
             "\"bytes_sent\":%llu,\"bytes_received\":%llu,"
@@ -306,6 +310,9 @@ static void counters_dump(void) {
             (unsigned long long)fakeib_dmabuf_registrations,
             (unsigned long long)fakeib_dmabuf_attempts,
             (unsigned long long)fakeib_reg_mr_calls,
+            (unsigned long long)fakeib_dmabuf_probe_calls,
+            (long long)fakeib_dmabuf_last_fd,
+            fakeib_dmabuf_last_errno,
             (unsigned long long)fakeib_post_send_calls,
             (unsigned long long)fakeib_post_recv_calls,
             (unsigned long long)fakeib_completions,
@@ -610,7 +617,10 @@ static int (*g_pool_offset_for_fd)(int, uint64_t, size_t, uint64_t *);
 struct ibv_mr *ibv_reg_dmabuf_mr(struct ibv_pd *pd, uint64_t offset, size_t len,
                                  uint64_t iova, int fd, int access) {
     __atomic_fetch_add(&fakeib_dmabuf_attempts, 1, __ATOMIC_RELAXED);
+    __atomic_store_n(&fakeib_dmabuf_last_fd, (int64_t)fd, __ATOMIC_RELAXED);
     if (fd < 0) {
+        __atomic_fetch_add(&fakeib_dmabuf_probe_calls, 1, __ATOMIC_RELAXED);
+        __atomic_store_n(&fakeib_dmabuf_last_errno, EBADF, __ATOMIC_RELAXED);
         errno = EBADF;               /* probe only: the verb exists, the fd does not */
         return NULL;
     }
@@ -619,6 +629,7 @@ struct ibv_mr *ibv_reg_dmabuf_mr(struct ibv_pd *pd, uint64_t offset, size_t len,
         *(void **)(&g_pool_offset_for_fd) = dlsym(RTLD_DEFAULT, "fg_pool_offset_for_fd");
     if (g_pool_offset_for_fd) {
         if (g_pool_offset_for_fd(fd, iova, len, &file_off) != 0) {
+            __atomic_store_n(&fakeib_dmabuf_last_errno, EINVAL, __ATOMIC_RELAXED);
             errno = EINVAL;          /* fd is not one of our arenas */
             return NULL;
         }
@@ -626,8 +637,10 @@ struct ibv_mr *ibv_reg_dmabuf_mr(struct ibv_pd *pd, uint64_t offset, size_t len,
     void *map = NULL;
     if (len) {
         map = mmap(NULL, len, PROT_READ | PROT_WRITE, MAP_SHARED, fd, (off_t)file_off);
+        if (map == MAP_FAILED) __atomic_store_n(&fakeib_dmabuf_last_errno, EINVAL, __ATOMIC_RELAXED);
         if (map == MAP_FAILED) { errno = EINVAL; return NULL; }
         if (memcmp(map, (void *)(uintptr_t)iova, len) != 0) {
+            __atomic_store_n(&fakeib_dmabuf_last_errno, EINVAL, __ATOMIC_RELAXED);
             munmap(map, len);        /* same fd, different bytes: refuse */
             errno = EINVAL;
             return NULL;
@@ -635,11 +648,13 @@ struct ibv_mr *ibv_reg_dmabuf_mr(struct ibv_pd *pd, uint64_t offset, size_t len,
     }
     struct ibv_mr *mr = mk_mr(pd, map ? map : (void *)(uintptr_t)iova, iova, len, access);
     if (!mr) {
+        __atomic_store_n(&fakeib_dmabuf_last_errno, errno, __ATOMIC_RELAXED);
         if (map) munmap(map, len);
         return NULL;
     }
     ((struct fake_mr *)mr)->map = map;
     ((struct fake_mr *)mr)->map_len = map ? len : 0;
+    __atomic_store_n(&fakeib_dmabuf_last_errno, 0, __ATOMIC_RELAXED);
     __atomic_add_fetch(&fakeib_dmabuf_registrations, 1, __ATOMIC_RELAXED);
     return mr;
 }

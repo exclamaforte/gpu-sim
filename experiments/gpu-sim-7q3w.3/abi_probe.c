@@ -372,11 +372,23 @@ int main(void) {
           "fd=-1 probe returns a non-fatal error (mr=%p errno=%d)",
           (void *)probe_mr, errno);
     CHECK(dmabuf_ctr && *dmabuf_ctr == before, "the probe did not count as a registration");
+    /* gpu-sim-vpyz: the 7q3w.6 shim maps a real fd and requires its bytes to alias
+     * the iova; this fixture was written for the old stub that trusted any fd.
+     * Put matching bytes in a mapped buffer + memfd so the registration is real. */
+    unsigned char dmabuf_bytes[4096];
+    memset(dmabuf_bytes, 0x5a, sizeof dmabuf_bytes);
     int memfd = memfd_create("fakeib-dmabuf", 0);
     CHECK(memfd >= 0, "memfd_create");
-    struct ibv_mr *dmr = ibv_reg_dmabuf_mr(pd, 0, 4096, 0x100000000ull, memfd,
-                                          IBV_ACCESS_LOCAL_WRITE | IBV_ACCESS_REMOTE_WRITE);
-    CHECK(dmr != NULL, "reg_dmabuf_mr with a real fd");
+    CHECK(memfd < 0 || ftruncate(memfd, (off_t)sizeof dmabuf_bytes) == 0,
+          "ftruncate memfd: errno=%d", errno);
+    CHECK(memfd < 0 || pwrite(memfd, dmabuf_bytes, sizeof dmabuf_bytes, 0) ==
+                       (ssize_t)sizeof dmabuf_bytes,
+          "write memfd payload: errno=%d", errno);
+    struct ibv_mr *dmr = memfd < 0 ? NULL :
+        ibv_reg_dmabuf_mr(pd, 0, sizeof dmabuf_bytes,
+                          (uint64_t)(uintptr_t)dmabuf_bytes, memfd,
+                          IBV_ACCESS_LOCAL_WRITE | IBV_ACCESS_REMOTE_WRITE);
+    CHECK(dmr != NULL, "reg_dmabuf_mr with a real fd (mapped iova=buffer)");
     CHECK(dmabuf_ctr && *dmabuf_ctr == before + 1,
           "dmabuf registration counter moved exactly once (%llu -> %llu)",
           (unsigned long long)before, (unsigned long long)(dmabuf_ctr ? *dmabuf_ctr : 0));

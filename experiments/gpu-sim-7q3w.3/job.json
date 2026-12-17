@@ -9,21 +9,21 @@
       "command": "bash experiments/gpu-sim-7q3w.3/run.sh",
       "exit_code": 0,
       "log": "experiments/gpu-sim-7q3w.3/output.log",
-      "what": "stages 1-7: vendored header SHA256, ABI pin diff, shim build with its _Static_asserts, dlopen/dlvsym name lists, abi_probe QP state machine, wire_probe cross-process bytes, sysfs realpath spoof"
+      "what": "stages 1-7: vendored header SHA256, ABI pin diff, shim build with its _Static_asserts, dlopen/dlvsym name lists, abi_probe QP state machine + dmabuf probe/registration counter, wire_probe cross-process bytes, sysfs realpath spoof"
     },
     {
       "command": "bash experiments/gpu-sim-7q3w.3/gpu_arm.sh",
       "exit_code": 1,
       "appended_to": "experiments/gpu-sim-7q3w.3/output.log",
-      "what": "the NCCL arm: (a) transport selection PASSES; (b) numerics is RED by design and exits 1; (c) dmabuf is NOT_EXERCISED (owner 7q3w.6) and contributes no failing predicate. Each run keeps arm-b-run-<i>.log; output.log has the REDS VISIBLE section (verbatim failing lines with run numbers) and the full output of run 1."
+      "what": "the NCCL arm: (a) transport selection PASSES; (b) numerics and the data path are RED by design and exit 1; (c) is PROBE ONLY -- NCCL's capability probe called ibv_reg_dmabuf_mr with its own invalid fd (-1), recorded fd=-1 errno=EBADF(9) probe_calls=1 attempts=1 registrations=0 (the driver was not asked to export; no failing predicate). Each run keeps arm-b-run-<i>.log; output.log has the REDS VISIBLE section (8 failing lines per run) and the full output of run 1."
     }
   ],
   "wall_bound_s": 1200,
-  "wall_bound_note": "run.sh measured ~1 s (builds and probes, no device); gpu_arm.sh ~2 s. The bound exists so a loaded box cannot be misread as a failing arm.",
+  "wall_bound_note": "run.sh builds and runs the CPU-only probes; gpu_arm.sh runs N=20 host-side arm iterations against the fake CUDA layer. 1200 s is headroom so a loaded box is not misread as a failing arm.",
   "arm_sources_sha256": {
-    "run.sh": "3d30283e70b18f156ba9c937bd0a52eb3f71a9554766a3d0252e0ac439c80b3a",
-    "gpu_arm.sh": "beb7d793bdc2cca8bef4e089591e4e6c641b30ee9fd9b7aa06239725ca67701f",
-    "ibverbs_shim.c": "875abd7b6a411c6d78a0fe41d5c90ae6e755e171d8e8ad46340fa2ab72ede028",
+    "run.sh": "536b841daeffdb1fa00c11c972190dbd8277a077aa1297fd6885a7eea20ec891",
+    "gpu_arm.sh": "640b89ef4392d5698342f3116d3b95980798587ab342bc7d93fab164338c8efe",
+    "ibverbs_shim.c": "726580306b8a186e566884dbe3c59b2fe79ba71b6dfea4795a0c54aa873a16be",
     "ibverbs.map": "ca5fe8588c7f7232f6ce1d6a79f9688dcae7f119fdcc7a1f816eebbaa7d17733",
     "wire_probe.c": "cf743a878173cb580886839944d20360e853fe197876bc742d20e92c0e37a4e0",
     "nccl_arm.c": "19d003b6f957b29751e1bd008f12aa8d162a620e7e874fd3e3de27077b3ba71e"

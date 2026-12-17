@@ -31,32 +31,38 @@
     "d_amendment_determinism": {
       "verdict": "PASS",
       "n": 20,
-      "evidence": "gpu_arm.sh re-executes itself N=20 (ARM_N); the summary prints 'N=20 exit-code distribution: rc=0 0/20; nonzero 20/20 (20 1)' and 'N=20 determinism: distinct signatures (sorted assertion set + exit code) = 1 (must be 1)'. Each run's own log is arm-b-run-<i>.log; output.log keeps the full output of run 1 and a REDS VISIBLE section that echoes every failing ASSERT line verbatim with its run number (7 per run), followed by the deduped failing set. The signature is the sorted ASSERT text plus rc, not a count, so two runs failing different assertions cannot look identical.",
-      "note": "the arm exits 1 in every run BY DESIGN: arm (b) numerics is red. (c) is NOT_EXERCISED (owner gpu-sim-7q3w.6) and contributes no failing predicate. A green exit would mean the reds were hidden.",
-      "reds_visible": "output.log has a REDS VISIBLE section: every failing ASSERT line verbatim with its run number (7 per run), then the deduped failing set, then the full output of run 1. The per-run logs are arm-b-run-<i>.log in the run dir."
+      "evidence": "gpu_arm.sh re-executes itself N=20 (ARM_N); the summary prints 'N=20 exit-code distribution: rc=0 0/20; nonzero 20/20' and 'N=20 determinism: distinct signatures (sorted assertion set + exit code) = 1 (must be 1)'. Each run's own log is arm-b-run-<i>.log; output.log keeps the full output of run 1 and a REDS VISIBLE section that echoes every failing ASSERT line verbatim with its run number (8 per run), followed by the deduped failing set. The signature is the sorted ASSERT text plus rc, not a count, so two runs failing different assertions cannot look identical.",
+      "note": "the arm exits 1 in every run BY DESIGN: arm (b) numerics and the data path are red. Arm (c) is PROBE ONLY: NCCL's capability probe passes its own invalid fd (-1), recorded by the shim; the driver was not asked to export, and (c) contributes no failing predicate. A green exit would mean the reds were hidden.",
+      "reds_visible": "output.log has a REDS VISIBLE section: every failing ASSERT line verbatim with its run number (8 per run), then the deduped failing set, then the full output of run 1. The per-run logs are arm-b-run-<i>.log in the run dir."
     },
     "c_dmabuf": {
-      "verdict": "NOT_EXERCISED",
-      "owner": "gpu-sim-7q3w.6",
-      "evidence": "TWO predicates now, because 'registered nothing' means nothing if nothing was tried: (i) dmabuf_attempts > 0 -- the capability probe WAS attempted (measured: dmabuf_attempts 1); (ii) dmabuf_registrations == 0 -- nothing registered, because the probe returned fd<0. The line is printed as 'NOT EXERCISED: ...', not as an ok and not as a red: there is no failing predicate for a path the driver cannot export."
+      "verdict": "PROBE_ONLY",
+      "evidence": "NCCL's own capability probe called ibv_reg_dmabuf_mr with its own deliberately invalid fd (-1); the shim recorded at call time fd=-1 errno=EBADF(9) probe_calls=1 attempts=1 registrations=0 (quoted in output.log). The driver was not asked to export a dma-buf and this arm makes no claim about whether it can.",
+      "recorded": {
+        "dmabuf_last_fd": -1,
+        "dmabuf_last_errno": 9,
+        "dmabuf_probe_calls": 1,
+        "dmabuf_attempts": 1,
+        "dmabuf_registrations": 0
+      }
     }
   },
   "shim": {
-    "built_bytes": 46440,
+    "built_bytes": 56440,
     "charge_model": "charge 10G=838860 ns 20G=419430 ns ratio=2.00 (bytes 1048576/1048576) -- the model's charge, not wall, is what the arm asserts"
   },
   "conditions": {
     "cpu_only": true,
     "gpqueue": false,
-    "note": "no device is touched: the shim + LD_PRELOAD sysfs spoof against real libnccl; wall is a property of the box and is not part of any claim"
+    "note": "no device work is performed: the shim + LD_PRELOAD sysfs spoof against real libnccl; wall is a property of the box and is not part of any claim"
   },
   "arm_exit_code": 1,
-  "arm_exit_note": "gpu_arm.sh exits 1 BY DESIGN at this tip: the red (b) assertion is red; (c) is NOT_EXERCISED and contributes no failing predicate. A green exit here would mean the reds were hidden.",
-  "gate": "scripts/gate.sh --fast PASS at tip 9566e294 (15 hard stages passed, 0 failed; suite skipped in --fast); gate logs .lab/gate-logs/9566e294-20261122T180945Z. UNVERIFIABLE FOR THIS TIP: handle none, the CPU-only arms are not gpqueue jobs; delta none: no run record for this tip, deliberately -- it would be a CPU-only duplicate.",
+  "arm_exit_note": "gpu_arm.sh exits 1 BY DESIGN at this tip: the reds in (b) are red; (c) is PROBE ONLY and contributes no failing predicate. A green exit here would mean the reds were hidden.",
+  "gate": "none -- CPU-only host-side arms measured by measure.json; no queue job or gate citation is claimed here",
   "artifacts_sha256": {
-    "run.sh": "3d30283e70b18f156ba9c937bd0a52eb3f71a9554766a3d0252e0ac439c80b3a",
-    "gpu_arm.sh": "beb7d793bdc2cca8bef4e089591e4e6c641b30ee9fd9b7aa06239725ca67701f",
-    "ibverbs_shim.c": "875abd7b6a411c6d78a0fe41d5c90ae6e755e171d8e8ad46340fa2ab72ede028",
+    "run.sh": "536b841daeffdb1fa00c11c972190dbd8277a077aa1297fd6885a7eea20ec891",
+    "gpu_arm.sh": "640b89ef4392d5698342f3116d3b95980798587ab342bc7d93fab164338c8efe",
+    "ibverbs_shim.c": "726580306b8a186e566884dbe3c59b2fe79ba71b6dfea4795a0c54aa873a16be",
     "ibverbs.map": "ca5fe8588c7f7232f6ce1d6a79f9688dcae7f119fdcc7a1f816eebbaa7d17733",
     "wire_probe.c": "cf743a878173cb580886839944d20360e853fe197876bc742d20e92c0e37a4e0",
     "nccl_arm.c": "19d003b6f957b29751e1bd008f12aa8d162a620e7e874fd3e3de27077b3ba71e"
