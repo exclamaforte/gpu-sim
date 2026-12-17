@@ -104,6 +104,11 @@
   "fate": "transferred-to-pi-research-lab (not abandoned; harness covering bead pi-research-lab-8psq6)",
   "reason": "Harness-tooling bead transferred to pi-research-lab's board per cross-lab policy (b) agreed 2026-12-16T13:13Z. Covering bead pi-research-lab-8psq6 carries scope + branch/tip from the transfer manifest; close covered_by covering bead id now and refresh with the pi-research-lab land sha when it lands."
  },
+ "gpu-sim-84jf": {
+  "covered_by": "gpu-sim-so38 fix landed 3856f9a3 (so38: gate the rank rc fix -- record, ledger row, mutation plant, rank1-alone case): experiments/gpu-sim-7q3w.3/gpu_arm.sh records rank1 rc in a '|| rc=$?' subshell and asserts grep -qx 'rank1 rc=0' on the recorded file, missing/malformed is red; liveness row tests/fs2y_ledger.d/so38_rank_rc_recorded.json; tests/test_so38_rank_rc.py + mutation so38_absence_predicate",
+  "fate": "duplicate of gpu-sim-so38 (same 7q3w.3 rank1.rc absence-as-success bug, created 2026-12-11 with empty description before so38 was fixed); no separate code change",
+  "reason": "duplicate of closed gpu-sim-so38, already fixed at 3856f9a3 (see covered-by)"
+ },
  "gpu-sim-88rc": {
   "covered_by": "pi-research-lab-b670u (pi-research-lab covering bead imported 2026-12-16T13:29Z, source gpu-sim-gpu-sim-88rc; land sha pending \u2014 refresh when it lands); transfer manifest .lab/tmp/pi/harness-transfer-manifest.md",
   "fate": "transferred-to-pi-research-lab (not abandoned; harness covering bead pi-research-lab-b670u)",
