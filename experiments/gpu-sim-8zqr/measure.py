@@ -257,7 +257,7 @@ def gate_decision(row, compute_bound_families=("gemm_naive", "matmul")):
     residual comes from the live contract, nearest_residual(size) (= RESIDUAL_US = 1.184 us).
     Old rows that still carry stored residual_us/threshold_us/target_usable values keep them
     as provenance only; this function does not read them (and therefore cannot be moved by
-    editing them -- tests/test_ac3_plant.py::test_gate_decision_ignores_stored_residual).
+    editing them -- tests/test_ac3_plant.py::test_decision_table_thresholds_are_rederived_from_inputs_with_tolerance).
     """
     kernel_us = row.get("kernel_us_total", row["kernel_us"])
     within = row["within_std_us"]

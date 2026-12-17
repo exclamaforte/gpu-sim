@@ -3,7 +3,7 @@
 #   run.sh --measure   regenerate decision_table.json + ac3_table.json + metrics.json + output.log
 #                      from the committed rows (measured_gemm.jsonl is the GPU job's raw row input;
 #                      its stored_* columns are provenance-only, never live admission inputs)
-#   run.sh --verify    re-derive in memory and compare the committed outputs (default)
+#   run.sh --verify    re-derive in memory and compare the committed outputs (default; --check is an alias)
 set -euo pipefail
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 NUMEXPR_NUM_THREADS=1
 export CUDA_VISIBLE_DEVICES=""
@@ -61,10 +61,10 @@ case "${1:---verify}" in
       python3 ./gen_ac3.py --write > /dev/null
       python3 ./gen_metrics.py --write | sed "s|$ROOT|<repo>|g" | tee output.log
       ;;
-  --verify)
+  --verify|--check)
       python3 ./gen_decision_table.py
       python3 ./gen_ac3.py
       python3 ./gen_metrics.py --check
       ;;
-  *) echo "usage: run.sh [--measure|--verify]" >&2; exit 2 ;;
+  *) echo "usage: run.sh [--measure|--verify|--check]" >&2; exit 2 ;;
 esac
