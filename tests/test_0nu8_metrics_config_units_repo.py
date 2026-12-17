@@ -395,8 +395,9 @@ def test_exception_is_path_and_where_bound(tmp_path):
     for fn in ("measured_rows_sizescale.jsonl", "measured_rows_v2.jsonl"):
         shutil.copyfile(cp.parent / fn, other / fn)
     v, _, _ = mod.check_metrics_file(other / "metrics.json")
-    assert any("restated n_units=1" in x and
-               "supermajority usable configurations=3" in x for x in v), v
+    matches = [x for x in v if "restated n_units=1" in x and
+               "supermajority usable configurations=3" in x]
+    assert matches != [], v
 
     # Copied record under another where in the same excepted file.
     mod, root, mp, cp, qp = _fresh_exception_case(tmp_path, "other_where")
@@ -405,8 +406,9 @@ def test_exception_is_path_and_where_bound(tmp_path):
         json.dumps(d["per_family"]["divergent_branch"]))
     mp.write_text(json.dumps(d, indent=2))
     v, _, _ = mod.check_metrics_file(mp)
-    assert any("per_family.divergent_branch_copy" in x and
-               "restated n_units=1" in x for x in v), v
+    matches = [x for x in v if "per_family.divergent_branch_copy" in x and
+               "restated n_units=1" in x]
+    assert matches != [], v
 
 
 def test_duplicate_exception_entries_do_not_broaden(tmp_path):
@@ -446,5 +448,6 @@ def test_bool_is_not_equal_to_computed_one(tmp_path):
             "source_corpus": "corpus.jsonl"}}
     }, rows)
     files, violations, checked, notes = _scan_experiments(exp)
-    assert violations and any("n_effective_configurations=True" in x
-                              for x in violations), violations
+    matches = [x for x in violations if "n_effective_configurations=True" in x]
+    assert checked == 1, (files, violations, notes)
+    assert matches != [], violations
