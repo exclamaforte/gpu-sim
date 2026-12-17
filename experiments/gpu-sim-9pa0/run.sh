@@ -27,7 +27,9 @@ fi
 set -euo pipefail
 
 ROOT=${GPU_SIM_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}
-EXP="$ROOT/experiments/gpu-sim-9pa0"
+# injp: THIS artifact's dir (the COPY the staleness stage runs in);
+# ROOT stays the tree, for src/ and the landed siblings.
+EXP="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 EXP3="$ROOT/experiments/gpu-sim-7q3w.3"
 EXP4="$ROOT/experiments/gpu-sim-7q3w.4"
 EXP5="$ROOT/experiments/gpu-sim-7q3w.5"

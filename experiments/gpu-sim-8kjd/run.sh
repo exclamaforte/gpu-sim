@@ -21,7 +21,8 @@ export MKL_NUM_THREADS=1
 export VECLIB_MAXIMUM_THREADS=1
 export NUMEXPR_NUM_THREADS=1
 
-ROOT=${GPU_SIM_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}
+EXP="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT=${GPU_SIM_ROOT:-$(cd "$EXP/../.." && pwd)}
 OUT=${OUT8KJD:-"$ROOT/.lab/tmp/8kjd-$(date +%Y%m%dT%H%M%S)"}
 FACTS="$ROOT/docs/model_facts.json"
 mkdir -p "$OUT"
@@ -52,8 +53,8 @@ echo "8KJD drift_keys_listed=$listed"
 # the key names, sanitized and sorted, committed so provenance can point at them (the log line is enough
 # to count them, not to read them)
 sed -n '/differs from the facts this run produces/,/^$/p' "$OUT/drift.log" \
-  | sed -n 's/^  \([A-Za-z0-9_].*[A-Za-z0-9_.]\)$/\1/p' | grep -v '^\.\.\.' | sort -u > "$ROOT/experiments/gpu-sim-8kjd/drift_keys.txt" || true
-echo "8KJD drift_keys_committed=$(wc -l < "$ROOT/experiments/gpu-sim-8kjd/drift_keys.txt" | tr -d ' ')"
+  | sed -n 's/^  \([A-Za-z0-9_].*[A-Za-z0-9_.]\)$/\1/p' | grep -v '^\.\.\.' | sort -u > "$EXP/drift_keys.txt" || true
+echo "8KJD drift_keys_committed=$(wc -l < "$EXP/drift_keys.txt" | tr -d ' ')"
 echo "8KJD facts_sha256_before=$before"
 echo "8KJD facts_sha256_after=$after"
 echo "8KJD artifact_unchanged=$([[ "$before" == "$after" ]] && echo yes || echo no)"

@@ -28,10 +28,16 @@
 # the probes only for NVML/driver identity.  Scratch lives in .lab/tmp (u6j5:
 # never /tmp, never a tracked path).
 set -euo pipefail
-cd "$(git rev-parse --show-toplevel)"
-EXP="$PWD/experiments/gpu-sim-jg22"
-REC="$PWD/experiments/gpu-sim-7q3w.4"
-B="$PWD/.lab/tmp/jg22"
+# injp: NOTHING here asks git where the tree is. The staleness stage runs
+# this mode in a COPY of the artifact (experiments/.c55k-<id>-<pid>/), and a
+# root-derived EXP wrote the REAL record while the copy's never appeared.
+# EXP is the COPY (this script's dir); ROOT is the tree it sits in -- the
+# copy keeps the same depth, so ../.. is still src/ and include/.
+EXP="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$EXP/../.." && pwd)"
+cd "$ROOT"
+REC="$ROOT/experiments/gpu-sim-7q3w.4"
+B="$ROOT/.lab/tmp/jg22"
 MODE="${1:-run}"
 
 export OMP_NUM_THREADS=1

@@ -20,7 +20,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-ART = ROOT / "experiments" / "gpu-sim-t108"
+# injp: ART is THIS file's dir -- in the staleness stage's copy that is the COPY,
+# so --write re-derives the copy's record; ROOT (../..) stays the tree for reads.
+ART = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 

@@ -3,7 +3,9 @@
 # One GPU job, because each queue wait is far longer than both runs together.
 set -uo pipefail
 ROOT=${GPU_SIM_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}
-EXP="$ROOT/experiments/gpu-sim-9pa0"
+# injp: THIS artifact's dir (the COPY the staleness stage runs in);
+# ROOT stays the tree, for src/ and the landed siblings.
+EXP="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 rc2=0; rc8=0
 echo "=== SMOKE 2 ranks (1:1, 262144 B, 1 iteration) ==="
 RUN_DIR="$ROOT/.lab/tmp/build-9pa0/smoke2-$(date +%H%M%S)" N=2 ITERS=1 ARM=1to1 \

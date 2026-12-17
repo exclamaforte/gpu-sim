@@ -189,6 +189,15 @@ CONSUMERS = [
             "deleted table's 0.004-0.078. That is why the record re-derives every derived column through "
             "the live contract instead of reading it, and why gen_metrics.py refuses the stored column. A "
             "re-run today would record 1.184 in the AFTER limb and main's copy in the BEFORE limb."},
+    {"path": "experiments/gpu-sim-injp/audit_copy_safe.py", "kind": "not_a_consumer",
+     "moves_now": False,
+     "obtains_residual": "nothing -- the scanner matched the path string "
+                         "`experiments/gpu-sim-8zqr/measure.py` inside an EXCLUSIONS "
+                         "observed-value signature for gpu-sim-21no",
+     "why": "the path appears only as a literal substring of the checker output the audit "
+            "matches to detect a stale called-module value; the file never imports measure.py, "
+            "calls nearest_residual, or reads/writes residual_us. Listed so the inventory has no "
+            "hole; its kind keeps it out of the production count."},
 ] + [
     {"path": p, "kind": "cli_invoker", "moves_now": False,
      "obtains_residual": "runs `python3 experiments/gpu-sim-8zqr/measure.py` as a program",

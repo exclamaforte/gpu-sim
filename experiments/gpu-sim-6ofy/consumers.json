@@ -219,6 +219,15 @@
       "why": "NEW on this branch, so nothing it does MOVES: it is listed because the scan found it and because its output is the one invoker's rows COMMITTED here. the pair rows were measured before gpu-sim-6ofy landed, so their residual_us column is the deleted table's 0.004-0.078. That is why the record re-derives every derived column through the live contract instead of reading it, and why gen_metrics.py refuses the stored column. A re-run today would record 1.184 in the AFTER limb and main's copy in the BEFORE limb."
     },
     {
+      "kind": "not_a_consumer",
+      "moves_now": false,
+      "nearest_residual_call_sites": 0,
+      "obtains_residual": "nothing -- the scanner matched the path string `experiments/gpu-sim-8zqr/measure.py` inside an EXCLUSIONS observed-value signature for gpu-sim-21no",
+      "path": "experiments/gpu-sim-injp/audit_copy_safe.py",
+      "residual_reference_lines": 0,
+      "why": "the path appears only as a literal substring of the checker output the audit matches to detect a stale called-module value; the file never imports measure.py, calls nearest_residual, or reads/writes residual_us. Listed so the inventory has no hole; its kind keeps it out of the production count."
+    },
+    {
       "kind": "cli_invoker",
       "moves_now": false,
       "nearest_residual_call_sites": 0,

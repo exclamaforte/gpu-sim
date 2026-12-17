@@ -26,8 +26,10 @@ set -euo pipefail
 # oversubscribes the 2-core CPU budget this record runs under.
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
 export VECLIB_MAXIMUM_THREADS=1 NUMEXPR_NUM_THREADS=1
-cd "$(git rev-parse --show-toplevel)"
-EXP="$PWD/experiments/gpu-sim-y1e0"
+# injp: EXP/ROOT come from THIS FILE, never git: --measure runs inside the
+# staleness stage's copy, and a git-derived EXP would write the REAL record.
+EXP="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$EXP/../.." && pwd)"
 MODE="${1:-run}"
 
 fail() { echo "Y1E0 FAIL: $*" >&2; exit 1; }
@@ -44,7 +46,7 @@ case "$MODE" in
         python3 "$EXP/gen_metrics.py" --check
         ;;
     --check)
-        CL="$PWD/.lab/tmp/y1e0-record-check"
+        CL="$ROOT/.lab/tmp/y1e0-record-check"
         rm -rf "$CL"
         mkdir -p "$CL"
         python3 "$EXP/gen_record.py" > "$CL/output.log" 2>&1 \

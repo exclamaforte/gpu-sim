@@ -23,7 +23,10 @@ set -euo pipefail
 
 MODE=${MODE:-normal}
 ROOT=${GPU_SIM_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)}
-EXP="$ROOT/experiments/gpu-sim-smhb/nccl"
+# injp: the artifact dir is THIS script's dir, so a COPY of the artifact (the
+# staleness stage runs measuring modes in one) reads and writes the copy; the
+# tree stays GPU_SIM_ROOT so the shim/libs still resolve.
+EXP="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SHIMEXP="$ROOT/experiments/gpu-sim-7q3w.3"
 BUILD="$ROOT/.lab/tmp/build-smhb-nccl"
 MAIN=$(dirname "$(git -C "$ROOT" rev-parse --path-format=absolute --git-common-dir)")

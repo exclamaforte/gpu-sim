@@ -8,8 +8,9 @@
 set -euo pipefail
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
 export VECLIB_MAXIMUM_THREADS=1 NUMEXPR_NUM_THREADS=1
-cd "$(git rev-parse --show-toplevel)"
-EXP="$PWD/experiments/gpu-sim-1fl2"
+EXP="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$EXP/../.." && pwd)"
+cd "$ROOT"
 fail() { echo "1FL2 FAIL: $*" >&2; exit 1; }
 
 echo "record sha256: $(sha256sum experiments/gpu-sim-bbx5/metrics.json | cut -d' ' -f1)"

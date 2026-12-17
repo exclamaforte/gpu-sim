@@ -21,7 +21,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-ART = ROOT / "experiments" / "gpu-sim-hkro"
+# injp: ART is THIS file's dir -- in the staleness stage's copy that is the COPY,
+# so --write re-derives the copy's record; ROOT (../..) stays the tree for reads.
+ART = Path(__file__).resolve().parent
 TESTS = ROOT / "tests" / "test_hkro_gate_scope.py"
 SCOPE = ROOT / "scripts" / "check_gate_citation_scope.py"
 

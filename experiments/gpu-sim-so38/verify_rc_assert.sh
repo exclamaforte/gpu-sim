@@ -20,7 +20,7 @@
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-root="$(git -C "$here" rev-parse --show-toplevel)"
+root="$(cd "$here/../.." && pwd)"
 # u6j5: scratch NEVER defaults to /tmp (quota-limited tmpfs); a project-local
 # directory is the contract, and TMPDIR still wins when the harness sets one.
 scratch="${TMPDIR:-$root/.lab/tmp/so38}"

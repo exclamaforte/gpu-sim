@@ -1,0 +1,13 @@
+{
+ "command": [
+  "bash",
+  "run.sh",
+  "--measure"
+ ],
+ "gpu": false,
+ "wall_bound_s": 120,
+ "outputs": [
+  "metrics.json"
+ ],
+ "note": "metrics.json is a function of the COMMITTED output.log alone: gen_metrics.py parses the audit's per-artifact verdict rows and the guard arms' summary line and REFUSES when the transcript lacks them, when any artifact row FAILs, when the guard is not green, or when the row count disagrees with the AUDITED line. --measure does not run the audit again: it re-derives the record from those bytes, which is exactly what the staleness stage deletes and requires back in its copy. The full audit (54 artifacts, one gate's own copy-based checker run per artifact) is the DEFAULT mode, which writes the transcript this record is derived from."
+}

@@ -14,7 +14,7 @@
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-root="$(git -C "$here" rev-parse --show-toplevel)"
+root="$(cd "$here/../.." && pwd)"
 src="$root/experiments/gpu-sim-7q3w.3/gpu_arm.sh"
 build="$root/.lab/tmp/s2-arm"
 patched="$build/gpu_arm_branchlib.sh"

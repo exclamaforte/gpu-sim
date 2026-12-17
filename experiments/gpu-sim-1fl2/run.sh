@@ -7,15 +7,18 @@
 set -euo pipefail
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
 export VECLIB_MAXIMUM_THREADS=1 NUMEXPR_NUM_THREADS=1
-cd "$(git rev-parse --show-toplevel)"
-EXP="$PWD/experiments/gpu-sim-1fl2"
-CL="$PWD/.lab/tmp/1fl2-check"
+# injp: EXP/ROOT come from THIS FILE, never git: --measure runs inside the
+# staleness stage's copy (experiments/.c55k-<id>-<pid>/), and a git-derived
+# EXP would write the REAL record while the copy's declared output never appears.
+EXP="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$EXP/../.." && pwd)"
+CL="$ROOT/.lab/tmp/1fl2-check"
 MODE="${1:-run}"
 fail() { echo "1FL2 FAIL: $*" >&2; exit 1; }
 
 case "$MODE" in
     run)
-        mkdir -p "$PWD/.lab/tmp/1fl2"
+        mkdir -p "$ROOT/.lab/tmp/1fl2"
         bash "$EXP/verify_doc_numbers.sh" > "$EXP/output.log" 2>&1 \
             || fail "verify_doc_numbers.sh failed (see experiments/gpu-sim-1fl2/output.log)"
         python3 "$EXP/gen_metrics.py" --write

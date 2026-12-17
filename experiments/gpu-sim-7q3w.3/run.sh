@@ -28,9 +28,13 @@ export OPENBLAS_NUM_THREADS=1
 export MKL_NUM_THREADS=1
 export VECLIB_MAXIMUM_THREADS=1
 export NUMEXPR_NUM_THREADS=1
-cd "$(git rev-parse --show-toplevel)"
+# injp: the tree is derived from THIS script, never from git: a copy of the
+# artifact (experiments/.c55k-<id>-<pid>/) resolves ../.. to the same tree.
+EXP="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$EXP/../.." && pwd)"
+cd "$ROOT"
 ROOT="$(pwd)"
-EXP="$ROOT/experiments/gpu-sim-7q3w.3"
+
 BUILD="$ROOT/.lab/tmp/7q3w3-build-$$"
 mkdir -p "$BUILD"
 trap 'rm -rf "$BUILD"' EXIT

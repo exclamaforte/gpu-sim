@@ -16,8 +16,14 @@
 # increment's own preflight floor, and writes output.log, metrics.json and
 # job.json from the actual runs.
 set -euo pipefail
-cd "$(git rev-parse --show-toplevel)"
-EXP="$PWD/experiments/gpu-sim-7q3w.4"
+# injp: NOTHING here asks git where the tree is. The staleness stage runs
+# this mode in a COPY of the artifact (experiments/.c55k-<id>-<pid>/), and a
+# root-derived EXP wrote the REAL record while the copy's never appeared.
+# EXP is the COPY (this script's dir); ROOT is the tree it sits in -- the
+# copy keeps the same depth, so ../.. is still src/ and include/.
+EXP="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$EXP/../.." && pwd)"
+cd "$ROOT"
 ONLY="${1:-all}"
 
 # jg22: the artifact's MEASURING MODE (measure.json).

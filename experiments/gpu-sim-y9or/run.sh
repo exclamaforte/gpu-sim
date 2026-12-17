@@ -40,10 +40,12 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 if [ -z "${Y9OR_TEE:-}" ]; then
     export Y9OR_TEE=1
     : > "$here/output.log"
-    bash "$0" "$@" 2>&1 | sed -E -e "s|$(git -C "$here" rev-parse --show-toplevel)|<tree>|g" -e "s|$here|<exp>|g" | tee -a "$here/output.log"
+    # injp: the tree value comes from this script's location, not from git
+    _root="$(cd "$here/../.." && pwd)"
+    bash "$0" "$@" 2>&1 | sed -E -e "s|$_root|<tree>|g" -e "s|$here|<exp>|g" | tee -a "$here/output.log"
     exit "${PIPESTATUS[0]}"
 fi
-root="$(git -C "$here" rev-parse --show-toplevel)"
+root="$(cd "$here/../.." && pwd)"
 EXP="$here"
 B="$root/.lab/tmp/y9or"
 PROBE="$root/experiments/gpu-sim-ae2v/probe.py"

@@ -8,7 +8,9 @@
 # 2-device spec, which is a different experiment.
 set -uo pipefail
 ROOT=${GPU_SIM_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}
-EXP="$ROOT/experiments/gpu-sim-9pa0"
+# injp: THIS artifact's dir (the COPY the staleness stage runs in);
+# ROOT stays the tree, for src/ and the landed siblings.
+EXP="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 RUN_DIR="$ROOT/.lab/tmp/build-9pa0/smoke8-$(date +%H%M%S)" N=8 ITERS=1 ARM=1to1 \
     BYTES_SMALL=262144 BYTES_LARGE=262144 bash "$EXP/run.sh" 2>&1 | tail -14
 exit ${PIPESTATUS[0]}

@@ -30,10 +30,16 @@ set -euo pipefail
 # oversubscribes the 2-core CPU budget this verification runs under.
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
 export VECLIB_MAXIMUM_THREADS=1 NUMEXPR_NUM_THREADS=1
-cd "$(git rev-parse --show-toplevel)"
-EXP="$PWD/experiments/gpu-sim-so38"
-ARM="$PWD/experiments/gpu-sim-7q3w.3/gpu_arm.sh"
-B="$PWD/.lab/tmp/so38"
+# injp: NOTHING here asks git where the tree is. The staleness stage runs
+# this mode in a COPY of the artifact (experiments/.c55k-<id>-<pid>/), and a
+# root-derived EXP wrote the REAL record while the copy's never appeared.
+# EXP is the COPY (this script's dir); ROOT is the tree it sits in -- the
+# copy keeps the same depth, so ../.. is still src/ and include/.
+EXP="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$EXP/../.." && pwd)"
+cd "$ROOT"
+ARM="$ROOT/experiments/gpu-sim-7q3w.3/gpu_arm.sh"
+B="$ROOT/.lab/tmp/so38"
 MODE="${1:-run}"
 
 fail() { echo "SO38 FAIL: $*" >&2; exit 1; }

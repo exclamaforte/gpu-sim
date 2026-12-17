@@ -22,10 +22,12 @@
 set -euo pipefail
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
 export VECLIB_MAXIMUM_THREADS=1 NUMEXPR_NUM_THREADS=1
-cd "$(git rev-parse --show-toplevel)"
-EXP="$PWD/experiments/gpu-sim-ox7m"
-PROBE="$PWD/experiments/gpu-sim-7q3w.4/probe_vdev.py"
-B="$PWD/.lab/tmp/ox7m"
+# injp: EXP/ROOT come from THIS FILE, never git: --measure runs inside the
+# staleness stage's copy, and a git-derived EXP would write the REAL record.
+EXP="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$EXP/../.." && pwd)"
+PROBE="$ROOT/experiments/gpu-sim-7q3w.4/probe_vdev.py"
+B="$ROOT/.lab/tmp/ox7m"
 MODE="${1:-run}"
 
 fail() { echo "OX7M FAIL: $*" >&2; exit 1; }

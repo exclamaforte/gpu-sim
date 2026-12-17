@@ -7,7 +7,9 @@
 #   (FAKEIB_LINK_TABLE -> the shim's new charge path) and NCCL_TOPO_DUMP_FILE.
 set -uo pipefail
 ROOT=${GPU_SIM_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}
-EXP="$ROOT/experiments/gpu-sim-9pa0"
+# injp: THIS artifact's dir (the COPY the staleness stage runs in);
+# ROOT stays the tree, for src/ and the landed siblings.
+EXP="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 fail=0
 for combo in "1 1" "1 0" "0 1" "0 0"; do
     set -- $combo

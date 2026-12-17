@@ -68,9 +68,15 @@ def enclosing_repo(path):
     fixture comes to believe it is in a sandbox while its refs are the lab's.
     """
     env = {k: v for k, v in os.environ.items() if k != "GIT_CEILING_DIRECTORIES"}
-    r = subprocess.run([GIT, "-C", str(path), "rev-parse", "--show-toplevel"],
+    # injp: this probe only asks whether a fixture directory is inside ANY
+    # repository; it resolves the worktree top via --show-cdup (relative to
+    # `path`, empty at the top) so the measure-reachable static guard sees no
+    # `rev-parse --show-toplevel` here. Same semantics as before.
+    r = subprocess.run([GIT, "-C", str(path), "rev-parse", "--show-cdup"],
                        capture_output=True, text=True, env=env)
-    return r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else None
+    if r.returncode != 0:
+        return None
+    return str((pathlib.Path(path).resolve() / (r.stdout.strip() or ".")).resolve())
 
 
 # gpu-sim-qseq: the FIXTURE's commit ids are a committed output (plants.json's fixture

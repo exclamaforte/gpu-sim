@@ -33,9 +33,9 @@ export VECLIB_MAXIMUM_THREADS=1
 export NUMEXPR_NUM_THREADS=1
 
 here="$(cd "$(dirname "$0")" && pwd)"
-root="$(git -C "$here" rev-parse --show-toplevel)" || exit 2
+root="$(cd "$here/../.." && pwd)" || exit 2
 cd "$root" || exit 2
-art="experiments/gpu-sim-a71c"
+art="$here"   # injp: the COPY, not $root/experiments (which is the real record)
 
 scratch="$(mktemp -d "${TMPDIR:-/var/tmp}/a71c-artifact-XXXXXX")" || exit 2
 trap 'rm -rf "$scratch"' EXIT
