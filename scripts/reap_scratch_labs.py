@@ -21,8 +21,17 @@ whole tool. A directory is reaped only when ALL of these hold:
      registered and its registrant is provably gone;
   3. NO live process has it (or anything below it) as its working directory, and
      no live process names it on its command line;
-  4. it is not inside a checked-out tree: any directory containing .git is
-     pruned, because .lab/tmp also holds reviewers' disposable clones.
+  4. it is not inside a checked-out tree: the --root itself must not be a
+     checked-out git work tree (or sit inside one outside its .lab/tmp), and any
+     directory below --root containing .git is pruned, because .lab/tmp also
+     holds reviewers' disposable clones.
+
+gpu-sim-ists: --root is REFUSED when it is a git work-tree root (or a path
+inside a work tree that is not under that tree's .lab/tmp). Measured
+2026-12-17T06:12:42Z: a repo-root --root walked the checked-out main tree,
+matched its default `tmp*` pattern against `experiments/*/tmp`, and deleted 8
+TRACKED files. Pass `<tree>/.lab/tmp` (the intended scratch root), a standalone
+temp/cache directory, or nothing (default is this repo's .lab/tmp).
 
 Condition 3 is not theoretical: while this was being written, seven live
 processes on this box had a cwd under a .lab/tmp/implementer directory (two other
@@ -39,7 +48,6 @@ looks alive would keep a leak forever (scripts/appendonly_worktrees.py uses the
 same rule for worktrees).
 """
 import argparse
-import errno
 import fnmatch
 import fcntl
 import json
@@ -271,6 +279,40 @@ def dir_bytes(path):
     return total
 
 
+def _worktree_root(path):
+    """Enclosing git work-tree root (directory containing .git), or None."""
+    p = Path(path).resolve()
+    for cand in (p, *p.parents):
+        if (cand / ".git").exists():
+            return cand
+    return None
+
+
+def _scratch_root_refusal(root):
+    """Why `root` is not a safe scratch root, or None (gpu-sim-ists).
+
+    A repo root may contain TRACKED files whose names match the scratch patterns
+    (`experiments/*/tmp`), so walking it destroys the checkout. Only a standalone
+    directory or a path under a work tree's .lab/tmp is allowed.
+    """
+    root = Path(root).resolve()
+    wt = _worktree_root(root)
+    if wt is None:
+        return None
+    if root == wt:
+        return (f"--root {root} is a checked-out git work tree; refusing to walk it "
+                f"(reclaim only its .lab/tmp: --root {wt / '.lab' / 'tmp'})")
+    try:
+        rel = root.relative_to(wt)
+    except ValueError:
+        rel = None
+    if rel is None or rel.parts[:2] != (".lab", "tmp"):
+        return (f"--root {root} is inside the checked-out tree {wt} but not under its "
+                f".lab/tmp; refusing to descend into a work tree "
+                f"(use --root {wt / '.lab' / 'tmp'})")
+    return None
+
+
 def _walk_matching(parent, patterns):
     """Yield dirs whose BASENAME matches, at any depth.
 
@@ -346,6 +388,10 @@ def main(argv=None):
     root = Path(args.root).resolve()
     if not root.is_dir():
         print(f"scratch reaper: no such root {root}", file=sys.stderr)
+        return 2
+    refusal = _scratch_root_refusal(root)
+    if refusal:
+        print(f"scratch reaper: REFUSED: {refusal}", file=sys.stderr)
         return 2
 
     if args.action == "record":
