@@ -1,0 +1,22 @@
+{
+  "bead": "gpu-sim-fl42",
+  "record_kind": "CPU-only re-derivation and record refresh (4r9k live contract)",
+  "gpu_used": false,
+  "jobs": [],
+  "gpu_jobs": [],
+  "why_no_gpu": "fl42 re-derives admission and every threshold in experiments/gpu-sim-4r9k from the committed measured columns (kernel_us / within_std_us / size / grid) through measure.nearest_residual(size) and refreshes the 6ofy consumer inventory; no device is touched. measured_gemm.jsonl remains the GPU job's raw row input (its stored_* columns are provenance-only), so no new GPU job exists.",
+  "cpu_runs": [
+    {
+      "command": "bash experiments/gpu-sim-fl42/run.sh --measure",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-fl42/output.log",
+      "what": "re-derives the 4r9k live thresholds/admissions (20/24, moved cells 0-3, superseded deleted-table 24/24 labelled BEFORE) and the AC3 counts from the committed rows; writes metrics.json and its transcript output.log"
+    },
+    {
+      "command": "python3 -m pytest tests/test_ac3_plant.py tests/test_fl42_4r9k_record.py tests/test_6ofy_residual_floor.py -q",
+      "exit_code": 0,
+      "log": "experiments/gpu-sim-fl42/tests.log",
+      "what": "the re-derivation-with-tolerance arms, the synthetic old-vs-live plant, the record acceptance checks (moved cells + labelled BEFORE + 4r9k own record) and the regenerated 6ofy consumer inventory; tests.log is the run's transcript"
+    }
+  ]
+}

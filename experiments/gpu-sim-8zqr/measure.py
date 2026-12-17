@@ -247,21 +247,23 @@ def build_row(d, scale_trials, empty_trials, session_within_us=None):
     return row
 
 def gate_decision(row, compute_bound_families=("gemm_naive", "matmul")):
-    """Admission from a row. gpu-sim-ptr5: the comparison is on kernel_us_total (the timed total),
-    so a K-pass row is judged on the work it did, not on one pass of it."""
     """Shared gate decision for a measured row dict. Returns (usable, threshold, gc, reason).
-    Used by run.sh and gen_ac3.py to avoid copying the rule."""
+
+    gpu-sim-ptr5: the comparison is on kernel_us_total (the timed total), so a K-pass row is
+    judged on the work it did, not on one pass of it.
+
+    gpu-sim-fl42 (the qfgy ASK-4 pattern): admission is RE-DERIVED from the row's inputs
+    (kernel_us / within_std_us / size), never read from a stored residual_us column.  The
+    residual comes from the live contract, nearest_residual(size) (= RESIDUAL_US = 1.184 us).
+    Old rows that still carry stored residual_us/threshold_us/target_usable values keep them
+    as provenance only; this function does not read them (and therefore cannot be moved by
+    editing them -- tests/test_ac3_plant.py::test_gate_decision_ignores_stored_residual).
+    """
     kernel_us = row.get("kernel_us_total", row["kernel_us"])
     within = row["within_std_us"]
-    residual = row["residual_us"]
-    # The UNIT GUARD lives in build_row(), where a NEW row is constructed from measurements, and in the
-    # arms (tests/test_qfgy_session_floor.py pins 1.184 us and the >= 1 band). It is deliberately NOT an
-    # assert here: gate_decision's job is to re-decide COMMITTED row dicts, and the pre-fix corpora still
-    # carry a millisecond value in residual_us (0.004-0.078) -- asserting here makes every consumer of
-    # them crash, including experiments/gpu-sim-6ofy/scan_consumers.py, whose job is to re-derive those
-    # consumers from the committed bytes. That stale column is a FILED defect (gpu-sim-fl42: 4r9k's
-    # admission reads a stored residual_us instead of re-deriving it) and is fixed by re-deriving the
-    # corpora, not by a guard that breaks their reproducibility.
+    # LIVE contract: nearest_residual accepts size and ignores it (there is no size lookup);
+    # the stored residual_us column is provenance-only and is NOT an admission input.
+    residual = nearest_residual(row.get("size"))
     family = row.get("family", "")
     md = row.get("metadata", {}) if isinstance(row.get("metadata"), dict) else {}
     compute_bound = (family in compute_bound_families) or bool(md.get("compute_bound", False))

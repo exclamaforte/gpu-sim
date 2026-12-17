@@ -135,19 +135,54 @@ CONSUMERS = [
             "committed rows were measured under the old constant and are not rewritten."},
     {"path": "experiments/gpu-sim-4r9k/gen_ac3.py", "kind": "imports_constant",
      "rows": "experiments/gpu-sim-4r9k/measured_gemm.jsonl",
-     "obtains_residual": "`from measure import nearest_residual` (line 12) -- imported and NOT called",
+     "obtains_residual": "`from measure import LAUNCH_FACTOR, nearest_residual` (gpu-sim-fl42): live "
+                         "new_usable calls nearest_residual(row['size']); old_usable reads the legacy "
+                         "stored residual only for the labelled BEFORE comparison",
      "moves_now": False,
-     "why": "the import is dead: every usable verdict in this file is computed from the row's own "
-            "residual_us column (old_usable/new_usable), so its numbers are a function of committed "
-            "rows. A regenerated run WOULD move -- see rederived_at_1_184."},
+     "why": "FIXED by gpu-sim-fl42: the dead import is gone and every live threshold/admission is "
+            "re-derived from kernel_us / within_std_us / size through nearest_residual(size); "
+            "the stored residual survives only as a labelled BEFORE limb (1jf live 400/807 vs old 673)."},
     {"path": "experiments/gpu-sim-4r9k/run.sh", "kind": "imports_constant",
      "rows": "experiments/gpu-sim-4r9k/measured_gemm.jsonl",
-     "obtains_residual": "`from measure import gate_decision, nearest_residual` (line 8); gate_decision "
-                         "reads row['residual_us']",
+     "obtains_residual": "`from measure import gate_decision, nearest_residual, RESIDUAL_US, "
+                         "LAUNCH_FACTOR` (gpu-sim-fl42); gate_decision derives the residual from size",
      "moves_now": False,
-     "why": "its assertion (usable == 24) is computed from committed rows whose residual_us is 0.078, "
-            "so this commit leaves it true. If the rows are regenerated under 1.184 the assertion "
-            "becomes 20: that is gpu-sim-gzct's item, and it is named here so it cannot land silently."},
+     "why": "FIXED by gpu-sim-fl42: it re-derives live admission from kernel_us/within_std_us/size "
+            "and asserts live_usable == 20 (was the stale == 24); the superseded deleted-table 24/24 "
+            "is printed only as a labelled BEFORE comparison."},
+    {"path": "experiments/gpu-sim-4r9k/gen_metrics.py", "kind": "imports_constant",
+     "obtains_residual": "`import measure` and calls measure.nearest_residual(size), LAUNCH_FACTOR, "
+                         "RESIDUAL_US and measure.gate_decision (gpu-sim-fl42)",
+     "moves_now": False,
+     "why": "NEW production consumer in gpu-sim-fl42: it publishes 4r9k's own live record "
+            "(metrics.json) by re-deriving every threshold/admission from the committed raw columns "
+            "with a tolerance; the stored columns are provenance-only and the superseded "
+            "deleted-table 24/24 stays labelled BEFORE."},
+    {"path": "experiments/gpu-sim-4r9k/gen_decision_table.py", "kind": "imports_constant",
+     "rows": "experiments/gpu-sim-4r9k/measured_gemm.jsonl",
+     "obtains_residual": "`from measure import LAUNCH_FACTOR, RESIDUAL_US, nearest_residual` "
+                         "(gpu-sim-fl42): every live threshold/admission comes from nearest_residual(size)",
+     "moves_now": False,
+     "why": "NEW production consumer in gpu-sim-fl42: it publishes decision_table.json by re-deriving "
+            "each threshold/admission from the committed kernel_us / within_std_us / size and the "
+            "actual grid; it never reads a stored residual column for live admission, and labels "
+            "the superseded deleted-table 24/24 BEFORE number."},
+    {"path": "experiments/gpu-sim-fl42/gen_metrics.py", "kind": "verification_replica",
+     "obtains_residual": "`import measure` and calls measure.nearest_residual(size), LAUNCH_FACTOR, "
+                         "RESIDUAL_US and measure.gate_decision (gpu-sim-fl42)",
+     "moves_now": False,
+     "why": "VERIFICATION REPLICA, not a production admission consumer: it re-derives 4r9k's "
+            "thresholds/admissions and the AC3 counts from committed rows with a tolerance to "
+            "publish the gpu-sim-fl42 record proving 4r9k now agrees with the one source; listed "
+            "rather than exempted so the inventory has no hole and the production count stays honest."},
+    {"path": "experiments/gpu-sim-fl42/run.sh", "kind": "verification_replica",
+     "obtains_residual": "runs gen_metrics.py (which calls measure.nearest_residual(size)) as the "
+                         "artifact's measuring mode",
+     "moves_now": False,
+     "why": "the measuring entry point of gpu-sim-fl42's verification record; it re-derives no "
+            "production admission itself and keeps the 4r9k superseded deleted-table 24/24 labelled "
+            "BEFORE. Listed so the scan finds no hole."},
+
     {"path": "experiments/gpu-sim-gzct/gen_metrics.py", "kind": "verification_replica",
      "obtains_residual": "measure.RESIDUAL_US and measure.RESIDUAL_MEASURED_BY, and `_nlgf_rule(row, "
                          "residual)` -- a replica of nlgf's admission rule",

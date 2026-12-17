@@ -1,7 +1,13 @@
-usable after fix: 24/24
-OK
-OK: decision table recomputes identically (24 rows, 0->24 usable)
-OK: powered_rows.jsonl regenerated with rejection_reason (539 rows)
-OK: AC3 table recomputes identically
-..                                                                       [100%]
-2 passed in 0.03s
+gpu-sim-4r9k: admission/thresholds re-derived under the LIVE contract (gpu-sim-fl42)
+contract: RESIDUAL_US = 1.184 us via measure.nearest_residual(size); compute-bound bar = 5.92 us
+measured_gemm.jsonl: 24 specs; old pre-4r9k gate = 0/24 usable; LIVE usable = 20/24; BEFORE (superseded deleted size table): 24/24 usable when admission used the deleted table's stored residual (0.078 us -> 0.39 us bar for the 4 moved cells); kept labelled as the deleted table's output, NOT the live contract
+stored column: stored residual_us DELETED from measured_gemm.jsonl and replaced by stored_residual_us_provenance_only, stored_threshold_us_provenance_only, stored_grid_capped_provenance_only, stored_target_usable_provenance_only (provenance only; never read by live admission)
+moved cells (4):
+  build_idx=0 gemm_naive size=262144 block=256 grid=[4, 4, 1] kernel_us=2.9760000000000004 within_std_us=1.9161094224924013 live_threshold_us=5.92 before_threshold_us=0.39 live_usable=False before_usable=True reason=below_threshold
+  build_idx=1 gemm_naive size=262144 block=256 grid=[2, 8, 1] kernel_us=2.704 within_std_us=2.0133738601823707 live_threshold_us=5.92 before_threshold_us=0.39 live_usable=False before_usable=True reason=below_threshold
+  build_idx=2 gemm_naive size=2097152 block=256 grid=[8, 8, 1] kernel_us=4.768 within_std_us=2.062006079027355 live_threshold_us=5.92 before_threshold_us=0.39 live_usable=False before_usable=True reason=below_threshold
+  build_idx=3 gemm_naive size=2097152 block=256 grid=[4, 16, 1] kernel_us=4.255999999999999 within_std_us=2.1689969604863224 live_threshold_us=5.92 before_threshold_us=0.39 live_usable=False before_usable=True reason=below_threshold
+AC3 re-derived (old limb = labelled BEFORE; live limb = nearest_residual(size)):
+  1jf_corpus              live re-derived 400/807 usable (superseded stored residual BEFORE 673, 273 flips) via gen_ac3.py -> ac3_table.json
+  8zqr_powered            live re-derived 289/539 usable (superseded stored residual BEFORE 430, 141 flips) — verified by gen_ac3.py -> ac3_table.json
+  8zqr_16kb_strided_read  38/38 still rejected (memory-bound, threshold unchanged) — verified by gen_ac3.py -> ac3_table.json

@@ -1,25 +1,118 @@
 {
   "bead": "gpu-sim-4r9k",
+  "contract": {
+    "residual_us": 1.184,
+    "residual_source": "experiments/gpu-sim-8zqr/measure.py:nearest_residual(size) (RESIDUAL_US = 1.184 us)",
+    "launch_factor": 5.0,
+    "compute_bound_threshold_us": 5.92,
+    "rule": "compute-bound families: threshold = LAUNCH_FACTOR * nearest_residual(size); otherwise threshold = LAUNCH_FACTOR * max(within_std_us, nearest_residual(size)); usable iff kernel_us > 0 and kernel_us >= threshold and not grid_capped(grid)",
+    "tolerance_us": 1e-09,
+    "stored_residual_column_status": "stored residual_us DELETED from measured_gemm.jsonl and replaced by stored_residual_us_provenance_only, stored_threshold_us_provenance_only, stored_grid_capped_provenance_only, stored_target_usable_provenance_only (provenance only; never read by live admission)"
+  },
   "reproduction": {
     "family": "gemm_naive",
     "n_specs": 24,
     "usable_before_fix": 0,
-    "usable_after_fix": 24,
+    "usable_after_fix": 20,
     "root_cause_1": "grid_capped used problem_size/block_size proxy instead of actual grid (all gemm rows rejected at large sizes)",
-    "root_cause_2": "threshold=5*max(within_std_us,residual) with within_std_us inflated by clock-boosted empty baseline; compute-bound kernels need residual-based threshold",
-    "fix": "family-aware: for compute_bound families, threshold=5*residual; grid_capped uses actual grid from spec"
+    "root_cause_2": "threshold=5*max(within_std_us,residual) with within_std_us inflated by clock-boosted empty baseline; compute-bound kernels need residual-based threshold (live residual = nearest_residual(size))",
+    "fix": "family-aware: for compute_bound families threshold=5*nearest_residual(size); grid_capped uses actual grid from spec; gpu-sim-fl42 re-derives admission from kernel_us / within_std_us / size and labels the stored columns provenance-only"
   },
-  "gate": "n/a (analysis of GPU-measured rows)",
+  "gate": "n/a (analysis of GPU-measured rows; live admission re-derived on CPU)",
   "decision_table": "experiments/gpu-sim-4r9k/decision_table.json",
   "old_gate_usable": 0,
-  "new_gate_usable": 24,
-  "note": "Fresh 24-spec set gives 0/24 under old gate (not the 4/24 in bead description, which was 8zqr's earlier probe on a different spec set).",
+  "new_gate_usable": 20,
+  "superseded_deleted_table_usable": 24,
+  "superseded_deleted_table_label": "BEFORE (superseded deleted size table): 24/24 usable when admission used the deleted table's stored residual (0.078 us -> 0.39 us bar for the 4 moved cells); kept labelled as the deleted table's output, NOT the live contract",
+  "moved_cells": [
+    {
+      "build_idx": 0,
+      "family": "gemm_naive",
+      "size": 262144,
+      "block": 256,
+      "grid": [
+        4,
+        4,
+        1
+      ],
+      "kernel_us": 2.9760000000000004,
+      "within_std_us": 1.9161094224924013,
+      "stored_residual_us_provenance_only": 0.078,
+      "threshold_superseded_deleted_table_us": 0.39,
+      "threshold_live_us": 5.92,
+      "superseded_usable": true,
+      "live_usable": false,
+      "live_rejection_reason": "below_threshold",
+      "why": "kernel_us 2.9760000000000004 us is below the live threshold LAUNCH_FACTOR*nearest_residual(size) = 5.92 us; the superseded deleted size table's stored residual 0.078 us gave a 0.39 us bar, which this row cleared"
+    },
+    {
+      "build_idx": 1,
+      "family": "gemm_naive",
+      "size": 262144,
+      "block": 256,
+      "grid": [
+        2,
+        8,
+        1
+      ],
+      "kernel_us": 2.704,
+      "within_std_us": 2.0133738601823707,
+      "stored_residual_us_provenance_only": 0.078,
+      "threshold_superseded_deleted_table_us": 0.39,
+      "threshold_live_us": 5.92,
+      "superseded_usable": true,
+      "live_usable": false,
+      "live_rejection_reason": "below_threshold",
+      "why": "kernel_us 2.704 us is below the live threshold LAUNCH_FACTOR*nearest_residual(size) = 5.92 us; the superseded deleted size table's stored residual 0.078 us gave a 0.39 us bar, which this row cleared"
+    },
+    {
+      "build_idx": 2,
+      "family": "gemm_naive",
+      "size": 2097152,
+      "block": 256,
+      "grid": [
+        8,
+        8,
+        1
+      ],
+      "kernel_us": 4.768,
+      "within_std_us": 2.062006079027355,
+      "stored_residual_us_provenance_only": 0.078,
+      "threshold_superseded_deleted_table_us": 0.39,
+      "threshold_live_us": 5.92,
+      "superseded_usable": true,
+      "live_usable": false,
+      "live_rejection_reason": "below_threshold",
+      "why": "kernel_us 4.768 us is below the live threshold LAUNCH_FACTOR*nearest_residual(size) = 5.92 us; the superseded deleted size table's stored residual 0.078 us gave a 0.39 us bar, which this row cleared"
+    },
+    {
+      "build_idx": 3,
+      "family": "gemm_naive",
+      "size": 2097152,
+      "block": 256,
+      "grid": [
+        4,
+        16,
+        1
+      ],
+      "kernel_us": 4.255999999999999,
+      "within_std_us": 2.1689969604863224,
+      "stored_residual_us_provenance_only": 0.078,
+      "threshold_superseded_deleted_table_us": 0.39,
+      "threshold_live_us": 5.92,
+      "superseded_usable": true,
+      "live_usable": false,
+      "live_rejection_reason": "below_threshold",
+      "why": "kernel_us 4.255999999999999 us is below the live threshold LAUNCH_FACTOR*nearest_residual(size) = 5.92 us; the superseded deleted size table's stored residual 0.078 us gave a 0.39 us bar, which this row cleared"
+    }
+  ],
+  "note": "Fresh 24-spec set gives 0/24 under old gate (not the 4/24 in bead description, which was 8zqr's earlier probe on a different spec set). Live contract gives 20/24; the superseded deleted-table 24/24 stays labelled BEFORE, not silently replaced.",
   "ac1": "per-row decision table with all four gate inputs + deciding criterion: decision_table.json",
-  "ac2_raw_per_trial_series": "DECISION: raw per-trial series were NOT retained in the measurement artifact (only aggregates empty_p05_ms/empty_p95_ms/n_trials=20). The clock-boost hypothesis is supported by the aggregates (within_std_us inflated vs residual_us) and the family-aware threshold correction. Replacing criterion for the raw-series evidence: the gate decision is fully determined by (i) kernel_us >= threshold where threshold = 5*residual for compute_bound families (5*max(within_std_us,residual) otherwise) and (ii) not grid_capped (per-dimension actual grid). This criterion reproduces the 24/24 recovery and the 430/539 and 38/38 unchanged verdicts in ac3_table.json, so the raw series are not needed for the gate decision.",
+  "ac2_raw_per_trial_series": "DECISION: raw per-trial series were NOT retained in the measurement artifact (only aggregates empty_p05_ms/empty_p95_ms/n_trials=20). The clock-boost hypothesis is supported by the aggregates (within_std_us inflated vs residual_us) and the family-aware threshold correction. Replacing criterion for the raw-series evidence: the gate decision is fully determined by (i) kernel_us >= threshold where threshold = 5*nearest_residual(size) for compute_bound families (5*max(within_std_us,nearest_residual(size)) otherwise) and (ii) not grid_capped (per-dimension actual grid). This live criterion reproduces the 20/24 recovery, the moved cells 0-3, and the AC3 re-derived verdicts in ac3_table.json, so the raw series are not needed for the gate decision.",
   "ac3_rerun": {
-    "1jf_corpus": "0 flips (673 usable unchanged) under family-aware threshold; matmul treated as compute_bound \u2014 verified by gen_ac3.py -> ac3_table.json (807 rows, 673 usable, 0 flips)",
+    "1jf_corpus": "live re-derived 400/807 usable (superseded stored residual BEFORE 673, 273 flips) via gen_ac3.py -> ac3_table.json",
     "8zqr_16kb_strided_read": "38/38 still rejected (memory-bound, threshold unchanged) \u2014 verified by gen_ac3.py -> ac3_table.json",
-    "8zqr_powered": "430/539 usable unchanged (0 flips) \u2014 verified by gen_ac3.py -> ac3_table.json"
+    "8zqr_powered": "live re-derived 289/539 usable (superseded stored residual BEFORE 430, 141 flips) \u2014 verified by gen_ac3.py -> ac3_table.json"
   },
   "ac4_8zqr_probe": "Annotated as superseded (gate artefact: 4->24); replaced by gpu-sim-u5r4 measured n.",
   "ac5_ledger_row": "tests/test_grid_capped_boundary.py::test_measure_build_row_uses_shared_symbol_under_monkeypatch",
