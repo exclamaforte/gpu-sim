@@ -1,0 +1,10 @@
+{
+  "name": "4z2e_pcie_pinned_scope",
+  "beads": ["gpu-sim-4z2e"],
+  "state": "passing",
+  "test": "doc-only",
+  "bound_calls": 1,
+  "mutation": "n/a",
+  "verification": "positive_only",
+  "exempt_reason": "documentation-only deliverable (gpu-sim-4z2e option (a)): epic_cluster/nccl_cost.py's pcie5_x16 FABRICS entry and module docstring now state that bw_gbps is a PINNED-memory effective bandwidth, with the measured pageable numbers recorded in the comment; no runtime behavior changes, so there is no bound test to plant a mutation against. Numbers are the recorded measurement in the bead description (gpu-sim-aiy1, RTX 5090 PCIe5 x16, 1 GiB, median of 5, synchronised): pinned H2D 25.36 GB/s / D2H 30.32 GB/s, pageable H2D 14.68 GB/s / D2H 8.68 GB/s."
+}

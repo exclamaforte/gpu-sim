@@ -32,6 +32,9 @@ WHAT IS NOT MODELLED, deliberately: congestion, contention with compute, per-cha
 thread scheduling, and protocol overheads (LL/LL128 packet headers). Those need
 measurement, and inventing them would put unearned precision into a number that
 reads like a prediction.
+
+Memory pinning is also not modelled: `pcie5_x16` prices PINNED-memory traffic,
+while pageable host traffic is 1.7-3.5x slower (gpu-sim-4z2e; gpu-sim-aiy1).
 """
 from __future__ import annotations
 
@@ -43,6 +46,14 @@ from dataclasses import dataclass, asdict
 FABRICS = {
     "nvlink4_h100": {"alpha_s": 1.0e-6, "bw_gbps": 450.0},   # 900 GB/s bidir / 2
     "nvlink5_b300": {"alpha_s": 1.0e-6, "bw_gbps": 1800.0},  # D1: GB/s per direction, explicit units
+    # gpu-sim-4z2e: the pcie5_x16 bw_gbps below is a PINNED-memory effective
+    # bandwidth, not a universal PCIe rate. Measured on RTX 5090 PCIe5 x16,
+    # 1 GiB, median of 5, synchronised (gpu-sim-aiy1):
+    #   pinned    H2D 25.36 GB/s   pinned    D2H 30.32 GB/s
+    #   pageable  H2D 14.68 GB/s   pageable  D2H  8.68 GB/s
+    # Pageable host traffic is 1.7x (H2D) to 3.5x (D2H) slower, so pricing a
+    # pageable buffer with this constant under-predicts transfer time by that
+    # factor. No pinned/pageable switch is modelled here.
     "pcie5_x16":    {"alpha_s": 8.0e-6, "bw_gbps": 25.0},    # ~50 GB/s bidir / 2
     "ib_400g":      {"alpha_s": 5.0e-6, "bw_gbps": 50.0},
 }
