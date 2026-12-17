@@ -238,10 +238,18 @@ than guessed:
 ## 10. Reproduce
 
 * **CPU-only transcript (gpu-sim-vpyz).** `python3 experiments/gpu-sim-7q3w.3/capture_output.py`
-  actually runs `run.sh` then `gpu_arm.sh` and writes `output.log`; it redacts only
-  volatile tokens (repo prefix, pids/tids, timestamps, pointers, sockets, timings, CPU
-  cores, build/run ids) and keeps the host PCI bridge paths as evidence.  Running
-  `capture_output.py --check` again verifies the bytes are identical to a fresh run.
+  actually runs `run.sh` then `gpu_arm.sh` and writes `output.log`; it redacts volatile
+  tokens (repo prefix, pids/tids, timestamps, pointers, sockets, timings, CPU cores,
+  netdev/OOB names, CPU affinity, build/run ids) and keeps the host PCI bridge paths as
+  evidence.  gpu_arm.sh prints each rank's FULL `rank{0,1}.log` (a 40-line tail made the
+  kept lines depend on thread scheduling); capture_output.py canonicalizes the two rank
+  diagnostic blocks: lines are grouped into emitting streams (main thread, each auxiliary
+  proxy/UDS/progress/handshake thread, FAKEIB pump lines; blank separators travel with
+  the next line's stream), auxiliary streams are sorted by normalized first line and
+  emitted before the main stream, preserving each stream's own order.  Every line is
+  kept verbatim after redaction, and assertion/REDS lines lie outside the blocks and are
+  untouched.  Running `capture_output.py --check` again verifies the bytes are identical
+  to a fresh run.
   gpu_arm's NCCL wrapper asks the real driver only for `cuDriverGetVersion` while both
   ranks use the fake CUDA layer; it does no device work, so it runs directly (not the
   GPU queue), and `CUDA_VISIBLE_DEVICES=` must not hide the only GPU or NCCL stops

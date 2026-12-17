@@ -159,5 +159,80 @@ class TestShimRecordsCallTimeEvidence(unittest.TestCase):
         self.assertEqual(d["dmabuf_registrations"], 0)
 
 
+class TestCanonicalTranscript(unittest.TestCase):
+    def test_rank_blocks_canonical_and_lossless(self):
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location(
+            "vpyz_capture_output", EXP / "capture_output.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+
+        def transcript(variant):
+            if variant == 0:
+                b0 = [
+                    "nccl-rank0:111:222 [0] NCCL INFO [Proxy Service] Device 0 CPU core 3",
+                    "nccl-rank0:111:222 [0] NCCL INFO proxy listening socket at 10.0.0.1<1234>",
+                    "nccl-rank0:111:111 [0] NCCL INFO Init timings - ncclCommInitRank: rank 0 total 0.5",
+                    "nccl-rank0:111:111 [0] NCCL INFO Bootstrap timings total 0.25 (create 0.1)",
+                    "nccl-rank0:111:111 [0] NCCL INFO Bootstrap: Using eth0:10.0.0.1<0>",
+                    "nccl-rank0:111:111 [0] NCCL INFO NET/IB : Using [0]mlx5_0:1/IB [RO]; OOB eth0:10.0.0.1<0>",
+                    "nccl-rank0:111:111 [0] NCCL INFO ncclTopoGetCpuAffinity: Affinity for GPU 0 is empty, ignoring. (GPU affinity =  ; CPU affinity = 0-7).",
+                    "nccl-rank0:111:111 [0] NCCL INFO comm 0xdeadbeef rank 0 nRanks 2",
+                    "ARM FAIL <repo>/experiments/x.c:1: boom",
+                    "ARM FAILED: 2 failure(s)",
+                    "FAKEIB[0] pump rings=2",
+                ]
+                b1 = [
+                    "nccl-rank1:333:444 [0] NCCL INFO [Proxy Service] Device 0 CPU core 3",
+                    "nccl-rank1:333:445 [0] NCCL INFO [Proxy Service UDS] Device 0 CPU core 7",
+                    "nccl-rank1:333:444 [0] NCCL INFO proxy listening socket at 10.0.0.1<5678>",
+                    "nccl-rank1:333:446 [0] NCCL INFO [Proxy Progress] Device 0 CPU core 9",
+                    "nccl-rank1:333:333 [0] NCCL INFO RAS client listening socket at ::1<28028>",
+                    "ARM ok allreduce n=1048576 value=-1.0",
+                    "FAKEIB[1] pump rings=2",
+                ]
+            else:
+                b0 = [
+                    "nccl-rank0:999:999 [0] NCCL INFO Init timings - ncclCommInitRank: rank 0 total 0.9",
+                    "nccl-rank0:999:999 [0] NCCL INFO Bootstrap timings total 0.99 (create 0.9)",
+                    "nccl-rank0:999:888 [0] NCCL INFO [Proxy Service] Device 0 CPU core 99",
+                    "nccl-rank0:999:999 [0] NCCL INFO Bootstrap: Using eth9:10.0.0.9<0>",
+                    "nccl-rank0:999:999 [0] NCCL INFO NET/IB : Using [0]mlx5_0:1/IB [RO]; OOB eth9:10.0.0.9<0>",
+                    "nccl-rank0:999:999 [0] NCCL INFO ncclTopoGetCpuAffinity: Affinity for GPU 0 is empty, ignoring. (GPU affinity =  ; CPU affinity = 0-63).",
+                    "nccl-rank0:999:999 [0] NCCL INFO comm 0xfeedface rank 0 nRanks 2",
+                    "ARM FAIL <repo>/experiments/x.c:1: boom",
+                    "nccl-rank0:999:888 [0] NCCL INFO proxy listening socket at 10.0.0.9<9999>",
+                    "ARM FAILED: 2 failure(s)",
+                    "FAKEIB[0] pump rings=2",
+                ]
+                b1 = [
+                    "nccl-rank1:888:777 [0] NCCL INFO [Proxy Service] Device 0 CPU core 6",
+                    "nccl-rank1:888:778 [0] NCCL INFO [Proxy Service UDS] Device 0 CPU core 8",
+                    "nccl-rank1:888:888 [0] NCCL INFO RAS client listening socket at ::1<11111>",
+                    "nccl-rank1:888:779 [0] NCCL INFO [Proxy Progress] Device 0 CPU core 5",
+                    "FAKEIB[1] pump rings=2",
+                    "nccl-rank1:888:777 [0] NCCL INFO proxy listening socket at 10.0.0.1<5678>",
+                    "ARM ok allreduce n=1048576 value=-1.0",
+                ]
+            lines = (["# header", "--- --- rank0 (full diagnostic log) ---"] + b0 +
+                     ["--- --- rank1 (full diagnostic log) ---"] + b1 +
+                     ["ASSERT FAIL: rank0 all-reduce numerics (bad=0)",
+                      "GPU_ARM_RC=1"])
+            return "\n".join(lines) + "\n"
+
+        got0 = mod.normalize(mod.canonicalize_rank_blocks(transcript(0)))
+        got1 = mod.normalize(mod.canonicalize_rank_blocks(transcript(1)))
+        self.assertEqual(got0, got1,
+                         "identical rank logs with different interleaving/volatile tokens "
+                         "must canonicalize to the same transcript bytes")
+        self.assertTrue(got0.endswith(
+            "ASSERT FAIL: rank0 all-reduce numerics (bad=0)\nGPU_ARM_RC=1\n"))
+        raw = [mod.normalize(line) for line in transcript(0).splitlines()]
+        self.assertEqual(sorted(raw), sorted(got0.splitlines()),
+                         "canonicalization must keep every line (no hide/invent)")
+        for needle in ("<netdev>", "<cpus>", "<timings>", "<socket>", "<hex>"):
+            self.assertIn(needle, got0)
+
 if __name__ == "__main__":
     unittest.main()

@@ -229,8 +229,15 @@ R1=$!
 rc=0; run_rank 0 || rc=$?; echo "rank0 rc=$rc" > "$RUN/rank0.rc"
 wait $R1 || true
 
-note "--- rank0 (last 40 lines) ---"; tail -40 "$(rank_log 0)"
-note "--- rank1 (last 40 lines) ---"; tail -40 "$(rank_log 1)"
+# gpu-sim-vpyz: print each rank's FULL diagnostic log.  NCCL writes this log
+# from its main thread and auxiliary proxy/UDS/progress/handshake threads, so
+# raw line order -- and which lines a 40-line tail happened to contain --
+# depends on thread scheduling, not on the code under test.  capture_output.py
+# canonicalizes these blocks deterministically (group lines by emitting stream,
+# auxiliary streams sorted, main stream last; all lines kept verbatim after
+# volatile-token redaction) so output.log is reproducible.
+note "--- rank0 (full diagnostic log) ---"; cat "$(rank_log 0)"
+note "--- rank1 (full diagnostic log) ---"; cat "$(rank_log 1)"
 
 # ------------------------------------------------------------ assertions ----
 failures=0
