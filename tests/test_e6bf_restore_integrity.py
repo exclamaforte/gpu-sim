@@ -374,4 +374,5 @@ def test_a_fresh_walk_does_not_inherit_a_prior_walks_abort(tmp_path):
         errors = cao.check_ledger_test_ids(str(td), only_rows=["no_such_row"])
     finally:
         _reset_checker_state()
-    assert any("ledger row 'broken': missing 'test' field" in e for e in errors), errors
+    assert len(errors) == 1, errors
+    assert "ledger row 'broken': missing 'test' field" in errors[0], errors
