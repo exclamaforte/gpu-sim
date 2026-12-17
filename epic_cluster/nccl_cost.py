@@ -29,9 +29,11 @@ Ring all-reduce is two phases (reduce-scatter, then all-gather), each of which m
 bandwidth factor -- it is DERIVED here, not hard-coded as a magic constant.
 
 WHAT IS NOT MODELLED, deliberately: congestion, contention with compute, per-channel
-thread scheduling, and protocol overheads (LL/LL128 packet headers). Those need
-measurement, and inventing them would put unearned precision into a number that
-reads like a prediction.
+thread scheduling, and protocol overheads (LL/LL128 packet headers). Memory
+pinning is also not modelled: `pcie5_x16` prices PINNED-memory traffic, while
+pageable host traffic is 1.7-3.5x slower (gpu-sim-4z2e; gpu-sim-aiy1). Those
+need measurement, and inventing them would put unearned precision into a number
+that reads like a prediction.
 """
 from __future__ import annotations
 
@@ -40,10 +42,21 @@ from dataclasses import dataclass, asdict
 
 # Declared fabric parameters. alpha is a per-hop latency; B is the one-way
 # bandwidth available to a single ring link.
+#
+# gpu-sim-4z2e: bw_gbps is an effective PINNED-memory bandwidth. The pcie5_x16
+# value is not a universal PCIe rate: measured on RTX 5090 PCIe5 x16, 1 GiB,
+# median of 5, synchronised (gpu-sim-aiy1):
+#   pinned    H2D 25.36 GB/s   pinned    D2H 30.32 GB/s
+#   pageable  H2D 14.68 GB/s   pageable  D2H  8.68 GB/s
+# Pageable host traffic is 1.7x (H2D) to 3.5x (D2H) slower, so pricing a
+# pageable buffer with these constants under-predicts transfer time by that
+# factor. No pinned/pageable switch is modelled.
 FABRICS = {
     "nvlink4_h100": {"alpha_s": 1.0e-6, "bw_gbps": 450.0},   # 900 GB/s bidir / 2
     "nvlink5_b300": {"alpha_s": 1.0e-6, "bw_gbps": 1800.0},  # D1: GB/s per direction, explicit units
-    "pcie5_x16":    {"alpha_s": 8.0e-6, "bw_gbps": 25.0},    # ~50 GB/s bidir / 2
+    # gpu-sim-4z2e: PINNED-memory effective (pinned H2D 25.36 / D2H 30.32 GB/s);
+    # measured pageable H2D 14.68 / D2H 8.68 GB/s is 1.7x-3.5x slower (gpu-sim-aiy1).
+    "pcie5_x16":    {"alpha_s": 8.0e-6, "bw_gbps": 25.0},    # PINNED-mem effective (~50 GB/s bidir / 2)
     "ib_400g":      {"alpha_s": 5.0e-6, "bw_gbps": 50.0},
 }
 
