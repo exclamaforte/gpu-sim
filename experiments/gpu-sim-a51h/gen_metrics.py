@@ -35,7 +35,12 @@ KEPT_TESTS = (ROOT / "tests" / "test_ga1b_shm_ownership.py",
 LIB = ROOT / "libfakegpu.so"
 A51H_FLOOR = 6
 KEPT_FLOOR = 15
-ABOVE = 9999999999          # > pid_max on every Linux host; the bead's all-digits hex10 shape
+# gpu-sim-1fi2: the probe must sit in the HAZARD WINDOW -- above the kernel's pid_max
+# (so the fixed fabric appends an owner) and BELOW the old 0x7fffffff bound
+# (2147483647), so the pre-fix code would accept it as an already-owned numeric tail
+# and append NO owner. Above both bounds (the old 9999999999) the field cannot tell
+# the fix from its parent. All-digits hex10 shape.
+ABOVE = 1500000000
 
 sys.path.insert(0, str(ROOT / "scripts"))
 import shm_names                            # noqa: E402
@@ -64,6 +69,7 @@ def pytest_count(paths, floor, label):
         raise SystemExit("a51h: %s ran %s passing tests, below the committed floor of %d -- if "
                          "the suite legitimately shrank, lower the floor in this commit"
                          % (label, counts[-1] if counts else "no", floor))
+    return int(counts[-1])
 
 
 def fabric_decision(run_id, owner):
@@ -88,8 +94,12 @@ def main(argv=None):
     args = ap.parse_args(argv)
 
     build_if_stale()
-    pytest_count([A51H_TESTS], A51H_FLOOR, "the a51h arms")
-    pytest_count(list(KEPT_TESTS), KEPT_FLOOR, "the files the bound must not weaken")
+    a51h_passed = pytest_count([A51H_TESTS], A51H_FLOOR, "the a51h arms")
+    kept_passed = pytest_count(list(KEPT_TESTS), KEPT_FLOOR, "the files the bound must not weaken")
+    if not (shm_names.pid_max() < ABOVE < 0x7fffffff):
+        raise SystemExit(
+            "a51h: ABOVE %d is not in the hazard window (pid_max=%d, old bound=0x7fffffff)"
+            % (ABOVE, shm_names.pid_max()))
 
     owner = os.getpid()
     above = fabric_decision("a51h-%d" % ABOVE, owner)
@@ -117,12 +127,14 @@ def main(argv=None):
         "bead": "gpu-sim-a51h",
         # gpu-sim-s2qj citation ratchet: a CPU-only repo check, no GPU job and no gate of its own.
         "gate": "none -- CPU-only repo check, no gate run",
-        "arms_measured": 6,
+        # Count of actual arms run: passing tests in tests/test_a51h_pid_max_bounds.py
+        # measured by pytest above (gpu-sim-1fi2: was a hand-written 6).
+        "arms_measured": a51h_passed,
         # gpu-sim-uei5 shape: committed floors in the record, live counts in the transcript.
         "a51h_tests_passed_floor": A51H_FLOOR,
-        "a51h_tests_passed_floor_met": 1,
+        "a51h_tests_passed_floor_met": 1 if a51h_passed >= A51H_FLOOR else 0,
         "kept_green_tests_passed_floor": KEPT_FLOOR,
-        "kept_green_tests_passed_floor_met": 1,
+        "kept_green_tests_passed_floor_met": 1 if kept_passed >= KEPT_FLOOR else 0,
         "fabric_appends_owner_above_pid_max": 1,
         "fabric_keeps_a_real_pid_verbatim": 1,
         "shared_parser_rejects_above_pid_max": 1 if parser_none else 0,
