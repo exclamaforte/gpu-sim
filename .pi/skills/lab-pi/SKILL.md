@@ -176,3 +176,13 @@ A full `bd show` costs 50-150KB per bead and replays on every turn until compact
   durable fix for a validated bead is `lab hold <bead>` (suppresses re-dispatch) plus a supersession
   message voiding earlier "submit now" instructions; messaging alone does not stop it, because the
   wake system keeps re-offering the bead.
+
+## Evidence integrity: standing rules R1-R3 (gpu-sim-vyeg)
+
+Standing rules from the P1 epic gpu-sim-vyeg (PI ruling 2026-11-03), stated verbatim:
+
+R1 NO LIVE EXTERNAL STATE IN TESTS. A test's expected values come from committed bytes or inline fixtures -- never from bd, a database, a network call, a mutable ref name, or the local clock. A check may READ live state in a report/script, and must then label itself as such.
+
+R2 BYTE-REPRODUCIBLE ARTIFACTS. Every committed number in experiments/<bead>/ must be regenerable in a fresh clone with only origin/* refs, and the regeneration must be demonstrated once (committed command + diff-empty output).
+
+R3 A GUARD MUST BE ABLE TO FAIL, RECORDED. Any check that can pass vacuously carries a recorded plant: the exact invocation, rc, and message showing it failing against the bad input. 'Recorded finding' in prose is not a plant.
