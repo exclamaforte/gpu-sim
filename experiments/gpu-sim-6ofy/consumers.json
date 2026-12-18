@@ -165,7 +165,7 @@
       },
       "residual_reference_lines": 14,
       "rows": "experiments/gpu-sim-4r9k/measured_gemm.jsonl",
-      "why": "NEW production consumer in gpu-sim-fl42: it publishes decision_table.json by re-deriving each threshold/admission from the committed kernel_us / within_std_us / size and the actual grid; it never reads a stored residual column for live admission, and labels the superseded deleted-table 24/24 BEFORE number."
+      "why": "REWRITTEN production consumer in gpu-sim-fl42: gen_decision_table.py existed on main and was rewritten to re-derive each threshold/admission from the committed kernel_us / within_std_us / size and the actual grid (gen_metrics.py is the new file); it never reads a stored residual column for live admission, and labels the superseded deleted-table 24/24 BEFORE number."
     },
     {
       "kind": "verification_replica",
