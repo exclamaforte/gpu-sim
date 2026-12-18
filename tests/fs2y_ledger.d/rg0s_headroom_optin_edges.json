@@ -1,0 +1,11 @@
+{
+  "name": "rg0s_headroom_optin_edges",
+  "beads": [
+    "gpu-sim-rg0s"
+  ],
+  "state": "passing",
+  "test": "tests/test_rg0s_followups.py::test_checker_optin_refuses_nonpositive_total_and_stat_failure",
+  "bound_calls": 1,
+  "mutation": "rg0s_optin_edges_fail_open",
+  "verification": "mutation_plant"
+}

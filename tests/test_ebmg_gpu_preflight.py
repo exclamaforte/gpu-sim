@@ -158,6 +158,11 @@ def test_unreadable_btrfs_metadata_is_refused_not_ok(tmp_path):
     assert "is unreadable" in proc.stderr, proc.stderr
     assert "measurement failure, not a data-space shortage" in proc.stderr, proc.stderr
     assert "preflight OK" not in proc.stderr
+    # gpu-sim-rg0s: the detail lines are printed BELOW this refusal, not above.
+    assert "see the metadata detail below." in proc.stderr, proc.stderr
+    assert "metadata detail above" not in proc.stderr, proc.stderr
+    assert (proc.stderr.index("see the metadata detail below.")
+            < proc.stderr.index("metadata detail :")), proc.stderr
 
 
 def test_non_btrfs_metadata_is_not_applicable_and_passes(tmp_path):

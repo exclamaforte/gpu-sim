@@ -1,6 +1,6 @@
 # gpu-sim-lx7h: the GPU preflight reads the quantity that actually fails
 
-Cross-bead citations: experiments/gpu-sim-z8ux/README.md
+Cross-bead citations: experiments/gpu-sim-z8ux/metrics.json (gpu-sim-z8ux gate-scratch reclaim); scripts/check_fs_headroom.py (REMEDY steps 1-5).
 
 ## The defect (measured 2026-12-07T05:10Z)
 
@@ -26,13 +26,23 @@ refusal, naming which one tripped:
     measured `rename()` failure point and the lab suite's peak is 0.542 GiB, so
     free minus peak must stay above the failure point (>= 1.054 GiB; the checker
     uses 1.05 -- gpu-sim-cywp2/36ug). The floor is NOT re-guessed in gpu_run.sh;
-  * a checker that cannot RUN (rc not 0/1) is a separate refusal, with both
+  * unreadable btrfs metadata under the GPU preflight's opt-in is refused as the
+    unreadable METADATA case (exit 3, `gpu-sim-ebmg`); a checker that cannot RUN
+    for any other reason (rc other than 0/1/3) is a separate refusal, with both
     lines printed and neither quantity claimed tripped (the o4ke lesson);
   * no production test hook: the positive arm constructs the filesystem itself.
 
 The remedies differ and the message says so: data means "use a project-local dir,
-not /tmp"; metadata means user-space reclaim is measurably insufficient
-(gpu-sim-z8ux) and the fix needs root.
+not /tmp"; metadata means run the checker's printed remedy list (its full output
+is printed as `metadata detail :` lines, not just the summary): steps 1-4 are
+user-space reclamation (`reap_scratch_labs.py --root ...`,
+`reap_appendonly_worktrees.py`, `git worktree prune`, `rm -rf
+.lab/tmp/implementer/lab-suite-*`), and only step 5 (`sudo btrfs balance
+start -musage=50 /home`) requires root. `gpu-sim-z8ux` measured user-space
+reclaiming five stale gate-scratch trees (79 GB, ~293k files) moving free
+metadata 839 MiB -> 1.34 GiB. Under the opt-in, a non-positive metadata total or
+a failed `stat -f` (unknown filesystem type) also fails closed as unreadable
+metadata (`gpu-sim-rg0s`); the gate's default note semantics are unchanged.
 
 ## Bound
 
@@ -40,9 +50,10 @@ not /tmp"; metadata means user-space reclaim is measurably insufficient
 script (drift guard: it must still consult the checker, keep the 1 GiB data
 floor, and name both profiles), then pins nine cases:
 
-  * healthy 1.5 GiB **loopback btrfs image** (mkfs.btrfs, mounted directly as
-    root or through udisksctl as a user): real `df` >= 1 GiB and real checker rc
-    0 -> rc 0, both numbers printed (negative control);
+  * healthy 1.5 GiB **loopback btrfs image** (mkfs.btrfs; mounting this test
+    fixture needs root or udisksctl, which is fixture setup, not a metadata
+    remedy): real `df` >= 1 GiB and real checker rc 0 -> rc 0, both numbers
+    printed (negative control);
   * metadata-low 256 MiB **loopback btrfs image**: real xattr writes fill
     metadata until the real checker refuses (measured: metadata ~86.5 MiB/96 MiB,
     free ~9.5 MiB, device unallocated 40 MiB), while `df` is stubbed to the
@@ -58,10 +69,12 @@ floor, and name both profiles), then pins nine cases:
   * real non-btrfs target (/dev/shm) -> rc 0, "not btrfs";
   * the preflight is CALLED before argument parsing.
 
-A non-root host without `udisksctl` has no loopback btrfs mount path; that one
-conditional skip is registered in `tests/skip_allowlist.json`, and `gen_metrics.py`
-requires exactly "9 passed" (a skipped arm prints "8 passed, 1 skipped" and
-cannot produce metrics.json). On this box the loopback arms ran.
+A non-root host without `udisksctl` has no loopback btrfs mount path for this
+test fixture (that mount privilege is fixture setup, separate from the
+user-space metadata remedies above); that one conditional skip is registered in
+`tests/skip_allowlist.json`, and `gen_metrics.py` requires exactly "9 passed" (a
+skipped arm prints "8 passed, 1 skipped" and cannot produce metrics.json). On
+this box the loopback arms ran.
 
 The plant `scripts/fs2y_mutations.d/lx7h_df_only_preflight.py` restores the
 df-only block: the extraction drift guard fails by assertion (checker/name/floor
