@@ -66,7 +66,7 @@ affected beads reads `suite: NOT RUN (box memory pressure; SIGBUS; serialized re
 but it must not be read as a finding about the machine. Measured on main (`8e43f79c`): every SIGBUS
 in this incident was this repo's own `/dev/shm` leak -- `fg_fab_attach()` creates
 `/dev/shm/gpusim-<run_id>` (75,505,664 B) and unlinks it only from `atexit`/catchable signals, so each
-run killed between attach and unlink leaks 72 MiB; 170 such segments (16.86 GB, zero live owners) filled
+run killed between attach and unlink leaks 72 MiB; 170 such segments (12.84 GB = 11.95 GiB, zero live owners) filled
 a 16 GiB tmpfs to 80%, and a tmpfs page that cannot be allocated faults with SIGBUS rather than ENOMEM.
 Filed as **gpu-sim-64tp**. The same rule the reviewer set for the deferral reasons applies to the
 reviewer's own wording: a cause that was not measured is withdrawn, not quietly renamed.
