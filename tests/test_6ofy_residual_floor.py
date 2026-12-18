@@ -28,7 +28,7 @@ ROW_LABELS = {
     "before": "BEFORE (superseded) the deleted size table",
     "after": "AFTER THE RULING: measured launch residual (RESIDUAL_US)",
     "drain": "DRAIN COMPARISON (per-geometry empty floor; NOT the contract)",
-    "none": "REFERENCE: residual term deleted (5*within_us only)",
+    "none": "REFERENCE: residual term deleted (5*within_sigma_us only)",
 }
 
 
@@ -112,7 +112,7 @@ def test_measured_floors_recompute_from_the_rows():
         expect = _floor_us(runs, by_size[size]["grid"])
         got = by_size[size]["measured_floor_us"]
         assert abs(got - expect) < 1e-3, f"size {size}: metrics {got} != rows {expect}"
-        assert by_size[size]["session_floors_us"], f"size {size} carries no per-session floors"
+        assert by_size[size]["session_launch_floor_us_by_session"], f"size {size} carries no per-session floors"
     assert rec["session"]["n_trials"] == 180 * 20
     assert rec["claims"]["measured_floor_us_by_size"] == {str(s): by_size[s]["measured_floor_us"] for s in SIZES}
 

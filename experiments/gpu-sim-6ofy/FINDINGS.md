@@ -131,17 +131,28 @@ What this commit changes, exactly:
 ## 5. Admission, re-derived at the 40 us budget
 
 Rule unchanged from the contract: `kernel_us > 0 and not grid_capped and kernel_us >=
-5*max(within_us, residual_us)`. Corpus: the 56 cells pinned in `cells.json`, whose own `within_us` is
-1.281. The published re-derivation (5.0 us -> 19/56, 6.405 us -> 11/56, 78.0 us -> 0/56) reproduces
-from the pinned copy, which is what makes these rows a continuation of the PI's arithmetic rather
-than a new corpus.
+5*max(within_sigma_us, residual_us)`. Corpus: the 56 cells pinned in `cells.json`, whose own
+`within_sigma_us` is 1.281 (cells' `within_std_us` = 1.280966 us; a SIGMA, not a threshold). The
+published re-derivation (5.0 us -> 19/56, 6.405 us -> 11/56, 78.0 us -> 0/56) reproduces from the
+pinned copy, which is what makes these rows a continuation of the PI's arithmetic rather than a new
+corpus.
 
 | row | residual used | threshold range us | admitted | admitted within 40 us |
 |---|---|---|---|---|
 | BEFORE | the deleted table, pinned (unit-correct) | 20.0 - 390.0 | 0/56 | 0 |
 | AFTER THE RULING | `RESIDUAL_US` = 1.184 | 6.405 | 11/56 | 0 |
 | DRAIN COMPARISON | the per-geometry empty floor (NOT the contract) | 15.2 - 158.08 | 0/56 | 0 |
-| REFERENCE | no residual term (5*within_us only) | 6.405 | 11/56 | 0 |
+| REFERENCE | no residual term (5*within_sigma_us only) | 6.405 | 11/56 | 0 |
+
+**Field naming and the binding term (gpu-sim-zu6u).** `within_us` is renamed `within_sigma_us` with
+its population (the 56-cell corpus, one session) and unit (us). `session_floor_us_by_session` is
+renamed `session_launch_floor_us_by_session`: its values are warm-minimum empty-launch FLOORS, not
+sigmas (`session_sigma_us_by_session` is `null` with a note because `rows_residual.jsonl` has no
+pooled per-session sigma). The binding term is a property of the population, derived in the record's
+`consumers` mechanism rather than asserted: qfgy's pair AFTER limb sigma 1.280966 us > residual
+1.184 us, so the residual does not bind and its threshold is 6.404832 us (11/56); qfgy's artifact
+corpus sigma 1.04375 us < 1.184 us, so THERE THE RESIDUAL BINDS and the threshold is the constant
+5.92 us = 5 x 1.184 us (1/56 either way); the BEFORE limb has no pooled sigma (`null` + note).
 
 Two things follow:
 
