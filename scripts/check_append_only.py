@@ -36,7 +36,7 @@ DEFERRED_ROWS = []  # rows whose run was taken away by the machine (reported, ne
 
 # gpu-sim-p3cu B1: a deferral must not blame the host without measuring it. On 2026-11-30 the real
 # cause of every SIGBUS was this repo's own /dev/shm leak (gpu-sim-64tp): 170 segments named
-# gpusim-*, 16.86 GB, ZERO live owners, /dev/shm at 80%. So before deferring, measure:
+# gpusim-*, 12.84 GB (11.95 GiB), ZERO live owners, /dev/shm at 80%. So before deferring, measure:
 #   * how much of /dev/shm is in use,
 #   * how many gpusim-* segments exist, their bytes, and whether their owner pid is alive.
 # If dead-owner gpusim-* segments are holding the space, that is a REPO defect and the row FAILS
@@ -97,6 +97,20 @@ def _shm_summary(state):
                                            for e in state["stale"][:5]))
     return "; ".join(parts)
 
+
+
+def _repo_leak_deferral_error(name, sig, state):
+    """The FAIL message for a row killed twice by a signal while dead-owner segments pin /dev/shm.
+
+    gpu-sim-yewd: the message used to carry a literal '%s' where the clause naming the stale
+    segments belongs (an f-string leftover).  The clause and the measured summary are now a pure
+    function of the measured state so a test can pin both the wording and the numbers.
+    """
+    return (f"ledger row {name!r}: killed by {signal_name(sig)} twice AND this repo's own "
+            f"leaked segments are holding /dev/shm (gpu-sim-64tp) -- those segments belong to "
+            f"processes that are GONE, which is THIS REPO'S LEAK (gpu-sim-64tp), not a host "
+            f"condition. Clean up with: python3 scripts/check_shm_leaks.py --reap (or remove "
+            f"only segments whose pid is dead). Measured: {_shm_summary(state)}")
 
 
 def _retry_outcome(first_sig, retry_rc):
@@ -1445,12 +1459,8 @@ def check_ledger_test_ids(root, only_rows=None, resolve_only=False):
                     # not own is deferrable.
                     st = _shm_state()
                     if st["stale"]:
-                        errors.append(
-                            f"ledger row {name!r}: killed by {signal_name(sig)} twice AND %s -- "
-                            f"those segments belong to processes that are GONE, which is THIS "
-                            f"REPO'S LEAK (gpu-sim-64tp), not a host condition. Clean up with: "
-                            f"python3 scripts/check_shm_leaks.py --reap (or remove only segments "
-                            f"whose pid is dead). Measured: {_shm_summary(st)}")
+                        # gpu-sim-64tp: this repo's own dead-owner leak, named by the helper.
+                        errors.append(_repo_leak_deferral_error(name, sig, st))
                         continue
                     DEFERRED_ROWS.append(f"{name} ({signal_name(sig2)} twice)")
                     print(f"  DEFERRED row {name}: killed by {signal_name(sig2)} on both the "

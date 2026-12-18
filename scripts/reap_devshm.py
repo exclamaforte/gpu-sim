@@ -4,7 +4,7 @@
 /dev/shm is a 16 GiB tmpfs shared by every run on this box, and a crashed or killed run leaves its segments
 behind: measured 2026-11-30, 19 segments of `gpusim-hqxw-*` (1.8 GB) outlived their processes by 11.7 hours and
 /dev/shm sat at 51%. The failure mode that follows is not disk pressure, it is SIGBUS in an UNRELATED test:
-`check_append_only.py` records 170 zero-owner `gpusim-*` segments (16.86 GB, 80% full) as the cause of every
+`check_append_only.py` records 170 zero-owner `gpusim-*` segments (12.84 GB = 11.95 GiB, 80% full) as the cause of every
 SIGBUS this repo has had.
 
 WHY A BLANKET `rm` IS THE WRONG MECHANISM, in the words of the bead that asked for this: "this bead's
