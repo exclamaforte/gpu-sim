@@ -34,7 +34,9 @@ measurement, and inventing them would put unearned precision into a number that
 reads like a prediction.
 
 Memory pinning is also not modelled: `pcie5_x16` prices PINNED-memory traffic,
-while pageable host traffic is 1.7-3.5x slower (gpu-sim-4z2e; gpu-sim-aiy1).
+while measured pageable host traffic is 1.73x (H2D) to 3.49x (D2H) slower than
+the measured pinned rate, and pricing it at the modelled 25.0 GB/s constant is
+1.70x (H2D) to 2.88x (D2H) too fast (gpu-sim-4z2e; gpu-sim-aiy1).
 """
 from __future__ import annotations
 
@@ -51,9 +53,10 @@ FABRICS = {
     # 1 GiB, median of 5, synchronised (gpu-sim-aiy1):
     #   pinned    H2D 25.36 GB/s   pinned    D2H 30.32 GB/s
     #   pageable  H2D 14.68 GB/s   pageable  D2H  8.68 GB/s
-    # Pageable host traffic is 1.7x (H2D) to 3.5x (D2H) slower, so pricing a
-    # pageable buffer with this constant under-predicts transfer time by that
-    # factor. No pinned/pageable switch is modelled here.
+    # The pinned/pageable ratio is 1.73x (H2D) to 3.49x (D2H); pricing a
+    # pageable buffer at this 25.0 GB/s constant is 1.70x (H2D) to 2.88x (D2H)
+    # too fast (under-predicts transfer time by that factor). No pinned/pageable
+    # switch is modelled here.
     "pcie5_x16":    {"alpha_s": 8.0e-6, "bw_gbps": 25.0},    # ~50 GB/s bidir / 2
     "ib_400g":      {"alpha_s": 5.0e-6, "bw_gbps": 50.0},
 }
