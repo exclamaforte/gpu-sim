@@ -111,8 +111,11 @@ named for the quantity and carry their population:
 The same loose name was used in the PI's own edit list ("11/56 at the 6.404832 us session floor"), where
 6.404832 is the threshold and 11/56 is right — so this is a naming fix, not a correction of anyone's
 arithmetic. One place this record does NOT fix: `gpu-sim-6ofy`'s landed record still carries
-`session_floor_us_by_session` for a dict of per-session SIGMAS; that is another bead's record and is
-reported to the PI rather than edited here.
+`session_floor_us_by_session` for a dict of per-session warm-min empty-launch FLOORS (grid 1:
+1.216 us x 4 sessions, 1.184 us x 1; RESIDUAL_US = 1.184 is their minimum), NOT sigmas — an earlier
+reading mischaracterised it (premise check gpu-sim-zu6u); the sigma is qfgy's own
+`after.session_sigma_us` 1.280966 us and the artifact-corpus sigma is 1.04375 us; that is another
+bead's record and is reported to the PI rather than edited here.
 
 ## Admission, with populations
 
