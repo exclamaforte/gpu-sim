@@ -41,7 +41,7 @@
   "test_s2vc_node_identity.py::_build:COND:f'CUDA headers not present at {CUDA_INC}; cannot compile the shim'": "same as test_s2vc_cuinit_view: the identity test compiles vdev.c against vdev_build's include path",
   "test_session_scope.py::test_bridge_has_no_session_resolution:COND:not _BRIDGE_SESSION_FREE": "harness bridge still resolves sessions",
   "test_session_scope.py::test_daemon_socket_paths_repo_scoped:COND:not _SOCKET_PATHS_REPO_SCOPED": "harness lacks repo-scoped socket paths",
-  "test_session_scope.py::test_find_session_file_cwd_scoped:COND:not _FIND_SESSION_CWD_SCOPED": "harness session_root_key disagrees with fixture; skip until harness fixed",
+  "test_session_scope.py::test_find_session_file_cwd_scoped:COND:not _FIND_SESSION_CWD_SCOPED": "harness exposes find_session_file and session_root_key, so _FIND_SESSION_CWD_SCOPED is true and the test runs; the skip fires only when the harness at LAB_HARNESS_ROOT lacks lab.py, find_session_file or session_root_key",
   "test_subgroup_grank.py::test_all_world_ranks_appear:COND:not INTERPOSER.exists()": "not INTERPOSER.exists()",
   "test_subgroup_grank.py::test_all_world_ranks_appear:COND:not _MULTIPROC_OK": "not _MULTIPROC_OK",
   "test_subgroup_grank.py::test_both_subgroups_are_present:COND:not INTERPOSER.exists()": "not INTERPOSER.exists()",
