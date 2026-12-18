@@ -1,0 +1,11 @@
+{
+  "name": "avpk_locked_children",
+  "beads": [
+    "gpu-sim-avpk"
+  ],
+  "state": "passing",
+  "test": "tests/test_avpk_locked_children.py::test_every_collect_only_and_initial_make_site_runs_through_the_tree_lock_wrapper",
+  "bound_calls": 1,
+  "mutation": "avpk_collect_only_unlocked",
+  "verification": "mutation_plant"
+}
