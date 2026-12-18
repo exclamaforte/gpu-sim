@@ -363,7 +363,7 @@ run_hard() {  # name, command...
     echo "FAIL"; fail=$((fail+1)); FAILED+=("$name")
     STAGE_OUT+=("$name|fail")
     if [ -s "$GATE_LOG" ]; then
-      python3 scripts/gate_stage_report.py --stage "$name" --log "$GATE_LOG" --copy-to "$GATE_RUN_LOG_DIR"
+      python3 scripts/gate_stage_report.py --stage "$name" --log "$GATE_LOG" --copy-to "$GATE_RUN_LOG_DIR" --slug "$slug"
     else
       echo "    (no output: check produced no log -- did it fail to start?)"
     fi
