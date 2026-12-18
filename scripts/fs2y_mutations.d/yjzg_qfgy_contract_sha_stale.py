@@ -13,7 +13,12 @@ def apply(root):
     path = os.path.join(root, "experiments", "gpu-sim-qfgy", "metrics.json")
     backup = open(path).read()
     fresh = '"measure_py_sha256_12": "c1f15b65c757",'
-    stale = '"measure_py_sha256_12": "69e97da6cb94",'
+    # gpu-sim-96uk: every registered mutation must change its target's BYTE
+    # length. Both shas are 12 chars, so reverting alone is SAME LENGTH
+    # (metrics.json 12561 -> 12561 bytes); the trailing space lengthens the
+    # line by one byte while keeping valid JSON and the stale value that
+    # run.sh --verify refuses.
+    stale = '"measure_py_sha256_12": "69e97da6cb94", '
     if backup.count(fresh) != 1:
         raise RuntimeError("yjzg_qfgy_contract_sha_stale: fresh contract sha is not where it was")
     mutated = backup.replace(fresh, stale, 1)
