@@ -53,6 +53,31 @@ that only edits code claims no numbers, so there is no staleness to detect. Dema
 such an edit is worse than useless: for an artifact whose record cites external queue state (gpqueue job
 ids, states, timestamps) a generator could only reproduce it by INVENTING that state, which is the exact
 failure this stage exists to prevent, inverted. `--paths` still checks any artifact named explicitly.
+
+DECLARED DERIVATION DEPENDENCIES (gpu-sim-0yve): a record can also be a function of shared files OUTSIDE its
+own directory (the contract experiments/gpu-sim-8zqr/measure.py is the measured case: fl42 changed it and
+qfgy's record went stale with this stage green because no qfgy path had changed). A measure.json may declare
+its derivation inputs explicitly:
+
+    {"command": ["bash", "run.sh", "--measure"], "gpu": false, "wall_bound_s": 900,
+     "outputs": ["metrics.json"], "transcripts": ["output.log"],
+     "depends_on": ["experiments/gpu-sim-8zqr/measure.py"]}
+
+Every `depends_on` entry is a normalized, repo-root-relative path to a TRACKED file (its own outputs need not
+be listed: record names already select them). When the branch changes ANY declared dependency vs --base, the
+artifact is selected for re-measurement even if nothing under its own directory changed -- exactly as if its
+record had changed -- and a stale record FAILS naming both the artifact and the dependency file(s) that
+triggered it. A dependency edit whose fresh measurement still matches the committed bytes PASSes (the stage
+detects staleness, not edits); a missing, untracked, absolute, or `..`-escaping dependency declaration is a
+FAIL, never ignored. A branch that edits a shared file nobody declares stays code-only, so artifacts whose
+records cite external queue state are still not forced to fabricate a declaration (gpu-sim-qfgy / a71c).
+
+CURRENT DECLARATIONS: experiments/gpu-sim-qfgy -> experiments/gpu-sim-8zqr/measure.py (the contract it
+imports and pins as contract.measure_py_sha256_12). To opt another record in, add `depends_on` to its
+measure.json listing the shared file(s) its generator reads or pins; keep the list truthful and minimal
+(a dependency the record is not actually derived from would re-measure it needlessly, never falsely fail).
+This is option (a) of gpu-sim-0yve: explicit declared inputs, not an always-run sweep of every artifact's
+verify command (71 artifacts with wall bounds up to 1800s would turn every gate into a full re-measurement).
 """
 import argparse
 import errno
@@ -65,6 +90,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+from pathlib import PurePosixPath
 
 PINS = {
     "OMP_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1", "MKL_NUM_THREADS": "1",
@@ -441,6 +467,88 @@ def _changed_records(root, base):
     return (records, code_only), ""
 
 
+def _changed_repo_paths(root, base):
+    """Repo-relative paths this branch changes vs base, or (None, error)."""
+    out = subprocess.run(["git", "-C", str(root), "diff", "--name-only", "%s...HEAD" % base],
+                         capture_output=True, text=True, timeout=300)
+    if out.returncode != 0:
+        return None, out.stderr.strip()
+    return [line for line in out.stdout.splitlines() if line.strip()], ""
+
+
+def _dependency_problems(root, exp, raw):
+    """Problems with a measure.json 'depends_on' declaration (empty list == valid, fail-closed).
+
+    A dependency is a normalized repo-root-relative path to a TRACKED regular file; anything else is
+    refused by name rather than silently ignored (gpu-sim-0yve).
+    """
+    if not isinstance(raw, list):
+        return ["'depends_on' must be a list of repo-root-relative file paths"]
+    problems = []
+    seen = set()
+    for item in raw:
+        if not isinstance(item, str) or not item:
+            problems.append("depends_on entry %r is not a non-empty string" % (item,))
+            continue
+        posix = PurePosixPath(item)
+        if (item.startswith("/") or "\\" in item
+                or any(part in ("", ".", "..") for part in posix.parts)
+                or posix.as_posix() != item):
+            problems.append("depends_on entry %r is not a normalized repo-root-relative path" % item)
+            continue
+        if item in seen:
+            problems.append("depends_on lists %s more than once" % item)
+            continue
+        seen.add(item)
+        path = root / item
+        if not path.exists():
+            problems.append("depends_on entry %s is missing from the tree" % item)
+            continue
+        if not path.is_file():
+            problems.append("depends_on entry %s is not a regular file" % item)
+            continue
+        if not _tracked(root, item):
+            problems.append(
+                "depends_on entry %s is not tracked in git (git ls-files --error-unmatch failed); "
+                "a clone cannot check it" % item)
+    return problems
+
+
+def _dependency_scan(root, changed_repo):
+    """({artifact: [changed declared dependencies]}, [(artifact, declaration problem)]).
+
+    Reads every experiments/<id>/measure.json that declares `depends_on`, validates the declaration
+    fail-closed, and selects the artifact when any declared dependency changed on this branch vs base
+    (gpu-sim-0yve). An artifact that declares nothing is NOT selected: a shared code edit remains
+    code-only, preserving the PI's scope ruling (gpu-sim-a71c/qfgy).
+    """
+    triggers, problems = {}, []
+    experiments = root / "experiments"
+    if not experiments.is_dir():
+        return triggers, problems
+    changed = set(changed_repo or ())
+    for exp in sorted(experiments.iterdir()):
+        if not exp.is_dir() or exp.name.startswith("."):
+            continue
+        measure = exp / "measure.json"
+        if not measure.is_file():
+            continue
+        try:
+            decl = json.loads(measure.read_text())
+        except Exception:                                    # noqa: BLE001 - check()'s job if selected
+            continue
+        if not isinstance(decl, dict) or "depends_on" not in decl:
+            continue
+        probs = _dependency_problems(root, exp, decl.get("depends_on"))
+        if probs:
+            problems.extend((exp.name, p) for p in probs)
+            continue
+        hit = sorted(d for d in decl["depends_on"] if d in changed)
+        if hit:
+            triggers[exp.name] = hit
+    return triggers, problems
+
+
 def _sweep_stale_copies(scratch, max_age_s=3600):
     """Remove .c55k-* copies a SIGKILL left behind. A copy is scratch, never evidence, and a leftover
     inside experiments/ would show up as an untracked directory -- visible, but noise a checker should
@@ -567,6 +675,11 @@ def check(root, exp, verbose=False, base=None, changed_records=None):
         decl = json.loads(measure.read_text())
         if not isinstance(decl, dict):
             raise ValueError("not a JSON object")
+        if "depends_on" in decl:
+            dep_problems = _dependency_problems(root, exp, decl.get("depends_on"))
+            if dep_problems:
+                return False, ["%s: measure.json 'depends_on' is unusable: %s"
+                               % (exp.name, p) for p in dep_problems]
         if decl.get("gpu", False):
             flat = " ".join(decl.get("command") or [])
             if "scripts/gpu_run.sh" not in flat:
@@ -827,6 +940,7 @@ def main(argv=None):
     base = a.base or _trunk(root)
     records = None                 # only the default (diff-scoped) mode knows the changed record set
     explicit = bool(a.paths)
+    dep_triggers = {}
     if explicit:
         resolved = [_resolve_explicit(p, root) for p in a.paths]
         for path, inside in resolved:
@@ -846,18 +960,41 @@ def main(argv=None):
             print("UNVERIFIABLE: cannot diff against %r (%s); refusing to pass" % (base, err))
             return 2
         records, code_only = scoped
+        changed_repo, changed_err = _changed_repo_paths(root, base)
+        if changed_repo is None:
+            print("UNVERIFIABLE: cannot diff declared dependencies against %r (%s); refusing to pass"
+                  % (base, changed_err))
+            return 2
+        dep_triggers, dep_problems = _dependency_scan(root, changed_repo)
+        if dep_problems:
+            for name, why in dep_problems:
+                print("FAIL: %s: measure.json 'depends_on' is unusable: %s" % (name, why))
+            print("metrics staleness: %d artifact(s) declare an unusable derivation dependency"
+                  % len({name for name, _ in dep_problems}))
+            return 1
         # An artifact that DECLARES its record historical stays in scope even when the branch only
         # touches its code: the declaration is a positive claim to verify (measured_at, bytes, the
         # branch's own hands off the record), not a way to be skipped.
         declared_hist = {n for n in set(records) | set(code_only)
                          if (root / "experiments" / n / HISTORICAL_DECLARATION).exists()}
+        declared_hist |= {n for n in dep_triggers
+                          if (root / "experiments" / n / HISTORICAL_DECLARATION).exists()}
         for name in sorted(code_only):
             if name in records or name in declared_hist:
                 continue
+            if name in dep_triggers:
+                continue
             print("code-only: %s/%s changes no record (%s), so there is nothing to re-measure"
                   % (("experiments"), name, ", ".join(code_only[name][:4])))
+        for name in sorted(dep_triggers):
+            if name not in records and name not in declared_hist:
+                print("dependency scope: %s re-measured because declared dependency %s changed vs %s"
+                      % (name, ", ".join(dep_triggers[name]), base))
         exps = [root / "experiments" / n
                 for n in sorted(set(records) | declared_hist)]
+        exps = sorted(exps + [root / "experiments" / n for n in sorted(dep_triggers)
+                              if n not in records and n not in declared_hist],
+                      key=lambda p: p.name)
         if not exps:
             # The landed f2wn pin asserts "no artifact is changed by this branch"; a71c narrows
             # the scope to RECORDS, so the sentence keeps the pinned phrase in front and adds
@@ -888,6 +1025,15 @@ def main(argv=None):
         ok, msgs = check(root, exp, a.verbose, base, (records or {}).get(exp.name))
         for m in msgs:
             print(("PASS: " if ok else "FAIL: ") + m)
+        dep_hit = dep_triggers.get(exp.name)
+        if dep_hit:
+            if ok:
+                print("PASS: %s: re-measured because declared dependency %s changed vs %s; the committed "
+                      "record still matches this tree" % (exp.name, ", ".join(dep_hit), base))
+            else:
+                print("FAIL: %s: the committed record is stale after declared derivation dependency %s "
+                      "changed vs %s -- re-measure and commit the record, or fix the declaration"
+                      % (exp.name, ", ".join(dep_hit), base))
         bad += 0 if ok else 1
     if bad:
         print("metrics staleness: %d of %d artifact(s) carry a record this tree does not produce"
