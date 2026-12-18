@@ -77,6 +77,10 @@ non-btrfs path still prints the skip and exits 0 (metadata is not applicable),
 while a btrfs path whose metadata usage cannot be read exits 3 with a FAIL line.
 The gate keeps the default note semantics (exit 0 on unreadable) unless it
 opts in.
+Under the same opt-in, a non-positive metadata total or a failed `stat -f`
+(fstype unknown) also fails closed (exit 3 / FAIL) instead of being treated as
+a skip or as "nothing to measure" (gpu-sim-rg0s); default semantics are
+unchanged.
 """
 import argparse
 import os
@@ -191,6 +195,14 @@ def main(argv=None):
         fs = "btrfs(simulated)"
     else:
         fs = fstype(args.path)
+        if args.require_readable_metadata and not fs:
+            print(f"FS METADATA HEADROOM: FAIL -- could not determine filesystem "
+                  f"type at {args.path}: stat -f failed (metadata cannot be "
+                  f"measured; gpu-sim-rg0s)")
+            print(f"Refusing to treat an unclassifiable filesystem as non-btrfs "
+                  f"under --require-readable-metadata (gpu-sim-rg0s); check that "
+                  f"`stat -f -c %T {args.path}` works and retry.")
+            return 3
         if fs != "btrfs":
             print(f"not btrfs ({fs or 'unknown'} at {args.path}): metadata "
                   f"headroom is a btrfs property, nothing to check here")
@@ -211,6 +223,13 @@ def main(argv=None):
             print(f"could not read btrfs metadata usage at {args.path}: {e}")
             return 0
 
+    if args.require_readable_metadata and total <= 0:
+        print(f"FS METADATA HEADROOM: FAIL -- btrfs reported non-positive metadata "
+              f"total ({total}) at {args.path}: metadata usage cannot be measured "
+              f"(gpu-sim-rg0s)")
+        print("Refusing to treat a non-positive metadata total as headroom under "
+              "--require-readable-metadata (gpu-sim-rg0s).")
+        return 3
     if total <= 0:
         print(f"btrfs reported total=0 for metadata at {args.path}; nothing to "
               f"measure")

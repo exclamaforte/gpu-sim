@@ -114,7 +114,7 @@ gpu_run_preflight() {
         fi
         if [ "$meta_ok" -eq 0 ]; then
             if [ "$meta_kind" = "unreadable" ]; then
-                echo "gpu_run: the METADATA profile tripped: btrfs metadata usage at $dir is unreadable (gpu-sim-ebmg), so unreadable metadata is not evidence of headroom; this preflight fails closed. This is a measurement failure, not a data-space shortage; see the metadata detail above." >&2
+                echo "gpu_run: the METADATA profile tripped: btrfs metadata usage at $dir is unreadable (gpu-sim-ebmg), so unreadable metadata is not evidence of headroom; this preflight fails closed. This is a measurement failure, not a data-space shortage; see the metadata detail below." >&2
             else
                 echo "gpu_run: the METADATA profile tripped: the btrfs metadata block group cannot absorb this run's writes (df's data number is not authoritative on btrfs, gpu-sim-cywp/gpu-sim-lx7h). The checker's remedy is printed below: steps 1-4 are user-space reclamation; only step 5 (sudo btrfs balance) requires root, not more data-space cleanup." >&2
             fi
