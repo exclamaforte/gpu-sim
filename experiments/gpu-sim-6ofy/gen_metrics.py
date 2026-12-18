@@ -22,7 +22,7 @@ play and only one of them is measured at the corpus geometry:
           requiring kernel_us >= 5 * drain charges the cell for overhead twice; LAUNCH is the row
           that does not double-count, and it is labelled as an interpretation, not as the bead's
           primary answer.
-  NONE    no residual term at all (threshold = 5*within_us). This row exists ONLY to name what the
+  NONE    no residual term at all (threshold = 5*within_sigma_us). This row exists ONLY to name what the
           11/56 figure is: it is what the corpus admits when the residual is deleted, not what it
           admits against any measured launch.
 
@@ -180,7 +180,7 @@ def floor_stats(runs, grid):
         "max_run_floor_us": round(max(per_run), 4),
         "p05_trial_us": round(p05, 4),
         "p95_trial_us": round(p95, 4),
-        "session_floors_us": {str(k): round(min(v), 4) for k, v in sorted(per_session.items())},
+        "session_launch_floor_us_by_session": {str(k): round(min(v), 4) for k, v in sorted(per_session.items())},
         "n_runs": len(per_run),
         "n_trials": len(all_trials),
     }
@@ -262,10 +262,17 @@ def build_record():
             "block": geoms[s]["block"],
             "measured_floor_us": st["floor_us"],
             "measured_floor_median_run_us": st["median_run_floor_us"],
-            "session_floors_us": st["session_floors_us"],
+            "session_launch_floor_us_by_session": st["session_launch_floor_us_by_session"],
             "table_residual_us": round(table[min(table, key=lambda k: abs(k - s))], 4),
             "table_over_measured": round(table[min(table, key=lambda k: abs(k - s))] / st["floor_us"], 3),
-            "within_us": round(within, 4),
+            "within_sigma_us": round(within, 4),
+            "within_sigma_population": ("the 56-cell corpus pinned in cells.json (%s @ %s, one session, "
+                                        "session_mad_floor); max within_std_us over cells at this size"
+                                        % (cells_in["source_path"], cells_in["source_commit"][:12])),
+            "within_sigma_unit": "us",
+            "within_sigma_note": ("SIGMA, not a threshold: launch_threshold_us = LAUNCH_FACTOR * "
+                                  "max(within_sigma_us, residual_us); here sigma %.4f us %s residual %.3f us"
+                                  % (round(within, 4), ">" if within > residual_const else "<", residual_const)),
             "measured_threshold_us": round(5.0 * max(within, st["floor_us"]), 3),
             "table_threshold_us": round(5.0 * max(within, table[min(table, key=lambda k: abs(k - s))]), 3),
             "launch_threshold_us": round(5.0 * max(within, launch["floor_us"]), 3),
@@ -282,7 +289,7 @@ def build_record():
         admission_row("BEFORE (superseded) the deleted size table", lambda c: table[min(table, key=lambda k: abs(k - c["size"]))], cells, budget),
         admission_row("AFTER THE RULING: measured launch residual (RESIDUAL_US)", lambda c: residual_const, cells, budget),
         admission_row("DRAIN COMPARISON (per-geometry empty floor; NOT the contract)", lambda c: measured_by_size[c["size"]], cells, budget),
-        admission_row("REFERENCE: residual term deleted (5*within_us only)", lambda c: 0.0, cells, budget),
+        admission_row("REFERENCE: residual term deleted (5*within_sigma_us only)", lambda c: 0.0, cells, budget),
     ]
 
     # The PI's published re-derivation (bd gpu-sim-6ofy, 2026-12-06 23:36), reproduced from cells.json.
@@ -352,6 +359,22 @@ def build_record():
             "experiments/gpu-sim-8zqr/measure.py:RESIDUAL_US (the constant this record measures; IMPORTED as the AFTER row)",
             "experiments/gpu-sim-6ofy/superseded_table.json (the DELETED size table, pinned for the BEFORE row)",
         ],
+        "naming": {
+            "rule": "every field names its QUANTITY (sigma vs threshold vs floor), its POPULATION and its UNIT (us); floors are never called sigmas and sigmas are never called floors",
+            "within_sigma_us": ("SIGMA: 56-cell corpus pinned in cells.json (%s @ %s), one session; unit us; "
+                                "the threshold beside it is launch_threshold_us, never this field"
+                                % (cells_in["source_path"], cells_in["source_commit"][:12])),
+            "launch_threshold_us": ("THRESHOLD: same 56-cell corpus; us = LAUNCH_FACTOR * "
+                                    "max(within_sigma_us, residual_us)"),
+            "session_launch_floor_us_by_session": ("FLOOR: grid 1x1 per session (5 sessions x 4 reps, "
+                                                   "rows_residual.jsonl); unit us; NOT a sigma"),
+            "session_sigma_us_by_session": ("null WITH note: no pooled per-session sigma exists in "
+                                             "rows_residual.jsonl (empty-launch floors only)"),
+            "residual_us": ("FLOOR: measured launch floor of the 6ofy device session, job %s; unit us"
+                            % job_id),
+            "launch_floor_x5_us": ("THRESHOLD: LAUNCH_FACTOR * RESIDUAL_US = 5 * %.3f = %.2f us"
+                                   % (residual_const, launch_x5_us)),
+        },
         "ruling": {
             "what": "PI ruling 2026-12-07: RESIDUAL := the measured launch floor (1.184 us), the size table is "
                     "DELETED, the per-geometry drains stay in the record as a labelled comparison.",
@@ -393,14 +416,29 @@ def build_record():
             "n_trials": sum(len(r["trials_ms"]) for r in runs),
             "launch_floor_x5_us": launch_x5_us,
             "started_utc": meta.get("started_utc"),
-            "session_floor_us_by_session": session_floors,
+            "session_launch_floor_us_by_session": session_floors,
+            "session_launch_floor_population": ("grid 1x1 (launch only), 5 sessions x 4 reps "
+                                                 "(rows_residual.jsonl); each value is that session's "
+                                                 "warm-minimum empty-launch floor"),
+            "session_launch_floor_unit": "us",
+            "session_launch_floor_quantity": "FLOOR (warm-minimum empty launch), NOT a sigma",
+            "session_launch_floor_note": ("minimum of the five floors is RESIDUAL_US = %.3f us; "
+                                           "LAUNCH_FACTOR * that = launch_floor_x5_us = %.2f us; no pooled "
+                                           "per-session sigma is recorded in rows_residual.jsonl"
+                                           % (residual_const, launch_x5_us)),
+            "session_sigma_us_by_session": None,
+            "session_sigma_note": ("NO POOLED PER-SESSION SIGMA IN THIS RECORD: rows_residual.jsonl are "
+                                   "empty-launch series summarized by warm-minimum floors; the sigma named "
+                                   "by this record is corpus_sizes[].within_sigma_us (one session, 56 "
+                                   "cells), and qfgy's per-limb sigmas are derived in "
+                                   "consumers[experiments/gpu-sim-qfgy/gen_metrics.py].mechanism"),
             "session_floor_spread_pct": session_spread_pct,
         },
         "grid_curve": curve,
         "corpus_sizes": corpus_rows,
         "admission": {
             "corpus": cells_in["source_path"] + " @ " + cells_in["source_commit"][:12] + " (56 cells, copied and pinned in cells.json)",
-            "rule": "kernel_us > 0 and not grid_capped and kernel_us >= threshold, threshold = 5*max(within_us, residual_us) (compute-bound families: 5*residual_us)",
+            "rule": "kernel_us > 0 and not grid_capped and kernel_us >= threshold, threshold = 5*max(within_sigma_us, residual_us) (compute-bound families: 5*residual_us)",
             "budget_us": budget,
             "budget_note": ("the 40 us figure is ptr5's cell-cost budget (K=32 x 1.298 us/pass = 39.424 us); "
                             "a cell above it cannot be afforded whatever its admission says, so every row is "
@@ -409,9 +447,9 @@ def build_record():
             "published_rederivation_reproduced": published,
         },
         "corpus_shape": {
-            "cells_below_5x_within_us": sum(1 for c in cells if c["kernel_us"] < 5.0 * c["within_std_us"]),
+            "cells_below_5x_within_sigma_us": sum(1 for c in cells if c["kernel_us"] < 5.0 * c["within_std_us"]),
             "cells_with_kernel_above_40us": sum(1 for c in cells if c["kernel_us"] > budget),
-            "within_us": sorted({round(c["within_std_us"], 4) for c in cells}),
+            "within_sigma_us": sorted({round(c["within_std_us"], 4) for c in cells}),
         },
         "consumers": {
             "sha256": consumers_sha,
@@ -479,7 +517,7 @@ def claims(rec):
         "admitted_within_budget_by_label": {k: v["admitted_within_40us_budget"] for k, v in rows.items()},
         "admitted_cells_are_all_the_16MiB_cells": {
             k: sorted({c["size"] for c in v["admitted_cells"]}) for k, v in rows.items()},
-        "cells_below_launch_threshold_us": rec["corpus_shape"]["cells_below_5x_within_us"],
+        "cells_below_launch_threshold_us": rec["corpus_shape"]["cells_below_5x_within_sigma_us"],
         "cells_that_must_cross_to_reach_43_of_56": 43 - rows["AFTER THE RULING: measured launch residual (RESIDUAL_US)"]["admitted"],
         "residual_constant_us": rec["ruling"]["constant_us"],
         "binds_to_this_measurement": abs(rec["ruling"]["constant_us"] - launch["floor_us"]) < 1e-3,

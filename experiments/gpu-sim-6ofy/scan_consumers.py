@@ -26,6 +26,7 @@ import argparse
 import hashlib
 import json
 import re
+import statistics
 import sys
 from pathlib import Path
 
@@ -208,12 +209,11 @@ CONSUMERS = [
                          "nearest_residual(size), and records RESIDUAL_US / RESIDUAL_MEASURED_BY",
      "moves_now": False,
      "why": "PRODUCTION: it derives gpu-sim-qfgy's published admission counts. It reads no stored "
-            "residual_us column -- every threshold is recomputed from the rows' within_us and size "
+            "residual_us column -- every threshold is recomputed from the rows' within_std_us/session sigma and size "
             "through the imported contract -- so nothing it writes depends on a copy of the table. The "
             "deleted table appears in it ONLY as SUPERSEDED_TABLE_MS, quoted from measure.py's "
             "provenance comment and labelled as the superseded instrument for the PRE-FIX limb (row i); "
-            "the unit-correct limbs call the contract. At RESIDUAL_US = 1.184 the residual does not "
-            "bind (every session sigma here is larger), so its counts move only when the ROWS move."},
+            "the unit-correct limbs call the contract. Its counts move only when the ROWS move."},
     {"path": "experiments/gpu-sim-qfgy/remeasure.sh", "kind": "cli_invoker",
      "obtains_residual": "runs BOTH limbs as programs: `git show main:.../measure.py` into "
                          "$QFGY_OUT/measure_before.py (BEFORE) and this tree's measure.py (AFTER)",
@@ -354,13 +354,127 @@ def _u5r4_rederive():
     return out
 
 
+def _qfgy_mechanism():
+    """Derive qfgy's per-population binding terms from committed rows (gpu-sim-zu6u).
+
+    qfgy's record already fixed the sentence this inventory copied from it: "the residual does not
+    bind (every session sigma here is larger)" is true only on the pair's AFTER limb.  On qfgy's
+    own artifact corpus the session sigma is BELOW RESIDUAL_US, so the residual binds and the
+    threshold is the constant LAUNCH_FACTOR * residual.  Recompute both populations (and the
+    BEFORE limb, which has no pooled sigma) from the committed rows instead of quoting prose.
+    """
+    mod = _measure_module()
+    factor = float(mod.LAUNCH_FACTOR)
+    residual = float(mod.RESIDUAL_US)
+
+    def _pop(rel, label, family=None):
+        path = ROOT / rel
+        rows = [json.loads(l) for l in path.read_text().splitlines() if l.strip()]
+        if family:
+            rows = [r for r in rows if r.get("family") == family]
+        if not rows:
+            raise SystemExit("qfgy mechanism: %s has no rows" % rel)
+        raw_sigmas = sorted({float(r["within_std_us"]) for r in rows if r.get("within_std_us")})
+        if len(raw_sigmas) == 1:
+            raw_sigma = raw_sigmas[0]
+            sigma = round(raw_sigma, 6)
+            binds = "residual" if residual > raw_sigma else ("sigma" if raw_sigma > residual else "equal")
+            note = ("SIGMA of this population's one session; threshold = LAUNCH_FACTOR * "
+                    "max(session_sigma_us, residual_us) in us")
+        else:
+            raw_sigma = None
+            sigma = None
+            binds = None
+            note = ("NO POOLED SIGMA: %d distinct per-cell sigmas in this population (per-cell p95 "
+                    "rows); no single session sigma exists" % len(raw_sigmas))
+        thresholds = []
+        for r in rows:
+            within = float(r.get("within_std_us") or 0.0)
+            if r.get("family") in ("gemm_naive", "matmul"):
+                thr = factor * residual if residual > 0 else 0.0
+            else:
+                thr = factor * max(within, residual) if (within > 0 or residual > 0) else 0.0
+            thresholds.append(thr)
+        admitted = sum(
+            1 for r, thr in zip(rows, thresholds)
+            if float(r["kernel_us"]) > 0 and not r.get("grid_capped")
+            and float(r["kernel_us"]) >= thr)
+        out = {
+            "population": label,
+            "input": rel,
+            "input_sha256": _sha(path),
+            "rows": len(rows),
+            "session_sigma_us": sigma,
+            "session_sigma_unit": "us",
+            "session_sigma_note": note,
+            "residual_us": residual,
+            "binds": binds,
+            "admitted_at_live_contract": admitted,
+            "of": len(rows),
+        }
+        if raw_sigma is not None:
+            out["threshold_us"] = round(factor * max(raw_sigma, residual), 6)
+        else:
+            out["threshold_us"] = None
+            out["threshold_us_min"] = round(min(thresholds), 6)
+            out["threshold_us_median"] = round(statistics.median(thresholds), 6)
+            out["threshold_us_max"] = round(max(thresholds), 6)
+        return out
+
+    pops = {
+        "pair_after_limb": _pop(
+            "experiments/gpu-sim-qfgy/pair_20261206_after.jsonl",
+            "gpu-sim-qfgy matched-pair AFTER limb, 56 divergent_branch cells, one session "
+            "(session_mad_floor), job 20261206t144146-490d27ec"),
+        "artifact_corpus": _pop(
+            "experiments/gpu-sim-u5r4/measured_rows_v2_sessionfloor.jsonl",
+            "gpu-sim-qfgy artifact corpus, 56 divergent_branch cells, one session, "
+            "job 20261202t122702-990b9d47",
+            family="divergent_branch"),
+        "pair_before_limb": _pop(
+            "experiments/gpu-sim-qfgy/pair_20261206_before.jsonl",
+            "gpu-sim-qfgy matched-pair BEFORE limb, 56 divergent_branch cells, PER-CELL p95 "
+            "estimator, job 20261206t144146-490d27ec"),
+    }
+    after = pops["pair_after_limb"]
+    corpus = pops["artifact_corpus"]
+    before = pops["pair_before_limb"]
+    if (after["session_sigma_us"] is None or corpus["session_sigma_us"] is None
+            or after["binds"] != "sigma" or corpus["binds"] != "residual"
+            or before["session_sigma_us"] is not None):
+        raise SystemExit("qfgy mechanism terms moved: %r" % pops)
+    statement = (
+        "Derived from the terms (threshold = LAUNCH_FACTOR * max(session_sigma_us, residual_us), us): "
+        "on the pair's AFTER limb sigma %.6f us > residual %.3f us, so the residual does not bind and "
+        "the threshold is %.6f us (%d/%d admitted); on the artifact's own corpus sigma %.5f us is "
+        "BELOW %.3f us, so THERE THE RESIDUAL BINDS, the live threshold is %.2f us = LAUNCH_FACTOR * "
+        "%.3f (a constant because the residual is constant, not because the sigma is shared; %d/%d "
+        "admitted either way). The pair's BEFORE limb has session_sigma_us = null (%s)."
+        % (after["session_sigma_us"], residual, after["threshold_us"],
+           after["admitted_at_live_contract"], after["of"],
+           corpus["session_sigma_us"], residual, corpus["threshold_us"], residual,
+           corpus["admitted_at_live_contract"], corpus["of"],
+           before["session_sigma_note"]))
+    return {
+        "identity": "threshold_us = LAUNCH_FACTOR * max(session_sigma_us, residual_us)",
+        "launch_factor": factor,
+        "residual_us": residual,
+        "populations": pops,
+        "statement": statement,
+    }
+
+
 def build():
     consumers = []
+    qfgy_mechanism = _qfgy_mechanism()
     for c in CONSUMERS:
         path = ROOT / c["path"]
         if not path.exists():
             raise SystemExit(f"consumer path does not exist: {c['path']}")
         entry = dict(c)
+        if c["path"] == "experiments/gpu-sim-qfgy/gen_metrics.py":
+            entry["why"] = entry["why"] + " " + qfgy_mechanism["statement"]
+            entry["mechanism"] = qfgy_mechanism
         # COUNTABLE, NOT JUDGED: how many lines mention the residual quantity, and how many times the
         # lookup is actually CALLED. A file that references the module for other helpers scores 0/0
         # here, and so does an import that is never called -- both are facts a reader can check.
