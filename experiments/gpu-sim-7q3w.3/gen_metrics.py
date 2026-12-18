@@ -119,7 +119,7 @@ def parse_transcript(text):
     for run, s in sets.items():
         if s != first:
             fail("run %d's failing assertion set differs from run 1" % run)
-    if len(first) != len(fails_by_run[1]):
+    if len(set(first)) != len(first):
         fail("duplicate failing assertion lines within a run")
     fail_per_run = len(first)
     arm_failed = int(one(r"^GPU ARM FAILED: (\d+) assertion\(s\)", text,

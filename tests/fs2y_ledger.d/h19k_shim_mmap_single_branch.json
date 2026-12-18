@@ -1,0 +1,11 @@
+{
+  "name": "h19k_shim_mmap_single_branch",
+  "beads": [
+    "gpu-sim-h19k"
+  ],
+  "state": "passing",
+  "test": "tests/test_h19k_followups.py::test_shim_has_single_mmap_failed_branch",
+  "bound_calls": 1,
+  "mutation": "h19k_shim_mmap_single_branch",
+  "verification": "mutation_plant"
+}
