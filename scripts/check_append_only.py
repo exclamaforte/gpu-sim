@@ -1035,18 +1035,20 @@ def _collect_all_node_ids(root, entries):
 
 
 def verification_tally(entries, exempt_rows) -> str:
-    """Compute the verification tally line (gpu-sim-3qu3).
+    """Compute the declared-verification census line (gpu-sim-3qu3 / vkbf).
 
     entries: list of ledger row dicts. exempt_rows: a set/mapping of row names
-    that are in EXEMPT_ROWS. Returns the exact tally string.
+    that are in EXEMPT_ROWS. Returns the exact line. This is a census of each
+    row's DECLARED `verification` field, NOT a count of plants that ran or were
+    verified to bite (gpu-sim-vkbf): wording that cannot be read as a pass rate.
     """
     exempt_names = set(exempt_rows)
     n_plant = sum(1 for e in entries if e.get("verification") == "mutation_plant")
     n_pos = sum(1 for e in entries if e.get("verification") == "positive_only")
     n_collect = sum(1 for e in entries if e.get("verification") == "collect_only")
     n_exempt = sum(1 for e in entries if e.get("name") in exempt_names)
-    return (f"verification tally: plants {n_plant}/{len(entries)}, "
-            f"positive {n_pos}, collect {n_collect}, exempt {n_exempt}")
+    return (f"verification declared: mutation_plant {n_plant}/{len(entries)}, "
+            f"positive_only {n_pos}, collect_only {n_collect}, exempt {n_exempt}")
 
 
 def check_ledger_test_ids(root, only_rows=None, resolve_only=False):
@@ -1530,7 +1532,8 @@ def check_ledger_test_ids(root, only_rows=None, resolve_only=False):
             if rrun.returncode != 0:
                 errors.append(f"ledger row {name!r}: positive {target!r} did not pass (rc={rrun.returncode})")
                 continue
-    # ypdk: print the verification tally so the coverage gap is visible on every run.
+    # ypdk: print the declared-verification census so the coverage gap is visible on
+    # every run (gpu-sim-vkbf: declared fields, not a verified-plant pass rate).
     if not child:
         print(verification_tally(entries, EXEMPT_ROWS))
     # Loud on every clean run: the grandfathered positive-only rows are debt, and a
