@@ -28,7 +28,10 @@ identically at line 41 -- this is landed code, not one bead's branch.
 `fg_fab_attach()` unlinks its name from an `atexit` handler and from SIGTERM/SIGINT/SIGHUP handlers
 only. **Nothing can run under SIGKILL or SIGSEGV**, so every run killed that way keeps its 72-75 MiB,
 and each death makes the next one more likely. Measured: after clearing the 170 stale segments, one
-clean suite run left **zero** -- so the file is removed on a normal exit and only survives a death.
+clean suite run left **zero** -- CPython exits through `atexit`, so the file is removed on a normal
+exit. A consumer that skips `atexit` with `_exit()` leaves an owner-named segment instead: the row's
+own `experiments/gpu-sim-m3d.8/allreduce_test_size.c:64` ends the rank with `_exit(0)`, so a clean
+exit there does NOT unlink; that segment is owner-named and the sweeper reaps it after the age guard.
 
 ## The fix (three parts, all in `src/fakegpu_fabric.c`)
 
@@ -48,7 +51,10 @@ a tool a preflight can call, so the next agent does not have to rediscover it fr
 
 `tests/test_64tp_shm_leak.py` (6) spawns real children against the real library: SIGKILL leaves a
 segment and the next attach reaps it; a **live** owner's segment survives; the age guard keeps a
-young dead segment; SIGTERM unlinks; a clean exit unlinks; a full `/dev/shm` is REFUSED, not a SIGBUS.
+young dead segment; SIGTERM unlinks; a clean exit unlinks unless the consumer skips `atexit`
+(`_exit()`: `experiments/gpu-sim-m3d.8/allreduce_test_size.c:64` ends the rank with `_exit(0)`);
+such segments are owner-named and the sweeper reaps them after the age guard; a full `/dev/shm`
+is REFUSED, not a SIGBUS.
 `tests/test_64tp_shm_reaper.py` (5) pins the sweeper's rule. `experiments/gpu-sim-64tp/run.sh`
 additionally requires **both plants to fail by ASSERTION**:
 
