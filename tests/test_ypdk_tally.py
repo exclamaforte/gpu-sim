@@ -1,4 +1,4 @@
-"""Guard: checker prints the verification tally (gpu-sim-ypdk / gpu-sim-3qu3)."""
+"""Guard: checker prints the declared-verification census (gpu-sim-ypdk / 3qu3 / vkbf)."""
 import importlib.util
 from pathlib import Path
 
@@ -23,12 +23,12 @@ def test_tally_function_exact_line():
     ]
     exempt = {"d"}
     line = mod.verification_tally(entries, exempt)
-    assert line == "verification tally: plants 2/4, positive 1, collect 1, exempt 1", line
+    assert line == "verification declared: mutation_plant 2/4, positive_only 1, collect_only 1, exempt 1", line
 
 
 def test_tally_function_empty():
     mod = _load_checker()
-    assert mod.verification_tally([], set()) == "verification tally: plants 0/0, positive 0, collect 0, exempt 0"
+    assert mod.verification_tally([], set()) == "verification declared: mutation_plant 0/0, positive_only 0, collect_only 0, exempt 0"
 
 
 def test_tally_printed():
