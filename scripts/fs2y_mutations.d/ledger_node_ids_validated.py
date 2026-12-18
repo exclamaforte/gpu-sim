@@ -1,21 +1,26 @@
 MUTATIONS = {"ledger_node_ids_validated": "ledger node id validator"}
 
+_TRACKED_ROW = "tests/fs2y_ledger.d/3s8w_gate_log.json"
+_GOOD = '"test": "test_gate_stage_report.test_failing_ids_printed_and_copied"'
+_BAD = '"test": "tests/test_nonexistent_file_xyz.py::test_foo"'
+
+
 def apply(root):
-    """Mutation for ledger_node_ids_validated: add an unresolvable row to the ledger."""
-    import json, os
-    ddir = os.path.join(root, "tests", "fs2y_ledger.d")
-    os.makedirs(ddir, exist_ok=True)
-    path = os.path.join(ddir, "plant_bad_row.json")
-    bad_row = {
-        "name": "plant_bad_row",
-        "state": "passing",
-        "test": "tests/test_nonexistent_file_xyz.py::test_foo",
-    }
-    # backup the directory listing (just the new file)
-    backup = None
-    if os.path.exists(path):
-        backup = open(path).read()
+    """Mutation for ledger_node_ids_validated: make a TRACKED row unresolvable.
+
+    gpu-sim-w8sk: the product guard now enumerates git-tracked ledger rows only,
+    so adding an untracked plant_bad_row.json no longer reaches it (an untracked
+    scratch shard is exactly what the guard must ignore). The mutation must
+    change a tracked row's test node, which the guard does read.
+    """
+    import os
+    path = os.path.join(root, *_TRACKED_ROW.split("/"))
+    backup = open(path).read()
+    if _GOOD not in backup:
+        raise RuntimeError("ledger_node_ids_validated: tracked row anchor not found")
+    mutated = backup.replace(_GOOD, _BAD, 1)
+    if mutated == backup:
+        raise RuntimeError("ledger_node_ids_validated: mutation did not apply")
     with open(path, "w") as f:
-        json.dump(bad_row, f, indent=2)
-    # return backup and path; restore deletes the file
-    return (backup, path)
+        f.write(mutated)
+    return backup, path
