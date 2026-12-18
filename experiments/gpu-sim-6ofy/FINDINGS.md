@@ -224,7 +224,7 @@ line 12 and never calls it -- `0` call sites, and its threshold functions read t
 `residual_us` column. So no artifact outside this bead changes its numbers.
 
 **Update after gpu-sim-fl42:** `gpu-sim-fl42` has now fixed `4r9k`: `gen_ac3.py`'s dead import is gone
-(`new_usable` calls `nearest_residual(size)`), a new `gen_decision_table.py` re-derives every live
+(`new_usable` calls `nearest_residual(size)`), the rewritten `gen_decision_table.py` re-derives every live
 threshold/admission, and `measured_gemm.jsonl` carries no stored `residual_us` (the old columns are
 labelled `*_provenance_only`). The 4r9k entries in `consumers.json` / `metrics.json` were regenerated
 (`scan_consumers.py --write`, `run.sh --measure`): live 20/24, re-derived at 1.184 = 20, zero flips;

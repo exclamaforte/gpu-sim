@@ -26,10 +26,11 @@ re-deriving it from `kernel_us` / `within_std_us` / `size` -- the pattern qfgy's
    kernel_us / within_std_us / size. `old_usable` reads the legacy stored residual only for the
    labelled BEFORE comparison. It re-derives 1jf `400/807` (old 673, 273 flips), powered
    `289/539` (old 430, 141 flips) and leaves the 16kb corpus `38/38` rejected both ways.
-3. **`experiments/gpu-sim-4r9k/gen_decision_table.py`** (new) publishes `decision_table.json` by
-   re-deriving every live threshold and admission from the committed raw columns and the actual
-   grid, checking agreement with `gate_decision` within tolerance `1e-9` us. The superseded
-   deleted-table result is kept labelled BEFORE.
+3. **`experiments/gpu-sim-4r9k/gen_decision_table.py`** (rewritten by gpu-sim-fl42; it existed
+   on main, while `gen_metrics.py` is the new file) publishes `decision_table.json` by re-deriving
+   every live threshold and admission from the committed raw columns and the actual grid, checking
+   agreement with `gate_decision` within tolerance `1e-9` us. The superseded deleted-table result
+   is kept labelled BEFORE.
 4. **`experiments/gpu-sim-4r9k/measured_gemm.jsonl`**: the stored `residual_us`, `threshold_us`,
    `grid_capped` and `target_usable` columns are renamed
    `stored_residual_us_provenance_only`, `stored_threshold_us_provenance_only`,
@@ -63,8 +64,9 @@ carries the four moved cells with their `why` strings; `output.log` prints the s
 ## Consumer inventory (gpu-sim-6ofy)
 
 Because fl42 changes files that can see the residual, `experiments/gpu-sim-6ofy/scan_consumers.py`
-CONSUMERS was updated for `4r9k/gen_ac3.py`, `4r9k/run.sh` and the new
-`4r9k/gen_decision_table.py`, and `consumers.json` plus 6ofy's `metrics.json`/`output.log` were
+CONSUMERS was updated for `4r9k/gen_ac3.py`, `4r9k/run.sh`, the rewritten
+`4r9k/gen_decision_table.py` and the new `4r9k/gen_metrics.py`, and `consumers.json` plus 6ofy's
+`metrics.json`/`output.log` were
 regenerated (never hand-edited). The 4r9k gate_decision entries now report live `20` usable,
 re-derived at `1.184` = `20`, zero flips; 6ofy's residual-floor tests stay green.
 
@@ -78,7 +80,7 @@ re-derived at `1.184` = `20`, zero flips; 6ofy's residual-floor tests stay green
   gate accepts and the live contract rejects, re-derives every decision-table threshold with
   tolerance and verifies the moved cells, the AC3 real-corpus counts, and that mutating the
   stored provenance columns cannot move `gate_decision`.
-* `tests/test_fl42_4r9k_record.py` (3 tests) checks the record is reproducible, names the moved
+* `tests/test_fl42_4r9k_record.py` (4 tests) checks the record is reproducible, names the moved
   cells and why, keeps the BEFORE label, and that FINDINGS decimals live in `metrics.json`.
 * `tests/test_6ofy_residual_floor.py` (19 tests) stays green after the consumer-inventory
   regeneration (including the scanner `--check`).

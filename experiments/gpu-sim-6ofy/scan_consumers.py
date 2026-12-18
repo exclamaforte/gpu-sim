@@ -164,10 +164,11 @@ CONSUMERS = [
      "obtains_residual": "`from measure import LAUNCH_FACTOR, RESIDUAL_US, nearest_residual` "
                          "(gpu-sim-fl42): every live threshold/admission comes from nearest_residual(size)",
      "moves_now": False,
-     "why": "NEW production consumer in gpu-sim-fl42: it publishes decision_table.json by re-deriving "
-            "each threshold/admission from the committed kernel_us / within_std_us / size and the "
-            "actual grid; it never reads a stored residual column for live admission, and labels "
-            "the superseded deleted-table 24/24 BEFORE number."},
+     "why": "REWRITTEN production consumer in gpu-sim-fl42: gen_decision_table.py existed on main "
+            "and was rewritten to re-derive each threshold/admission from the committed kernel_us / "
+            "within_std_us / size and the actual grid (gen_metrics.py is the new file); it never "
+            "reads a stored residual column for live admission, and labels the superseded "
+            "deleted-table 24/24 BEFORE number."},
     {"path": "experiments/gpu-sim-fl42/gen_metrics.py", "kind": "verification_replica",
      "obtains_residual": "`import measure` and calls measure.nearest_residual(size), LAUNCH_FACTOR, "
                          "RESIDUAL_US and measure.gate_decision (gpu-sim-fl42)",

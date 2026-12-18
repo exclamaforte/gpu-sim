@@ -128,7 +128,7 @@ def build_record():
         assert abs(out["residual_us"] - d["live_residual_us"]) <= 1e-12, (i, d, out)
         assert abs(out["threshold_us"] - d["live_threshold_us"]) <= TOL_US, (i, d, out)
         assert out["grid_capped"] == d["live_grid_capped"], (i, d, out)
-        assert out["usable"] == d["live_usable"] and out["usable"] == out["usable"], (i, d, out)
+        assert out["usable"] == d["live_usable"], (i, d, out)
         assert out["reason"] == d["live_rejection_reason"], (i, d, out)
         # shared gate function agrees with the re-derivation within tolerance
         gu, gthr, ggc, greason = M.gate_decision(r)
