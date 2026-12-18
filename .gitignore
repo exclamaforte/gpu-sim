@@ -51,6 +51,12 @@ build/
 # Lab runtime state: worktrees, unix sockets, daemon files. The .lab/ tree
 # holds a git worktree per agent session plus live sockets -- none of it belongs
 # in git. Mirrors the rule set cclm uses.
+# gpu-sim-001k: the WHOLE .lab/ tree is runtime state -- gates, runs, inbox,
+# review-submits, gate-logs, tmp, sockets, daemon files. Nothing under .lab/ is
+# tracked (`git ls-files .lab/` is empty), so ignore it wholesale: a fresh clone
+# plus one lab run must leave `git status --porcelain` clean. The per-path rules
+# below are kept as documentation of what used to be listed.
+.lab/
 .lab/wt/
 .lab/*.sock
 .lab/labd.log
