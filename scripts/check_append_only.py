@@ -1019,15 +1019,17 @@ def _collect_all_node_ids(root, entries):
         # built lib (rc=3, measured), and resolve-only mode skips the mutation
         # block whose restore step is what used to build it. Build once, on the
         # same pattern, instead of failing every row with an infrastructure error.
-        subprocess.run(["make"], cwd=root, capture_output=True, text=True, timeout=300)
+        # gpu-sim-avpk: the build writes the tree, so it takes the per-tree lock
+        # wrapper (e6bf) like every other child command, not a bare subprocess.run.
+        _make = _run_pytest(["make"], root, 300, None)
+        if _make.returncode == 124:
+            raise subprocess.TimeoutExpired(["make"], 300)
     if files:
-        try:
-            r = subprocess.run(
-                [sys.executable, "-m", "pytest", "--collect-only", "-q", *files],
-                cwd=root, capture_output=True, text=True,
-                timeout=max(COLLECT_ONLY_TIMEOUT, 120), env=_child_env())
-        except subprocess.TimeoutExpired:
-            r = None
+        # gpu-sim-avpk: batch collect-only is a whole-tree pytest subprocess; it
+        # runs through the per-tree lock wrapper (e6bf), never a bare subprocess.run.
+        r = _run_pytest(
+            [sys.executable, "-m", "pytest", "--collect-only", "-q", *files],
+            root, max(COLLECT_ONLY_TIMEOUT, 120), _child_env())
         if r is not None and r.returncode == 0:
             ids = set()
             for line in ((r.stdout or "") + (r.stderr or "")).splitlines():
@@ -1104,7 +1106,10 @@ def check_ledger_test_ids(root, only_rows=None, resolve_only=False):
         # guard (rc=3). Measured: in a fresh worktree the mutated run then looked
         # like it had "bitten" and the restored run passed, so a VACUOUS plant
         # came out green. Build once, before the walk, and the walk sees tests.
-        subprocess.run(["make"], cwd=root, capture_output=True, text=True, timeout=300)
+        # gpu-sim-avpk: the initial build takes the per-tree lock wrapper (e6bf).
+        _make = _run_pytest(["make"], root, 300, None)
+        if _make.returncode == 124:
+            raise subprocess.TimeoutExpired(["make"], 300)
     _batch_ids = None
     errors = []
     seen = set()
@@ -1427,6 +1432,8 @@ def check_ledger_test_ids(root, only_rows=None, resolve_only=False):
                     _RESTORE_STATE["abort"] = name
                     _restore_failed = True
                 # rebuild if a compiled source was restored (C-source mutations)
+                # gpu-sim-avpk: already inside _plant_lock (acquired above), so
+                # this rebuild needs no second wrapper acquisition.
                 subprocess.run(["make"], cwd=root, capture_output=True, text=True, timeout=300)
                 restore_guard.release_tree_lock(_plant_lock)
             if _restore_failed:
@@ -1498,13 +1505,13 @@ def check_ledger_test_ids(root, only_rows=None, resolve_only=False):
         # gpu-sim-94pp: a load timeout here used to surface as a bare Command repr inside the
         # generic "ledger test-id resolution: {e}" handler, so "the plant was refused" and "the
         # machine was slow" arrived as the same sentence.
-        try:
-            r = subprocess.run(
-                [sys.executable, "-m", "pytest", "--collect-only", "-q", target],
-                cwd=root, capture_output=True, text=True,
-                timeout=ROW_TIMEOUTS.get(name, COLLECT_ONLY_TIMEOUT),
-                env=_child_env())
-        except subprocess.TimeoutExpired:
+        # gpu-sim-avpk: per-row collect-only is a whole-tree pytest subprocess;
+        # route it through the per-tree lock wrapper (e6bf) instead of a bare
+        # subprocess.run, so a concurrent plant cannot be observed by it.
+        r = _run_pytest(
+            [sys.executable, "-m", "pytest", "--collect-only", "-q", target],
+            root, ROW_TIMEOUTS.get(name, COLLECT_ONLY_TIMEOUT), _child_env())
+        if r.returncode == 124:
             errors.append(
                 f"ledger row {name!r}: TIMEOUT (infrastructure, not a ledger defect) -- "
                 f"collect-only for {target!r} exceeded {ROW_TIMEOUTS.get(name, COLLECT_ONLY_TIMEOUT)}s")
