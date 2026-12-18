@@ -65,9 +65,17 @@ resolve the enclosing worktree without the banned shape, and ntf6's declared
 `include/` and `shim/` (tree reads keep working) while every RECORD path is the
 copy's.
 
-48 copy-safety-fix artifacts changed, 65 files (plus this artifact's own scripts,
+48 copy-safety-fix artifacts changed, 66 files (plus this artifact's own scripts,
 the guard test, ledger rows and plants, `qseq/plants.py`'s probe shape, and the
 rework's `fwc6` fail-closed fix / `ntf6` declaration fix):
+
+The `gpu-sim-6ofy` CONSUMERS inventory classifies
+`experiments/gpu-sim-injp/audit_copy_safe.py` as `not_a_consumer` (`moves_now:
+False`), added by 17f156d4 (4 files: `scan_consumers.py`, `consumers.json`,
+`metrics.json`, `output.log`): the scanner matched only the literal path string
+inside the audit's EXCLUSIONS observed-value signature for `gpu-sim-21no`; the
+file never imports `measure.py`, calls `nearest_residual`, or reads/writes
+`residual_us`.
 
 * **run scripts** derived the TREE through `git rev-parse --show-toplevel`
   (or `git -C "$here" rev-parse`); all now derive it from the script. Some of
