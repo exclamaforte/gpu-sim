@@ -138,3 +138,69 @@ def test_etof_causal_base_is_checked_against_merge_base_and_main_history(tmp_pat
     out = r.stdout + r.stderr
     assert unrelated in out, (r.stdout, r.stderr)
     assert "not an ancestor" in out, (r.stdout, r.stderr)
+
+
+def test_etof_wrong_ancestor_base_is_named_and_landed_branch_rebuilds(tmp_path):
+    """gpu-sim-fqz4: wrong-but-ancestor and branch-off-older-landed-main arms.
+
+    1. WRONG-BUT-ANCESTOR: on landed main, causal.json names the landed record
+       commit itself -- an ancestor of the resolved reference (HEAD) but NOT
+       the recorded causal base. --check must fail closed naming that offending
+       base sha (not only the generic metrics.* differs lines).
+    2. BRANCH-OFF-OLDER-LANDED-MAIN: a branch based on landed main while main
+       moves ahead has merge-base(main, HEAD) at the older landed main, where
+       the record is present and the recorded causal base is an ancestor of
+       that merge-base; --check must pass and rebuild from the recorded base.
+
+    By design (gpu-sim-gpet FIX DIRECTION), regenerating metrics.json in
+    non-check mode with a different ancestor base rewrites the record from that
+    base and stays self-consistent; only the checked path rejects a stale
+    committed record.
+    """
+    repo, base = _make_fixture(tmp_path)
+    causal_path = repo / CAUSAL_REL
+    good_causal = causal_path.read_bytes()
+    before_metrics = (repo / METRICS_REL).read_bytes()
+
+    # Land the fixture record onto main.
+    _git(repo, "checkout", "-q", "main")
+    _git(repo, "merge", "-q", "--ff-only", "lab/fixture")
+    landed = _git(repo, "rev-parse", "HEAD").stdout.strip()
+    assert landed != base
+    r = _check(repo)
+    assert r.returncode == 0, (r.stdout, r.stderr)
+    assert "OK: drift" in r.stdout, r.stdout
+
+    # 1. Wrong-but-ancestor base: landed is an ancestor of resolved ref (HEAD)
+    #    but is NOT the causal base recorded in metrics.json.
+    bad_causal = json.loads(good_causal)
+    bad_causal["base_commit"] = landed
+    causal_path.write_text(json.dumps(bad_causal, indent=2) + "\n")
+    r = _check(repo)
+    assert r.returncode != 0, r.stdout
+    out = r.stdout + r.stderr
+    assert f"causal base commit {landed}" in out, (r.stdout, r.stderr)
+    assert "metrics.base_commit differs" not in out, (r.stdout, r.stderr)
+    assert (repo / METRICS_REL).read_bytes() == before_metrics
+    causal_path.write_bytes(good_causal)
+
+    # 2. Branch off older landed main, then move main ahead: merge-base(main,
+    #    HEAD) is the landed record commit, not branch HEAD. The record is
+    #    present there and the recorded base is its ancestor; --check stays
+    #    green and rebuilds from the recorded base.
+    _git(repo, "checkout", "-q", "-b", "lab/off-landed-main", "main")
+    (repo / "branch_only.txt").write_text("branch commit after landed main\n")
+    _git(repo, "add", "branch_only.txt")
+    _git(repo, "commit", "-qm", "branch off landed main")
+    branch_head = _git(repo, "rev-parse", "HEAD").stdout.strip()
+    _git(repo, "checkout", "-q", "main")
+    (repo / "main_only.txt").write_text("main advances after branch fork\n")
+    _git(repo, "add", "main_only.txt")
+    _git(repo, "commit", "-qm", "main advances")
+    _git(repo, "checkout", "-q", "lab/off-landed-main")
+    assert _git(repo, "merge-base", "main", "HEAD").stdout.strip() == landed
+    assert branch_head != landed
+    r = _check(repo)
+    assert r.returncode == 0, (r.stdout, r.stderr)
+    assert "OK: drift" in r.stdout, r.stdout
+    assert (repo / METRICS_REL).read_bytes() == before_metrics

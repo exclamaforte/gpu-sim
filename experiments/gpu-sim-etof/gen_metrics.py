@@ -191,6 +191,16 @@ def build():
 def check():
     recorded = json.loads(METRICS.read_text())
     built = build()
+    if recorded.get("base_commit") != built.get("base_commit"):
+        # gpu-sim-fqz4: a causal base that is an ANCESTOR of the resolved
+        # reference but not the committed record's base fails closed here,
+        # naming the offending base like the non-ancestor guard does.
+        # Non-check regeneration with a different ancestor base stays
+        # self-consistent by design and is not rejected by this path.
+        print(
+            f"FAIL: causal base commit {built.get('base_commit')} is not the "
+            f"record's base_commit {recorded.get('base_commit')}")
+        return 1
     if recorded != built:
         # name the shape of the disagreement, not just 'differs'
         for k in sorted(set(recorded) | set(built)):
