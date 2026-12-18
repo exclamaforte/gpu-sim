@@ -1,0 +1,11 @@
+{
+  "name": "w8sk_sync_untracked_ledger",
+  "beads": [
+    "gpu-sim-w8sk"
+  ],
+  "state": "passing",
+  "test": "tests/test_w8sk_ledger_dirt.py::test_sync_dirty_into_does_not_carry_root_untracked_ledger_json",
+  "bound_calls": 1,
+  "mutation": "w8sk_sync_untracked_ledger",
+  "verification": "mutation_plant"
+}

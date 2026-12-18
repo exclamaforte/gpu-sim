@@ -61,11 +61,22 @@ def sync_dirty_into(root, wt):
     Only paths git reports, and never anything under .lab/. Deletions are honoured
     as deletions: syncing a delete as "absent" is the difference between a plant
     that exercises a removal and one that leaves HEAD's copy in place.
+
+    Untracked tests/fs2y_ledger.d/*.json is excluded (gpu-sim-w8sk): those are
+    workspace scratch, not committed ledger rows.
     """
     root, wt = Path(root), Path(wt)
     applied = []
     for status, rel in _dirty_manifest(root):
         if any(rel == e or rel.startswith(e + "/") for e in _SYNC_EXCLUDES):
+            continue
+        # gpu-sim-w8sk: ROOT's untracked tests/fs2y_ledger.d/*.json is workspace
+        # scratch, not a committed ledger row. Tests that resolve the ledger
+        # enumerate what git tracks; copying a stray file into the disposable
+        # worktree turned a green tree red with an opaque node-resolution
+        # assertion. Plant shards are written INTO this tree after the sync.
+        if (status == "??" and rel.startswith("tests/fs2y_ledger.d/")
+                and rel.endswith(".json")):
             continue
         src, dst = root / rel, wt / rel
         if "D" in status:

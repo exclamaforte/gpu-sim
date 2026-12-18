@@ -11,6 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import check_append_only as ca  # noqa: E402
+import ledger_rows  # noqa: E402
 LEDGER_DIR = ROOT / "tests" / "fs2y_ledger.d"
 LEDGER_JSON = ROOT / "tests" / "fs2y_ledger.json"
 
@@ -18,15 +19,15 @@ LEDGER_JSON = ROOT / "tests" / "fs2y_ledger.json"
 class TestLedgerDir(unittest.TestCase):
     def test_directory_has_entries(self):
         self.assertTrue(LEDGER_DIR.is_dir())
-        entries = list(LEDGER_DIR.glob("*.json"))
+        entries = [ROOT / rel for rel in ledger_rows.tracked_row_paths(ROOT)]
         self.assertGreater(len(entries), 0)
         assert LEDGER_DIR.is_dir()
         assert len(entries) > 0
 
     def test_all_entries_load(self):
         rows = []
-        for fn in sorted(LEDGER_DIR.glob("*.json")):
-            entry = json.loads(fn.read_text())
+        for rel in ledger_rows.tracked_row_paths(ROOT):
+            entry = json.loads((ROOT / rel).read_text())
             shard = ca.ledger_shard_rows(entry)
             if shard is None:     # gpu-sim-89l8: metadata shard (tombstones.json), not a row
                 continue

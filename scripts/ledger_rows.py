@@ -32,6 +32,26 @@ def is_row_path(path):
             and parts[2].endswith(".json"))
 
 
+def tracked_row_paths(root):
+    """Tracked ledger json paths under tests/fs2y_ledger.d, flat per is_row_path.
+
+    gpu-sim-w8sk: tests that enumerate the ledger ask git (`git ls-files`) for
+    tracked files instead of listing the directory. An untracked scratch file
+    dropped in tests/fs2y_ledger.d/ is not a committed row; globbing loaded it,
+    and a stray row-shaped file turned a green tree red with an opaque
+    node-resolution assertion. The production loader is unchanged; this helper
+    is for the test-side enumerations.
+    """
+    out = subprocess.run(
+        ["git", "-C", str(root), "ls-files", "-z", "--", LEDGER_DIR_REL],
+        capture_output=True, text=True)
+    if out.returncode != 0:
+        raise RuntimeError(
+            "git ls-files failed for %s in %s: %s"
+            % (LEDGER_DIR_REL, root, (out.stderr or "").strip()))
+    return sorted(p for p in out.stdout.split("\0") if p and is_row_path(p))
+
+
 def live_row_ids(root):
     """Row names in the working tree, enumerated FLAT -- what the loader sees."""
     ddir = os.path.join(root, LEDGER_DIR_REL)
