@@ -34,7 +34,8 @@ def test_no_failures_does_not_crash():
     with tempfile.TemporaryDirectory(dir=ROOT / ".lab" / "tmp") as td:
         td = Path(td)
         log = td / "stage.log"
-        log.write_text("all good\n5 passed in 1.0s\n")
+        # comma-form summary: the old "passed," predicate printed a false ids header here
+        log.write_text("all good\n3 passed, 1 skipped in 2s\n")
         outdir = td / "out"
         r = subprocess.run(
             [sys.executable, str(SCRIPT), "--stage", "docs check",
@@ -42,4 +43,5 @@ def test_no_failures_does_not_crash():
             capture_output=True, text=True,
         )
         assert r.returncode == 0, (r.returncode, r.stdout, r.stderr)
+        assert "--- failing ids / summary ---" not in r.stdout
         assert "full log:" in r.stdout
