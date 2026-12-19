@@ -44,6 +44,76 @@ AR_RE = re.compile(
 P2P_RE = re.compile(PREFIX + r"NUMERICS p2p rank=(\d+) nbytes=(\d+) (.+)$", re.M)
 WEDGE_RE = re.compile(r"poll_cq .* -> 0 \(rings out=(\d+) in=(\d+)\)")
 
+NOT_MODELLED = (
+    "No physical NIC or DMA, no GDR/dmabuf registration (7q3w.6; its "
+    "dmabuf evidence is PROBE ONLY -- a deliberately invalid fd=-1 probe, "
+    "the driver was not asked to export), no second GPU and therefore no "
+    "B300 compute time (a collective's compute time is this 5090's). No "
+    "8-way collective or training step here, and no performance claim (ae2v)."
+)
+
+SHAPE_CHOSEN = {
+    "answer": "neither (a) host compute nor (b) kernel execution",
+    "why": (
+        "With 7q3w.4's aliasing the kernel launches are REAL, so the "
+        "arithmetic is real float32 on this box's GPU; only the TRANSPORT "
+        "between the two processes is modelled."
+    ),
+}
+
+WEDGE_SIGNATURE = {
+    "where": "rank1 (receiver) log of every C and D run",
+    "shape": (
+        "rank1 (receiver) posts its 64-byte connection info -- "
+        "ring_put(1,0) kind=2 nbytes=64, so its poll line reads "
+        "out=1 in=0 -- and rank0 (sender) has NO deliver_inbound "
+        "line at all: it never saw the record, never posted the "
+        "4096-byte data WR, and rank1 never received a payload. "
+        "The passing runs (B) show the missing pair: rank0 posts "
+        "len=4096 and rank1 delivers nbytes=4096."
+    ),
+}
+
+
+def scope_text(nrep):
+    return (
+        f"2 genuine NCCL ranks on this box's one real GPU behind the 7q3w.4 "
+        f"aliased-device shims, over the modelled IB wire. A measured BOTH the "
+        f"result claims (exact 1 MiB allreduce, rank r fills r+1 => 3.0; and a "
+        f"4096-byte send/recv that must be BYTE-IDENTICAL), and the control "
+        f"separates two different questions: C (no progress thread) shows the "
+        f"async pump is NECESSARY; D (FAKEIB_LAZY_PUMP=1, the pre-fix lazy "
+        f"start) shows that STARTING IT AT DEVICE OPEN is the fix. B is the "
+        f"p2p claim on its own, with no prior collective. Each phase ran {nrep}x."
+    )
+
+
+def error_budget():
+    return {
+        "measured_real": (
+            "NCCL 2.32.6 chose our mlx5_0 (NET/IB, no Socket fallback in any "
+            "run); its own kernels ran on the real GPU; rank0's trace shows the "
+            "4096-byte payload posted to the wire; counters show "
+            "post_send_calls/bytes_written/ring records > 0 and no rnr_drops or "
+            "remote_access_errors in every passing run."
+        ),
+        "modelled": (
+            "The wire: libibverbs is a shim and the fabric is a MAP_SHARED byte "
+            "ring per rank pair with modelled bandwidth/latency on completion "
+            "readiness. Inbound progress is asynchronous (pump thread, 50 us "
+            "default), which adds real delivery latency; that latency is the "
+            "pump, not the modelled wire time."
+        ),
+        "not_modelled": NOT_MODELLED,
+        "model_defect_found_and_fixed": (
+            "Inbound records used to be delivered only inside poll_cq, so a "
+            "sender spinning on the peer-written host FIFO could never be "
+            "progressed; then the progress thread itself was started lazily from "
+            "poll_cq, which a p2p-alone sender never calls. Both are measured: "
+            "C and D wedge, B does not."
+        ),
+    }
+
 
 def job_status(job_id):
     cp = subprocess.run([sys.executable, str(GPQUEUE), "status", "--json"],
@@ -100,6 +170,10 @@ def run_evidence(rec):
         "allreduce": {str(k): v for k, v in allreduce.items()},
         "p2p": {str(k): v for k, v in p2p.items()},
         "counters": {str(k): v for k, v in counters.items()},
+        "wire_clean": all(counters[r] is not None and
+                          counters[r]["rnr_drops"] == 0 and
+                          counters[r]["remote_access_errors"] == 0
+                          for r in (0, 1)),
         "rank1_posts_conn": bool(rec["rank1_posts_conn"]),
         "rank0_sees_inbound": bool(rec["rank0_sees_inbound"]),
         "rank0_posts_payload": bool(rec["rank0_posts_payload"]),
@@ -128,9 +202,7 @@ def exact_p2p(ev, nbytes=4096):
 
 
 def clean_wire(ev):
-    return all(ev["counters"][r] is not None and
-               ev["counters"][r]["rnr_drops"] == 0 and
-               ev["counters"][r]["remote_access_errors"] == 0 for r in ("0", "1"))
+    return bool(ev["wire_clean"])
 
 
 def wedge_case(ev):
@@ -276,24 +348,8 @@ def main():
     metrics = {
         "bead": "gpu-sim-7q3w.5",
         "captured_at_utc": datetime.now(timezone.utc).isoformat(),
-        "scope": (
-            f"2 genuine NCCL ranks on this box's one real GPU behind the 7q3w.4 "
-            f"aliased-device shims, over the modelled IB wire. A measured BOTH the "
-            f"result claims (exact 1 MiB allreduce, rank r fills r+1 => 3.0; and a "
-            f"4096-byte send/recv that must be BYTE-IDENTICAL), and the control "
-            f"separates two different questions: C (no progress thread) shows the "
-            f"async pump is NECESSARY; D (FAKEIB_LAZY_PUMP=1, the pre-fix lazy "
-            f"start) shows that STARTING IT AT DEVICE OPEN is the fix. B is the "
-            f"p2p claim on its own, with no prior collective. Each phase ran {nrep}x."
-        ),
-        "shape_chosen": {
-            "answer": "neither (a) host compute nor (b) kernel execution",
-            "why": (
-                "With 7q3w.4's aliasing the kernel launches are REAL, so the "
-                "arithmetic is real float32 on this box's GPU; only the TRANSPORT "
-                "between the two processes is modelled."
-            ),
-        },
+        "scope": scope_text(nrep),
+        "shape_chosen": SHAPE_CHOSEN,
         "config": {"nrep": nrep, "wedge_timeout_s": wedge_timeout},
         "phases": phases_out,
         "margin": {
@@ -306,46 +362,9 @@ def main():
                 "the wedge is a deadlock, not a slow path."
             ),
         },
-        "wedge_signature": {
-            "where": "rank1 (receiver) log of every C and D run",
-            "shape": "rank1 (receiver) posts its 64-byte connection info -- "
-                     "ring_put(1,0) kind=2 nbytes=64, so its poll line reads "
-                     "out=1 in=0 -- and rank0 (sender) has NO deliver_inbound "
-                     "line at all: it never saw the record, never posted the "
-                     "4096-byte data WR, and rank1 never received a payload. "
-                     "The passing runs (B) show the missing pair: rank0 posts "
-                     "len=4096 and rank1 delivers nbytes=4096.",
-        },
+        "wedge_signature": WEDGE_SIGNATURE,
         "result": {"checks": checks},
-        "error_budget": {
-            "measured_real": (
-                "NCCL 2.32.6 chose our mlx5_0 (NET/IB, no Socket fallback in any "
-                "run); its own kernels ran on the real GPU; rank0's trace shows the "
-                "4096-byte payload posted to the wire; counters show "
-                "post_send_calls/bytes_written/ring records > 0 and no rnr_drops or "
-                "remote_access_errors in every passing run."
-            ),
-            "modelled": (
-                "The wire: libibverbs is a shim and the fabric is a MAP_SHARED byte "
-                "ring per rank pair with modelled bandwidth/latency on completion "
-                "readiness. Inbound progress is asynchronous (pump thread, 50 us "
-                "default), which adds real delivery latency; that latency is the "
-                "pump, not the modelled wire time."
-            ),
-            "not_modelled": (
-                "No physical NIC or DMA, no GDR/dmabuf registration (7q3w.6, NOT "
-                "EXERCISED by design), no second GPU and therefore no B300 compute "
-                "time (a collective's compute time is this 5090's). No 8-way "
-                "collective or training step here, and no performance claim (ae2v)."
-            ),
-            "model_defect_found_and_fixed": (
-                "Inbound records used to be delivered only inside poll_cq, so a "
-                "sender spinning on the peer-written host FIFO could never be "
-                "progressed; then the progress thread itself was started lazily from "
-                "poll_cq, which a p2p-alone sender never calls. Both are measured: "
-                "C and D wedge, B does not."
-            ),
-        },
+        "error_budget": error_budget(),
         "gate": (
             f"scripts/gate.sh --fast at the submitted tip; gate logs {args.gate}. "
             "Only what that directory shows is claimed there."

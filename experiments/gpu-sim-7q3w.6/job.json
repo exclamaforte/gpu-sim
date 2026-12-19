@@ -5,7 +5,7 @@
    "arm_summary_line": "GPU ARM FAILED: 7 assertion(s)  [verbatim, last line of the log]",
    "exit_code": 1,
    "log": ".lab/tmp/7q3w6_arm_current.log",
-   "notable": "fails on 'NCCL posted WRs and moved bytes on our QPs'; the dmabuf predicate reports NOT EXERCISED because the capability probe needs a driver that exports dma-buf"
+   "notable": "fails on 'NCCL posted WRs and moved bytes on our QPs'; the dmabuf predicate's evidence is PROBE ONLY: the capability probe calls ibv_reg_dmabuf_mr with its own deliberately invalid fd (-1), and the driver was not asked to export, so this is not a driver-capability verdict"
   },
   "at_unmodified_main_36ea9846": {
    "arm_summary_line": "GPU ARM FAILED: 7 assertion(s)  [verbatim, last line of the log]",
@@ -25,7 +25,7 @@
   ],
   "no_counts_reported": "I removed the assertion-count fields rather than fix them a third time. The first version compared one run's LINE count against the other's SUMMARY count (mixed units); the second explained the difference as 'two ranks x 7', which the logs contradict -- the line instances do not split evenly and a strict parser matches only part of them. A number that needs a bespoke regex to reproduce is not evidence in this record; the reviewer's option was 'use the measured unit or drop the field', so the field is DROPPED and the set-identity claim, which reproduces with the command above, is kept. The arm's own summary line is quoted verbatim instead.",
   "re_measured_at_this_tip": "2026-12-06 by the PI, because the previous evidence was a 2026-12-03 log that predates tbc7's alias fix (merged 80badbcc) and was presented as current",
-  "superseded_diagnosis": "'no CUDA-capable device is detected' appears in NEITHER run at this tip: tbc7's fix (80badbcc) is an ancestor and the failure mode moved, so the Dec-3 diagnosis must not be cited as a current fact. What remains true is the part that matters: the arm's dmabuf predicate is NOT EXERCISED, and NCCL-level registration is therefore not demonstrated by this bead.",
+  "superseded_diagnosis": "'no CUDA-capable device is detected' appears in NEITHER run at this tip: tbc7's fix (80badbcc) is an ancestor and the failure mode moved, so the Dec-3 diagnosis must not be cited as a current fact. What remains true is the part that matters: the arm's dmabuf evidence is PROBE ONLY (deliberately invalid fd=-1; the driver was not asked to export), and NCCL-level registration is therefore not demonstrated by this bead.",
   "why_cpu": "the arm's own header says it is host-side work and must NOT hold the queue: both ranks take a device from the repo's fake CUDA layer"
  },
  "cpu_only": true,

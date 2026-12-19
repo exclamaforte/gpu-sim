@@ -51,12 +51,16 @@ DEMONSTRATED = (
     "resolves the offset by fstat instead of trusting NCCL's offset=0; the contract test exercises "
     "export -> register -> alias both ways -> byte-identical transfer.")
 NOT_DEMONSTRATED = (
-    "THAT REAL NCCL USES IT. NCCL loads the driver API through cudaGetDriverEntryPointByVersion on the "
-    "RUNTIME, and our runtime does not implement cudaGetDriverEntryPoint*, so NCCL's export/registration "
-    "entry point is not ours to intercept. The 7q3w.3 arm reports the dmabuf predicate NOT EXERCISED, and "
-    "that arm fails the SAME SEVEN ASSERTIONS on unmodified main as on this branch, so no arm-level "
-    "registration evidence exists and none is claimed here. The NCCL-level acceptance is "
-    "gpu-sim-smhb (duplicate gpu-sim-c6q1 closed), which blocks gpu-sim-7q3w's closure.")
+    "THAT REAL NCCL USES IT. The 7q3w.3 arm's dmabuf evidence is PROBE ONLY: its capability probe "
+    "calls ibv_reg_dmabuf_mr with its own deliberately invalid fd (-1), and the driver was not asked "
+    "to export, so this says nothing about whether the real driver can export a dma-buf and is not a "
+    "driver-capability verdict. That arm fails the SAME SEVEN ASSERTIONS on unmodified main as on this "
+    "branch, so no arm-level registration evidence exists and none is claimed here. NCCL embeds static "
+    "cudart, so its driver entry points are resolved inside libnccl, not on our runtime; the pinned "
+    "wheel's embedded cudart refuses the fake driver module after the export tables are served "
+    "('integrity checks failed', cudaErrorSoftwareValidityNotEstablished 103), making the NCCL-level "
+    "arm UNMET-WITH-CAUSE on the pinned wheel. The NCCL-level acceptance is gpu-sim-smhb (duplicate "
+    "gpu-sim-c6q1 closed), which blocks gpu-sim-7q3w's closure.")
 
 GATE = (
     "none -- the model contract is measured by measure.json and re-run by the staleness stage; "
@@ -69,9 +73,11 @@ NARRATIVE = (
     "driver hands back a dup of the arena (or fails instead of returning success with no handle), "
     "and the verbs shim maps the fd, proves the mapping aliases the iova bytes and builds the MR "
     "over it. The counter moves exactly once per real registration and never for NCCL's fd<0 probe "
-    "or for an fd naming other memory. NCCL-level registration is still not reached: NCCL 2.32 "
-    "loads every driver symbol through cudaGetDriverEntryPointByVersion from the RUNTIME, which the "
-    "model's fake runtime does not implement, so the arm's NCCL gets the real driver's functions."
+    "or for an fd naming other memory. NCCL-level registration is still not reached: NCCL embeds "
+    "static cudart, so its driver entry points are resolved inside libnccl, not on our runtime; "
+    "the pinned wheel's embedded cudart refuses the fake driver module after the export tables are "
+    "served ('integrity checks failed', cudaErrorSoftwareValidityNotEstablished 103), making the "
+    "NCCL-level arm UNMET-WITH-CAUSE on the pinned wheel."
 )
 
 
