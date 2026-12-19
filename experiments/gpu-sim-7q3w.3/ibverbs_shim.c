@@ -637,8 +637,11 @@ struct ibv_mr *ibv_reg_dmabuf_mr(struct ibv_pd *pd, uint64_t offset, size_t len,
     void *map = NULL;
     if (len) {
         map = mmap(NULL, len, PROT_READ | PROT_WRITE, MAP_SHARED, fd, (off_t)file_off);
-        if (map == MAP_FAILED) __atomic_store_n(&fakeib_dmabuf_last_errno, EINVAL, __ATOMIC_RELAXED);
-        if (map == MAP_FAILED) { errno = EINVAL; return NULL; }
+        if (map == MAP_FAILED) {
+            __atomic_store_n(&fakeib_dmabuf_last_errno, EINVAL, __ATOMIC_RELAXED);
+            errno = EINVAL;
+            return NULL;
+        }
         if (memcmp(map, (void *)(uintptr_t)iova, len) != 0) {
             __atomic_store_n(&fakeib_dmabuf_last_errno, EINVAL, __ATOMIC_RELAXED);
             munmap(map, len);        /* same fd, different bytes: refuse */

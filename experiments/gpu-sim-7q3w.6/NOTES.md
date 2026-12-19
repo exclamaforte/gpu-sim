@@ -50,21 +50,28 @@ Result: `RESULT: PASS (0 failures)`, 12 assertions, including
 
 ## What this does NOT show (the honest limit)
 
-NCCL still never holds a real fd, so the 7q3w.3 arm's `registrations == 0`
-assertion is unchanged.  The reason is not the counter any more: NCCL calls the
-**real** libcuda for the driver API (deliberately — the fake driver fails NCCL's
-`cuDriverGetVersion` init check), and the real driver cannot export a dma-buf for
-memory the fake runtime allocated.  Taking the NCCL path needs a fake driver
-that serves NCCL's init surface **and** shares the runtime's pool; that is a
-driver-surface project, filed as **gpu-sim-c6q1** ("Bridge the fake runtime's
-driver-entry surface so NCCL's dmabuf registration is OURS"), which blocks
-gpu-sim-7q3w's closure.  It is filed, not implied: an earlier draft of this line
-said "filed separately" while no such bead existed, and the reviewer was right
-to refuse a record that cites a bead it never filed.
+NCCL still never holds a real registered dmabuf fd, so the 7q3w.3 arm's
+`registrations == 0` assertion is unchanged.  That arm's dmabuf evidence is
+PROBE ONLY: its capability probe calls `ibv_reg_dmabuf_mr` with its own
+deliberately invalid fd (-1), and the shim records the call-time values
+`fd=-1 errno=EBADF(9) probe_calls=1 attempts=1 registrations=0`.  The driver
+was not asked to export, so this line says nothing about whether the real
+driver can export a dma-buf and is not a driver-capability verdict.  (An
+earlier draft of this section read the arm's invalid input as a driver
+limitation; that was wrong and is superseded by the PROBE ONLY evidence in
+gpu-sim-vpyz, corrected here under gpu-sim-h19k.)
+
+Taking the NCCL-level path needs a driver surface that serves NCCL's init
+surface **and** shares the runtime's pool; that is a driver-surface project,
+filed as **gpu-sim-c6q1** ("Bridge the fake runtime's driver-entry surface so
+NCCL's dmabuf registration is OURS"), which blocks gpu-sim-7q3w's closure.  It
+is filed, not implied: an earlier draft of this line said "filed separately"
+while no such bead existed, and the reviewer was right to refuse a record that
+cites a bead it never filed.
 
 The CPU program uses `libfakecuda.so` alone (driver + pool in one library) as a
-self-consistent model; the arm keeps the real driver and therefore keeps its
-"NOT EXERCISED" predicate.
+self-consistent model; the arm keeps the real driver while its dmabuf line
+reports only the probe the arm itself made.
 
 ## The NCCL-level mechanism (found while trying to run the arm)
 
