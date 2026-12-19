@@ -20,6 +20,10 @@ FORBIDDEN = (
     r"driver\s+cannot\s+export",
     r"needs\s+a\s+driver\s+that\s+exports",
     r"returned\s+fd\s*<\s*0",
+    r"cudaGetDriverEntryPoint",
+    r"fake\s+runtime\s+does\s+not\s+implement",
+    r"loads\s+every\s+driver\s+symbol",
+    r"model's\s+fake\s+runtime",
 )
 
 
@@ -47,6 +51,7 @@ def test_7q3w6_not_demonstrated_record_regenerates_with_corrected_wording():
     committed_bytes = (EXP6 / "metrics.json").read_text()
     committed = json.loads(committed_bytes)
     assert committed["not_demonstrated"] == gm.NOT_DEMONSTRATED
+    assert committed["narrative"] == gm.NARRATIVE
     record = {
         "bead": "gpu-sim-7q3w.6",
         "metrics": committed["metrics"],
@@ -64,6 +69,20 @@ def test_7q3w6_not_demonstrated_record_regenerates_with_corrected_wording():
     _assert_no_stale("7q3w.6 gen_metrics.py NOT_DEMONSTRATED", text)
     _assert_no_stale("7q3w.6 metrics.json", committed_bytes)
     _assert_no_stale("7q3w.6 gen_metrics.py", (EXP6 / "gen_metrics.py").read_text())
+
+    narrative = gm.NARRATIVE
+    _assert_no_stale("7q3w.6 NARRATIVE", narrative)
+    narrative_flat = " ".join(narrative.split())
+    for needle in (
+            "NCCL embeds static cudart",
+            "resolved inside libnccl, not on our runtime",
+            "pinned wheel's embedded cudart refuses the fake driver module",
+            "after the export tables are served",
+            "integrity checks failed",
+            "cudaErrorSoftwareValidityNotEstablished 103",
+            "NCCL-level arm UNMET-WITH-CAUSE on the pinned wheel"):
+        assert needle in narrative_flat, (
+            "7q3w.6 NARRATIVE lost the corrected static-cudart/103 mechanism: %r" % needle)
 
     job_raw = (EXP6 / "job.json").read_text()
     job = json.loads(job_raw)
@@ -96,6 +115,25 @@ def test_7q3w5_not_modelled_record_regenerates_deterministically():
     assert "UNVERIFIABLE FOR THIS TIP" in gate
     assert "delta:" in gate
     assert "delta: this citation only" not in gate
+    stale_claim = ("experiments/gpu-sim-7q3w.5/ is otherwise byte-identical to "
+                   "6180b8cb, and this metrics file is the only change after the gate")
+    assert stale_claim not in gate
+    assert "This tip adds the ledger row and mutation binding the wedge predicate" not in gate
+    assert "At 84302e3b only this metrics file had changed after the 9959349c gate" in gate
+    m = re.search(r"\bdelta\b\s*[:=]?\s*([^;]*)", gate, re.I)
+    assert m is not None, "the gate citation has no machine-checkable delta clause"
+    expected_paths = [
+        "experiments/gpu-sim-7q3w.5/capture.py",
+        "experiments/gpu-sim-7q3w.5/control_record.json",
+        "experiments/gpu-sim-7q3w.5/gen_metrics.py",
+        "experiments/gpu-sim-7q3w.5/measure.json",
+        "experiments/gpu-sim-7q3w.5/metrics.json",
+    ]
+    clause = m.group(1).strip()
+    assert clause == ", ".join(expected_paths), clause
+    assert not re.search(r"\b(only|exactly|none|zero)\b|\b\d+\s+files?\b", clause, re.I)
+    for relpath in expected_paths:
+        assert (ROOT / relpath).is_file(), relpath
     text = committed["error_budget"]["not_modelled"]
     assert text == gm.CAPTURE.NOT_MODELLED
     assert "PROBE ONLY" in text

@@ -44,23 +44,29 @@ WEDGE_RE = CAPTURE.WEDGE_RE
 CAPTURED_AT_UTC = "2026-11-23T02:01:44.946508+00:00"
 
 # The gate citation in the committed record (first written at metrics-only
-# commit 84302e3b; umk4 rewrites its delta clause so it stays truthful after
-# regeneration); capture.py could not know it, so the deterministic mode
-# reproduces it.
+# commit 84302e3b; umk4 qualifies its historical claim and makes its delta
+# clause a machine-checkable path list over 9959349c..this tip); capture.py
+# could not know it, so the deterministic mode reproduces it.
 GATE = (
     "scripts/gate.sh --fast PASS at tip 9959349c (15 hard stages passed, 0 failed, "
     "1 skipped = the suite, which --fast skips); gate logs "
-    ".lab/gate-logs/9959349c-20261123T022834Z. This tip adds the ledger row and "
-    "mutation binding the wedge predicate; experiments/gpu-sim-7q3w.5/ is otherwise "
-    "byte-identical to 6180b8cb, and this metrics file is the only change after the "
-    "gate. UNVERIFIABLE FOR THIS TIP: handle none, because the rows are a gpqueue "
-    "GPU job (20261123t014332-bef05369) and gpqueue keeps no .lab/runs record; the "
-    "gate directory is the record. delta: umk4 regenerated this record through its "
-    "deterministic measuring mode after rewriting the stale dmabuf wording; earlier, "
-    "the gate at 6180b8cb was RED on this very file (append-only row "
-    "dliz_gate_citations: 'no "
-    "run handle cited'), and the gate at 03202cc4 was 13/15 on v5l3_pin_coverage "
-    "(numeric-thread pins missing from run.sh, fixed before 6180b8cb)."
+    ".lab/gate-logs/9959349c-20261123T022834Z. At 84302e3b only this metrics file "
+    "had changed after the 9959349c gate, and the directory was then otherwise "
+    "byte-identical to 6180b8cb. Later landed commits (a248114b, 26cd176d, 2e18203f) "
+    "and this umk4 branch changed the directory further; the current changed paths "
+    "after the 9959349c gate are listed below. UNVERIFIABLE FOR THIS TIP: handle none, "
+    "because the rows are a gpqueue GPU job (20261123t014332-bef05369) and gpqueue "
+    "keeps no .lab/runs record; the gate directory is the record. delta: "
+    "experiments/gpu-sim-7q3w.5/capture.py, "
+    "experiments/gpu-sim-7q3w.5/control_record.json, "
+    "experiments/gpu-sim-7q3w.5/gen_metrics.py, "
+    "experiments/gpu-sim-7q3w.5/measure.json, "
+    "experiments/gpu-sim-7q3w.5/metrics.json; earlier, umk4 regenerated this record "
+    "through its deterministic measuring mode after rewriting the stale dmabuf "
+    "wording; earlier, the gate at 6180b8cb was RED on this very file (append-only "
+    "row dliz_gate_citations: 'no run handle cited'), and the gate at 03202cc4 was "
+    "13/15 on v5l3_pin_coverage (numeric-thread pins missing from run.sh, fixed "
+    "before 6180b8cb)."
 )
 
 WIRE_OK = {

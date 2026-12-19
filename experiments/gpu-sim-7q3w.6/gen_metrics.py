@@ -73,9 +73,11 @@ NARRATIVE = (
     "driver hands back a dup of the arena (or fails instead of returning success with no handle), "
     "and the verbs shim maps the fd, proves the mapping aliases the iova bytes and builds the MR "
     "over it. The counter moves exactly once per real registration and never for NCCL's fd<0 probe "
-    "or for an fd naming other memory. NCCL-level registration is still not reached: NCCL 2.32 "
-    "loads every driver symbol through cudaGetDriverEntryPointByVersion from the RUNTIME, which the "
-    "model's fake runtime does not implement, so the arm's NCCL gets the real driver's functions."
+    "or for an fd naming other memory. NCCL-level registration is still not reached: NCCL embeds "
+    "static cudart, so its driver entry points are resolved inside libnccl, not on our runtime; "
+    "the pinned wheel's embedded cudart refuses the fake driver module after the export tables are "
+    "served ('integrity checks failed', cudaErrorSoftwareValidityNotEstablished 103), making the "
+    "NCCL-level arm UNMET-WITH-CAUSE on the pinned wheel."
 )
 
 
