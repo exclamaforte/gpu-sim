@@ -137,9 +137,12 @@ def record(got):
                                     "0.542 GiB, so free minus peak must stay above the "
                                     "failure point (>= 1.054 GiB; the checker uses 1.05); "
                                     "the preflight does not re-guess it"),
-            "unrunnable_preflight": ("a checker that cannot run (rc not 0/1) is refused "
-                                     "and named separately from a full filesystem -- the "
-                                     "o4ke lesson -- and claims neither quantity tripped"),
+            "unrunnable_preflight": ("a checker that cannot run for any other reason (rc "
+                                     "other than 0/1/3) is refused and named separately from a "
+                                     "full filesystem -- the o4ke lesson -- and claims neither "
+                                     "quantity tripped; under --require-readable-metadata rc 3 "
+                                     "is the checker's own unreadable-METADATA refusal, not "
+                                     "this case"),
             "df_unreadable": ("a df that reports no numeric available KiB is refused as "
                               "DATA (avail=unknown), not treated as enough space"),
             "healthy_negative_arm": ("1.5 GiB loopback btrfs image: real df reports >= "

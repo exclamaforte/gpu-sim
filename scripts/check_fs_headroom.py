@@ -45,12 +45,15 @@ Worse, the ratio is not even a proxy for the free amount: it moves with the
 ALLOCATED block-group size, which changes as chunks are added or removed (the same
 box reported 16.00 GiB total at 92.5% and 17.18 GiB total at 96.8%).
 
-And reclaim cannot fix it from user space, which is why this matters: freeing
-2.6 GB of data (23k .pyc) moved the ratio 92.7% -> 92.5%, and freeing 33.5 GB
-earlier moved it 96.8% -> 96.6%. Those are chunk allocations, not file counts.
-A guard that blocks all work while the only remedy needs root has to be keyed to
-the thing that actually fails, or it becomes a permanent outage with a number
-attached.
+User-space reclamation helps when it targets the right scratch: clearing stale
+gate scratch outside the tree moved free metadata 839 MiB -> 1.34 GiB
+(gpu-sim-z8ux; REMEDY steps 1-4). Freeing ordinary files moves the ratio far
+less: freeing 2.6 GB of data (23k .pyc) moved it 92.7% -> 92.5%, and freeing
+33.5 GB earlier moved it 96.8% -> 96.6%. Those are chunk allocations, not file
+counts. Only REMEDY step 5 (`sudo btrfs balance start -musage=50 /home`)
+needs root; a guard that blocks all work when user-space remedies remain, or
+that is keyed to the ratio instead of the thing that actually fails, becomes a
+permanent outage with a number attached.
 
 THE FLOOR IS NOT A GUESS, AND MY FIRST NUMBER WAS WRONG IN A SPECIFIC WAY (reviewer
 verdict on gpu-sim-36ug, NEEDS-REWORK at 8347fa1c). The requirement is that a gate's
@@ -64,8 +67,9 @@ own peak write must not carry the box into the failure band:
 I first shipped 1.0 and justified it as "1.8x margin", which was floor/peak
 (1.0/0.542) -- a margin over the WORKLOAD, not over the failure point. Those are
 different quantities and only the second one is safety. The floor is now 1.05: it
-still runs a gate at today's 1.18 GiB free, and it closes only the 1.00-1.04 band. The fix remains `sudo btrfs balance start -musage=50 /home`; this rule
-only stops the guard from refusing work the box can still do.
+still runs a gate at today's 1.18 GiB free, and it closes only the 1.00-1.04 band.
+The last resort (REMEDY step 5) is `sudo btrfs balance start -musage=50 /home`;
+this rule only stops the guard from refusing work the box can still do.
 
 On a non-btrfs path (CI, another machine, a container) it prints one line and
 exits 0: there is nothing to measure, and a skip is not a failure.
