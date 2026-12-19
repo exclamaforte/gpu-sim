@@ -92,6 +92,10 @@ def test_7q3w5_not_modelled_record_regenerates_deterministically():
     committed = json.loads(committed_bytes)
     fresh = json.dumps(gm.build(), indent=2) + "\n"
     assert fresh == committed_bytes, "fresh deterministic derivation differs from committed metrics.json"
+    gate = committed["gate"]
+    assert "UNVERIFIABLE FOR THIS TIP" in gate
+    assert "delta:" in gate
+    assert "delta: this citation only" not in gate
     text = committed["error_budget"]["not_modelled"]
     assert text == gm.CAPTURE.NOT_MODELLED
     assert "PROBE ONLY" in text

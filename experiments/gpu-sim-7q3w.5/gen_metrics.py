@@ -43,8 +43,10 @@ WEDGE_RE = CAPTURE.WEDGE_RE
 # canonical constant instead of being invented on each regeneration.
 CAPTURED_AT_UTC = "2026-11-23T02:01:44.946508+00:00"
 
-# The gate citation in the committed record (metrics-only commit 84302e3b);
-# capture.py could not know it, so the deterministic mode reproduces it.
+# The gate citation in the committed record (first written at metrics-only
+# commit 84302e3b; umk4 rewrites its delta clause so it stays truthful after
+# regeneration); capture.py could not know it, so the deterministic mode
+# reproduces it.
 GATE = (
     "scripts/gate.sh --fast PASS at tip 9959349c (15 hard stages passed, 0 failed, "
     "1 skipped = the suite, which --fast skips); gate logs "
@@ -53,8 +55,10 @@ GATE = (
     "byte-identical to 6180b8cb, and this metrics file is the only change after the "
     "gate. UNVERIFIABLE FOR THIS TIP: handle none, because the rows are a gpqueue "
     "GPU job (20261123t014332-bef05369) and gpqueue keeps no .lab/runs record; the "
-    "gate directory is the record. delta: this citation only. Earlier, the gate at "
-    "6180b8cb was RED on this very file (append-only row dliz_gate_citations: 'no "
+    "gate directory is the record. delta: umk4 regenerated this record through its "
+    "deterministic measuring mode after rewriting the stale dmabuf wording; earlier, "
+    "the gate at 6180b8cb was RED on this very file (append-only row "
+    "dliz_gate_citations: 'no "
     "run handle cited'), and the gate at 03202cc4 was 13/15 on v5l3_pin_coverage "
     "(numeric-thread pins missing from run.sh, fixed before 6180b8cb)."
 )
